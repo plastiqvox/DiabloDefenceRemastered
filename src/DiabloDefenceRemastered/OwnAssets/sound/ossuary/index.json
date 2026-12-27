@@ -110,6 +110,12 @@
       "channels": 1
     },
     {
+      "path": "own/sound/ossuary/cold_block.wav",
+      "samples": 22048,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
       "path": "own/sound/ossuary/cold_bolt_form.wav",
       "samples": 46746,
       "rate": 44100,
@@ -142,6 +148,18 @@
     {
       "path": "own/sound/ossuary/cold_bolt_release3.wav",
       "samples": 3969,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/ossuary/cold_heave.wav",
+      "samples": 48509,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/ossuary/cold_lock.wav",
+      "samples": 26309,
       "rate": 44100,
       "channels": 1
     },
@@ -190,6 +208,30 @@
     {
       "path": "own/sound/ossuary/cold_orb_spin3.wav",
       "samples": 16317,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/ossuary/cold_orb_swirl1.wav",
+      "samples": 18190,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/ossuary/cold_orb_swirl2.wav",
+      "samples": 18190,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/ossuary/cold_orb_swirl3.wav",
+      "samples": 18190,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/ossuary/cold_shell.wav",
+      "samples": 40178,
       "rate": 44100,
       "channels": 1
     },

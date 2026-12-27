@@ -92,6 +92,11 @@ public sealed class SoundRouter(GameDefs defs)
             case CueKind.EggBurst: sound = Ui(UiKeys.EggBurst); break;
             case CueKind.ShieldHold: sound = Ui(UiKeys.ShieldHold); break;
             case CueKind.ShieldShatter: sound = Ui(UiKeys.ShieldShatter); break;
+            case CueKind.EnemyFrozen:
+                // 같은 틱에 죽은 적은 파괴음만 낸다.
+                if (world is not null && world.Enemies.Get(cue.Source) is not { IsAlive: true }) return false;
+                sound = Ui(UiKeys.EnemyFrozen);
+                break;
             case CueKind.Parry: sound = Ui(UiKeys.Parry); break;
             case CueKind.LavaIgnition: sound = Ui(UiKeys.LavaIgnition); break;
             case CueKind.WallArc: sound = Ui(UiKeys.WallArc); break;
@@ -347,7 +352,7 @@ public sealed class SoundRouter(GameDefs defs)
     public bool TryCorpse(in CorpseSpawned corpse, out SoundRequest request)
     {
         request = default;
-        // 깨져 죽음(2026-12-01 — 얼어 죽거나 블리자드로 죽음): 몬스터 죽음 소리 대신 디아2 얼음 깨지는 소리(ui.enemy_shatter)
+        // 얼어 죽거나 블리자드로 죽을 때는 몬스터 사망음 대신 얼음 파괴음을 낸다.
         if (corpse.Mark == DeathMark.Shatter && corpse.Enemy is { } frozen && Bindings.Ui.TryGetValue(UiKeys.EnemyShatter, out var shatter))
         {
             request = new SoundRequest(shatter.Def, corpse.Tick, corpse.Pos, null, SoundLimit.MonsterDeath, frozen.Id);
@@ -506,7 +511,8 @@ public static class UiKeys
     public const string ChestDrop = "chest_drop";
     /// <summary>회피 대시 시작.</summary>
     public const string Blink = "blink";
-    /// <summary>적이 깨져 죽음(시체 <c>DeathMark.Shatter</c> — 2026-12-01 디아2 shatter). 몬스터 죽음 소리 대신.</summary>
+    public const string EnemyFrozen = "enemy_frozen";
+    /// <summary>적이 깨져 죽음(시체 <c>DeathMark.Shatter</c>). 몬스터 죽음 소리 대신.</summary>
     public const string EnemyShatter = "enemy_shatter";
     /// <summary>블리자드 얼음 조각이 바닥에 닿음(그림 쪽 시간표, 자리 있음).</summary>
     public const string BlizzardImpact = "blizzard_impact";
@@ -667,6 +673,6 @@ public static class UiKeys
         KnightStir, KnightDraw, KnightSwing, KnightSlam, KnightBurst, KnightSwell, KnightSpike, KnightStep,
         KnightDrag, KnightLash, KnightPlant, KnightStomp, KnightHelm,
         KnightThrust, KnightCleave,
-        ShieldHold, ShieldShatter, Parry, PotionDenied, HealOnEnter, ShopBuy, ShopDenied, ChestDrop, Blink, EnemyShatter, BlizzardImpact, StormStrike, LampCandle, LampLit, LampCursed, PortalClose, PortalRedClose, PortalRedOpen, EquipOther, EquipHead, EquipBody, EquipBodyHeavy, EquipShield, EquipStaff, EquipRing,
+        ShieldHold, ShieldShatter, Parry, PotionDenied, HealOnEnter, ShopBuy, ShopDenied, ChestDrop, Blink, EnemyFrozen, EnemyShatter, BlizzardImpact, StormStrike, LampCandle, LampLit, LampCursed, PortalClose, PortalRedClose, PortalRedOpen, EquipOther, EquipHead, EquipBody, EquipBodyHeavy, EquipShield, EquipStaff, EquipRing,
     ];
 }

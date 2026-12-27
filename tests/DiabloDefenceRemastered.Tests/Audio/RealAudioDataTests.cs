@@ -134,6 +134,7 @@ public class RealAudioDataTests
             "$.sound_bindings.pickups.mana_potion", "$.sound_bindings.pickups.obj_elixir", "$.sound_bindings.pickups.obj_shrine_fascinating", "$.sound_bindings.pickups.obj_tome", "$.sound_bindings.pickups.rejuv_potion",
             "$.sound_bindings.projectiles.pj_ash_arrow", "$.sound_bindings.projectiles.pj_ash_lance", "$.sound_bindings.projectiles.pj_boss_fireball", "$.sound_bindings.projectiles.pj_enemy_arrow",
             "$.sound_bindings.projectiles.pj_fire_arrow",
+            "$.sound_bindings.projectiles.pj_frost_nova", "$.sound_bindings.projectiles.pj_frozen_bolt", "$.sound_bindings.projectiles.pj_frozen_orb",
             "$.sound_bindings.projectiles.pj_glacial_spike", "$.sound_bindings.projectiles.pj_ice_blast", "$.sound_bindings.projectiles.pj_ice_bolt", "$.sound_bindings.projectiles.pj_larva_spit", "$.sound_bindings.projectiles.pj_pilgrim_fire", "$.sound_bindings.projectiles.pj_pilgrim_ice", "$.sound_bindings.projectiles.pj_rot_glob", "$.sound_bindings.projectiles.pj_rot_shot", "$.sound_bindings.projectiles.pj_royal_rift", "$.sound_bindings.projectiles.pj_royal_ring", "$.sound_bindings.projectiles.pj_royal_slash", "$.sound_bindings.projectiles.pj_sentry_bolt", "$.sound_bindings.projectiles.pj_sk_orb", "$.sound_bindings.projectiles.pj_sk_orb_big",
             "$.sound_bindings.rewards.reward_chest", "$.sound_bindings.rewards.reward_elixir",
             "$.sound_bindings.rewards.reward_peddler", "$.sound_bindings.rewards.reward_tome",
@@ -399,6 +400,26 @@ public class RealAudioDataTests
         Assert.Equal(Enumerable.Range(1, 3).Select(i => $"d2/sound/icebolt_launch{i}.wav"), launch.Files);
         Assert.True(launch.MinInterval < 0.1f);
         Assert.True(launch.MaxInstances >= 5);
+        Assert.True(launch.AvoidRepeat);
+    }
+
+    [Fact]
+    public void ColdSounds_LimitVolleysAndKeepShieldSeparateFromSpike()
+    {
+        var defs = RealAudioDefs();
+        var b = defs.SoundBindings;
+        var swirl = defs.Sounds.Get(b.Projectiles["pj_frozen_bolt"].Fire!.Id);
+        Assert.True(swirl.AvoidRepeat);
+        Assert.True(swirl.MinInterval >= 0.15f && swirl.MaxInstances <= 2);
+        var spike = defs.Sounds.Get(b.Projectiles["pj_glacial_spike"].Impact!.Id);
+        var shield = defs.Sounds.Get(b.Weapons["frost_shield"].Fire!.Id);
+        Assert.Empty(spike.Files.Intersect(shield.Files));
+        var frozen = defs.Sounds.Get(b.Ui[UiKeys.EnemyFrozen].Id);
+        var shatter = defs.Sounds.Get(b.Ui[UiKeys.EnemyShatter].Id);
+        Assert.Empty(frozen.Files.Intersect(shatter.Files));
+        Assert.True(frozen.MinInterval >= 0.15f && frozen.MaxInstances <= 2);
+        Assert.True(shatter.MinInterval >= 0.15f && shatter.MaxInstances <= 2);
+        Assert.True(shatter.Volume < spike.Volume);
     }
 
     [Fact]
@@ -464,11 +485,11 @@ public class RealAudioDataTests
         Assert.Empty(index.Validate());
         var sounds = AudioReach.Sounds(defs, null)
             .Where(s => s.Files.Any(f => f.StartsWith("own/sound/ossuary/", StringComparison.Ordinal))).ToArray();
-        Assert.Equal(25, sounds.Length);   // 숲길 도입부는 납골당 녹음의 마지막 타격을 한 박자씩 쓴다.
+        Assert.Equal(31, sounds.Length);
         var knock = defs.Sounds.Get(defs.SoundBindings.Ui[UiKeys.LidKnock].Id);
         Assert.Contains(Assert.Single(knock.Files), defs.Sounds.Get(defs.SoundBindings.Ui[UiKeys.CoffinKnock].Id).Files);
         Assert.Equal(.425f, knock.Start);
-        Assert.Equal(61, index.Files.Count);
+        Assert.Equal(68, index.Files.Count);
         Assert.All(sounds.SelectMany(s => s.Files), path => Assert.True(index.TryGet(path, out _), path));
         foreach (var f in index.Files)
         {

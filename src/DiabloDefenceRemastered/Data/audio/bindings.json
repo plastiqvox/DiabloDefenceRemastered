@@ -59,7 +59,11 @@
       "vortex":           { "fire": "snd_d2_tornado" }   // 2026-12-07 천둥 → 바람(먹구름·벼락은 썬더 스톰으로)
     },
     "projectiles": {
-      "pj_ice_bolt":      { "fire": "snd_cold_bolt_release" },
+      "pj_ice_bolt":      { "fire": "snd_cold_bolt_release", "impact": "snd_cold_bolt_hit" },
+      // 오브가 비행 중 파편을 뿌릴 때만 회전음이 난다. 마지막 일제 방출에서는 오브 본체의 파열음만 시작한다.
+      "pj_frozen_bolt":   { "fire": "snd_cold_orb_swirl", "impact": "snd_cold_orb_hit" },
+      "pj_frozen_orb":    { "impact": "snd_cold_orb_burst" },
+      "pj_frost_nova":    { "impact": "snd_cold_nova_hit" },
       // 바닥 반동과 착탄을 별도로 들려주는 두 냉기 주문.
       "pj_ice_blast":     { "bounce": "snd_cold_blast_bounce", "impact": "snd_cold_blast_break" },
       "pj_glacial_spike": { "impact": "snd_cold_spike_rise" },
@@ -249,6 +253,7 @@
       "blink": "snd_blink",
       // 방패(2026-12-24): 프로스트 실드가 막을 때·다 깨질 때, 라이트닝 실드가 탄을 받아칠 때
       "shield_hold": "snd_shield_hold", "shield_shatter": "snd_shield_shatter", "parry": "snd_parry",
+      "enemy_frozen": "snd_cold_lock",
       // 적이 깨져 죽음(얼어 죽음·블리자드 — DeathMark.Shatter): 몬스터 죽음 소리 대신
       "enemy_shatter": "snd_d2_shatter",
       // 블리자드 얼음 조각이 바닥에 닿을 때마다(2026-12-01 사용자 "둥둥 소리") — 그림 쪽 시간표, 자리에서

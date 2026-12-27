@@ -33,20 +33,27 @@
     {"id": "snd_stone_curse", "files": ["d2/sound/cursecast.wav"], "category": "weapon_fire"},
     {"id": "snd_d2_nova", "files": ["d2/sound/novaelec.wav"], "category": "weapon_fire"},
     // 아이스 볼트는 소환 시 원작 얼음 시전음, 각 발이 출발할 때 원작 발사음("쏴")의 앞 0.8초를 낸다. 다섯 발이 0.1초 간격으로 겹치므로 여섯까지 허용한다.
-    {"id": "snd_cold_bolt_release", "files": ["d2/sound/icebolt_launch1.wav", "d2/sound/icebolt_launch2.wav", "d2/sound/icebolt_launch3.wav"], "category": "weapon_fire", "volume": 0.75, "min_interval": 0.07, "max_instances": 6},
+    {"id": "snd_cold_bolt_release", "files": ["d2/sound/icebolt_launch1.wav", "d2/sound/icebolt_launch2.wav", "d2/sound/icebolt_launch3.wav"], "category": "weapon_fire", "volume": 0.52, "avoid_repeat": true, "min_interval": 0.07, "max_instances": 6},
+    {"id": "snd_cold_bolt_hit", "files": ["own/sound/ossuary/cold_bolt_hit1.wav", "own/sound/ossuary/cold_bolt_hit2.wav"], "category": "weapon_hit", "volume": 0.9, "min_interval": 0.12, "max_instances": 2, "avoid_repeat": true, "pitch_jitter": 0.05},
     {"id": "snd_d2_icebolt", "files": ["d2/sound/coldcast.wav"], "category": "weapon_fire", "volume": 0.6},
     {"id": "snd_d2_frostnova", "files": ["d2/sound/novaice.wav"], "category": "weapon_fire"},
     {"id": "snd_d2_frozen_orb", "files": ["d2/sound/icebolt1.wav"], "category": "weapon_fire"},
-    // 아이스 블라스트는 첫 착지 직후 파열음이 묻히지 않게 반동을 짧게 잡는다. 기존 반동·파열 파일은 방패 전용이다.
+    // 파편은 0.052초마다 방출된다. 회전음은 약 네 발에 한 번, 파편 적중음은 한 무리에서 하나만 낸다.
+    {"id": "snd_cold_orb_swirl", "files": ["own/sound/ossuary/cold_orb_swirl1.wav", "own/sound/ossuary/cold_orb_swirl2.wav", "own/sound/ossuary/cold_orb_swirl3.wav"], "category": "weapon_fire", "volume": 0.48, "min_interval": 0.19, "max_instances": 2, "avoid_repeat": true},
+    {"id": "snd_cold_orb_hit", "files": ["own/sound/ossuary/cold_orb_hit.wav"], "category": "weapon_hit", "volume": 0.54, "min_interval": 0.2, "max_instances": 2, "pitch_jitter": 0.05},
+    {"id": "snd_cold_orb_burst", "files": ["own/sound/ossuary/cold_orb_burst.wav"], "category": "weapon_hit", "volume": 1.09, "min_interval": 0.12, "max_instances": 2, "pitch_jitter": 0.05},
+    {"id": "snd_cold_nova_hit", "files": ["own/sound/ossuary/cold_nova_hit.wav"], "category": "weapon_hit", "volume": 0.84, "min_interval": 0.5, "max_instances": 1, "pitch_jitter": 0.05},
+    {"id": "snd_cold_lock", "files": ["own/sound/ossuary/cold_lock.wav"], "category": "weapon_hit", "volume": 1.06, "min_interval": 0.22, "max_instances": 2, "pitch_jitter": 0.05},
+    // 첫 착지는 짧고 낮게, 두 번째 착지는 파편이 흩어지는 파열음으로 구분한다.
     {"id": "snd_cold_blast_throw", "files": ["own/sound/ossuary/cold_blast_throw.wav"], "category": "weapon_fire", "volume": 0.78},
-    {"id": "snd_cold_blast_bounce", "files": ["own/sound/ossuary/cold_blast_land.wav"], "category": "weapon_hit", "volume": 0.81, "min_interval": 0.06, "max_instances": 3, "pitch_jitter": 0.05},
+    {"id": "snd_cold_blast_bounce", "files": ["own/sound/ossuary/cold_blast_land.wav"], "category": "weapon_hit", "volume": 1.03, "pitch": 0.84, "min_interval": 0.06, "max_instances": 3, "pitch_jitter": 0.05},
     {"id": "snd_cold_blast_break", "files": ["own/sound/ossuary/cold_blast_shatter.wav"], "category": "weapon_hit", "volume": 1.24, "min_interval": 0.09, "max_instances": 3, "pitch_jitter": 0.05},
     {"id": "snd_cold_spike_lance", "files": ["own/sound/ossuary/cold_spike_lance.wav"], "category": "weapon_fire", "volume": 0.82},
-    {"id": "snd_cold_spike_rise", "files": ["own/sound/ossuary/cold_spike_rise.wav"], "category": "weapon_hit", "volume": 1.33, "min_interval": 0.09, "max_instances": 3, "pitch_jitter": 0.05},
-    // 방패. 얼음판이 돋는 소리·막는 소리·깨지는 소리는 냉기 주문의 음원을 높낮이만 달리해 쓴다. 막는 소리는 높게(얇은 판), 깨지는 소리는 낮게(판이 한꺼번에).
+    {"id": "snd_cold_spike_rise", "files": ["own/sound/ossuary/cold_heave.wav"], "category": "weapon_hit", "volume": 1.16, "min_interval": 0.09, "max_instances": 3, "pitch_jitter": 0.05},
+    // 방패는 얼음막이 생기고 충격을 막고 마지막에 깨지는 소리를 구분한다.
     // 받아침은 라이트닝 음원을 높여 짧고 날카롭게. 탄막을 이어 받아쳐도 뭉개지지 않게 간격과 겹침을 제한한다.
-    {"id": "snd_frost_shield", "files": ["own/sound/ossuary/cold_spike_rise.wav"], "category": "weapon_fire", "volume": 1.05, "pitch": 1.12},
-    {"id": "snd_shield_hold", "files": ["own/sound/ossuary/cold_blast_bounce.wav"], "category": "weapon_hit", "volume": 0.95, "pitch": 1.18, "min_interval": 0.06, "max_instances": 3, "pitch_jitter": 0.05},
+    {"id": "snd_frost_shield", "files": ["own/sound/ossuary/cold_shell.wav"], "category": "weapon_fire", "volume": 0.98},
+    {"id": "snd_shield_hold", "files": ["own/sound/ossuary/cold_block.wav"], "category": "weapon_hit", "volume": 1.12, "min_interval": 0.06, "max_instances": 3, "pitch_jitter": 0.05},
     {"id": "snd_shield_shatter", "files": ["own/sound/ossuary/cold_blast_break.wav"], "category": "weapon_hit", "volume": 1.1, "pitch": 0.9, "min_interval": 0.09, "max_instances": 2, "pitch_jitter": 0.05},
     {"id": "snd_spark_shield", "files": ["d2/sound/chargedbolt1.wav"], "category": "weapon_fire", "volume": 0.8, "pitch": 1.1},
     {"id": "snd_parry", "files": ["d2/sound/lightning1.wav", "d2/sound/lightning2.wav", "d2/sound/lightning3.wav"], "category": "weapon_hit", "volume": 0.95, "pitch": 1.25, "min_interval": 0.07, "max_instances": 3, "pitch_jitter": 0.05},
@@ -308,8 +315,8 @@
     // 대시 시작과 함께 망토가 펄럭이고, 감속할 때 장화가 바닥을 스친다.
     // 설계 6.20 ⑲ 의 높낮이 흔들기 0.05 는 넣지 않는다 — 기획 12.7 "높낮이 흔들기는 맞음 소리만" 규칙(RealAudioDataTests)이 우선
     { "id": "snd_blink", "alert": true, "files": ["own/sound/ossuary/evade1.wav", "own/sound/ossuary/evade2.wav", "own/sound/ossuary/evade3.wav"], "category": "hero", "volume": 0.78 },
-    // 빙결 파괴음. 저음이 두꺼워 파일이 최고점까지 찼는데도 작게 들리므로 음량을 올린다. 분류 음량 0.5를 곱해 1을 넘지 않도록 2가 상한이다.
-    { "id": "snd_d2_shatter", "files": ["own/sound/effects/shatter1.wav", "own/sound/effects/shatter2.wav", "own/sound/effects/shatter3.wav"], "category": "monster", "volume": 2 },
+    // 광역 처치 때 주문 착탄음이 묻히지 않도록 적 종류와 무관하게 파괴음 간격을 둔다.
+    { "id": "snd_d2_shatter", "files": ["own/sound/effects/shatter1.wav", "own/sound/effects/shatter2.wav", "own/sound/effects/shatter3.wav"], "category": "monster", "volume": 0.88, "min_interval": 0.18, "max_instances": 2, "avoid_repeat": true },
     // 블리자드의 시전과 지속음을 구분한다. 초당 10개 넘게 떨어지는 얼음은 가까운 시각의 충돌을 한 번으로 묶는다.
     { "id": "snd_blizzard_cast", "files": ["own/sound/ossuary/blizzard_cast.wav"], "category": "weapon_fire", "volume": 0.92 },
     { "id": "snd_venom_brew", "files": ["own/sound/venom_brew.wav"], "category": "ambient", "loop": true,

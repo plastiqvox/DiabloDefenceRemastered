@@ -324,12 +324,12 @@ public class SpellBalanceTests
     }
 
     [Theory]
-    [InlineData("ice_bolt", "snd_d2_icebolt", null, "bolt_release")]
-    [InlineData("ice_blast", "blast_throw", "blast_break", "blast_bounce")]
-    [InlineData("frost_nova", "snd_d2_frostnova", null, null)]
-    [InlineData("glacial_spike", "spike_lance", "spike_rise", null)]
-    [InlineData("frozen_orb", "snd_d2_frozen_orb", null, null)]
-    public void ColdSpell_SoundsFollowOneCast(string spell, string cast, string? hit, string? middle)
+    [InlineData("ice_bolt", "snd_d2_icebolt", "snd_cold_bolt_hit", "snd_cold_bolt_release")]
+    [InlineData("ice_blast", "snd_cold_blast_throw", "snd_cold_blast_break", "snd_cold_blast_bounce")]
+    [InlineData("frost_nova", "snd_d2_frostnova", "snd_cold_nova_hit", null)]
+    [InlineData("glacial_spike", "snd_cold_spike_lance", "snd_cold_spike_rise", null)]
+    [InlineData("frozen_orb", "snd_d2_frozen_orb", "snd_cold_orb_burst", "snd_cold_orb_swirl")]
+    public void ColdSpell_SoundsFollowOneCast(string spell, string cast, string hit, string? middle)
     {
         var t = Setup(spell);
         var target = Target(t, 180);
@@ -352,26 +352,34 @@ public class SpellBalanceTests
             foreach (var fx in buffer.Effects.AsSpan())
                 if (router.TryEffect(fx, out var impact)) sounds.Add(impact.Def.Id);
         }
-        if (hit is null)
+        Assert.Single(sounds, sound => sound == cast);
+        Assert.True(sounds.IndexOf(hit) > sounds.IndexOf(cast), string.Join(", ", sounds));
+        if (spell == "ice_bolt")
         {
-            Assert.Single(sounds, sound => sound == cast);
-            var effects = sounds.Where(sound => sound.StartsWith("snd_cold_", StringComparison.Ordinal)).ToArray();
-            if (middle is null) Assert.Empty(effects);
-            else
-            {
-                Assert.Equal(Enumerable.Repeat("snd_cold_" + middle, 5), effects);
-                Assert.True(sounds.IndexOf(cast) < sounds.IndexOf(effects[0]));
-            }
-            return;
+            Assert.Equal(5, sounds.Count(sound => sound == middle));
+            Assert.Single(sounds, sound => sound == "snd_cold_lock");
         }
-        var start = "snd_cold_" + cast;
-        var end = "snd_cold_" + hit;
-        Assert.Single(sounds, sound => sound == start);
-        Assert.True(sounds.IndexOf(end) > sounds.IndexOf(start));
+        if (spell == "frozen_orb")
+        {
+            Assert.Single(sounds, sound => sound == hit);
+            Assert.DoesNotContain(middle, sounds.Skip(sounds.IndexOf(hit)));
+        }
         if (middle is null) return;
-        var key = "snd_cold_" + middle;
-        Assert.InRange(sounds.IndexOf(key), sounds.IndexOf(start) + 1, sounds.IndexOf(end) - 1);
-        Assert.Single(sounds, sound => sound == key);
+        Assert.InRange(sounds.IndexOf(middle), sounds.IndexOf(cast) + 1, sounds.IndexOf(hit) - 1);
+        if (spell == "ice_blast") Assert.Single(sounds, sound => sound == middle);
+    }
+
+    [Fact]
+    public void FreezeSound_SkipsEnemiesKilledBeforePlayback()
+    {
+        var t = Setup("frost_nova");
+        var enemy = Target(t, 60);
+        var router = new SoundRouter(Defs.Value);
+        var cue = new CueEvent(t.World.Tick, CueKind.EnemyFrozen, enemy.Pos, enemy.Def, enemy.Id);
+        Assert.True(router.TryCue(cue, t.World, out var sound));
+        Assert.Equal("snd_cold_lock", sound.Def.Id);
+        enemy.Dead = true;
+        Assert.False(router.TryCue(cue, t.World, out _));
     }
 
     [Fact]

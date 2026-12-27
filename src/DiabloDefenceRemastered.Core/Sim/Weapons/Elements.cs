@@ -84,6 +84,8 @@ public static class Elements
         Procs.Stun(e, time);
         if (e.Stunned)
         {
+            if (e.FrozenTime <= 0f)
+                w.Presentation.Cue(new CueEvent(w.Tick, CueKind.EnemyFrozen, e.Pos, e.Def, e.Id));
             e.FrozenTime = MathF.Max(e.FrozenTime, e.StunTime);
             if (burst) FreezeBurst(w, e.Pos);
         }

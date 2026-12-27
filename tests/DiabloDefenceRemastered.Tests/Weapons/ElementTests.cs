@@ -100,6 +100,23 @@ public class ElementTests
         Assert.True(e.FrozenTime > 0f);
     }
 
+    [Fact]
+    public void Freeze_CuesOnlyOnTransitionFromUnfrozen()
+    {
+        var (t, e) = World(Element.Cold);
+        var buffer = t.World.Presentation;
+        buffer.Enabled = true;
+        e.StunImmuneTime = 1f;
+        Elements.Freeze(t.World, e, 1f, burst: true);
+        Assert.DoesNotContain(buffer.Cues.AsSpan().ToArray(), c => c.Kind == CueKind.EnemyFrozen);
+        e.StunImmuneTime = 0f;
+        Elements.Freeze(t.World, e, 1f, burst: false);
+        Elements.Freeze(t.World, e, 1f, burst: true);
+        var cue = Assert.Single(buffer.Cues.AsSpan().ToArray(), c => c.Kind == CueKind.EnemyFrozen);
+        Assert.Equal(e.Id, cue.Source);
+        Assert.Equal(e.Pos, cue.Pos);
+    }
+
     /// <summary>무기 <c>base.freeze</c>(글레이셜 스파이크 — 2026-11-18): 한 번 맞으면 바로 얼음, 기절 면역 중이면 대신 둔화.</summary>
     [Fact]
     public void BaseFreeze_FreezesOnFirstHit_ImmuneGetsChillInstead()
