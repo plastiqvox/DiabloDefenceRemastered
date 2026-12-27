@@ -44,6 +44,7 @@ class Scene:
         self.fires = []     # 화로의 불길: {'at': (x, y, 숯 높이), 'size': 크기}
         self.candles = []
         self.normals = {}   # 재질마다 모서리 법선(collect 가 채운다)
+        self.shades = {}    # 재질마다 따로 정한 가림(collect 가 채운다)
 
     def mat(self, name, **kw):
         self.mats[name] = Mat(**kw)
@@ -485,7 +486,7 @@ def coffin_lid(rng, scratched=True, plain=False, rotten=0.0):
 def collect(scene, part):
     """한 재질의 물체를 하나로 합친 메시(칸 좌표). 삼각형과 UV 만 남긴다."""
     dg = bpy.context.evaluated_depsgraph_get()
-    cos, tris, uvs, smooth, nors = [], [], [], [], []
+    cos, tris, uvs, smooth, nors, dims = [], [], [], [], [], []
     off = 0
     for ob in scene.parts[part]:
         ev = ob.evaluated_get(dg)
@@ -517,8 +518,12 @@ def collect(scene, part):
         nr = (cn.reshape(-1, 3)[li] @ np.linalg.inv(m[:3, :3])).reshape(-1, 3, 3)
         sm = np.empty(nt, dtype=bool)
         me.loop_triangles.foreach_get('use_smooth', sm)
+        dim = np.ones(nv, dtype=np.float32)
+        if 'shade' in me.attributes:
+            me.attributes['shade'].data.foreach_get('value', dim)
         if flip:
             vi, uv, nr = vi[:, ::-1], uv[:, ::-1], nr[:, ::-1]
+        dims.append(dim[vi])
         cos.append(co)
         tris.append(vi + off)
         uvs.append(uv)
@@ -546,6 +551,8 @@ def collect(scene, part):
     nr = np.concatenate(nors).reshape(-1, 3)
     nr = np.stack([(nr[:, 0] - nr[:, 1]) * s, (nr[:, 0] + nr[:, 1]) * s, nr[:, 2]], 1)
     scene.normals[part] = nr / np.maximum(1e-9, np.linalg.norm(nr, axis=1, keepdims=True))
+    # 점 속성 shade: 구운 가림에 곱하는 값. 음수면 구운 값을 버리고 그 크기를 쓴다(흙에 살짝 묻힌 점은 구운 값이 0 이 된다)
+    scene.shades[part] = np.concatenate(dims).ravel()
     ob = bpy.data.objects.new('out_' + part, me)
     return ob
 
@@ -609,6 +616,8 @@ def pack(scene, p, o):
     me.uv_layers['uv'].data.foreach_get('uv', uv)
     me.color_attributes['ao'].data.foreach_get('color', ao)
     shade = ao.reshape(-1, 4)[:, 0] if p.startswith('wild_') and p not in ('wild_scratch', 'wild_gate_scratch') else np.ones(n, dtype=np.float32)
+    if len(scene.shades[p]) == n and (scene.shades[p] != 1).any():
+        shade = np.where(scene.shades[p] < 0, -scene.shades[p], shade * scene.shades[p])
     if me.polygons[0].use_smooth:
         # 매끈한 면은 점마다 하나의 값으로 고른다. 모서리마다 다르면 점이 네 배로 갈라진다
         shade = (np.bincount(vi, shade, len(me.vertices)) / np.maximum(1, np.bincount(vi, minlength=len(me.vertices))))[vi]

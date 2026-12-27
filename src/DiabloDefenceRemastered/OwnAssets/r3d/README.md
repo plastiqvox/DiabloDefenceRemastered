@@ -6,6 +6,7 @@
 |---|---|
 | `tex/monastery_stone_floor/` | 바닥 석판 |
 | `tex/floor_2/`·`floor_3/`·`floor_4/` | 2층 자갈돌·3층 바둑판 대리석·4층 점판암 바닥(2026-12-23) |
+| `tex/gate_flag/` | 숲길 성문 앞 포석과 문턱(2026-12-27). `monastery_stone_floor`에서 금과 얼룩을 키워 `tools/Room3D/flag_tex.py`로 다시 구운 것 |
 | `tex/rock_surface/` | 벽돌 개별 표면·기둥·석관·돌 부스러기 |
 | `tex/front_wall_stone/` | 4시·7시 앞벽 전용 거친 석재 색상 |
 | `tex/stone_block_wall/` | 앞턱의 쌓은 석재(2026-12-03 앞 턱을 없애 지금은 안 씀) |

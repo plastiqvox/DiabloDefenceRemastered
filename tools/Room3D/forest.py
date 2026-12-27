@@ -19,6 +19,7 @@ import numpy as np
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import heap
+import paving
 import remains
 import roompack
 import wild
@@ -80,6 +81,7 @@ mat('wild_bank', tex('root_cluster_01', 'root_cluster_01'), color=(0.50, 0.50, 0
 mat('wild_crate', tex('wooden_crate_01', 'wooden_crate_01'), color=(0.52, 0.48, 0.46), sat=0.55, rough=0.62)
 mat('wild_statue', tex('gothic_statue', 'gothic_statue'), color=(0.62, 0.63, 0.66), sat=0.35, rough=0.55)
 mat('wild_stone', cliff, color=(0.58, 0.58, 0.61), sat=0.18, rough=0.58)
+mat('wild_pave', own('gate_flag'), color=(0.63, 0.615, 0.61), sat=0.42, rough=0.58)      # 성문 앞 포석과 문턱(paving.py)
 mat('wild_stone_old', tex('mossy_rock'), color=(0.60, 0.60, 0.63), sat=0.30, rough=0.62)
 mat('wild_door', own('forest_gate'), color=(1.51, 1.48, 1.47), sat=0.99, rough=0.54)
 gate_arch = ('own/r3d/tex/forest_gate/arch_diff.png', 'own/r3d/tex/forest_gate/arch_nor.png')
@@ -417,10 +419,10 @@ def depth(p, x, y):
 def shapes():
     """웅덩이마다 (왼쪽, 위, 깊이). 떨어져 나간 작은 물 조각은 구멍처럼 보여 지운다."""
     cuts = []
-    for p in POOLS:
+    for p, deep_at in [(p, depth) for p in POOLS] + [(p, paving.depth) for p in paving.POOLS]:
         px, py = p[:2]
         n = round(2.7 / TEXEL)
-        d = np.array([[depth(p, px + (i + 0.5 - n) * TEXEL, py + (n - 0.5 - j) * TEXEL) for i in range(2 * n)] for j in range(2 * n)], dtype=np.float32)
+        d = np.array([[deep_at(p, px + (i + 0.5 - n) * TEXEL, py + (n - 0.5 - j) * TEXEL) for i in range(2 * n)] for j in range(2 * n)], dtype=np.float32)
         wet, main = d > 0, np.zeros(d.shape, dtype=bool)
         main[np.unravel_index(np.argmax(d), d.shape)] = True
         while True:      # 가장 깊은 곳에서 이어진 물만 남긴다
@@ -1721,14 +1723,9 @@ def great_gate(x, y):
                 items.append((stone(), wild.move(cuboid(w - 0.014, 0.74 + R.uniform(-0.05, 0.05), row - 0.012), (side * (u + w / 2), 0.02 + R.uniform(-0.02, 0.02), z), (R.uniform(-0.012, 0.012), R.uniform(-0.015, 0.015), R.uniform(-0.02, 0.02)))))
                 u += w
         k += 1
-    # 문턱 두 단
-    for w, y0, y1, z1 in ((6.0, -1.72, -1.10, 0.085), (4.9, -1.12, -0.56, 0.175), (4.9, -0.58, 0.05, 0.180)):
-        u = -w / 2 + R.uniform(-0.1, 0.1)
-        while u < w / 2 - 0.2:
-            b = min(R.uniform(0.62, 1.15), w / 2 - u + 0.1)
-            o = worn(wild.prism([(-b / 2 + 0.010, y0), (b / 2 - 0.010, y0), (b / 2 - 0.010, y1), (-b / 2 + 0.010, y1)], -0.25, z1), 0.045, 0.012, 2.8, 0.16, 620)
-            items.append((stone(), wild.move(o, (u + b / 2, R.uniform(-0.03, 0.03), R.uniform(-0.016, 0.008)), (R.uniform(-0.010, 0.010), R.uniform(-0.012, 0.012), R.uniform(-0.012, 0.012)))))
-            u += b
+    # 문턱 두 단(paving.py)
+    R.getrandbits(32 * 401)      # 예전 문턱이 쓰던 난수만큼 건너뛴다. 빼면 뒤따르는 숲의 배치가 모두 바뀐다
+    items.extend(paving.steps())
     items.append(('wild_stone', worn(wild.prism([(-2.4, -0.1), (2.4, -0.1), (2.4, 0.5), (-2.4, 0.5)], -0.25, 0.15), 0.08, 0.012, 2.6, 0.1, 600)))
     # 양옆의 부러진 여덟모 기둥
     for side, tall in ((-1, 6), (1, 3)):
@@ -1756,30 +1753,9 @@ def great_gate(x, y):
 great_gate(*GATE)
 
 
-def pave(x, y, w, d):
-    """성문 앞에 남은 포석 한 장. 바닥과 거의 같은 높이라 걸어 다닌다."""
-    j = lambda k: R.uniform(-0.055, 0.055) * k
-    pts = [(-w / 2 + j(1), -d / 2 + j(1)), (R.uniform(-0.1, 0.1) * w, -d / 2 + j(0.7)), (w / 2 + j(1), -d / 2 + j(1)), (w / 2 + j(1), d / 2 + j(1)), (R.uniform(-0.1, 0.1) * w, d / 2 + j(0.7)), (-w / 2 + j(1), d / 2 + j(1))]
-    o = wild.apply(wild.bevel(wild.prism(pts, -0.16, 0.0), 0.030, 2, 30))
-    wild.box_uv(shade(o, False), 0.50, (R.random(), R.random()))
-    S.add(stone(), wild.move(o, (x, y, 0.014 + R.uniform(-0.010, 0.008)), (R.uniform(-0.010, 0.010), R.uniform(-0.010, 0.010), R.uniform(-0.05, 0.05))))
-
-
-# 문 앞은 넓게 깔려 있고, 멀어질수록 흙에 묻혀 몇 장만 남는다
-y = GATE[1] - 1.80
-while y > 25.6:
-    d = R.uniform(0.50, 0.82)
-    near = smooth(27.0, 34.2, y)
-    half = 1.7 + 1.9 * near
-    x = GATE[0] - half + R.uniform(-0.4, 0.2)
-    while x < GATE[0] + half:
-        w = R.uniform(0.55, 1.25)
-        off = abs(x + w / 2 - GATE[0]) / half
-        n = noise.noise(Vector((x * 0.45 + 4, y * 0.42, 9)))
-        if R.random() < 0.05 + 1.05 * near - 0.75 * off * off + 0.9 * n:
-            pave(x + w / 2, y - d / 2, w - R.uniform(0.04, 0.09), d - R.uniform(0.04, 0.08))
-        x += w
-    y -= d
+R.getrandbits(32 * 2370)     # 예전 포석이 쓰던 난수
+paving.pave(S, ground)
+paving.dress(S, GREEN, 260)
 
 # 문 앞까지 와서 멈춘 사람들과 그들이 켜 둔 초
 gx, gy = GATE
@@ -2450,7 +2426,7 @@ def even_ground(path):
 
 
 if '--map' not in sys.argv:
-    obs = wild.export(S, OUT, sky)
+    obs = wild.export(S, OUT, sky, ao_samples=int(os.environ.get('AO', 48)))
     even_ground(os.path.join(OUT, 'room.r3d'))
     water_sheet(*PUDDLES)
     moon_mask(obs, os.path.join(OUT, 'moon.png'))

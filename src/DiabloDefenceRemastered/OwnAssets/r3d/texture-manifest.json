@@ -263,6 +263,20 @@
                        "normal_sha256": "31D9E9FE419BD1065C62BF42D725836AA3BE544CF7CDD382F677179FC1321618"
                    },
                    {
+                       "id": "gate_flag",
+                       "use": "숲길 성문 앞 포석과 문턱",
+                       "width": 1254,
+                       "height": 1254,
+                       "generator": "tools/Room3D/flag_tex.py",
+                       "source": "tex/monastery_stone_floor",
+                       "source_sha256": {
+                           "diff": "39B0F050DA6E7E14D970A97E2C9721F982380ED16982B2E8EF6E883BECF47E23",
+                           "nor": "27F37BDD78E8C9FB8B7AF050072B50168B427E7748BD5412AF9DEE9B9B26C041"
+                       },
+                       "albedo_sha256": "E17C3D7B8B2631864930EF9B97509CFD07F6BF862123B8045ABD358D7A78E6A4",
+                       "normal_sha256": "DCDD96F4B39E716B4ACD8B43959303B75208A7DF10DB00740DAB0956FD041D6C"
+                   },
+                   {
                        "id": "wild/bark_willow_02",
                        "use": "숲길·섬의 나무껍질",
                        "width": 1024,
