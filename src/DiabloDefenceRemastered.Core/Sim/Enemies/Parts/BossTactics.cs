@@ -50,7 +50,7 @@ internal sealed class BossTactics(int drinks)
         // 같은 방향으로 세 번 피할 때마다 한 번은 예측을 쉬어 반격할 여지를 둔다.
         Dodge = _dodgeStreak >= 2 && _dodgeStreak % 3 != 0 && ctx.Tick - _dashTick <= 5 * World.TicksPerSecond ? _lastDash : default;
         if (drank) _drinkTick = ctx.Tick;
-        _casting = hero.SpellCast > 0f || hero.ChannelSlot >= 0 ? _casting + 1 : 0;
+        _casting = hero.SpellCast > 0f || hero.ChannelSlot >= 0 || Weapons.HeroStrike.Swinging(hero) ? _casting + 1 : 0;
         Opening = ctx.Tick - _drinkTick is >= 15 and < 90 || _casting >= 15;
         _far = ctx.DistToHero >= 210f ? _far + 1 : 0;
         // 주문 발사는 적 판단 뒤에 처리되므로 지난 틱에 실제로 나간 것만 본다.

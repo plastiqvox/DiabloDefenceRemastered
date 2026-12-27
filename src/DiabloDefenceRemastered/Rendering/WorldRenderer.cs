@@ -79,6 +79,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
     /// <summary>블리자드 원화(2026-12-01 — 바닥 눈보라 + 떨어지는 얼음 조각, <see cref="BlizzardArt"/>). 못 읽으면 null(예전 흩뿌림 그림).</summary>
     private BlizzardArt? _blizzard;
     private IceCrystalArt? _iceCrystals;
+    private FrostBlade? _frostBlade;
     private readonly LootLightArt _lootLights = new();
     /// <summary>프로스트 노바의 바닥 서리. 셰이더가 없으면 김과 결정만 그린다.</summary>
     private FrostNovaArt? _frostNova;
@@ -439,6 +440,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         _fireCast.Update(world, heroDraw, _alphaInterp);
         Fx.Particles.IceMeshes = _iceCrystals is not null && _room is not null;
         _iceCrystals?.Begin(_room is not null ? _arena?.Iso : null, (f.StageTick + _alphaInterp) * World.Dt);
+        _frostBlade?.Begin(_arena?.Iso, (f.StageTick + _alphaInterp) * World.Dt);
         _poisonCloud?.Begin(Art.Store.Load(PoisonCloudArt.TextureFile));
         _skillArt.Begin(prim, Art.Store.Load(OssuaryPose.Wounds));
         _rotAcid?.Begin();
@@ -466,7 +468,8 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         _morden = Art.Morden(wake: MordenFleshArt.Present(world));
         _morden?.Prepare(device, batch, f, Fx, _alphaInterp, s);
         if (_liveHero is { } body && HeroFrame(world) is { } posed)
-            body.Prepare(device, batch, posed.Sprite.Action, posed.Dir, posed.Frame, Vector2.Lerp(world.Hero.PrevPos, world.Hero.Pos, _alphaInterp), (f.StageTick + _alphaInterp) * World.Dt, s, posed.Hit);
+            body.Prepare(device, batch, posed.Sprite.Action, posed.Dir, posed.Frame, Vector2.Lerp(world.Hero.PrevPos, world.Hero.Pos, _alphaInterp), (f.StageTick + _alphaInterp) * World.Dt, s, posed.Hit, _emerge is null ? HeroBlade.Sample(world.Hero, _alphaInterp, (f.StageTick + _alphaInterp) * World.Dt) : null);
+        if (_liveHero is { Shown: true } armed) _frostBlade?.Follow(f, armed, ArtScale.RoundToTarget(f.HeroDraw - new Vector2(0f, f.HeroLift), _scale), _alphaInterp);
 
         // ── 0~5층 ───────────────────────────────────────────────
         device.SetRenderTarget(_worldRT);
@@ -972,6 +975,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
             Fx.LavaImpactId = _volumeFire is not null ? FireballArt.ImpactId : null;
             _blizzard = BlizzardArt.TryLoad(device, _app.Log);
             _iceCrystals = IceCrystalArt.TryLoad(device, _app.Log);   // 얼음 투사체 3D 결정(2026-12-03)
+            if (_liveHero is not null) _frostBlade = FrostBlade.TryLoad(device, _app.Log);
             _frostNova = FrostNovaArt.TryLoad(device, _app.Log);
             _coldFog = ColdFog.TryLoad(device, _volumeFire?.NoiseVolume, _app.Log);
             _puddles = MeltPuddles.TryLoad(device, _app.Log);
@@ -1106,7 +1110,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
     private Vector2? HeroTip(World w, Vector2 heroDraw)
     {
         if (w.Hero.Dead || HeroFrame(w) is not { } f) return null;
-        if (_liveHero?.Tip(f.Sprite.Action, f.Dir, f.Frame) is not { } tip && (f.Handle.Action is not { } action || !action.TryTip(f.Dir, f.Frame, out tip))) return null;
+        if (_liveHero?.Tip(f.Sprite.Action, f.Dir, f.Frame, HeroBlade.Sample(w.Hero, _alphaInterp, (_frame.StageTick + _alphaInterp) * World.Dt)) is not { } tip && (f.Handle.Action is not { } action || !action.TryTip(f.Dir, f.Frame, out tip))) return null;
         return heroDraw + tip - new Vector2(0f, _frame.HeroLift);
     }
 
@@ -3085,6 +3089,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
     {
         var detonationGain = DetonationLightGain(f);
         _iceCrystals?.AddLights(f.ShortLights);
+        _frostBlade?.AddLights(f);
         _blizzard?.AddLights(f);   // 블리자드 원화 조각마다 작은 푸른 빛(2026-12-01)
         _meteors?.AddLights(f);
         _bladeWaves?.AddLights(f, _alphaInterp);
@@ -4561,6 +4566,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         }
         Fx.FrostShield.Track(w, f.HeroDraw, (f.StageTick - 1 + _alphaInterp) * World.Dt);
         Fx.SparkShield.Track(w, f.HeroDraw, (f.StageTick - 1 + _alphaInterp) * World.Dt);
+        _frostBlade?.Build(f, _room is not null ? _iceCrystals : null);
         Fx.FrostShield.BuildFrost(_iceCrystals, w);
         // 얼음 탄 둘레의 옅은 냉기 번짐
         if (_iceCrystals is not null)
@@ -4763,6 +4769,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         _iceCrystals?.Draw(batch, _worldRT, toTarget, _room is not null ? DepthRead : null, _shaderLight?.GroundRT, _coldFog?.Field, f.Camera, w.ViewSize);   // 얼음 탄·솟은 결정
         if (_iceCrystals is not null) _coldFog?.DrawVapors(_iceCrystals.Vapors, _worldRT!, toTarget, _shaderLight?.GroundRT, f.Camera, w.ViewSize, (f.StageTick + _alphaInterp) * World.Dt);   // 가시 몸의 김
 
+        _frostBlade?.Draw(batch, _worldRT, toTarget, _room is not null ? DepthRead : null, _shaderLight?.GroundRT, f.Camera, w.ViewSize);   // 얼음 검과 냉기 궤적
         // 바닥에서 올라오는 예고 불빛(2026-11-15 "바닥에서 붉은 불빛이 나는 느낌으로") — 빛 곱하기 뒤 가산이라 밝은 바닥 위에서도 보이고, 블룸이 번지게 한다
         _groundGlow?.Draw(batch, prim.Pixel, f.GroundLights, toTarget, new Int2(_worldRT!.Width, _worldRT.Height), BlendState.Additive, filter: false,
                           TelegraphEmissive, f.StageTick / (float)World.TicksPerSecond, occlude: true);   // 발광은 바닥·윗면에만(유닛·벽 위에 덧칠하지 않음)
@@ -5223,6 +5230,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         _iceCrystals?.Dispose();
         _lootLights.Dispose();
         _frostNova?.Dispose();
+        _frostBlade?.Dispose();
         Fx.Surface.Dispose();
         _puddles?.Dispose();
         _inferno?.Dispose();

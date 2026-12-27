@@ -16,7 +16,7 @@ public sealed class HeroMesh
     private const int Chest = 0, UpperArm = 1, Forearm = 2, Wrist = 3, Staff = 4, Foot = 5;     // 이름으로 쓰는 뼈. 발은 오른쪽, 왼쪽이 잇따른다
     private const int Hips = 7, UpperLeft = 12, UpperLeg = 15, LowerLeg = 17, Middle = 8, Collar = 9, Neck = 10, Head = 11, Grip = 19, Joints = 20;   // 자세를 이을 때 쓰는 뼈. 다리는 오른쪽, 왼쪽이 잇따르고 왼팔은 위·아래·손목이 잇따른다
     private static readonly int[] Spine = [Hips, Middle, Chest, Neck, Head];                                       // 아래에서 위로
-    private const float Ankle = 3.4f;                                                           // 발바닥에서 발목까지
+    private const float Ankle = 3.4f, Ball = 7f;                                                // 발바닥에서 발목까지, 뒤꿈치에서 앞꿈치까지
     private const float Flatten = .8660254f, Rise = .5f;                                        // 30도로 내려다보는 카메라의 옆 몫과 위 몫
 
     /// <param name="First">이 동작의 첫 장이 놓인 자리.</param>
@@ -37,16 +37,17 @@ public sealed class HeroMesh
         public readonly CapeBody Body = new();
         public Bone[] Bones = [];
         public float[] Toe = [];              // 발가락을 되굽힌 각(오른발, 왼발)
+        public float Iced;                    // 지팡이에 얼음 검이 맺힌 정도
         public byte[] Flip = [], Look = [];   // 발 그림을 뒤집는 방향들, 방향마다 머리와 몸이 보이는 쪽(깊이 숙이거나 누우면 달라진다)
     }
 
     /// <summary>풀 장과 방향, 그 순간의 천.</summary>
-    private readonly ref struct View(Cell cell, int dir, float tall, ReadOnlySpan<Vector3> drift, Vector3 sway, float phase)
+    private readonly ref struct View(Cell cell, int dir, float yaw, float tall, ReadOnlySpan<Vector3> drift, Vector3 sway, float phase)
     {
         public readonly Cell Cell = cell;
         public readonly int Dir = dir;
         public readonly float Tall = tall, Phase = phase;
-        public readonly Vector3 Right = new(MathF.Cos(Yaw(dir)), MathF.Sin(Yaw(dir)), 0f), Eye = new(MathF.Sin(Yaw(dir)) * Flatten, -MathF.Cos(Yaw(dir)) * Flatten, Rise), Sway = sway;
+        public readonly Vector3 Right = new(MathF.Cos(yaw), MathF.Sin(yaw), 0f), Eye = new(MathF.Sin(yaw) * Flatten, -MathF.Cos(yaw) * Flatten, Rise), Sway = sway;
         public readonly ReadOnlySpan<Vector3> Drift = drift;
         /// <summary>화면에 보이는 높이로 늘인 자리.</summary>
         public Vector3 Stretch(Vector3 p) => new(p.X, p.Y, p.Z * Tall);
@@ -72,6 +73,8 @@ public sealed class HeroMesh
     private readonly Bone _rest;                    // 망토를 펼친 자세의 가슴
     private readonly Cell _live, _held;             // 지금 보이는 자세와, 거기로 이어 오기 시작한 자세
     private readonly Bone[] _struck, _aim;          // 맞은 상체, 그것을 겹친 다음 자세
+    private readonly Bone[] _between, _wield, _armed, _raised, _trodden;   // 두 장 사이의 자세, 얼음 검을 든 상체, 그것을 겹친 자세, 검을 든 두 장 사이의 자세, 발을 옮긴 자세
+    private readonly CapeBody _betweenBody = new();
 
     public IReadOnlyList<Motion> Motions => _motions;
     /// <summary>세로로 늘이는 몫과, 한 단위가 화면에서 몇 월드 px 인가.</summary>
@@ -94,6 +97,14 @@ public sealed class HeroMesh
 
     /// <summary>방향 열의 카메라가 몸을 도는 각도(라디안). 0 = 등 뒤, 정면은 반 바퀴.</summary>
     public static float Yaw(int dir) => MathF.PI * (1f + .25f * dir);
+    /// <summary>방향 열로 끊지 않은 각도. <paramref name="facing"/> 은 화면에서 본 쪽이다.</summary>
+    public static float Yaw(Vector2 facing) => MathF.PI + MathF.Atan2(-facing.X, FacingMath.IsoYScale * facing.Y);
+    /// <summary>그 각도에 가장 가까운 방향 열과, 거기서 더 돈 각.</summary>
+    public static (int Dir, float Turn) Column(float yaw)
+    {
+        float at = (yaw - MathF.PI) / (.25f * MathF.PI), dir = MathF.Round(at);
+        return ((int)dir & 7, (at - dir) * .25f * MathF.PI);
+    }
 
     /// <param name="zipped">gzip 으로 묶은 메시.</param>
     public static HeroMesh Read(Stream zipped)
@@ -133,6 +144,7 @@ public sealed class HeroMesh
         _rest = Axes(r);
         foreach (var c in _cells) Wear(c);
         (_live, _held, _struck, _aim) = (Spare(), Spare(), new Bone[bones], new Bone[bones]);
+        (_between, _wield, _armed, _raised, _trodden) = (new Bone[bones], new Bone[bones], new Bone[bones], new Bone[bones], new Bone[bones]);
         Follow(0, 1f);
         Cape = Many<Vector3>(r, CapeRows * CapeColumns);
         _parts = new Part[r.ReadInt32()];
@@ -199,12 +211,49 @@ public sealed class HeroMesh
     public Vector3 LiveGem => _live.Bones[Staff].Carry(new Vector3(0f, 0f, _gem));
     /// <summary><see cref="Follow"/>로 이어 온 자세의 발 자리.</summary>
     public (Vector3 Right, Vector3 Left) LiveFeet => (_live.Bones[Foot].At, _live.Bones[Foot + 1].At);
+    /// <summary>그 자세의 앞꿈치 자리. 뒤꿈치를 들어도 움직이지 않는다.</summary>
+    public (Vector3 Right, Vector3 Left) LiveBalls => (_live.Bones[Foot].Carry(new Vector3(0f, Ball, 0f)), _live.Bones[Foot + 1].Carry(new Vector3(0f, Ball, 0f)));
+
+    /// <summary>장과 장 사이에서 지팡이의 밑동과 향(몸 좌표). <paramref name="frame"/> 은 0부터 센 장이고 소수로 그 사이를 가리킨다. 손은 곧게, 향은 가장 짧은 쪽으로 돈다.</summary>
+    public (Vector3 Butt, Vector3 Axis) Haft(Motion motion, float frame)
+    {
+        frame = Math.Clamp(frame, 0f, motion.Frames - 1);
+        int i = Math.Min((int)frame, Math.Max(0, motion.Frames - 2));
+        var (a, b) = (_cells[motion.First + i].Bones, _cells[motion.First + Math.Min(i + 1, motion.Frames - 1)].Bones);
+        return Haft(a, b, frame - i);
+    }
+
+    /// <summary>지금 보이는 자세의 지팡이에 얼음 검이 맺힌 정도(0~1). 날이 된 데부터 지팡이는 가늘어져 사라진다(<see cref="HeroBlade.Swallowed"/>).</summary>
+    public float Iced { get => _live.Iced; set => _live.Iced = value; }
+
+    /// <summary><see cref="Follow"/>로 이어 온 자세의 지팡이 밑동과 향.</summary>
+    public (Vector3 Butt, Vector3 Axis) LiveHaft => (_live.Bones[Staff].At, _live.Bones[Staff].Z);
+
+    private static (Vector3 Butt, Vector3 Axis) Haft(Bone[] a, Bone[] b, float t)
+    {
+        var (from, to) = (a[Staff].Z, b[Staff].Z);
+        float turn = MathF.Acos(Math.Clamp(Vector3.Dot(from, to), -1f, 1f));
+        var axis = turn < 1e-3f ? to : Unit(from * MathF.Sin((1f - t) * turn) + to * MathF.Sin(t * turn));
+        if (a.Length != Joints) return (Vector3.Lerp(a[Staff].At, b[Staff].At, t), axis);
+        float grip = float.Lerp((a[Grip].At - a[Staff].At).Length(), (b[Grip].At - b[Staff].At).Length(), t);
+        return (Vector3.Lerp(a[Grip].At, b[Grip].At, t) - axis * grip, axis);
+    }
 
     /// <summary>몸 좌표를 화면으로: 오른쪽, 위, 카메라 쪽(월드 px, 발에서 잼).</summary>
-    public Vector3 ToScreen(Vector3 v, int dir)
+    public Vector3 ToScreen(Vector3 v, int dir) => OnScreen(v, Yaw(dir));
+
+    /// <summary>방향 열로 끊지 않은 각도(<see cref="Yaw(int)"/>)에서 본 <see cref="ToScreen(Vector3, int)"/>.</summary>
+    public Vector3 OnScreen(Vector3 v, float yaw)
     {
-        var (sin, cos) = MathF.SinCos(Yaw(dir));
+        var (sin, cos) = MathF.SinCos(yaw);
         return ToScreen(v, sin, cos);
+    }
+
+    /// <summary>몸 좌표의 점 바로 아래 바닥(발에서 잰 월드 px, 세로는 반으로 눌려 있다)과 거기서 화면으로 솟은 높이(px).</summary>
+    public (Vector2 Ground, float Height) OnFloor(Vector3 v, float yaw)
+    {
+        var (sin, cos) = MathF.SinCos(yaw);
+        return (new Vector2(v.X * cos + v.Y * sin, Rise * (v.X * sin - v.Y * cos)) * Size, Flatten * v.Z * Tall * Size);
     }
 
     private Vector3 ToScreen(Vector3 v, float sin, float cos)
@@ -218,18 +267,19 @@ public sealed class HeroMesh
     /// <param name="sway">허리에서 늘어진 자락의 끝이 밀린 자리.</param>
     /// <param name="phase">깃과 자락이 일렁이는 위상(라디안).</param>
     /// <param name="live">장의 자세 그대로가 아니라 <see cref="Follow"/>로 이어 온 자세를 푼다. 보이는 부품은 이 장을 따른다.</param>
-    public (int Points, int Corners) Pose(int cell, int dir, ReadOnlySpan<Vector3> drift, Vector3 sway, float phase, bool live = false)
+    /// <param name="turn">방향 열에서 더 돈 각(<see cref="Column"/>). 그림은 그 열의 것을 쓰고 모양만 돌린다.</param>
+    public (int Points, int Corners) Pose(int cell, int dir, ReadOnlySpan<Vector3> drift, Vector3 sway, float phase, bool live = false, float turn = 0f)
     {
-        int at = Place(cell, dir, drift, sway, phase, out int corner, live);
-        var (sin, cos) = MathF.SinCos(Yaw(dir));
+        int at = Place(cell, dir, drift, sway, phase, out int corner, live, turn);
+        var (sin, cos) = MathF.SinCos(Yaw(dir) + turn);
         foreach (ref var v in _points.AsSpan(0, at)) v = ToScreen(v, sin, cos);
         return (at, corner);
     }
 
     /// <summary>보이는 부품을 몸 좌표로 푼다.</summary>
-    internal int Place(int cell, int dir, ReadOnlySpan<Vector3> drift, Vector3 sway, float phase, out int corner, bool live = false)
+    internal int Place(int cell, int dir, ReadOnlySpan<Vector3> drift, Vector3 sway, float phase, out int corner, bool live = false, float turn = 0f)
     {
-        var view = new View(live ? _live : _cells[cell], dir, Tall, drift, sway, phase);
+        var view = new View(live ? _live : _cells[cell], dir, Yaw(dir) + turn, Tall, drift, sway, phase);
         int at = 0;
         corner = 0;
         foreach (var p in _parts)
@@ -257,12 +307,44 @@ public sealed class HeroMesh
     /// <param name="share">옮겨 간 몫. 0은 붙든 자세, 1은 이 장.</param>
     /// <param name="hit">상체에 겹칠 맞은 자세의 장. 다리와 골반은 하던 걸음을 그대로 걷는다.</param>
     /// <param name="struck">그 몫.</param>
-    public void Follow(int cell, float share, int hit = -1, float struck = 0f)
+    /// <param name="next">이 장과 <paramref name="part"/>만큼 섞을 다음 장. 휘두르기처럼 장 사이도 끊기지 않아야 하는 동작에만 쓴다.</param>
+    /// <param name="wield">상체에 겹칠, 얼음 검을 든 자세의 장(<see cref="Wield"/>). <paramref name="next"/>를 주는 휘두르기는 팔과 검까지 제 자세가 있으므로 얹지 않는다.</param>
+    /// <param name="armed">그 몫.</param>
+    /// <param name="then">검을 든 자세가 움직이는 중이면 <paramref name="wield"/>와 <paramref name="between"/>만큼 섞을 다음 장.</param>
+    /// <param name="right"><paramref name="next"/>를 주는 동작에서 오른발을 옮길 만큼(몸 좌표의 옆과 앞, <see cref="HeroBlade.Tread"/>).</param>
+    /// <param name="left">왼발을 옮길 만큼.</param>
+    public void Follow(int cell, float share, int hit = -1, float struck = 0f, int next = -1, float part = 0f, int wield = -1, float armed = 0f, int then = -1, float between = 0f, Vector2 right = default, Vector2 left = default)
     {
         var goal = _cells[cell];
-        var to = goal.Bones;
+        var (to, body) = (goal.Bones, goal.Body);
         bool jointed = to.Length == Joints;
         share = Math.Clamp(share, 0f, 1f);
+        if (next >= 0 && part > 0f)
+        {
+            Mix(to, _cells[next].Bones, part, _between, jointed, lag: false, tread: false);
+            _betweenBody.Blend(body, _cells[next].Body, part);
+            (to, body) = (_between, _betweenBody);
+        }
+        if (jointed && next >= 0 && (right != default || left != default))
+        {
+            Tread(to, right, left);
+            to = _trodden;
+        }
+        if (next >= 0) armed = 1f;      // 휘두르는 두 손은 이미 검을 쥐고 있다
+        else if (jointed && wield >= 0 && armed > 0f)
+        {
+            var from = _cells[wield].Bones;
+            if (then >= 0 && between > 0f)
+            {
+                Mix(from, _cells[then].Bones, between, _raised, true, lag: false, tread: false);
+                from = _raised;
+            }
+            Wield(to, from);
+            Mix(to, _wield, armed, _armed, true, lag: false, tread: false);
+            to = _armed;
+        }
+        else armed = 0f;
+        struck *= 1f - .7f * armed;     // 맞아 움츠러들어도 두 손은 검을 놓지 않는다
         if (jointed && hit >= 0 && struck > 0f)
         {
             var (hips, from) = (to[Hips], _cells[hit].Bones);
@@ -273,9 +355,50 @@ public sealed class HeroMesh
         (_live.Motion, _live.Flip, _live.Look) = (goal.Motion, goal.Flip, goal.Look);
         if (share >= 1f) to.CopyTo(_live.Bones, 0);
         else Mix(_held.Bones, to, share, _live.Bones, jointed);
-        for (int i = 0; i < 2; i++) _live.Toe[i] = _held.Toe[i] + (goal.Toe[i] - _held.Toe[i]) * share;
-        _live.Body.Blend(_held.Body, goal.Body, share);
+        for (int i = 0; i < 2; i++)
+        {
+            float toe = next >= 0 ? float.Lerp(goal.Toe[i], _cells[next].Toe[i], part) : goal.Toe[i];
+            _live.Toe[i] = _held.Toe[i] + (toe - _held.Toe[i]) * share;
+        }
+        _live.Body.Blend(_held.Body, body, share);
         Wear(_live);
+    }
+
+    /// <summary>
+    /// 걷고 서는 다리 위에 검을 든 상체를 얹는다. 가슴은 검을 든 쪽으로 틀고, 걸음마다 도는 어깨는 3분의 1만 남겨 긴 칼끝이 휘청이지 않게 한다.
+    /// 숙인 정도는 하던 동작을 따르고 팔과 지팡이는 그 가슴에 매단다.
+    /// </summary>
+    private void Wield(Bone[] to, Bone[] from)
+    {
+        to.CopyTo(_wield, 0);
+        float turn = Heading(from[Chest]) - .65f * Heading(to[Chest]);
+        _wield[Chest] = Twist(to[Chest], turn);
+        _wield[Collar] = Twist(to[Collar], turn);
+        _wield[Middle] = Twist(to[Middle], .5f * turn);
+        _wield[Neck] = Twist(to[Neck], .35f * turn);
+        for (int b = UpperArm; b <= Staff; b++) _wield[b] = Ride(from[b], from[Chest], _wield[Chest]);
+        for (int b = UpperLeft; b < UpperLeg; b++) _wield[b] = Ride(from[b], from[Chest], _wield[Chest]);
+        _wield[Grip] = Ride(from[Grip], from[Chest], _wield[Chest]);
+
+        static float Heading(in Bone b) => MathF.Atan2(b.Y.X, b.Y.Y);      // 정면에서 오른쪽으로 돈 각
+        static Bone Twist(in Bone b, float by)
+        {
+            var (sin, cos) = MathF.SinCos(by);
+            return b with { X = b.X * cos - b.Y * sin, Y = b.X * sin + b.Y * cos };
+        }
+    }
+
+    /// <summary>두 발을 바닥에서 옮기고 무릎을 다시 푼다.</summary>
+    private void Tread(Bone[] from, Vector2 right, Vector2 left)
+    {
+        from.CopyTo(_trodden, 0);
+        for (int side = 0; side < 2; side++)
+        {
+            var foot = from[Foot + side];
+            var moved = foot with { At = foot.At + new Vector3(side == 0 ? right : left, 0f) };
+            _trodden[Foot + side] = moved;
+            Bend(from, from, 1f, _trodden, Hips, UpperLeg + side, LowerLeg + side, foot.At + foot.Z * Ankle, moved.At + moved.Z * Ankle);
+        }
     }
 
     /// <summary>한 뼈에 매달린 것을 다른 뼈로 옮겨 단다.</summary>
@@ -288,7 +411,7 @@ public sealed class HeroMesh
     private static Vector3 Within(in Bone b, Vector3 at) => new(Vector3.Dot(at - b.At, b.X), Vector3.Dot(at - b.At, b.Y), Vector3.Dot(at - b.At, b.Z));
     private static Quaternion Spin(in Bone b) => Quaternion.CreateFromRotationMatrix(new Matrix4x4(b.X.X, b.X.Y, b.X.Z, 0f, b.Y.X, b.Y.Y, b.Y.Z, 0f, b.Z.X, b.Z.Y, b.Z.Z, 0f, 0f, 0f, 0f, 1f));
 
-    private static void Mix(Bone[] a, Bone[] b, float t, Bone[] to, bool jointed, bool lag = true)
+    private static void Mix(Bone[] a, Bone[] b, float t, Bone[] to, bool jointed, bool lag = true, bool tread = true)
     {
         for (int i = 0; i < b.Length; i++)
         {
@@ -307,7 +430,7 @@ public sealed class HeroMesh
         {
             var (foot, was, will) = (to[Foot + side], a[Foot + side].At, b[Foot + side]);
             float far = new Vector2(will.At.X - was.X, will.At.Y - was.Y).Length(), low = 1f - Math.Clamp(MathF.Max(was.Z, will.At.Z) / 6f, 0f, 1f);
-            float up = low * MathF.Min(.22f * far, 4.5f) * MathF.Sin(MathF.PI * t);
+            float up = tread ? low * MathF.Min(.22f * far, 4.5f) * MathF.Sin(MathF.PI * t) : 0f;
             up = MathF.Max(up, -MathF.Min(foot.At.Z + 7f * foot.Y.Z, foot.At.Z - 3.4f * foot.Y.Z));     // 볼과 뒤꿈치는 땅을 파고들지 않는다
             to[Foot + side] = foot with { At = foot.At + new Vector3(0f, 0f, up) };
             Bend(a, b, t, to, Hips, UpperLeg + side, LowerLeg + side, will.At + will.Z * Ankle, to[Foot + side].At + foot.Z * Ankle);
@@ -601,7 +724,10 @@ public sealed class HeroMesh
             if (Vector3.Dot(near, view.Eye) < 0f) near = -near;
             int i = 0;
             foreach (var row in _rows)
-                foreach (var t in _across) at[i++] = foot + way * row.X + side * (row.Y + row.Z * t) + near * (.55f * MathF.Sqrt(MathF.Max(0f, 1f - t * t)));
+            {
+                float left = 1f - HeroBlade.Swallowed(view.Cell.Iced, row.X);
+                foreach (var t in _across) at[i++] = foot + way * row.X + (side * (row.Y + row.Z * t) + near * (.55f * MathF.Sqrt(MathF.Max(0f, 1f - t * t)))) * left;
+            }
         }
     }
 

@@ -360,6 +360,7 @@ public sealed class Hud(AppServices app) : IWorldBound
             var box = ActiveBox(k++, activeCap);
             DrawWeaponCell(c, box, hero, i, SpellKeys[k - 1]);
             if (wd.Guard) DrawGuardMarks(c, box, hero, i);
+            if (wd.Strike) DrawSwings(c, box, hero, i);
             if (mouse is { } mp && box.Contains(mp)) (tip, tipAnchor) = (SkillInfo.Weapon(_world, i), box);
         }
         for (; k < activeCap; k++)
@@ -720,15 +721,40 @@ public sealed class Hud(AppServices app) : IWorldBound
         if (hit >= 0 && since is >= 0 and < 9) c.Fill(Shrink(box, 2), color, 0.55f * (1f - since / 9f));
         if (!frost || !slot.Pattern.Active) return;
         var hits = Math.Max(slot.Pattern.BurstLeft, (int)MathF.Round(Core.Sim.Weapons.HeroGuard.Value(def, "guard_hits", slot.Level)));
-        var width = (box.Width - 6f - (hits - 1) * 2f) / hits;
-        for (var n = 0; n < hits; n++)
+        DrawPips(c, box, hits, slot.Pattern.BurstLeft, color);
+    }
+
+    /// <summary>칸 아래쪽 눈금 <paramref name="count"/> 개 가운데 <paramref name="left"/> 개를 채운다.</summary>
+    private static void DrawPips(UiCanvas c, RectF box, int count, int left, Rgb color)
+    {
+        var width = (box.Width - 6f - (count - 1) * 2f) / count;
+        for (var n = 0; n < count; n++)
         {
             var x = box.X0 + 3f + n * (width + 2f);
             var pip = new RectF(x, box.Y1 - 8f, x + width, box.Y1 - 3f);
             c.Fill(pip.Inflate(1f), Theme.Black, 0.75f);
-            if (n < slot.Pattern.BurstLeft) c.Fill(pip, color);
+            if (n < left) c.Fill(pip, color);
         }
     }
+
+    /// <summary>
+    /// 얼음 검을 든 동안의 칸(2026-12-27 사용자 "해당 스킬 버튼이 검을 휘두르는 걸로 바뀜"): 그림이 휘두르기로 바뀌고, 마나 글씨 자리에
+    /// 남은 휘두르기 수가 눈금으로 선다. 한 번 휘두를 때마다 칸이 번쩍인다. 남은 시간은 다른 이어지는 주문과 같은 노란 테다.
+    /// 지금 누르면 다음 타가 나가는 동안에는 칸 안쪽에 얼음빛 테가 켜지고, 눌러서는 안 되는 동안에는 칸이 어둡다(<see cref="Core.Sim.Weapons.HeroStrike.OnBeat"/>).
+    /// </summary>
+    private void DrawSwings(UiCanvas c, RectF box, Hero hero, int i)
+    {
+        var slot = hero.Weapons[i];
+        if (!slot.Pattern.Active) return;
+        var since = _world!.Tick - hero.Strike.StartTick;
+        if (hero.Strike.Slot == i && since is >= 0 and < 9) c.Fill(Shrink(box, 2), FrostGuard, 0.55f * (1f - since / 9f));
+        if (Core.Sim.Weapons.HeroStrike.OnBeat(_world)) { Ui.Outline(c, Shrink(box, 2), FrostGuard); Ui.Outline(c, Shrink(box, 3), FrostGuard); }
+        else if (!hero.Strike.Next && Core.Sim.Weapons.HeroStrike.Left(slot) > 0) c.Fill(Shrink(box, 2), Theme.Black, 0.55f);
+        DrawPips(c, box, Core.Sim.Weapons.HeroStrike.Swings, Core.Sim.Weapons.HeroStrike.Left(slot), FrostGuard);
+    }
+
+    /// <summary>얼음 검을 든 동안 칸에 서는 "휘두르기" 그림.</summary>
+    private static readonly IconDef SwingIcon = new() { Sprite = new("skill_icon_freezing_strike_swing") };
 
     // ── 보스 막대 ───────────────────────────────────────────────────────────
     // 상아색 이름과 짧은 등급 장식 / 얇은 철·백랍·황동 틀 / 진홍 채움과 옅은 25% 눈금.
@@ -910,11 +936,13 @@ public sealed class Hud(AppServices app) : IWorldBound
     /// 채널 주문(인페르노 등 — 누르는 동안 쏨)은 초당 소모 <c>21/s</c>, 쓰는 중이면 금빛 테 + 칸 아래로 흘러 나가는 푸른 막대("채널링도 직관적으로").
     /// 쓰면 한동안 이어지는 주문(파이어 월·하이드라·방패 등)은 칸 둘레에 노란 테가 생겨 남은 시간만큼 12시부터 시계 방향으로 지워진다(2026-12-24 사용자 "롤처럼").
     /// 시전 중이면 금빛 테, 쿨이 끝났는데 마나가 모자라면 어둡게 + 마나 글씨 붉게(예전 아래 푸른 줄 자리를 글씨가 맡음).
+    /// 얼음 검을 든 동안 잠긴 다른 주문은 더 어둡게(<see cref="Core.Sim.Weapons.HeroStrike.Locks"/>).
     /// </summary>
     private void DrawWeaponCell(UiCanvas c, RectF box, Hero hero, int i, string? key)
     {
         var slot = hero.Weapons[i];
-        DrawSlot(c, box, slot.Def?.Icon, slot.IsEmpty ? 0 : slot.Level, slot.Def?.MaxLevel ?? 0, slot.Evolved, levelTop: true);
+        var swinging = slot.Def is { Strike: true } && slot.Pattern.Active;   // 검을 든 동안 이 칸은 휘두르기다(마나를 더 내지 않는다)
+        DrawSlot(c, box, swinging ? SwingIcon : slot.Def?.Icon, slot.IsEmpty ? 0 : slot.Level, slot.Def?.MaxLevel ?? 0, slot.Evolved, levelTop: true);
         var cool = Core.Sim.Weapons.WeaponsSystem.CooldownRatio(_world!, i);
         if (cool > 0f)
         {
@@ -928,9 +956,10 @@ public sealed class Hud(AppServices app) : IWorldBound
             var channel = stats.Channel && stats.ManaPerSec > 0f;
             var channeling = channel && hero.ChannelSlot == i;
             // 모자람: 쓰기 시작에는 mana_cost(채널도 처음에 냄), 채널 중이면 한 틱 소모
-            var manaCost = Core.Sim.Weapons.WeaponStats.NextManaCost(spell, hero);
+            var manaCost = swinging ? 0f : Core.Sim.Weapons.WeaponStats.NextManaCost(spell, hero);
             var shortMana = channeling ? hero.Mana < stats.ManaPerSec * World.Dt : cool <= 0f && hero.Mana < manaCost;
-            if (shortMana) c.Fill(box, Theme.Black, 0.45f);
+            if (Core.Sim.Weapons.HeroStrike.Locks(hero, slot)) c.Fill(box, Theme.Black, 0.65f);
+            else if (shortMana) c.Fill(box, Theme.Black, 0.45f);
             var cost = channel ? string.Create(Inv, $"{stats.ManaPerSec:0.#}/s") : manaCost.ToString("0.#", Inv);
             if (channel || manaCost > 0f)
             {

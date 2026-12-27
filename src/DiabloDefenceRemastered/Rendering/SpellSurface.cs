@@ -112,7 +112,7 @@ public sealed class SpellSurface : IDisposable
         // 폭발의 밀려난 안개만 남긴다. 화면 굴절이나 먼지의 수명은 늘리지 않는다.
         if (fx.Def.Id is "fx_meteor_explode" or "fx_burning_dead_burst" or "fx_ash_rain_burst" or "fx_fireball_explosion" or "fx_fire_explosion" or "fx_corpse_explode")
             PushAir(new Draft(fx.Pos, Vector2.Zero, fx.Tick * World.Dt, Math.Clamp(fx.Radius, 52f, 145f), 0.88f));
-        if (fx.Def.Procedural != FrostNovaArt.Impact && fx.Def.Id is not ("fx_ice_hit" or "fx_glacial_explode" or "fx_frostnova_hit" or "fx_iceorb_explode")) return;
+        if (fx.Def.Procedural != FrostNovaArt.Impact && fx.Def.Id is not ("fx_ice_hit" or "fx_glacial_explode" or "fx_frostnova_hit" or "fx_iceorb_explode" or FrostBlade.BurstId)) return;
         var pos = fx.Pos;
         var radius = Math.Clamp(FrostRadius(fx), 27f, fx.Def.Id == "fx_glacial_explode" ? 116f : 76f);
         var time = fx.Tick * World.Dt;
@@ -178,6 +178,7 @@ public sealed class SpellSurface : IDisposable
             if (t < 0f || t >= 1f) continue;
             var range = (ev.Radius > 0f ? ev.Radius : Distortion.WaveBaseRadius * fx.Scale) * Distortion.WaveReach;
             var strength = Math.Min(Distortion.WaveMaxStrength, power * Distortion.WavePerShakePx);
+            if (ev.Def.Id == FrostBlade.BurstId) strength *= .28f;      // 여럿이 겹쳐 터지면 그 위를 지나는 머리카락 굵기의 궤적이 계단처럼 떨린다
             var fade = 1f - t;
             // 기존 폭발은 원래의 감쇠를 유지한다. 메테오는 먼지가 퍼질 때까지 굴절을 조금 더 오래 남긴다.
             var reach = meteor ? range : range + Distortion.WaveWidth;

@@ -3595,6 +3595,16 @@ v0.2 의 `ObstacleBaker`(맵 질감으로 장애물 몸체·옆면·그림자를
 - 스프라이트 정의(`Data/sprites/hero.json`)가 고른 동작·장·방향을 그대로 받아 `HeroMesh`가 그 장의 자세를 푼다. 보이는 방향은 여덟이고 장 간격도 스프라이트와 같다. 망토와 허리 자락만 그 사이에도 `CapeCloth`(XPBD)와 용수철로 계속 푼다.
 - 월드 타깃을 걸기 전에 스프라이트와 같은 160×192 칸(발 80,136)에 그려 두고, `WorldRenderer`는 텍스처와 원본 사각형만 그 칸으로 바꾼다. 깊이 순서·가림 윤곽·피격 번쩍임·그림자는 스프라이트와 같은 길을 쓴다. 장이나 방향이 바뀔 때, 자세를 이어 가는 동안, 그리고 0.05초마다(망토) 다시 그린다.
 - 동작 안에서는 장 단위로 끊지만 동작이 바뀔 때는 지금 자세에서 다음 자세로 뼈를 이어 간다(`HeroMesh.Follow`, 0.04~0.15초). 팔꿈치와 무릎은 다시 풀어 팔다리 길이가 그대로이고, 옮겨 딛는 발은 살짝 든다. 골반과 다리가 먼저 가고 허리, 가슴과 팔, 머리가 차례로 따라간다. 무엇을 보이고 얼마나 이어 갈지는 `HeroBlend`가 고른다. 사이 그림이던 거두기·일어서기·출발은 3D에서 쓰지 않고, 움직이다 맞으면 상체만 젖히며, 쏘는 자세는 주문이 나가기 0.08초 전에 시작한다. 판의 시계와 판정은 그대로다.
+- 얼음 검(프리징 스트라이크, 기획 80절): 검을 맺고 휘두르는 동작은 `crow.mesh`의 `forge`와 `strike1`~`strike3`, 반대로 기운 짝 `strike1b`~`strike3b`(`tools/HeroModel/swings.py`)이고 시뮬레이션 시간(`Hero.Strike.Time`)을 따라 매 프레임 푼다(`HeroBlade`). 베는 동안 `Step`(몇 번째 타인지)과 `Cut`(어느 동작인지)은 같고, 걸어서 끊은 뒤에는 `Cut`만 남아 검을 마저 되돌린다. 늦게 누른 두 번째 타는 `Strike.Wind`초(많아야 `HeroStrike.Carry`)만큼 음수에서 시작해, 그동안 검을 머리 위로 넘겨 왼쪽에 감는 `carry`·`carryb`를 돌린다(`HeroBlade.Sample`). 화면 오른쪽으로 벨 때 b 짝을 쓴다(`HeroBlade.Cut`). 검이 지나는 면이 시선과 나란해지지 않게 하려는 것이고, 두 짝의 바닥 각도와 때는 같아서 판정은 하나다. `FrostBlade`가 지팡이 뼈에서 날의 두 끝을 읽어 초당 240번 칼자국을 적고, 거기서 궤적 띠·얼음가루·파편·바닥 안개를 짓는다. 맞는 부채꼴은 `HeroStrike.Arcs`에 따로 있으므로 동작을 고치면 `HeroBladeTests`가 어긋남을 잡는다. 날이 자란 데의 지팡이는 `HeroBlade.Swallowed`만큼 가늘어져 사라진다. 날과 몸의 앞뒤는 `LiveHero`가 적은 깊이 그림(`Depths`)으로 화소마다 가른다. 이 그림은 색과 함께 걸고 지우면 지워지지 않으므로(첫째 타깃만 지워진다) 그리기 전에 따로 지운다. 그러지 않으면 지난 자세의 지팡이와 망토가 쌓여 날을 자른다.
+  - 앞으로 나아가는 것은 판이 하고(`Swing.Lunge`, `LungeFrom`~`LungeTo`), 동작 속의 발은 그만큼 뒤로 흘러 땅에 박혀 있다. 적이 가까워 덜 내디디면 `HeroBlade.Tread`가 발마다 되돌릴 거리를 내고, `HeroMesh.Follow`가 발을 옮긴 뒤 무릎을 다시 푼다. 거리와 때는 `StrikePattern.cs`의 표, `swings.py`의 `LUNGE`, `HeroBlade`의 걸음 표(`Paces`)가 같아야 하고 `HeroBladeTests`가 발이 미끄러지는지 지킨다.
+  - 처음 누르면 검만 맺는다(`Strike.Forging`, 0.5초 = `HeroStrike.Draw`). 이때 `Hero.Strike.Time`은 음수이고, 메시의 `forge` 동작을 그 길이에 맞춰 돌린다. 맺은 키를 떼기 전(`Strike.Spent`)에는 베지 않는다.
+  - 다음 타를 누를 수 있는 때는 `HeroStrike.OnBeat`가 정한다. 규칙(`Press`), HUD의 칸, 날을 달리는 빛(`FrostBlade.Signal`), 자동 조작이 모두 이것을 묻는다. 여는 때는 `Swing.Open`, 기다리는 시간은 `HeroStrike.Grace`, 첫 타만 데이터의 `window`다. 어긋나게 누르면 `HeroStrike.Break`가 검을 깨뜨린다.
+  - 베는 동안(`HeroMesh.Follow`의 `next`가 있을 때)에는 검을 든 상체(`wield`)를 얹지 않는다. 얹으면 몸과 궤적은 베는데 두 손과 검은 든 자세에 멈춰 있다.
+  - 검을 든 동안(`HeroStrike.HeldSlot`) 다른 칸은 `HeroStrike.Locks`가 막는다. `WeaponsSystem.CanCast`·`CastActive`와 `HeroGuard.Ready`가 이것을 묻고, HUD는 칸을 어둡게 한다.
+  - 휘두르지 않을 때의 상체는 `blade` 한 장이다. 걸어서 끊으면(`Step` 0, `Cut`은 남음) 그 휘두르기의 되돌리는 장을 걷는 다리 위에 얹는다(`HeroBlade.Look.Arm`, `HeroMesh.Follow`의 `wield`).
+  - 날은 `IceShardMesh.AddBlade`의 `form`(0~1)으로 밑동부터 굵어지고, 얼음이 그 자리에 닿는 때(`IceShardMesh.Reached`)를 빨려 드는 알갱이와 돋는 잔결정(`FrostBlade.Forge`)이 함께 쓴다.
+  - 그리는 차례는 가루 덩이 → 궤적 → 검과 파편 → 낱알(`Grain`) → 그 위를 스치는 옅은 가루다. 가루는 화면을 보는 판이고(`IceShardMesh.AddPuff`, `IceShard.fx`의 `Powder`), 땅 밑으로 내려가는 아래쪽은 앞쪽 바닥으로 옮겨 바닥 깊이에 잘리지 않게 한다.
+  - 벽 너머로 새지 않게 칼자국을 24칸으로 나눠 칸마다 나아갈 수 있는 거리를 한 번씩만 잰다.
 - 서 있다가 나서면 앞에 둔 발이 이미 디디고 있는 장부터 걷는다(`HeroControlSystem.Animate`). 걷기와 달리기는 한 장의 시간이 달라 장 번호로 옮긴다.
 - `Hero.fx`는 원화가 이미 빛을 받은 그림이라 게임의 빛을 곱하면 묻히는 것을 막으려고 어두운 데만 밝힌다. 모형의 면이 보는 쪽도 칸 크기로 따로 남기고(`LiveHero.Relief`), `NormalWrite.fx`의 `Body`가 그것을 법선으로 쓴다. 그림의 명암을 요철로 읽으면 바지 주름이 줄무늬가 된다.
 - 메시(`OwnAssets/heroes/crow.mesh`, `crow_atlas.png`)는 `tools/HeroModel`이 만든다. 파일이 없거나 메시에 없는 동작이면 예전 2D 시트로 그린다.
@@ -3716,6 +3726,7 @@ public readonly record struct CueEvent(int Tick, CueKind Kind, Vector2 Pos, IDef
 | `EnemyToppled` | 좀비가 죽지 않고 쓰러질 때. 정말 죽은 줄 알게 죽는 소리를 낸다 | `EnemyDef` | `enemies.<id>` → 없으면 `sprite_sets.<묶음>` 의 `death` | monster |
 | `EggHit` | 같음(깨지 않은 알이 맞고 버팀. 터뜨린 타격은 `EggBurst`만) | `EnemyDef` | `ui.egg_hit` | monster |
 | `ProjectileReleased` | 아이스 볼트 개별 발사·프로즌 오브 비행 중 파편 방출 | `ProjectileDef` | `projectiles.<id>.fire` | weapon_fire |
+| `StrikeSwing` / `StrikeBurst` / `StrikeMelt` | 프리징 스트라이크의 휘두르기(세 번째는 `Pattern = "heavy"`) / 언 적과 느려진 적의 폭발(틱마다 한 번) / 검을 거둠 | `WeaponDef` | `ui.strike_swing`·`ui.strike_heavy` / `ui.strike_burst` / `ui.strike_melt` | weapon_fire·weapon_hit |
 | `ProjectileBounced` | 아이스 블라스트 첫 착지 | `ProjectileDef` | `projectiles.<id>.bounce` | weapon_hit |
 | `EnemyShot` | WP4 `shoot_projectile`·`projectile_spread` | `ProjectileDef` | `projectiles.<id>.fire` | monster(보스면 boss) |
 | `HeroHurt` / `HeroDied` | WP3 `DamageResolve`(피격 무적이 아닐 때 한 번) / 죽음 처리 | — | `hero.<World.HeroClass.Id>.hurt` / `.death`(v0.6) | hero |

@@ -111,6 +111,10 @@ public static class Elements
     private static int FreezeStacksOf(World w, in DamageRequest r) =>
         FreezeStacksOf(w, (uint)r.WeaponSlot < WeaponSlots.SlotCount ? w.Hero.Weapons[r.WeaponSlot].Def : null);
 
+    /// <summary>쌓여서 얼 때의 시간(무기 <c>base.freeze_time</c> — 없으면 <see cref="FreezeTime"/>). 프리징 스트라이크는 다음 타를 누를 틈까지 얼려 둔다.</summary>
+    private static float FreezeTimeOf(World w, in DamageRequest r) =>
+        (uint)r.WeaponSlot < WeaponSlots.SlotCount && w.Hero.Weapons[r.WeaponSlot].Def is { } def ? def.Base.GetValueOrDefault("freeze_time", FreezeTime) : FreezeTime;
+
     /// <summary>이 맞힘이 탐을 거나 — 무기 <see cref="WeaponDef.Burn"/>(Ground 는 장판 틱만).</summary>
     private static bool Burns(World w, in DamageRequest r) =>
         r.WeaponSlot >= 0 && r.WeaponSlot < WeaponSlots.SlotCount && w.Hero.Weapons[r.WeaponSlot].Def is { } d
@@ -195,20 +199,20 @@ public static class Elements
                 e.CaughtTime = CaughtWindow;   // 휘말림(2026-12-04 돌개바람) — 이 동안 죽으면 Procs.OnKill 이 돌개바람
                 break;
             case Element.Cold:
-                Chill(w, e, FreezeStacksOf(w, r));
+                Chill(w, e, FreezeStacksOf(w, r), FreezeTimeOf(w, r));
                 break;
         }
     }
 
     /// <summary>냉기 한 번: 둔화를 걸고 쌓임을 하나 올린다. <paramref name="stacks"/> 번 쌓이면 얼린다.</summary>
-    internal static void Chill(World w, Enemy e, int stacks)
+    internal static void Chill(World w, Enemy e, int stacks, float time = FreezeTime)
     {
         Procs.Slow(e, ChillPct, ChillTime);
         e.ColdStacks++;
         e.ColdTime = ColdWindow;
         if (e.ColdStacks < stacks) return;
         e.ColdStacks = 0;
-        Freeze(w, e, FreezeTime, burst: true);
+        Freeze(w, e, time, burst: true);
     }
 
     /// <summary>연쇄 감전이 튀는 거리(px)·튀는 수·튄 번개가 닿기까지(초).</summary>

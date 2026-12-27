@@ -102,6 +102,9 @@
       "scatter": { "per_radius": 22, "min": 4 }, "light": { "fx": "frost", "color": [95, 170, 210], "radius_mul": 1.4, "intensity": 0.12 } },
     { "id": "fx_glacial_explode", "sprite": "d2_freezeexplode", "frames": [1, 15], "loop": false, "frame_time": 0.035, "fit_radius": 80, "tint": [100, 170, 255], "blend": "additive",
       "light": { "fx": "frost", "color": [120, 195, 235], "radius_mul": 2.5, "duration": 0.4 } },
+    // 프리징 스트라이크(2026-12-27): 언 적을 쳐서 얼음이 터짐 — 코드 그림(IceCrystalArt 의 가시·조각·서리)
+    { "id": "fx_freezing_strike", "procedural": "freezing_strike", "fit_radius": 74, "tint": [105, 200, 235],
+      "light": { "fx": "frost", "color": [95, 190, 230], "radius_mul": 2.6, "intensity": 0.9, "duration": 0.42 }, "shake": { "px": 2.5, "duration": 0.13 } },
     // 노바 직격과 공용 빙결 발동(fx_frostnova_hit)을 분리한다.
     { "id": "fx_frost_nova_impact", "procedural": "frost_nova_impact", "scale": 0.55,
       "light": { "fx": "frost", "color": [125, 205, 255], "radius_mul": 2.0, "intensity": 0.48, "duration": 0.22 } },

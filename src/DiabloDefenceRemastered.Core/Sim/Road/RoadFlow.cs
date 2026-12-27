@@ -139,7 +139,7 @@ public static class RoadFlow
     /// <summary>주인공이 주문을 외거나 쏜 것이 날아가는 중인가.</summary>
     private static bool Attacks(World world)
     {
-        if (world.Hero.SpellCast > 0f) return true;
+        if (world.Hero.SpellCast > 0f || Weapons.HeroStrike.Swinging(world.Hero)) return true;
         foreach (var p in world.Projectiles.Items)
             if (!p.Removed && p.Faction == Faction.Hero) return true;
         return false;

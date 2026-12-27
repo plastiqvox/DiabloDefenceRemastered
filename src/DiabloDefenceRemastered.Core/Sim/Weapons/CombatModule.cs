@@ -94,6 +94,10 @@ public sealed class WeaponTableValidator : IDataValidator
                     if (!(w.Base.GetValueOrDefault(key) > 0f))
                         ctx.Add(ctx.File, $"{path}.base.{key}", "화살의 대기 시간과 발사 간격은 0보다 커야 한다");
             }
+            if (pattern is StrikePattern)
+                foreach (var key in new[] { "radius", "burst_share", "window" })
+                    if (!(w.Base.GetValueOrDefault(key) > 0f))
+                        ctx.Add(ctx.File, $"{path}.base.{key}", "칼이 닿는 거리와 폭발 반경, 다시 누를 수 있는 시간은 0보다 커야 한다");
             foreach (var key in w.Levels.Keys)
                 if (!pattern.LevelKeys.Contains(key)) ctx.Add(ctx.File, $"{path}.levels.{key}", $"패턴 '{pattern.Id}' 의 레벨 표 키가 아니다({string.Join(", ", pattern.LevelKeys)})");
             foreach (var key in pattern.LevelKeys)

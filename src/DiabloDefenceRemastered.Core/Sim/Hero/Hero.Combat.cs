@@ -21,6 +21,13 @@ public sealed partial class Hero
     /// <summary>프로스트 실드·라이트닝 실드의 그리기용 기록(<see cref="GuardMark"/>). 함께 켜질 수 있어 따로 둔다.</summary>
     public GuardMark FrostGuard = GuardMark.None, SparkGuard = GuardMark.None;
 
+    /// <summary>프리징 스트라이크의 지금 휘두르는 동작과 이번에 벤 적·얼음 폭발에 맞은 적(<see cref="Weapons.HeroStrike"/>).</summary>
+    public StrikeState Strike = StrikeState.None;
+    public readonly HashSet<EntityId> StrikeHits = [];
+
+    /// <summary>이번에 휘두르는 동안 폭발에 맞은 적과 그 세기(<see cref="HeroStrike.Blast"/>).</summary>
+    public readonly Dictionary<EntityId, float> StrikeBursts = [];
+
     /// <summary>등불 버프(2026-11-21 — <c>Lantern</c>): <c>rules.lantern.lamps.buffs</c> 번호(−1 = 없음)·영역을 나간 뒤 남은 시간. 방마다 새로.</summary>
     public int LampBuff = -1;
     public float LampBuffTime;
@@ -39,6 +46,9 @@ public sealed partial class Hero
         Shield = ShieldTime = GuardCooldown = 0f;
         PendingProcs.Clear();
         FrostGuard = SparkGuard = GuardMark.None;
+        Strike = StrikeState.None;
+        StrikeHits.Clear();
+        StrikeBursts.Clear();
     }
 }
 
@@ -52,6 +62,24 @@ public record struct GuardMark
     public bool Shattered;
 
     public static GuardMark None => new() { Tick = -1, HitTick = -1, EndTick = -1 };
+}
+
+/// <summary>
+/// 지금 휘두르는 동작(2026-12-27 프리징 스트라이크). <c>Step</c> 0 = 휘두르지 않음, 1~3 = 몇 번째. <c>Time</c> 은 시작부터 흐른 초(휘두르는 빠르기가 이미 곱해짐)이고, <c>Forging</c>(제자리에서 검을 맺는 중)과 늦게 이어 검을 왼쪽으로 도로 넘기는 동안에는 음수다. <c>Wind</c> 는 그 음수로 시작한 길이.
+/// <c>Cut</c> 은 지금 베거나 막 벤 타. 걸어서 끊어도 상체가 자세를 다 되돌릴 때까지 남는다(0 = 없음).
+/// <c>Next</c> 는 박자에 맞춰 눌러 두어 몸이 풀리면 벨 것. <c>Spent</c> 는 검을 맺거나 깨뜨린 키를 아직 떼지 않은 것으로, 떼었다 다시 눌러야 새로 맺는다.
+/// <c>Wave…</c> 는 <c>WaveStep</c> 번째가 놓은 얼음가루 검기로, 휘두르기가 끝난 뒤에도 혼자 날아간다(<c>WaveTime</c> 음수 = 없음).
+/// <c>DrawTick</c>·<c>MeltTick</c> 은 검이 맺히기·녹기 시작한 틱(없으면 −1).
+/// </summary>
+public struct StrikeState
+{
+    public int Step, Cut, Slot, WaveStep;
+    public float Time, Wind, Rate, Lunge, WaveTime;
+    public Vector2 Dir, WaveFrom, WaveDir;
+    public bool Next, Down, Forging, Spent;
+    public int StartTick, BurstTick, DrawTick, MeltTick;
+
+    public static StrikeState None => new() { Rate = 1f, WaveTime = -1f, StartTick = -1, BurstTick = -1, DrawTick = -1, MeltTick = -1 };
 }
 
 /// <summary>

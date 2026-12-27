@@ -131,7 +131,7 @@ public sealed class FrostMist : IDisposable
             var ev = fx.Event;
             if (ev.Tick <= _fxTick) continue;
             maxTick = Math.Max(maxTick, ev.Tick);
-            if (ev.Def.Light is not { Fx: LightFx.Frost } || ev.Def.Id == "fx_glacial_explode" || ev.Def.Procedural == FrostNovaArt.Impact) continue;
+            if (ev.Def.Light is not { Fx: LightFx.Frost } || ev.Def.Id is "fx_glacial_explode" or FrostBlade.BurstId || ev.Def.Procedural == FrostNovaArt.Impact) continue;
             var radius = ev.Radius > 0f ? ev.Radius : 48f * fx.Scale;
             var n = ev.ProjectileId == "pj_frozen_bolt" ? 3 : Math.Clamp(10 + (int)(radius / 6f), 10, 40);
             for (var i = 0; i < n; i++)

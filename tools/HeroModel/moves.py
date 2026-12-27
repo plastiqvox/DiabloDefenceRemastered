@@ -8,13 +8,16 @@ import body as h
 from body import V,rig,rad,rot,unit,ss,HIP
 C,S,PI=math.cos,math.sin,math.pi
 BEAT=.065          # 달리기 한 장의 시간(Data/sprites/hero.json 의 run frame_time). 게임은 여기에 '속도 ÷ 95'를 곱해 빨리 돌리므로 한 바퀴에 95×BEAT×장 수만큼 나아간다
-STEP=dict(run=BEAT*h.rig.SPEED/148,dash=.3/8,cast=.05,channel=.05,die=.05,action=1/30,response=1/30); FRAMES=dict(run=16,dash=8,cast=16,channel=12,die=40,action=16,response=37)
+STEP=dict(run=BEAT*h.rig.SPEED/148,dash=.3/8,cast=.05,channel=.05,die=.05,action=1/30,response=1/30,blade=1/30,forge=1/30); FRAMES=dict(run=16,dash=8,cast=16,channel=12,die=40,action=16,response=37,blade=1,forge=15)
 MOTION=dict(run=dict(m=2,wave=1.0,flap=.9,trail=0,sweep=0),dash=dict(m=1,wave=.8,flap=.8,trail=0,sweep=0),cast=dict(m=1,wave=.5,flap=.5,trail=0,sweep=0),channel=dict(m=1,wave=.8,flap=.8,trail=0,sweep=0),
-            die=dict(m=1,wave=.25,flap=.25,trail=0,sweep=0),action=dict(m=1,wave=.6,flap=.6,trail=0,sweep=0,steps=False),response=dict(m=1,wave=.6,flap=.6,trail=0,sweep=0,steps=False))
+            die=dict(m=1,wave=.25,flap=.25,trail=0,sweep=0),action=dict(m=1,wave=.6,flap=.6,trail=0,sweep=0,steps=False),response=dict(m=1,wave=.6,flap=.6,trail=0,sweep=0,steps=False),
+            blade=dict(m=1,wave=.6,flap=.6,trail=0,sweep=0,steps=False),forge=dict(m=1,wave=.6,flap=.6,trail=0,sweep=0))
 # 날 선 깃을 함께 켜고 끌 장들(mesh.py)
 GROUPS=dict(die=[range(0,12),range(12,24),range(24,40)],action=[range(0,1),range(1,2),range(2,3),range(3,4),range(4,8),range(8,12),range(12,16)],
             response=[range(0,4),range(4,8),range(8,9),range(9,13),range(13,17),range(17,21)]+[range(21+4*i,25+4*i) for i in range(4)])
 REST=dict(h.STAND,pelvis=(0,0,37.9),butt=(19.7,2.4,.7),lh=(-15.3,4.2,43.0),fr=(9.5,-6.0,0,0,52),fl=(-12,5.5,0,0,-30),hip=4,chest=-8,roll=2,lean=2)
+import swings          # 프리징 스트라이크의 휘두르기(swings.py). 마지막 자세로 REST 를 쓴다
+for _n,_f in swings.FRAMES.items(): STEP[_n],FRAMES[_n],MOTION[_n]=1/swings.FPS,_f,dict(m=1,wave=.6,flap=.7,trail=0,sweep=0)
 def key(t,**k): return rig.key(t,REST,**k)
 def held(t,hand,axis,gr,**k):
     """지팡이를 쥔 손의 자리로 적는 자세"""
@@ -103,6 +106,30 @@ DIE=[
     held(1.95,(18,37.2,2.2),(.06,1,.028),47,**FLAT,pelvis=(0,7.8,7.1),lean=89,tip=85,head=-8,look=26,chest=-9,roll=3,lh=(-15.5,40.2,2.2),fr=(7.6,-41,4.2,161,22),fl=(-7.2,-40.4,4.2,161,-24)),
 ]
 def table(K): return np.array([k['t'] for k in K]),{c:np.array([k[c] for k in K]) for c in rig.VECTORS+('s',)}
+# ---------- 프리징 스트라이크: 지팡이가 얼음 검이 된다. 검은 손의 자리와 향(az = 정면에서 오른쪽으로 돈 각, el = 위로 든 각)으로 적는다. 베는 동작은 swings.py 에 있다
+def blade(t,hand,az,el,gr=20,gl=12,**k):
+    p=dict(REST,holdl=1,curl=1,lh=(-6,16,42)); p.update(k); p.update(gr=gr,gl=gl); r=[t,*hand,az,el]
+    for n in ('pelvis','lh','fr','fl'): r+=p[n]
+    return r+[p[n] for n in rig.SCALARS]
+def swung(K,t):
+    a=np.array(K,float); v=rig.pchip(a[:,0],a[:,1:],t); hand=v[:3]; az,el=rad(v[3]),rad(v[4]); s=v[21:].copy(); axis=V(S(az)*C(el),C(az)*C(el),S(el))
+    return dict(pelvis=v[5:8],lh=v[8:11],fr=v[11:16],fl=v[16:21],rh=V(*REST['rh']),axis=axis,butt=hand-axis*s[rig.SCALARS.index('gr')],s=s,t=t)
+GUARD0=((14.6,2.9,41.5),116.5,-3)                         # 검을 오른쪽 뒤로 끄는 손과 날. 앞의 두 번은 여기서 나와 여기로 돌아온다
+STRIKE=dict(
+blade=[     # 검을 들고 서거나 걸을 때의 상체: 오른쪽 뒤로 끈다. 게임이 다리 위에 얹는다(HeroMesh.Follow). 몇 번을 벴든 이 자세 하나이고, 앞의 두 번은 여기서 끝난다
+    # 몸은 45도씩 끊어 보이므로 검을 그 사이(112.5도)로 뻗어야 어느 쪽을 보고 서도 시선과 나란해지지 않는다. 나란하면 날이 토막처럼 짧아 보인다
+    blade(0,*GUARD0,pelvis=(.6,0,37.2),hip=11,chest=29,lean=9,tip=3,roll=2,head=-3,look=-10),
+    blade(1/30,*GUARD0,pelvis=(.6,0,37.2),hip=11,chest=29,lean=9,tip=3,roll=2,head=-3,look=-10),
+],
+forge=[     # 지팡이를 앞에 세워 들고 왼손으로 밑에서 위로 훑는다. 손이 지나간 자리부터 얼음이 엉겨 검이 된다. 다 맺히면 검을 오른쪽으로 눕혀 뒤로 끄는 자세(blade)로 내린다. 베는 것은 다시 눌러야 한다
+    blade(0,(9,10.5,42),-6,82,gr=24,gl=34,pelvis=(.2,-.8,35.6),hip=4,chest=8,lean=7,tip=3,head=2,look=-4,fr=(9.5,-6,0,0,50),fl=(-11.5,5,0,0,-26)),
+    blade(.10,(5,12,39.5),-10,80,gr=20,gl=31,pelvis=(.2,-1.2,34.0),hip=5,chest=14,lean=10,tip=4,head=2,look=-8,fr=(9.5,-7,0,0,50),fl=(-11.5,5,0,0,-26)),
+    blade(.20,(4,11.8,40.5),-12,79,gr=20,gl=38,pelvis=(.2,-1.4,34.2),hip=5,chest=15,lean=8,tip=3,head=-2,look=-9,fr=(9.5,-7,0,0,50),fl=(-11.5,5,0,0,-26)),
+    blade(.30,(4,11.5,42.5),-12,79,gr=20,gl=46,pelvis=(.2,-1.6,35.4),hip=5,chest=16,lean=4,tip=2,head=-8,look=-9,fr=(9.5,-7,0,0,50),fl=(-11.5,5,0,0,-26)),
+    blade(.36,(7.5,10,45.5),22,73,gr=20,gl=28,pelvis=(.3,-1.4,35.8),hip=6,chest=17,lean=5,tip=2,head=-5,look=-9,fr=(9.5,-7,0,0,50),fl=(-11.5,5,0,0,-25)),
+    blade(.42,(11.6,7.6,45),84,42,gr=20,gl=13,pelvis=(.4,-.8,36.1),hip=9,chest=27,lean=7,tip=2.5,head=-3.5,look=-9.5,fr=(9.5,-7,0,0,50),fl=(-11.5,5,0,0,-24)),
+    blade(.4667,(14.2,4,42),111,5,pelvis=(.6,-.3,36.4),hip=10.7,chest=30,lean=8.8,tip=3,head=-3,look=-10,fr=(9.5,-7,0,0,50),fl=(-11.5,5,0,0,-24)),
+])
 TABLES=dict(dash=table(DASH),cast=table(CAST),action=table(ACTION),die=table(DIE))
 def at(name,t):
     ts,tr=TABLES[name]; p={c:rig.pchip(ts,a,t) for c,a in tr.items()}; p['axis']=unit(p['axis']); return p
@@ -138,6 +165,8 @@ def pose(name,t):
     if name=='channel': p=channel(i/FRAMES[name])
     elif name=='response': p=response(int(round(i)))
     elif name=='die': p=at(name,t)
+    elif name in STRIKE: p=swung(STRIKE[name],t)
+    elif name in swings.SCORE: p=swings.pose(name,t)
     else: p=at(name,i)
     p['toe']=toes(p); return p
 def check():
@@ -148,7 +177,8 @@ def check():
             if s['holdr']>.5:
                 d=np.linalg.norm(q['butt']+q['axis']*s['gr']-q['WR'])
                 if d>.4: bad.append(f'오른손 {d:.1f}')
-            d=np.linalg.norm(p['lh']-q['WL'])
+            if s['holdl'] in (0,1): d=np.linalg.norm((q['butt']+q['axis']*s['gl'] if s['holdl'] else p['lh'])-q['WL'])
+            else: d=0
             if d>.6: bad.append(f'왼손 {d:.1f}')
             for k,g in (('R',p['fr']),('L',p['fl'])):
                 T=rot(g[4],g[3]); piv=V(0,7.0,0) if g[3]>0 else V(0,-2.5,0); A=g[:3]+rot(g[4])@piv+T@(V(0,0,3.4)-piv); d=np.linalg.norm(A-q['A'+k])

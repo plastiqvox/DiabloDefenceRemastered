@@ -320,6 +320,42 @@
       "channels": 1
     },
     {
+      "path": "own/sound/ossuary/ice_blade_break.wav",
+      "samples": 40392,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/ossuary/ice_blade_burst.wav",
+      "samples": 58079,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/ossuary/ice_blade_form.wav",
+      "samples": 47101,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/ossuary/ice_blade_spin.wav",
+      "samples": 71662,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/ossuary/ice_blade_swing1.wav",
+      "samples": 25578,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/ossuary/ice_blade_swing2.wav",
+      "samples": 25980,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
       "path": "own/sound/ossuary/level_up1.wav",
       "samples": 51156,
       "rate": 44100,

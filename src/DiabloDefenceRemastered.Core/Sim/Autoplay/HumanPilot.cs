@@ -408,7 +408,7 @@ internal sealed class HumanPilot(HumanSkill skill, AutoplayPolicy policy)
         Gather(world);
         var rules = world.Defs.Rules.Hero?.Blink;
         var stamina = rules is null ? 0f : hero.Stamina - HeroBlink.Cost(hero, rules);
-        var speed = hero.MoveSpeed > 0f && !hero.Sprinting && hero.SpellCast <= 0f && hero.ChannelSlot < 0 ? hero.MoveSpeed : HeroStats.MoveSpeed(hero);
+        var speed = hero.MoveSpeed > 0f && !hero.Sprinting && hero.SpellCast <= 0f && hero.ChannelSlot < 0 && !Weapons.HeroStrike.Swinging(hero) ? hero.MoveSpeed : HeroStats.MoveSpeed(hero);
         var (goal, weight) = Goal(world);
         var target = Target(world);
         var (near, far) = Range(world);
@@ -509,6 +509,7 @@ internal sealed class HumanPilot(HumanSkill skill, AutoplayPolicy policy)
             if (slot.Def is not { Guard: false } def || !(hero.ChannelSlot == i || Weapons.WeaponsSystem.CanCast(hero, slot))) continue;
             if (def.Pattern == "nova") return (55f, Weapons.WeaponStats.Resolve(def, slot.Level, hero.Stats, Weapons.FirePatterns.Of(def)).Radius * 0.75f);
             if (def.Pattern == "stream" && def.Base.TryGetValue("range", out var reach)) return (70f, reach * 0.75f);
+            if (def.Strike) return (70f, AutoplayPolicy.StrikeRange(def, slot) * 0.9f);
         }
         return Target(world) is { Def.Rank: not DefRank.Normal } ? (185f, 290f) : (130f, 270f);
     }
@@ -565,6 +566,12 @@ internal sealed class HumanPilot(HumanSkill skill, AutoplayPolicy policy)
     private CommandButtons Spells(World world)
     {
         var hero = world.Hero;
+        // 얼음 검은 박자에 맞춰 한 번씩 누른다. 때가 아니면 손을 뗀다
+        if (Weapons.HeroStrike.HeldSlot(hero) >= 0 && !Weapons.HeroStrike.OnBeat(world))
+        {
+            _castAt = -1;
+            return _spell = CommandButtons.None;
+        }
         if (hero.SpellCast > 0f) return _spell;      // 누른 채로 기다린다
         var d = Target(world) is { } e ? Vector2.DistanceSquared(e.Pos, hero.Pos) : float.PositiveInfinity;
         var want = AutoplayPolicy.SpellButtons(world, d, _move);
@@ -587,13 +594,14 @@ internal sealed class HumanPilot(HumanSkill skill, AutoplayPolicy policy)
         return _spell = want;
     }
 
-    /// <summary>금세 다시 쓰는 주문은 키를 누른 채로 쏘므로 누르기까지 늦는 시간도 짧다.</summary>
+    /// <summary>금세 다시 쓰는 주문은 키를 누른 채로 쏘므로 누르기까지 늦는 시간도 짧다. 얼음 검의 다음 타도 고르는 것이 아니라 박자를 따라 누르는 것이라 빠르다.</summary>
     private static float Rhythm(Hero hero, CommandButtons want)
     {
         for (var i = 0; i < WeaponSlots.SlotCount; i++)
         {
             ref readonly var slot = ref hero.Weapons[i];
             if (slot.Def is not { } def || Weapons.WeaponsSystem.SpellIndex(hero, i) is not (>= 0 and var key) || Weapons.WeaponsSystem.SpellButtons[key] != want) continue;
+            if (def.Strike && slot.Pattern.Active) return 0.4f;
             var stats = Weapons.WeaponStats.Resolve(def, slot.Level, hero.Stats, Weapons.FirePatterns.Of(def));
             return stats.HasCooldown ? Math.Clamp(stats.Cooldown / 0.8f, 0.1f, 1f) : 1f;
         }

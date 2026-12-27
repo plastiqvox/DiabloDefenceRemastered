@@ -51,6 +51,13 @@
     {"id": "snd_cold_blast_break", "files": ["own/sound/ossuary/cold_blast_shatter.wav"], "category": "weapon_hit", "volume": 1.24, "min_interval": 0.09, "max_instances": 3, "pitch_jitter": 0.05},
     {"id": "snd_cold_spike_lance", "files": ["own/sound/ossuary/cold_spike_lance.wav"], "category": "weapon_fire", "volume": 0.82},
     {"id": "snd_cold_spike_rise", "files": ["own/sound/ossuary/cold_heave.wav"], "category": "weapon_hit", "volume": 1.16, "min_interval": 0.09, "max_instances": 3, "pitch_jitter": 0.05},
+    // 프리징 스트라이크: 얼음 검이 맺힘 → 휘두르기 둘을 번갈아 → 세 번째는 길게 돎 → 언 적이 터짐 → 검이 부서져 지팡이로.
+    // 바람 소리의 봉우리는 신호 0.11초(세 번째는 0.25초) 뒤, 칼이 몸 앞을 지나는 때다.
+    {"id": "snd_strike_form", "files": ["own/sound/ossuary/ice_blade_form.wav"], "category": "weapon_fire", "volume": 1.05},
+    {"id": "snd_strike_swing", "files": ["own/sound/ossuary/ice_blade_swing1.wav", "own/sound/ossuary/ice_blade_swing2.wav"], "category": "weapon_fire", "volume": 1.18, "avoid_repeat": true, "pitch_jitter": 0.03, "min_interval": 0.1, "max_instances": 2},
+    {"id": "snd_strike_heavy", "files": ["own/sound/ossuary/ice_blade_spin.wav"], "category": "weapon_fire", "volume": 1.3, "min_interval": 0.2, "max_instances": 1},
+    {"id": "snd_strike_burst", "files": ["own/sound/ossuary/ice_blade_burst.wav"], "category": "weapon_hit", "volume": 1.15, "min_interval": 0.09, "max_instances": 2, "pitch_jitter": 0.05},
+    {"id": "snd_strike_melt", "files": ["own/sound/ossuary/ice_blade_break.wav"], "category": "weapon_fire", "volume": 0.62, "min_interval": 0.3, "max_instances": 1},
     // 방패는 얼음막이 생기고 충격을 막고 마지막에 깨지는 소리를 구분한다.
     // 받아침은 라이트닝 음원을 높여 짧고 날카롭게. 탄막을 이어 받아쳐도 뭉개지지 않게 간격과 겹침을 제한한다.
     {"id": "snd_frost_shield", "files": ["own/sound/ossuary/cold_shell.wav"], "category": "weapon_fire", "volume": 0.98},

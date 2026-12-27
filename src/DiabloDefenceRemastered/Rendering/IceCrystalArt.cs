@@ -29,7 +29,7 @@ public sealed class IceCrystalArt : IDisposable
         return StaffLaunch.HandHeight + (hover - StaffLaunch.HandHeight) * rise * (1f - drop);
     }
 
-    public static bool IsImpact(string id) => id is "fx_glacial_explode" or "fx_iceorb_explode" or "fx_ice_hit";
+    public static bool IsImpact(string id) => id is "fx_glacial_explode" or "fx_iceorb_explode" or "fx_ice_hit" or FrostBlade.BurstId;
     public bool Replaces(in FxEvent fx) => _iso is not null && IsImpact(fx.Def.Id);
 
     // 첫 착지는 손 높이에서 시작하고, 한 번 낮게 튄 다음 두 번째 착지에서 부서진다.
@@ -565,7 +565,7 @@ public sealed class IceCrystalArt : IDisposable
         if (_iso is not { } iso) return false;
         var key = StableHash.Of((uint)fx.Tick, (uint)(int)fx.Pos.X, (uint)(int)fx.Pos.Y);
         var born = fx.Tick * World.Dt;
-        if (fx.Def.Id is "fx_glacial_explode" or "fx_iceorb_explode")
+        if (fx.Def.Id is "fx_glacial_explode" or "fx_iceorb_explode" or FrostBlade.BurstId)
         {
             if (age >= 0f && _known.Add(key)) _bursts.Add((fx, key));
             return true;
@@ -590,7 +590,7 @@ public sealed class IceCrystalArt : IDisposable
         foreach (var (fx, _) in _bursts)
         {
             var blast = fx.ProjectileId == "pj_ice_blast";
-            if (!blast && fx.ProjectileId != "pj_glacial_spike") continue;
+            if (!blast && fx.ProjectileId != "pj_glacial_spike" && fx.Def.Id != FrostBlade.BurstId) continue;
             var age = _now - fx.Tick * World.Dt;
             var fade = blast ? Smooth((age - 0.60f) / 1.05f) : Smooth((age - 0.45f) / 0.5f);
             if (fade < 1f)
@@ -609,8 +609,14 @@ public sealed class IceCrystalArt : IDisposable
             if (age < 0f) continue;
             var orb = fx.Def.Id == "fx_iceorb_explode";
             var spike = fx.ProjectileId == "pj_glacial_spike";
+            var strike = fx.Def.Id == FrostBlade.BurstId;
             var spread = orb ? 1.1f : Math.Clamp(fx.Radius / 80f, 0.5f, 1.4f);
             if (spike) Spikes(iso, fx, age, key, nav);
+            else if (strike)
+            {
+                Gush(fx, age, key, nav);
+                Burst(iso, fx, age, key, nav);
+            }
             else if (!orb)
             {
                 Gush(fx, age, key, nav);
@@ -619,15 +625,47 @@ public sealed class IceCrystalArt : IDisposable
             if (age >= BurstLife) continue;
             var frostRadius = orb ? 54f : MathF.Max(34f, spike ? fx.Radius * 1.12f : SpellSurface.FrostRadius(fx));
             Frost(fx.Pos, born, orb ? 2.0f : 2.6f, frostRadius, key);
-            var height = orb ? StaffLaunch.HandHeight : 9f;
+            var height = orb ? StaffLaunch.HandHeight : strike ? HitHeight : 9f;
             if (age < 0.16f) Halos.Add((fx.Pos - Vector2.UnitY * height, (orb ? 58f : 41f) * (1f - age / 0.16f)));
             const float life = 0.85f;
             if (age < life)
             {
                 var fade = 1f - MathF.Pow(Math.Clamp((age / life - 0.55f) / 0.45f, 0f, 1f), 2f);
-                Scatter(IceShardMesh.ToIso(iso, fx.Pos, 0f), height / IceShardMesh.PxPerZ, Push(fx.Dir), key, age, life, orb ? 30 : spike ? 16 : 26, 1.25f * MathF.Sqrt(spread), 1.6f * spread, fade, false);
+                Scatter(IceShardMesh.ToIso(iso, fx.Pos, 0f), height / IceShardMesh.PxPerZ, Push(fx.Dir), key, age, life, orb ? 30 : spike ? 16 : strike ? 34 : 26, (strike ? 1.5f : 1.25f) * MathF.Sqrt(spread), (strike ? 2.3f : 1.6f) * spread, fade, strike);
             }
             _any = true;
+        }
+    }
+
+    /// <summary>
+    /// 언 적이 터진 자리(프리징 스트라이크). 몸을 감쌌던 얼음이 사방으로 눕는 가시가 되어 튀어나왔다가 곧바로 부러진다.
+    /// 여럿이 한꺼번에 터지면 가시를 줄여 서로 겹쳐 뭉개지지 않게 한다. 둔화만 걸린 적의 약한 폭발은 반경이 작게 오므로 가시도 그만큼 적고 짧다.
+    /// 몸이 큰 적(<see cref="FxEvent.Scale"/> &gt; 1)은 가시가 몸 겉에서부터 더 길게 뻗는다.
+    /// </summary>
+    private void Burst(IsoMath iso, in FxEvent fx, float age, uint key, INavWorld? nav)
+    {
+        var together = 0;
+        foreach (var (other, _) in _bursts)
+            if (other.Tick == fx.Tick) together++;
+        var small = Math.Clamp(fx.Radius / 73f, 0.6f, 1f);
+        var body = MathF.Max(1f, fx.Scale);
+        var count = Math.Min(15, (int)((together > 5 ? 8 : together > 2 ? 11 : 15) * small * body));
+        var turn = StableHash.ToUnit(key) * MathF.Tau;
+        for (uint i = 0; i < count; i++)
+        {
+            var seed = StableHash.Of(key, i, 57u);
+            float R(uint salt) => StableHash.ToUnit(StableHash.Of(seed, salt));
+            var fraction = 0.16f + 0.62f * MathF.Sqrt((i + 0.5f) / count);
+            var (s, c) = MathF.SinCos(i * 2.39996f + 0.5f * R(1) + turn);
+            var at = fx.Pos + new Vector2(c, 0.5f * s) * (fx.Radius * fraction + 30f * (body - 1f));
+            if (nav is not null && !nav.ProjectileLineClear(fx.Pos, at)) continue;
+            var radial = Vector3.Normalize(new Vector3(c + s, s - c, 0f));
+            var axis = Vector3.Normalize(Vector3.UnitZ * (1.05f - 0.55f * fraction) + radial * (0.45f + 0.75f * fraction));
+            var length = (1.35f - 0.75f * fraction) * (0.62f + 0.70f * R(3)) * small * MathF.Sqrt(body);
+            var t = age - 0.05f * fraction;
+            var hold = 0.15f + 0.14f * R(4);
+            Breathe(at, axis, length, 0.030f + 0.085f * length, t, hold, 0.55f);
+            Erupt(IceShardMesh.ToIso(iso, at, 0f), axis, length, 0.030f + 0.085f * length, t, hold, seed, R(5) < 0.5f ? 2 : 1, SpikeScatter(nav, at));
         }
     }
 

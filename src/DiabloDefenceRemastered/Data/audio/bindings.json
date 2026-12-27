@@ -48,6 +48,7 @@
       "ice_blast":        { "fire": "snd_cold_blast_throw" },
       "frost_nova":       { "fire": "snd_d2_frostnova" },
       "glacial_spike":    { "fire": "snd_cold_spike_lance" },
+      "freezing_strike":  { "fire": "snd_strike_form" },   // 2026-12-27 얼음 검이 맺힘. 휘두르기·폭발·부서짐은 ui.strike_*
       "blizzard":         { "fire": "snd_blizzard_cast" },
       "hydra":            { "fire": "snd_hydra_summon" },
       // 바람 주문
@@ -262,6 +263,7 @@
       "blink": "snd_blink",
       // 방패(2026-12-24): 프로스트 실드가 막을 때·다 깨질 때, 라이트닝 실드가 탄을 받아칠 때
       "shield_hold": "snd_shield_hold", "shield_shatter": "snd_shield_shatter", "parry": "snd_parry",
+      "strike_swing": "snd_strike_swing", "strike_heavy": "snd_strike_heavy", "strike_burst": "snd_strike_burst", "strike_melt": "snd_strike_melt",
       "enemy_frozen": "snd_cold_lock",
       // 적이 깨져 죽음(얼어 죽음·블리자드 — DeathMark.Shatter): 몬스터 죽음 소리 대신
       "enemy_shatter": "snd_d2_shatter",

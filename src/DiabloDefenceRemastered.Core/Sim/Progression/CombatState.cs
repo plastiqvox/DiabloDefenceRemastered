@@ -69,4 +69,6 @@ public sealed class CombatState
 
     /// <summary>공간 질의 결과 버퍼(할당 0).</summary>
     internal readonly int[] Query = new int[1024];
+    /// <summary>벤 적을 돌아보는 도중에 터진 얼음의 둘레를 찾을 때 쓴다(<see cref="Query"/> 를 덮지 않게).</summary>
+    internal readonly int[] BurstQuery = new int[1024];
 }

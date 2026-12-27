@@ -484,7 +484,7 @@ public sealed class AutoplayPolicy
         var hero = world.Hero;
         if (world.Defs.Rules.Hero?.Blink is not { } rules || hero.Dead || world.Outcome != RunOutcome.Running
             || hero.DashTime > 0f || hero.Exhausted || hero.KnockbackTime > 0f || hero.SpellCast > 0f
-            || hero.ChannelSlot >= 0 || world.Room is { Phase: >= RoomPhase.Reward }) return false;
+            || hero.ChannelSlot >= 0 || Weapons.HeroStrike.Swinging(hero) || world.Room is { Phase: >= RoomPhase.Reward }) return false;
         // 예고를 피할 때는 대시 한 번, 가까운 적과 거리를 벌릴 때는 두 번을 남긴다.
         if (!escape.Inside && (distanceSq > 80f * 80f || Vector2.Dot(move, aim) >= 0f)) return false;
         return hero.Stamina >= HeroBlink.Cost(hero, rules) * (escape.Inside ? 1 : 2) + rules.SprintDrain * World.Dt;
@@ -1154,7 +1154,8 @@ public sealed class AutoplayPolicy
             if (slot.Def is not { Guard: false } def) continue;
             // 채널 유지에는 최초 마나가 필요 없다. 키를 일찍 떼면 소진 대기 없이 짧은 재시전이 반복된다.
             if (hero.ChannelSlot != i && slot.Cooldown > 1e-5f) continue;
-            if (slot.Pattern.Active && Weapons.FirePatterns.Of(def).HoldsCooldownWhileActive) continue;
+            if (slot.Pattern.Active && !def.Strike && Weapons.FirePatterns.Of(def).HoldsCooldownWhileActive) continue;
+            if (def.Strike && !Weapons.HeroStrike.Swinging(hero) && distanceSq > StrikeRange(def, slot) * StrikeRange(def, slot)) continue;
             if (def.Pattern == "stream" && def.Base.TryGetValue("range", out var range) && distanceSq > range * range) continue;
             if (def.Pattern == "nova" && def.Base.TryGetValue("radius", out var radius) && distanceSq > radius * radius) continue;
             if (def.Pattern == "teleport" && (move == Vector2.Zero || !def.Base.TryGetValue("range", out var travel)
@@ -1163,6 +1164,7 @@ public sealed class AutoplayPolicy
             if (key < 0) continue;
             var button = Weapons.WeaponsSystem.SpellButtons[key];
             if (hero.ChannelSlot == i) return button;
+            if (slot.Pattern.Active && def.Strike) return !hero.Strike.Down && Weapons.HeroStrike.OnBeat(world) ? button : CommandButtons.None;   // 키를 떼었다 박자에 맞춰 누른다
             if (!Weapons.WeaponsSystem.CanCast(hero, slot))
             {
                 // 1서클 연사로 마나 회복이 계속 밀리지 않게 한다. 적이 붙으면 즉시 반격한다.
@@ -1175,6 +1177,13 @@ public sealed class AutoplayPolicy
             best = button;
         }
         return saveMana && bestCircle == 1 ? CommandButtons.None : best;
+    }
+
+    /// <summary>얼음 검을 휘두르러 다가갈 거리: 칼이 닿는 데에 다음 검기가 나아가는 몫을 조금 줄여 더한다.</summary>
+    internal static float StrikeRange(WeaponDef def, in WeaponSlot slot)
+    {
+        var next = Weapons.HeroStrike.Left(slot) is > 0 and var left ? Weapons.HeroStrike.Swings - left + 1 : 1;
+        return def.Base.GetValueOrDefault("radius", 100f) * .85f + Weapons.HeroStrike.WaveOf(next).Run * .7f;
     }
 
     private static int ShrineOrder(string id) =>

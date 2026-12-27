@@ -140,7 +140,7 @@ public class RealAudioDataTests
             "$.sound_bindings.rewards.reward_peddler", "$.sound_bindings.rewards.reward_tome",
             "$.sound_bindings.rewards.shrine_fascinating",
             "$.sound_bindings.weapons.amplify_damage", "$.sound_bindings.weapons.arcane_orbit", "$.sound_bindings.weapons.ball_lightning", "$.sound_bindings.weapons.blessed_hammer", "$.sound_bindings.weapons.blizzard", "$.sound_bindings.weapons.blood_star", "$.sound_bindings.weapons.bone_spear", "$.sound_bindings.weapons.bone_spirit", "$.sound_bindings.weapons.chain_lightning", "$.sound_bindings.weapons.charged_bolt", "$.sound_bindings.weapons.corpse_explosion", "$.sound_bindings.weapons.cyclone_armor", "$.sound_bindings.weapons.decrepify",
-            "$.sound_bindings.weapons.fire_wall", "$.sound_bindings.weapons.fireball", "$.sound_bindings.weapons.firebolt", "$.sound_bindings.weapons.flame_wave", "$.sound_bindings.weapons.frost_nova", "$.sound_bindings.weapons.frost_shield", "$.sound_bindings.weapons.frozen_orb", "$.sound_bindings.weapons.glacial_spike", "$.sound_bindings.weapons.golem",
+            "$.sound_bindings.weapons.fire_wall", "$.sound_bindings.weapons.fireball", "$.sound_bindings.weapons.firebolt", "$.sound_bindings.weapons.flame_wave", "$.sound_bindings.weapons.freezing_strike", "$.sound_bindings.weapons.frost_nova", "$.sound_bindings.weapons.frost_shield", "$.sound_bindings.weapons.frozen_orb", "$.sound_bindings.weapons.glacial_spike", "$.sound_bindings.weapons.golem",
             "$.sound_bindings.weapons.hurricane", "$.sound_bindings.weapons.hydra", "$.sound_bindings.weapons.ice_blast", "$.sound_bindings.weapons.ice_bolt", "$.sound_bindings.weapons.inferno",
             "$.sound_bindings.weapons.lightning", "$.sound_bindings.weapons.lightning_sentry", "$.sound_bindings.weapons.lightning_shield", "$.sound_bindings.weapons.lightning_wall", "$.sound_bindings.weapons.lower_resist", "$.sound_bindings.weapons.meteor", "$.sound_bindings.weapons.nova", "$.sound_bindings.weapons.poison_explosion", "$.sound_bindings.weapons.poison_nova",
             "$.sound_bindings.weapons.stone_curse", "$.sound_bindings.weapons.teeth", "$.sound_bindings.weapons.teleport", "$.sound_bindings.weapons.thunder_storm", "$.sound_bindings.weapons.tornado", "$.sound_bindings.weapons.twister", "$.sound_bindings.weapons.vortex", "$.sound_bindings.weapons.weaken",
@@ -234,6 +234,7 @@ public class RealAudioDataTests
                 "snd_swamp_step" or "snd_venom_spray" or "snd_sentry_bolt" or "snd_pilgrim_lash" => .05f,
                 "snd_grave_swing" or "snd_potion_land" or "snd_lid_knock" => .035f,
                 "snd_potion_fall" => .025f,
+                "snd_strike_swing" => .03f,
                 "snd_egg_land" or "snd_egg_hatch" => .12f,
                 "snd_egg_burst" or "snd_larva_spit" => .1f,
                 "snd_larva_bite" or "snd_larva_rear" or "snd_larva_death" or "snd_pilgrim_wake" => .06f,
@@ -313,7 +314,7 @@ public class RealAudioDataTests
         var b = defs.SoundBindings;
         foreach (var (spell, weapon) in b.Weapons)
         {
-            var dedicated = spell is "ice_blast" or "glacial_spike" or "blizzard" or "meteor" or "frost_shield";
+            var dedicated = spell is "ice_blast" or "glacial_spike" or "blizzard" or "meteor" or "frost_shield" or "freezing_strike";
             Assert.All(defs.Sounds.Get(weapon.Fire!.Id).Files,
                 f => Assert.StartsWith(dedicated ? "own/sound/" : "d2/sound/", f));
         }
@@ -556,11 +557,11 @@ public class RealAudioDataTests
         Assert.Empty(index.Validate());
         var sounds = AudioReach.Sounds(defs, null)
             .Where(s => s.Files.Any(f => f.StartsWith("own/sound/ossuary/", StringComparison.Ordinal))).ToArray();
-        Assert.Equal(31, sounds.Length);
+        Assert.Equal(36, sounds.Length);
         var knock = defs.Sounds.Get(defs.SoundBindings.Ui[UiKeys.LidKnock].Id);
         Assert.Contains(Assert.Single(knock.Files), defs.Sounds.Get(defs.SoundBindings.Ui[UiKeys.CoffinKnock].Id).Files);
         Assert.Equal(.425f, knock.Start);
-        Assert.Equal(68, index.Files.Count);
+        Assert.Equal(74, index.Files.Count);
         Assert.All(sounds.SelectMany(s => s.Files), path => Assert.True(index.TryGet(path, out _), path));
         foreach (var f in index.Files)
         {
@@ -887,6 +888,21 @@ public class RealAudioDataTests
         w.Tick = 756;
         pipeline.Consume(w.Presentation, w, 756);
         Assert.Single(sink.Plays, s => s.Def.Id == "snd_tendril_pulse");
+    }
+
+    [Fact]
+    public void FreezingStrike_SwingsBurstAndMeltAreFourSeparateSounds()
+    {
+        var defs = RealAudioDefs();
+        var router = new SoundRouter(defs);
+        string Sound(CueKind kind, string? pattern = null)
+        {
+            Assert.True(router.TryCue(new CueEvent(0, kind, Vector2.One, null, Pattern: pattern), null, out var request));
+            Assert.Equal(kind != CueKind.StrikeBurst, request.Source.IsHero);   // 휘두르는 소리는 주인공을, 터지는 소리는 터진 자리를 따른다
+            return request.Def.Id;
+        }
+        string[] ids = [Sound(CueKind.StrikeSwing), Sound(CueKind.StrikeSwing, "heavy"), Sound(CueKind.StrikeBurst), Sound(CueKind.StrikeMelt), defs.SoundBindings.Weapons["freezing_strike"].Fire!.Id];
+        Assert.Equal(["snd_strike_swing", "snd_strike_heavy", "snd_strike_burst", "snd_strike_melt", "snd_strike_form"], ids);
     }
 
     [Theory]

@@ -339,6 +339,30 @@
       ]
     },
     {
+      "id": "freezing_strike",
+      "kind": "spell",
+      "name": "프리징 스트라이크",
+      "source_size": 1254,
+      "logical_size": 56,
+      "high_size": 224,
+      "source_sha256": "C2AF52C863D480390217890FE19223842CE705B8C9279E7FAD929CE2FB8D42C8",
+      "low_sha256": "34B684B32E132951E112D41F3549CEEF1E58420B7F74DF19315DBC82FE0174E9",
+      "high_sha256": "C30320A62FCF7F986B77A228F6281C8E8D913963E8CA1D0DA1D37EC2BA516623",
+      "source_folder": "freezing-strike-1227/icon/gpt-slim"
+    },
+    {
+      "id": "freezing_strike_swing",
+      "kind": "spell",
+      "name": "프리징 스트라이크 · 휘두르기",
+      "source_size": 1254,
+      "logical_size": 56,
+      "high_size": 224,
+      "source_sha256": "CAE06B3A7461CE3703DAC6687154777231D26F624BD750775B849BFAAA23161E",
+      "low_sha256": "86212EF3C48EE3AB83530FAF5FE1743100FB73DE1EB358BA6C6360A8BD4FF114",
+      "high_sha256": "112D23CB3DDC8494C8C26EBDCBB76F3149324D13650B285A38F5B66089CA86EF",
+      "source_folder": "freezing-strike-1227/icon/gpt-slim"
+    },
+    {
       "id": "frost_nova",
       "kind": "spell",
       "name": "프로스트 노바",

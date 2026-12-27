@@ -21,6 +21,10 @@
 
 `frost_shield`와 `lightning_shield`도 이미지 생성 없이 코드로 그렸다. 하나는 금이 간 얼음판 방패, 하나는 전류로 테를 두른 방패와 거기서 되돌아 나가는 번개다. 스크립트는 `G:/Workspace/art-previews/DiabloDefenceRemastered/shield-icon-1224/icon_shields.mjs`에 보관한다. 같은 폴더의 `nova.rgb`(노바 아이콘을 896px로 키운 것)를 바탕으로 읽는다.
 
+### 프리징 스트라이크 두 개 (2026-12-27)
+
+`freezing_strike`(지팡이에서 자라는 얼음 경대검)와 `freezing_strike_swing`(검을 든 동안 칸에 보이는 휘두르기)은 사용자 요청으로 Codex에 맡겨 GPT 이미지 생성으로 그렸다. 기존 아이콘 묶음과 게임 화면을 참고로 주고 같은 화풍과 냉기 색을 지키게 했다. 1254px 원본, 요청문, 참고 그림은 `G:/Workspace/art-previews/DiabloDefenceRemastered/freezing-strike-1227/icon/gpt-slim/`에 보관한다. 처음 그림은 폭이 넓은 대검에 가로로 벤 궤적이었다. 게임 속 검이 경대검으로 좁아지고 베는 방향이 사선으로 바뀌어(기획 80절) 같은 날 다시 그렸다. 처음 그림은 옆의 `gpt/`에 남아 있다.
+
 ## 이전 제작 기록 (2026-12-06)
 
 주문39종, 패시브14종, HUD 순간이동1종을 자체 제작 아이콘으로 교체했다. `offered:false`인 주문도 포함한다. 아이콘을 그리지 않는 직업 특성·아이템·보상 아이콘은 범위에 포함하지 않는다.

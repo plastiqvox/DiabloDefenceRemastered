@@ -151,6 +151,8 @@ public enum CueKind : byte
     MordenCharge, MordenDive, MordenRise, MordenBreach, MordenPour,
     /// <summary>적이 새로 얼어붙음. 둔화와 이미 걸린 빙결의 연장은 제외한다.</summary>
     EnemyFrozen,
+    /// <summary>프리징 스트라이크의 얼음 검을 휘두름(Pattern "heavy" = 세 번째) / 언 적을 쳐서 얼음이 터짐(한 틱에 하나) / 검이 부서져 지팡이로 돌아옴. Subject = 그 WeaponDef.</summary>
+    StrikeSwing, StrikeBurst, StrikeMelt,
 }
 
 /// <summary>

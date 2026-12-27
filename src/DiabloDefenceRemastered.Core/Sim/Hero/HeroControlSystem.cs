@@ -26,6 +26,7 @@ public sealed class HeroControlSystem : ISimSystem
             hero.Intent = MoveIntent.Hold;
             hero.DashTime = 0f;
             hero.Sprinting = false;
+            Weapons.HeroStrike.Drop(world, hero);
             Animate(world, hero, ClipKind.Die, loop: false);
             return;
         }
@@ -62,6 +63,17 @@ public sealed class HeroControlSystem : ISimSystem
             return;
         }
 
+        // 얼음 검을 휘두르는 중(2026-12-27 프리징 스트라이크): 이동 입력 대신 벤 쪽으로 몸을 실어 내딛는다
+        if (Weapons.HeroStrike.Swinging(hero) && world.Outcome == RunOutcome.Running)
+        {
+            var step = Weapons.HeroStrike.Step(hero);
+            hero.Facing = hero.Strike.Dir;
+            hero.MoveSpeed = step / World.Dt;
+            hero.Intent = step > 1e-4f ? MoveIntent.Heading(hero.Strike.Dir) : MoveIntent.Hold;
+            Animate(world, hero, ClipKind.Attack, loop: false);
+            return;
+        }
+
         var move = world.Outcome == RunOutcome.Running ? world.Command.Move : Vector2.Zero;
         var len = move.Length();
         // 채널 주문 중 서 있으면: 줄기 쪽을 보고 그 주문의 시전 그림을 되풀이(걸으면 아래 걷기 — 이동 방향이 곧 줄기 방향).
@@ -76,6 +88,7 @@ public sealed class HeroControlSystem : ISimSystem
         }
         if (len > 1e-3f)
         {
+            Weapons.HeroStrike.End(hero);
             var dir = move / len;
             if ((world.Command.Buttons & CommandButtons.Sprint) != 0 && !hero.Exhausted && hero.Stamina > 0f
                 && hero.ChannelSlot < 0 && hero.KnockbackTime <= 0f && world.Defs.Rules.Hero?.Blink is { } rules)

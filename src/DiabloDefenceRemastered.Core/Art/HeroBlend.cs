@@ -39,6 +39,8 @@ public static class HeroBlend
     public static float Time(string motion, int frame) => motion switch
     {
         "dash" => .05f,
+        "strike1" or "strike2" or "strike3" or "strike1b" or "strike2b" or "strike3b" or "carry" or "carryb" => .08f,
+        "forge" => .09f,
         "response" => .04f,
         "action" => frame switch
         {

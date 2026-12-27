@@ -27,6 +27,9 @@ float2 Camera, ViewSize;
 float Occlude;        // 1 = 바닥 y 버퍼로 가림
 float Time;           // 스테이지 초 — 겉의 물막이 흐른다
 float HasFog;         // 1 = 밑동이 잠길 냉기 안개(ColdFog.fx 의 Field) 있음
+float HasHero;        // 1 = 주인공의 몸과 앞뒤를 화소마다 가른다(얼음 검과 그 궤적)
+float4 HeroRect;      // 주인공 칸의 왼쪽 위(월드 px)와 크기의 역수
+float2 HeroFoot;      // 주인공 발밑의 바닥 y 와 발이 떠 있는 높이
 
 texture SceneTexture;
 sampler2D SceneSampler : register(s1) = sampler_state
@@ -48,6 +51,24 @@ sampler2D FogSampler : register(s3) = sampler_state
     Texture = <FogTexture>;
     MinFilter = Linear; MagFilter = Linear; MipFilter = Point;
     AddressU = Clamp; AddressV = Clamp;
+};
+
+// 주인공의 부품 번호(x, 빈 곳은 0)와 카메라 쪽 거리(y) — Hero.fx 의 Data
+texture HeroTexture;
+sampler2D HeroSampler : register(s4) = sampler_state
+{
+    Texture = <HeroTexture>;
+    MinFilter = Point; MagFilter = Point; MipFilter = Point;
+    AddressU = Clamp; AddressV = Clamp;
+};
+
+// 둥글게 뭉친 얼음가루의 결 — IceBladeMesh.cs 의 Cloud
+texture CloudTexture;
+sampler2D CloudSampler : register(s5) = sampler_state
+{
+    Texture = <CloudTexture>;
+    MinFilter = Linear; MagFilter = Linear; MipFilter = Linear;
+    AddressU = Wrap; AddressV = Wrap;
 };
 
 // 등각 카메라 쪽(화면 공식에서 자리가 안 바뀌는 방향 — RoomMesh.fx 패럴랙스 시선과 같음)
@@ -80,6 +101,23 @@ float FrontY(float2 world)
 {
     float4 g = tex2Dlod(GroundSampler, float4((world - Camera) / ViewSize, 0, 0));
     return g.a > 0.5 ? (g.r * 255.0 * 256.0 + g.g * 255.0) / 16.0 - 512.0 + Camera.y : -1e5;
+}
+
+// 앞에 선 것에 가려지면 음수, 아니면 여유(px). world: xy = 그려지는 자리, z = 바로 아래 바닥 y
+float Seen(float3 world)
+{
+    float front = Occlude > 0.5 ? FrontY(world.xy) : -1e5, seen = 100.0;
+    if (HasHero > 0.5)
+    {
+        // 바닥 y 한 줄로는 팔과 몸통 사이에 든 검의 앞뒤를 가를 수 없다
+        float2 at = (world.xy - HeroRect.xy) * HeroRect.zw;
+        float4 body = tex2Dlod(HeroSampler, float4(at, 0, 0));
+        float inside = step(0.0, min(min(at.x, at.y), min(1.0 - at.x, 1.0 - at.y))) * step(0.5, abs(body.x));
+        float depth = 1.7320508 * (world.z - HeroFoot.x) + 0.5773503 * (world.z - world.y - HeroFoot.y);
+        if (inside > 0.5) seen = depth - body.y + 0.5;
+        if (abs(front - HeroFoot.x) < 1.5) front = -1e5;
+    }
+    return min(seen, world.z + 4.0 - front);
 }
 
 struct VSIn
@@ -135,7 +173,7 @@ float4 MainPS(VSOut input) : COLOR0
     float3 n = normalize(input.Nrm);
     float facing = dot(n, ViewDir);
     clip(BackFaces > 0.5 ? -facing : facing);
-    if (Occlude > 0.5) clip(input.World.z + 4.0 - FrontY(input.World.xy));
+    clip(Seen(input.World));
     float alpha = input.Data.x, jitter = input.Data.y, along = input.Data.z;
     if (HasFog > 0.5)
     {
@@ -233,6 +271,130 @@ technique IceShard
     {
         VertexShader = compile VS_SHADERMODEL MainVS();
         PixelShader = compile PS_SHADERMODEL MainPS();
+    }
+};
+
+// ── 냉기 궤적 ── 얼음 검이 쓸고 간 자리에 남는 찬 김(2026-12-27 프리징 스트라이크). Data = 세기, 안쪽 0 → 바깥쪽 1, 나이 0..1. Local = 지나온 길이, 씨앗, 큰 휘두르기인가.
+//  바깥쪽 끝(Keen)이 실제로 베이는 거리다. 거기에 언 테가 가늘게 맺히고, 안쪽은 칼이 간 쪽으로 길게 흐르는 결을 품은 김이 흩어진다.
+static const float Keen = 0.80;
+static const float3 Dusk = float3(0.030, 0.130, 0.190), Chill = float3(0.165, 0.430, 0.530), Frosty = float3(0.800, 0.960, 1.000);
+
+float4 SweepPS(VSOut i) : COLOR0
+{
+    clip(Seen(i.World));
+    float power = i.Data.x, v = i.Data.y, age = i.Data.z;
+    float s = i.Local.x, seed = i.Local.y, heavy = i.Local.z;
+    float slow = 1.0 - (1.0 - age) * (1.0 - age);
+    // 식은 김은 풀리면서 소용돌이친다
+    float curl = VNoise(float3(s * 1.3 + 9.0, v * 3.0, seed + 1.7 * age)) - 0.5;
+    float w = v + (0.05 + 0.26 * slow) * curl, along = s - 0.55 * slow;
+    float broad = VNoise(float3(along * 1.3, w * 5.0, seed + 0.8 * age));
+    float middle = VNoise(float3(along * 3.6 + 1.3 * curl, w * 11.0, seed + 3.0 + 1.3 * age));
+    float fine = VNoise(float3(along * 9.0, w * 27.0 + 2.0 * curl, seed + 5.0 + 1.9 * age));
+    float mist = 0.38 * broad + 0.34 * middle + 0.28 * fine;
+    float inner = smoothstep(0.02, 0.70, w), outer = 1.0 - smoothstep(Keen - 0.05, 0.99, w + 0.34 * (middle - 0.5) + 0.10 * (fine - 0.5));
+    float dense = inner * inner * outer;
+    // 옅은 결부터 꺼진다. 고르게 옅어지면 색종이 띠처럼 보인다
+    float gone = smoothstep(1.05 * age - 0.36, 1.05 * age + 0.16, mist * (0.60 + 0.40 * inner));
+    float fog = dense * gone * smoothstep(0.16, 0.78, mist + 0.22 * (1.0 - age));
+    // 칼이 간 쪽으로 그어진 머리카락 같은 결. 얼음가루의 잔결을 길게 늘여 쓴다
+    float hair = tex2D(CloudSampler, float2(s * 0.022 + seed * 0.37, w * 1.35 + 0.010 * sin(s * 0.9 + seed))).g, hair2 = tex2D(CloudSampler, float2(s * 0.035 - seed * 0.21, w * 2.30 + 0.4)).g;
+    float dust = tex2D(CloudSampler, float2(s * 0.30, v * 1.9) + seed * 0.13).g;
+    float strand = (smoothstep(0.62, 0.86, hair) + 0.7 * smoothstep(0.66, 0.90, hair2)) * (0.45 + 0.90 * smoothstep(0.35, 0.75, dust)) * smoothstep(0.18, 0.78, w) * outer * (1.0 - smoothstep(0.04, 0.60, age + 0.35 * (broad - 0.5)));
+    // 베인 끝에 맺힌 언 테. 안쪽으로는 번지고 바깥은 또렷하다
+    float d = w - Keen, wide = d < 0.0 ? 0.030 - 0.016 * heavy : 0.012 - 0.004 * heavy;
+    float rim = exp(-d * d / (wide * wide)) * (0.20 + 1.00 * fine) * (1.0 - smoothstep(0.06, 0.58, age + 0.45 * (broad - 0.5)));
+    // 김 속에 떠서 깜박이는 서릿가루
+    float3 cell = float3(floor(s * 12.0), floor(v * 40.0), floor(seed));
+    float2 spot = float2(frac(s * 12.0), frac(v * 40.0)) - 0.5 - 0.5 * float2(Hash3(cell + 0.31) - 0.5, Hash3(cell + 0.77) - 0.5);
+    float glint = step(0.86, Hash3(cell + 0.13)) * saturate(1.0 - 7.0 * dot(spot, spot)) * inner * outer * (1.0 - age) * (0.5 + 0.5 * sin(Time * 17.0 + 40.0 * Hash3(cell)));
+    float fresh = (1.0 - age) * (1.0 - age);
+    float3 cloud = lerp(Dusk * 1.7, lerp(Chill, Frosty, 0.46), saturate(1.15 * mist * (0.55 + 0.50 * fresh) + 0.20 * inner * fresh - 0.08));
+    float a = saturate(fog * (0.74 - 0.40 * heavy)) * power;
+    float3 light = Chill * strand * (0.34 + 0.50 * fresh) + lerp(Chill, Frosty, saturate(0.15 + 0.90 * rim)) * rim * (0.26 + 0.62 * fresh) + Frosty * glint * 0.75;
+    // 큰 휘두르기: 화면 한 점 굵기의 호 여덟 가닥이 엇갈리며 끊겼다 이어지고, 가루보다 오래 남다가 알갱이로 부서진다. 날 바로 뒤는 결마다 벼려진다
+    float hold = v - Keen, sway = sin(s * 0.55 + seed), sway2 = sin(s * 0.38 + 2.0 * seed);
+    float4 off = hold + float4(0.0, 0.034 + 0.012 * sway, 0.078 + 0.022 * sway2, 0.122 - 0.026 * sway);
+    float4 off2 = hold + float4(0.178 + 0.030 * sway2, 0.245 - 0.034 * sway, 0.325 + 0.040 * sway2, -0.042 - 0.016 * sway);
+    float keen = max(0.0050, 0.62 * fwidth(v));
+    keen = 1.0 / (keen * keen);
+    float cut = smoothstep(0.30, 0.58, broad), cut2 = smoothstep(0.34, 0.62, middle), cut3 = smoothstep(0.70, 0.42, broad);
+    float lines = dot(exp(-off * off * keen), float4(1.0, 0.70 * cut2, 0.80 * cut, 0.55 * cut3)) + dot(exp(-off2 * off2 * keen), float4(0.60 * cut2, 0.45 * cut, 0.35 * cut3, 0.55 * cut2));
+    lines *= (0.55 + 0.75 * dust) * lerp(1.0, smoothstep(0.48, 0.66, dust), smoothstep(0.22, 0.70, age)) * (1.0 - smoothstep(0.45, 1.0, age + 0.30 * (broad - 0.5)));
+    float lead = saturate(1.0 - age * 9.0) * inner * inner * outer * (0.22 + 0.95 * smoothstep(0.45, 0.80, hair));
+    light += heavy * (lerp(Chill, Frosty, 0.45 + 0.55 * fresh) * lines * (0.45 + 0.65 * fresh) + lerp(Chill, Frosty, 0.6) * lead * 0.60);
+    return float4(cloud * a + light * power, a);
+}
+
+technique Sweep
+{
+    pass P0
+    {
+        VertexShader = compile VS_SHADERMODEL MainVS();
+        PixelShader = compile PS_SHADERMODEL SweepPS();
+    }
+};
+
+// ── 얼음가루 ── 세 번째 휘두르기에서 날아가는 가루 한 줌. Data = 세기, 나이 0..1, 빛 받은 쪽의 밝기. Local = 줌 안의 자리(−1..1), 씨앗. Edge.xy = 결의 자리(이웃과 이어진다, 위가 +).
+//  큰 알갱이에 작은 알갱이가 얹힌 결을 높이로 삼아 왼쪽 위에서 비춘다. 가장자리는 결을 따라 해지고, 흩어질 때는 골부터 뚫려 낱알로 부서진다.
+static const float3 PowderDeep = float3(0.075, 0.215, 0.290), PowderBody = float3(0.340, 0.600, 0.690), PowderTop = float3(0.840, 0.965, 1.000);
+
+float Lump(float2 at)
+{
+    return 0.60 * tex2D(CloudSampler, at).r + 0.40 * tex2D(CloudSampler, at * 2.71 + float2(0.31, 0.77)).r;
+}
+
+float4 PowderPS(VSOut i) : COLOR0
+{
+    float clear = Seen(i.World);
+    clip(clear);
+    // 바닥이나 앞에 선 것에 닿는 자리는 칼로 자른 듯하지 않게 스며든다
+    float seed = i.Local.z, power = i.Data.x * saturate(clear / 11.0), age = i.Data.y, shine = i.Data.z;
+    float2 at = i.Edge.xy + (seed - 0.5) * float2(0.050, 0.036);
+    float soft = saturate(1.0 - dot(i.Local.xy, i.Local.xy));
+    float h = Lump(at), hx = Lump(at + float2(0.020, 0.0)), hy = Lump(at + float2(0.0, 0.020));
+    float grain = tex2D(CloudSampler, at * 1.15 + seed).g;
+    float dense = soft + 1.55 * (h - 0.5);
+    float cut = 0.26 + 0.85 * age * age + 0.12 * age;
+    float a = smoothstep(cut, cut + 0.72, dense) * smoothstep(0.0, 0.30, soft);
+    a *= lerp(0.55 + 0.45 * smoothstep(0.30, 0.62, grain), smoothstep(0.46, 0.72, grain), smoothstep(0.10, 0.70, age));
+    float3 n = normalize(float3((h - hx) * 5.0, (h - hy) * 5.0, 0.60));
+    float lit = saturate(dot(n, float3(-0.46, 0.72, 0.52)) * 0.80 + 0.12) * (0.35 + 0.65 * smoothstep(0.28, 0.70, h));
+    float3 color = lerp(PowderDeep, PowderBody, saturate(lit * 2.3));
+    color = lerp(color, PowderTop, smoothstep(0.26, 0.74, lit) * (0.45 + 0.55 * shine) * (1.0 - 0.50 * age));
+    a *= power;
+    return float4(color * a, a);
+}
+
+technique Powder
+{
+    pass P0
+    {
+        VertexShader = compile VS_SHADERMODEL MainVS();
+        PixelShader = compile PS_SHADERMODEL PowderPS();
+    }
+};
+
+// ── 얼음 알갱이 ── 가루 사이를 날아가며 반짝이는 낱알. Data = 세기, 나이 0..1, 밝기. Local = 판 안의 자리(−1..1), 씨앗.
+float4 GrainPS(VSOut i) : COLOR0
+{
+    clip(Seen(i.World));
+    float2 p = abs(i.Local.xy);
+    float seed = i.Local.z;
+    float body = saturate(1.0 - p.x - p.y);
+    // 구르는 면이 빛을 받을 때만 번쩍인다
+    float turn = 0.5 + 0.5 * sin(Time * (14.0 + 22.0 * seed) + 51.0 * seed);
+    float a = smoothstep(0.0, 0.45, body) * i.Data.x;
+    float3 color = lerp(Chill, Frosty, saturate(0.20 + 0.45 * i.Data.z + 0.60 * turn * turn)) * (0.50 + 0.85 * turn * turn * i.Data.z);
+    return float4(color * a, 0.45 * a);
+}
+
+technique Grain
+{
+    pass P0
+    {
+        VertexShader = compile VS_SHADERMODEL MainVS();
+        PixelShader = compile PS_SHADERMODEL GrainPS();
     }
 };
 

@@ -57,6 +57,13 @@ public static class StateHasher
             var w = hero.Weapons[i];
             h.Str(w.Def?.Id); h.Int(w.Level); h.Bool(w.Evolved);
             if (w.Def is { Guard: true }) { h.F(w.Cooldown); h.Bool(w.Pattern.Active); h.F(w.Pattern.Timer); h.Int(w.Pattern.BurstLeft); h.Int(w.Pattern.Counter); }
+            if (w.Def is { Strike: true })
+            {
+                h.F(w.Cooldown); h.Bool(w.Pattern.Active); h.F(w.Pattern.Timer); h.Int(w.Pattern.Counter);
+                h.Int(hero.Strike.Step); h.Int(hero.Strike.Cut); h.F(hero.Strike.Time); h.F(hero.Strike.Wind); h.F(hero.Strike.Rate); h.F(hero.Strike.Lunge); h.V2(hero.Strike.Dir);
+                h.Bool(hero.Strike.Next); h.Bool(hero.Strike.Down); h.Bool(hero.Strike.Forging); h.Bool(hero.Strike.Spent); h.Int(hero.StrikeHits.Count); h.Int(hero.StrikeBursts.Count);
+                h.F(hero.Strike.WaveTime); h.Int(hero.Strike.WaveStep); h.V2(hero.Strike.WaveFrom); h.V2(hero.Strike.WaveDir);
+            }
         }
         for (var i = 0; i < PassiveSlots.SlotCount; i++)
         {

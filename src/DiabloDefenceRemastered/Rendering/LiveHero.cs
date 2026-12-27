@@ -11,6 +11,7 @@ namespace DiabloDefenceRemastered.Rendering;
 /// <summary>
 /// 실시간 3D 주인공. 보이는 방향(여덟)과 장은 스프라이트와 똑같이 끊고, 망토와 자락만 그 사이에도 쉬지 않고 물리로 푼다(<see cref="CapeCloth"/>).
 /// 다른 동작으로 넘어갈 때만은 장을 갈아끼우지 않고 지금 자세에서 이어 간다(<see cref="HeroBlend"/>).
+/// 프리징 스트라이크를 휘두르는 동안만은 장도 방향도 끊지 않는다(<see cref="HeroBlade"/>).
 /// 칸 하나에 그려 스프라이트의 칸을 대신하므로 그림자·빛·테두리·가림은 스프라이트 때와 같다. 장이나 방향이 바뀔 때, 자세를 이어 가는 동안, 그리고 망토가 끊겨 보이지 않게 <see cref="Beat"/>마다 다시 그린다.
 /// 메시(<see cref="HeroMesh"/>)가 없거나 메시에 없는 동작이면 스프라이트로 그린다.
 /// </summary>
@@ -24,6 +25,7 @@ internal sealed class LiveHero : IDisposable
     private const float Skip = .05f;                                       // 같은 동작에서 장을 건너뛸 때 이어 가는 시간(초)
     private const float Beat = .05f;                                       // 같은 장이라도 망토를 다시 그리는 간격(초). 걷기 한 장과 같다
     private const float Struck = 45f;                                      // 맞은 상체가 젖혀지고 돌아오는 빠르기
+    private const float Whirl = 24f, Slew = 26f, Raise = 13f;              // 휘두를 때 망토가 걸린 몸이 도는 빠르기, 휘두르기 앞뒤로 몸이 남은 각을 도는 빠르기, 검을 든 상체로 바뀌는 빠르기
     private const float AirDrag = .52f, TopWind = 240f;                    // 나아가는 빠르기 가운데 맞바람이 되는 몫. 더 크면 걷기만 해도 망토가 날개처럼 뜬다
     private const float Spring = 5.5f, Damp = 2f * .45f * Spring;          // 허리에서 늘어진 자락이 돌아오는 빠르기와 가라앉는 빠르기
     private const float Trail = .08f, MostTrail = 8f, MostSway = 9f;       // 맞바람에 뒤로 밀리는 몫과 그 끝, 출렁임의 끝
@@ -67,6 +69,12 @@ internal sealed class LiveHero : IDisposable
     private Vector3 _sway, _swaySpeed, _waist, _waistSpeed;
     private double _last = double.NaN;
 
+    // 얼음 검
+    private bool _cut;                                                     // 지난번에 휘두르는 중이었나
+    private float _part, _slew, _face, _turn, _armed;                      // 다음 장과 섞은 몫, 보일 각까지 남은 각, 보인 각, 방향 열에서 더 돈 각, 검을 든 상체의 몫
+    private int _wield = -1;
+    private float _raise;                                                  // 검을 되돌리는 다음 장과 섞은 몫
+
     private LiveHero(GraphicsDevice device, Effect fx, Texture2D skin, HeroMesh mesh)
     {
         (_fx, _skin, _mesh) = (fx, skin, mesh);
@@ -103,26 +111,79 @@ internal sealed class LiveHero : IDisposable
     /// <param name="at">발 자리(월드 px).</param>
     /// <param name="now">판의 시각(초).</param>
     /// <param name="hit">움직이다 맞았을 때 상체에만 겹칠 <see cref="HeroResponse"/>의 장. 없으면 0.</param>
-    public void Prepare(GraphicsDevice device, SpriteBatch batch, string? action, int dir, int frame, Vector2 at, double now, int scale, int hit = 0)
+    /// <param name="blade">프리징 스트라이크를 휘두르거나 얼음 검을 든 모습. 휘두르는 중이면 앞의 동작·방향·장 대신 이것을 따른다.</param>
+    public void Prepare(GraphicsDevice device, SpriteBatch batch, string? action, int dir, int frame, Vector2 at, double now, int scale, int hit = 0, HeroBlade.Look? blade = null)
     {
         Shown = false;
-        if (_mesh.Find(action) is not { } motion) { _cell = -1; return; }
-        int cell = Cell(motion, dir, frame);
+        var look = blade ?? HeroBlade.Look.None;
+        if (_mesh.Find(look.Cut ?? action) is not { } motion) { _cell = -1; return; }
+        bool cut = look.Cut is not null;
         float dt = (float)(now - _last);
         bool fresh = _cell < 0 || !(dt is >= -.25f and < .5f);
         dt = fresh ? 0f : Math.Clamp(dt, 0f, .1f);
         _last = now;
-        Move(motion, cell, frame, dir, at, dt, fresh, (float)(now % 600d));
+
+        // 휘두르기는 방향을 끊지 않는다. 앞뒤 동작과 각이 다르면 그 차이만 짧게 돌아 따라잡는다
+        float face = cut ? look.Yaw : HeroMesh.Yaw(dir);
+        if (fresh) _slew = 0f;
+        else if (cut && (!_cut || _cell < motion.First || _cell >= motion.First + motion.Frames) || _cut && !cut) _slew = MathF.IEEERemainder(_face - face, MathF.Tau);
+        else _slew *= MathF.Exp(-Slew * dt);
+        if (MathF.Abs(_slew) < .01f) _slew = 0f;
+        _face = face + _slew;
+        (dir, _turn) = cut || _slew != 0f ? HeroMesh.Column(_face) : (dir, 0f);
+        _cut = cut;
+
+        int cell;
+        if (cut)
+        {
+            float at30 = Math.Clamp(look.Frame, 0f, motion.Frames - 1);
+            int i = Math.Min((int)at30, Math.Max(0, motion.Frames - 2));
+            (cell, _part) = (motion.First + i, at30 - i);
+        }
+        else (cell, _part) = (Cell(motion, dir, frame), 0f);
+        Carry(look, motion, frame, dt, fresh);
+        Move(motion, cell, frame, _face, at, dt, fresh, (float)(now % 600d));
         Hit(hit, dir, dt, fresh);
-        _moving |= _mix > 0f || _struck > 0f;
-        _mesh.Follow(cell, 1f - Ease(_mix), _hit, _struck);
+        bool still = _mix <= 0f && _struck <= 0f && !cut && _slew == 0f && _armed is 0f or 1f;
+        _moving |= !still || _mesh.Iced != look.Form;
+        _mesh.Iced = look.Form;
+        _mesh.Follow(cell, 1f - Ease(_mix), _hit, _struck, cut ? cell + 1 : -1, _part, _wield, Ease(_armed), _wield + 1, _raise, look.Right / _mesh.Size, look.Left / _mesh.Size);
         if (_drawnCell != cell || _drawnDir != dir || _scale != scale || fresh || _moving || now - _drawnAt is < 0d or >= Beat - .001f || _sheet is null)
         {
             Draw(device, batch, cell, dir, scale);
-            (_drawnAt, _moving) = (now, _mix > 0f || _struck > 0f);
+            (_drawnAt, _moving) = (now, !still);
         }
         Shown = true;
     }
+
+    /// <summary>검을 들고 걷거나 서는 상체. 주문을 쏘는 동안에는 그 주문의 자세로 돌아간다.</summary>
+    private void Carry(in HeroBlade.Look look, HeroMesh.Motion motion, int frame, float dt, bool fresh)
+    {
+        if (look.Arm is not null && _mesh.Find(look.Arm) is { } held)
+        {
+            // 막 벤 검을 마저 되돌리는 대목은 장 사이도 잇는다. 다 되돌린 장과 들고 있는 자세는 같다
+            float at30 = Math.Clamp(look.ArmFrame, 0f, held.Frames - 1);
+            int i = Math.Min((int)at30, Math.Max(0, held.Frames - 2));
+            (_wield, _raise) = (held.First + i, at30 - i);
+            _moving |= look.ArmFrame > 0f;
+        }
+        bool goal = look.Arm is not null && (motion.Name is "idle" or "walk" or "run" or "dash" or Response || motion.Name == "action" && frame <= HeroAction.Brake);
+        // 막 벤 뒤에는 휘두른 자세에서 곧장 이어 오므로 몫을 따로 올리지 않는다
+        if (look.Cut is not null) _armed = 1f;
+        else if (fresh) _armed = goal ? 1f : 0f;
+        else _armed = Math.Clamp(_armed + (goal ? Raise : -Raise) * .6f * dt, 0f, 1f);
+    }
+
+    /// <summary>얼음 검이 자랄 지팡이의 밑동과 향(몸 좌표)과, 지금 보인 각(<see cref="HeroMesh.Yaw(Vector2)"/>).</summary>
+    public (Vector3 Butt, Vector3 Axis, float Yaw) Haft => (_mesh.LiveHaft.Butt, _mesh.LiveHaft.Axis, _face);
+
+    public HeroMesh Mesh => _mesh;
+
+    /// <summary>몸이 보인 화소마다 부품 번호(x, 빈 곳은 0)와 카메라 쪽 거리(y, 월드 px). 칸은 <see cref="Cover"/> 자리에 놓인다.</summary>
+    public Texture2D? Depths => Shown ? _data : null;
+
+    /// <summary>발이 <paramref name="foot"/> 에 있을 때 칸이 놓이는 자리(월드 px).</summary>
+    public static RectF Cover(Vector2 foot) => new(foot.X - FootX, foot.Y - FootY, foot.X - FootX + Width, foot.Y - FootY + Height);
 
     /// <summary>상체에 겹친 맞은 자세. 갑자기 젖혀지거나 돌아오지 않게 따라간다.</summary>
     private void Hit(int frame, int dir, float dt, bool fresh)
@@ -153,12 +214,18 @@ internal sealed class LiveHero : IDisposable
         if (!Shown || _sheet is null) return;
         tex = _sheet;
         src = new RectI(0, 0, _sheet.Width, _sheet.Height);
-        dest = new RectF(foot.X - FootX, foot.Y - FootY, foot.X - FootX + Width, foot.Y - FootY + Height);
+        dest = Cover(foot);
     }
 
     /// <summary>지팡이 끝 수정의 자리(발에서 잰 월드 px). 메시에 없는 동작이면 null.</summary>
-    public Vector2? Tip(string? action, int dir, int frame)
+    public Vector2? Tip(string? action, int dir, int frame, in HeroBlade.Look blade)
     {
+        if (blade.Cut is not null && _mesh.Find(blade.Cut) is { } cut)
+        {
+            var (butt, axis) = _mesh.Haft(cut, blade.Frame);
+            var end = _mesh.OnScreen(butt + axis * HeroBlade.Gem, blade.Yaw);
+            return new Vector2(end.X, -end.Y);
+        }
         if (_mesh.Find(action) is not { } motion) return null;
         int cell = Cell(motion, dir, frame);
         var at = _mesh.ToScreen(Shown && cell == _cell ? _mesh.LiveGem : _mesh.Gem(cell), dir);
@@ -170,7 +237,7 @@ internal sealed class LiveHero : IDisposable
     private static float Ease(float x) { x = Math.Clamp(x, 0f, 1f); return x * x * (3f - 2f * x); }
     private static Vector3 Limit(Vector3 v, float most) => v.Length() is var n && n > most ? v * (most / n) : v;
 
-    private void Move(HeroMesh.Motion motion, int cell, int frame, int dir, Vector2 at, float dt, bool fresh, float clock)
+    private void Move(HeroMesh.Motion motion, int cell, int frame, float yaw, Vector2 at, float dt, bool fresh, float clock)
     {
         bool posed = motion.Step <= 0f;      // 차례가 없는 자세 모음. 다음 장을 미리 알 수 없어 바뀔 때마다 이어 간다
         if (fresh)
@@ -178,7 +245,7 @@ internal sealed class LiveHero : IDisposable
             _held.Blend(_mesh.Body(cell), _mesh.Body(cell), 0f);
             _now.Blend(_held, _held, 0f);
             _cape.Reset(_now);
-            (_yaw, _speed, _pos, _mix, _since, _owed, _phase) = (HeroMesh.Yaw(dir), default, at, 0f, 0f, 0f, 0f);
+            (_yaw, _speed, _pos, _mix, _since, _owed, _phase) = (yaw, default, at, 0f, 0f, 0f, 0f);
             (_sway, _swaySpeed, _waist, _waistSpeed) = (default, default, _now.Carry(Waist), default);
             _cell = cell;
         }
@@ -187,7 +254,7 @@ internal sealed class LiveHero : IDisposable
             // 다른 동작으로 넘어가거나 장을 건너뛰면 지금 자세에서 이어 간다
             bool other = posed || _cell < motion.First || _cell >= motion.First + motion.Frames;
             int step = cell - _cell;
-            if (other || step != 1 && !(motion.Loop && step == 1 - motion.Frames))
+            if (other || !_cut && step != 1 && !(motion.Loop && step == 1 - motion.Frames))
             {
                 _held.Blend(_now, _now, 0f);
                 _mesh.Hold();
@@ -213,11 +280,11 @@ internal sealed class LiveHero : IDisposable
             _mix = MathF.Max(0f, _mix - CapeCloth.Dt / _over);
             int next = _cell - motion.First + 1;
             next = posed ? _cell : motion.First + (next < motion.Frames ? next : motion.Loop ? 0 : motion.Frames - 1);
-            _aim.Blend(_mesh.Body(_cell), _mesh.Body(next), posed ? 0f : Math.Clamp(_since / motion.Step, 0f, 1f));
+            _aim.Blend(_mesh.Body(_cell), _mesh.Body(next), posed ? 0f : _cut ? _part : Math.Clamp(_since / motion.Step, 0f, 1f));
             (_was, _now) = (_now, _was);
             _now.Blend(_aim, _held, Ease(_mix));
 
-            float turn = MathF.IEEERemainder(HeroMesh.Yaw(dir) - _yaw, MathF.Tau) * (1f - MathF.Exp(-Turn * CapeCloth.Dt));
+            float turn = MathF.IEEERemainder(yaw - _yaw, MathF.Tau) * (1f - MathF.Exp(-(_cut ? Whirl : Turn) * CapeCloth.Dt));
             _yaw += turn;
             _cape.Turn(turn);
             var (sin, cos) = MathF.SinCos(_yaw);
@@ -252,7 +319,7 @@ internal sealed class LiveHero : IDisposable
         var points = _cape.Points;
         var rest = _cape.Rest;
         for (int i = 0; i < _drift.Length; i++) _drift[i] = points[i] - _now.Carry(rest[i]);
-        var (count, corners) = _mesh.Pose(cell, dir, _drift, _sway, _phase, live: true);
+        var (count, corners) = _mesh.Pose(cell, dir, _drift, _sway, _phase, live: true, _turn);
         var place = _mesh.Points[..count];
         var uv = _mesh.Pictures;
         var kind = _mesh.Kinds;
@@ -299,6 +366,9 @@ internal sealed class LiveHero : IDisposable
         var (vertices, indices) = Build(cell, dir);
         _vertices.SetData(_build, 0, vertices, SetDataOptions.Discard);
         _indices.SetData(_mesh.Corners, 0, indices, SetDataOptions.Discard);
+        // 둘을 함께 걸고 지우면 첫째만 지워진다. 앞서 그린 몸과 지팡이가 남아 얼음 검을 가리고 먹선에 섞인다
+        device.SetRenderTarget(_data);
+        device.Clear(Color.Transparent);
         (_targets[0], _targets[1]) = (new RenderTargetBinding(_color), new RenderTargetBinding(_data));
         device.SetRenderTargets(_targets);
         device.Clear(ClearOptions.Target | ClearOptions.DepthBuffer, Color.Transparent, 1f, 0);
