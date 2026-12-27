@@ -3,6 +3,7 @@
 blender -b --factory-startup --python-exit-code 1 -P tools/Room3D/island.py -- <CC0 자산 폴더>
 
 낮은 뜰의 어둠 제단과 화로를 동심 계단이 감싼다. 북쪽 옹벽에는 큰 홍예 셋과 촛불 벽감, 다발 기둥이 늘어섰다. 서쪽에 묘지 철문, 북서쪽에 마른 성수반이 있다.
+철문 안에는 납골당으로 내려가는 계단이 있다.
 벽을 따라 나선 계단이 남서쪽에서 시계 방향으로 오르고 층참 넷에 챕터 1~4의 비석이 셋씩 서 있다. 그 바깥을 무너진 회랑이 두른다.
 계단 끝 동쪽 둥근 탑에는 신부의 문이 있다. 남쪽은 끊긴 다리다. 건축은 컷신 원화 cliff_shrine.png 를 따른다. 석조 부품은 gothic.py 에 있다.
 걷는 자리는 S.block 과 rim·stand 로만 정한다. 보이는 돌을 바꿔도 이 값은 그대로 둔다.
@@ -13,6 +14,7 @@ import os
 import random
 import sys
 
+import bmesh
 import numpy as np
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -202,6 +204,9 @@ def stand(x, y):
     s, r = way(x, y)
     if 0 <= s <= LAST and R_IN <= r <= R_OUT + 0.3:
         return float(np.interp(s, [k[0] for k in KNOTS], [k[1] for k in KNOTS]))
+    u, v = into(x, y)
+    if abs(u) < 1.3 and HEAD < v < 4.3:       # 납골당 계단. 걷는 바닥은 0 까지만 내려간다
+        return max(0.0, LOW - (v - HEAD) * RISER / RUN)
     return float(np.interp(r, (3.95, 6.05), (0.0, LOW)))
 
 
@@ -1775,7 +1780,8 @@ def cemetery(x, y, turn):
         m = Matrix.LocRotScale(Vector((gx, gy, LOW - 0.08)), wild.Euler((0, lean, turn + lean), 'XYZ'), Vector((1, 1, 1)))
         for part, o in headstone(h, 0.53, (0, 1, 1, 0)[k]):
             o.matrix_world = m @ o.matrix_basis
-            S.add(part, o)
+            if u > 0:                    # 왼쪽 둘은 납골당 계단을 가려 세우지 않는다. 다른 돌의 자리가 밀리지 않게 짓기만 한다
+                S.add(part, o)
         S.block(gx, gy, 0.28)
 
 
@@ -2144,6 +2150,125 @@ for x, y, z in spots:
     t.tube([(x + R.uniform(-0.03, 0.03), y, z - 0.20), (x, y, z)], [0.004, 0.003], 3, cap=False)
 S.add('wild_fern', t.obj('stalks'))
 
+# ── 납골당으로 내려가는 계단(묘지 철문 안) ─────────────────────────────
+
+HEAD, RUN, RISER = 1.05, 0.29, 0.165       # 철문에서 첫 단까지, 한 단의 깊이와 높이
+MOUTH, WELL = 2.95, 0.80                   # 지붕을 인 문의 자리, 계단의 반폭
+
+
+def into(x, y):
+    """묘지 철문에서 본 자리: (가로, 문 안쪽으로 들어간 거리)."""
+    x, y = (x - CEMETERY[0]) * math.sqrt(0.5), (y - CEMETERY[1]) * math.sqrt(0.5)
+    return x + y, y - x
+
+
+def out_of(u, v):
+    """into 를 거꾸로."""
+    return CEMETERY[0] + (u - v) * math.sqrt(0.5), CEMETERY[1] + (u + v) * math.sqrt(0.5)
+
+
+def foot_of(v):
+    """그 자리의 단 윗면(본바닥에서)."""
+    return -RISER * (int((v - HEAD) / RUN) + 1) if v > HEAD else 0.0
+
+
+def dig():
+    """계단이 들어갈 자리의 흙과 포석, 풀을 걷어 낸다."""
+    well = lambda x, y, side=0.92, near=1.0: abs(into(x, y)[0]) < side and near < into(x, y)[1] < 3.62
+    for part in ('wild_rock', 'wild_slab', 'wild_slab_old', 'wild_stone', 'wild_mossy'):
+        def buried(o):
+            box = [o.matrix_basis @ Vector(c) for c in o.bound_box]
+            return any(well(p.x, p.y) for a in box for b in box for p in (a.lerp(b, 0.5), a)) and max(p.z for p in box) < LOW + 0.4
+        S.parts[part] = [o for o in S.parts[part] if not buried(o)]
+    for part, side in (('wild_ground', 0.92), ('wild_moss', 1.12), ('wild_fern', 1.12), ('wild_petal', 1.12)):
+        for o in S.parts[part]:
+            bm = bmesh.new()
+            bm.from_mesh(o.data)
+            gone = [f for f in bm.faces if well(*f.calc_center_median()[:2], side)]
+            if gone:
+                bmesh.ops.delete(bm, geom=gone, context='FACES')
+                bm.to_mesh(o.data)
+            bm.free()
+
+
+def descent():
+    """흙 밑으로 내려가는 돌계단과, 그 끝을 덮은 낮은 돌지붕의 뾰족한 문. 문 안에서 납골당의 호박빛이 샌다."""
+    items = []
+    turn = math.pi / 4
+    wall = lambda u: math.sqrt(R_IN ** 2 - (u - 6.0) ** 2) - 4.5          # 나선 계단 옹벽까지의 거리
+    v = HEAD
+    while v < 3.6:                         # 단. 발이 닿는 가운데가 닳았다
+        c = R.uniform(-0.30, 0.30)
+        for x0, x1 in ((-WELL - 0.03, c - 0.006), (c + 0.006, WELL + 0.03)):
+            pts = [(x0, v - 0.025), (x1, v - 0.025), (x1, v + RUN + 0.03), (x0, v + RUN + 0.03)]
+            o = hewn.flag(pts, 0.30, r=0.019, step=0.085, wobble=0.008, bites=3, deep=0.036, wave=0.007, dip=lambda x, y: 0.034 * np.exp(-(x / 0.34) ** 2))
+            items.append((R.choice(('wild_slab_old', 'wild_slab_old', 'wild_mossy')), carve.put(o, 0, 0, foot_of(v + 0.01) + R.uniform(-0.010, 0.006))))
+        v += RUN
+    for side in (-1, 1):                   # 양옆의 흙막이 돌
+        z = -2.05
+        while z < 0.28:
+            for a, b in carve.split(R, HEAD - 0.05, 3.66, 0.40, 0.66):
+                if z > -0.05 and a < MOUTH + 0.25 or z + 0.31 < foot_of(b) - 0.05:
+                    continue
+                h = min(0.31, -0.03 - z) if z < -0.05 and a < MOUTH + 0.25 else 0.31
+                if h > 0.08:
+                    part = 'wild_vault_dark' if a > MOUTH - 0.1 else R.choice((FLAT, 'wild_vault_old', 'wild_vault_dark'))
+                    items.append((part, carve.put(cuboid(b - a - 0.012, 0.26, h - 0.010), side * (WELL + 0.13 + R.uniform(-0.012, 0.012)), (a + b) / 2, z, math.pi / 2)))
+            z += 0.31
+        tall = 0.07 if side < 0 else 0.34       # 왼쪽은 낮아야 계단이 보인다
+        for a, b in carve.split(R, HEAD - 0.06, MOUTH - 0.10, 0.44, 0.74):
+            items.append((R.choice(('wild_slab', 'wild_slab_old', 'wild_stone', 'wild_mossy')), carve.put(cuboid(b - a - 0.014, 0.33, tall + 0.14, seg=2), side * (WELL + 0.155), (a + b) / 2, -0.14, math.pi / 2)))
+    for x0, x1 in ((-1.10, -0.16), (-0.15, 1.10)):
+        items.append(('wild_slab', carve.put(hewn.flag([(x0, HEAD - 0.27), (x1, HEAD - 0.27), (x1, HEAD + 0.01), (x0, HEAD + 0.01)], 0.22, r=0.022, bites=4, deep=0.05, dip=lambda x, y: 0.022 * np.exp(-(x / 0.40) ** 2)), 0, 0, 0.030)))
+
+    # 문: 철문과 같은 결의 작은 뾰족 홍예
+    w, spring, rise, sill = 1.30, 1.05, 0.85, foot_of(MOUTH + 0.01)
+    peak = spring + rise + 0.78
+    arch = []
+    portal(arch, w, spring, rise, 0.80, 0.30, stones=11)
+    arch += carve.gablet(R, w + 0.62, spring, rise + 0.40, peak, k=1.4)
+    gable(arch, w, spring, rise, 0.80, spring + 0.36, peak, w / 2 + 0.42, 0.30)
+    items += [(part, carve.put(o, 0, MOUTH, sill)) for part, o in arch]
+    # 돌지붕: 문에서 옹벽까지 덮는다
+    reach, low, high = w / 2 + 0.46, sill + spring + 0.34, sill + peak - 0.20
+    slope = math.atan2(high - low, reach)
+    span = math.hypot(high - low, reach)
+    for side in (-1, 1):
+        for a, b in carve.split(R, MOUTH + 0.30, wall(side * 0.95) - 0.05, 0.40, 0.62):
+            items.append((damp(*out_of(side, a), 0.2), carve.put(cuboid(b - a - 0.012, 0.32, low + 0.10, 0.02, 2), side * (reach - 0.17), (a + b) / 2, -0.10, math.pi / 2)))
+        for k in range(4):
+            t = (k + 0.5) / 4
+            x, z = side * reach * (1 - t), low + (high - low) * t
+            for a, b in carve.split(R, MOUTH + 0.24, wall(x) - 0.14, 0.34, 0.52):
+                lift = R.uniform(-0.012, 0.012) + 0.012 * (k % 2)
+                items.append((R.choice(('wild_slab_old', 'wild_slab', 'wild_mossy')), carve.put(cuboid(span / 4 + 0.05, b - a - 0.010, 0.085, 0.02, 2), x, (a + b) / 2, z + lift, 0, side * slope)))
+    for a, b in carve.split(R, MOUTH + 0.26, wall(0) - 0.12, 0.34, 0.50):
+        items.append(('wild_slab_old', carve.put(cuboid(0.20, b - a - 0.012, 0.15, 0.02, 2), 0, (a + b) / 2, high - 0.03)))
+    # 문 안의 어둠
+    v, f = [], []
+    under_roof = lambda x: low + (high - low) * (1 - abs(x) / reach) - 0.08
+    for face in ([(x, 3.62, z) for x, z in ((-0.84, -2.3), (0.84, -2.3), (0.84, under_roof(0.84)), (0, under_roof(0)), (-0.84, under_roof(0.84)))],
+                 *([(x, y, z) for y, z in ((MOUTH + 0.28, 0.20), (3.62, 0.20), (3.62, under_roof(x)), (MOUTH + 0.28, under_roof(x)))] for x in (-0.84, 0.84))):
+        n = len(face)
+        f += [tuple(range(len(v), len(v) + n)), tuple(range(len(v) + n - 1, len(v) - 1, -1))]
+        v += face
+    items.append(('wild_void', wild.mesh_obj('dark', v, f, smooth=False)))
+    z = -2.05                              # 계단이 꺾이는 자리의 안벽
+    while z < under_roof(0):
+        for x0, x1 in carve.split(R, -0.84, 0.84, 0.36, 0.60):
+            if z + 0.24 < under_roof(max(abs(x0), abs(x1))):
+                items.append((R.choice(('wild_vault_dark', 'wild_vault_dark', 'wild_vault_old')), carve.put(cuboid(x1 - x0 - 0.014, 0.20, 0.27), (x0 + x1) / 2, 3.67 + R.uniform(-0.014, 0.014), z)))
+        z += 0.285
+    group(items, (*CEMETERY, LOW), turn)
+
+    for u, v, z, n, glow in ((-0.97, HEAD + 0.12, 0.07, 4, 0.5), (0.95, HEAD + 0.55, 0.34, 3, 0.4), (-0.56, MOUTH - 0.42, None, 3, 0.4), (0.50, MOUTH + 0.22, None, 4, 0.9)):
+        trio(*out_of(u, v), LOW + (foot_of(v) if z is None else z), n, 0.12, 0.28, glow)
+    S.lamps.append({'at': (*out_of(0.0, MOUTH + 0.16), LOW + sill + 0.62), 'radius': 210, 'color': [255, 146, 62], 'power': 2.0, 'flicker': 0.12})
+
+
+dig()
+descent()
+
 # ── 쓰기 ─────────────────────────────────────────────────────────
 
 g = S.game
@@ -2171,7 +2296,7 @@ wild.write_walk(S, OUT, stand)
 climb = [on(float(s), 12.55) for s in np.arange(-6.0, 204.0, 10.0)]
 walk = [(-1.2, -3.4), (-6.6, -5.2), (-10.0, -8.1)] + climb + [(13.6, -0.55)]
 seats = [('hearth_1', (-6.75, 5.95)), ('hearth_2', (-3.6, 7.6)), ('keeper', KEEPER(-0.35, -1.25, 0)[:2]), ('rest', (REST[0] - 0.4, REST[1] - 0.6))] + [(f'soul_{k + 1}', p) for k, p in enumerate(SOULS)]
-anchors = [(f'walk_{k + 1}', p) for k, p in enumerate(walk)] + [('cemetery', CEMETERY)] + [('seat_' + k, p) for k, p in seats]
+anchors = [(f'walk_{k + 1}', p) for k, p in enumerate(walk)] + [('cemetery', CEMETERY), ('crypt', out_of(-1.0, 2.5)), ('crypt_to', out_of(1.0, 2.5))] + [('seat_' + k, p) for k, p in seats]
 anchors += [('altar', (0.0, -2.6)), ('door', (14.4, -0.35)), ('bridge', (0.0, -13.6))] + [(f'stone_{k + 1}', (x + math.sin(t) * 1.0, y - math.cos(t) * 1.0)) for k, (x, y, t, z) in enumerate(STONES)]
 
 

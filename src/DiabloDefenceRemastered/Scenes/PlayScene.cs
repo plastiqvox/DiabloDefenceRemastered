@@ -130,6 +130,7 @@ public sealed class PlayScene : IScene
         _flow.SettingsChanged -= OnSettings;
         if (_film is not null) _flow.App.Audio?.SetForestOpening(false);
         _flow.App.Audio?.StopWorldAudio();
+        _renderer?.Dispose();   // 안 버린 렌더 타깃이 남으면, 바로 이어 게임을 끌 때 정리 스레드가 화면 스레드를 기다리느라 프로세스가 안 끝난다
     }
 
     /// <summary>판 중 설정에서 미니맵을 켜고 끔(Tab 과 같은 값).</summary>

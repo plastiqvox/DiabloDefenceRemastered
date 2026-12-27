@@ -197,7 +197,7 @@ BLENDER=<blender 실행 파일> sh tools/Room3D/build_rooms.sh <질감 폴더> [
 <blender> -b --factory-startup --python-exit-code 1 -P tools/Room3D/brier.py -- <CC0 자산 폴더>
 ```
 
-- `island.py`는 제사장(`isle`)과 서쪽 묘지 입구를 만든다. 절벽 아래에는 `OwnAssets/r3d/isle/moon_valley.png`를 쓴다. 이 그림은 다시 구울 때도 보존한다. `sky.json`의 `valley` 경로로 읽어 호수 반사광과 물안개를 그린다.
+- `island.py`는 제사장(`isle`)과 서쪽 묘지 입구, 철문 안에서 납골당으로 내려가는 계단을 만든다. 계단(`descent`)은 배치 난수를 더 쓰므로 맨 끝에 짓는다. 앞에서 지으면 뒤에 놓이는 돌과 풀이 모두 자리를 옮긴다. 절벽 아래에는 `OwnAssets/r3d/isle/moon_valley.png`를 쓴다. 이 그림은 다시 구울 때도 보존한다. `sky.json`의 `valley` 경로로 읽어 호수 반사광과 물안개를 그린다.
 - `hewn.py`는 제사장의 돌 한 장 한 장이다. 이가 빠진 벽돌(`block`), 귀퉁이가 깨진 포석과 디딤돌(`flag`), 부조(`panel`·`tablet`), 띠 장식(`band`·`drum`)을 진짜 면으로 짓는다.
   - 목표는 무겁고 삭은 실사 폐허다. 미니어처나 아기자기한 모습이 되지 않게 한다(사용자 2026-12-28). 모서리의 둥글기는 0.02칸을 넘기지 않고, 포석 한 장은 사람 걸음보다 작게 가른다(`island.py`의 `split`). 사람 키는 약 1.9칸이고 초의 굵기와 불꽃 크기도 여기에 맞춘다.
   - 이끼·풀·덩굴·나무의 채도를 낮게 둔다. 돌마다 색을 다르게 하기보다 `S.grime`이 여러 돌에 걸친 때와 빗물 자국을 가림 값에 곱해 한 덩어리로 묶는다.
