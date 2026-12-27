@@ -100,7 +100,7 @@ public sealed class RoomMesh : IDisposable
     private readonly List<Part> _parts;
     private readonly List<Texture2D> _owned;
 
-    private RoomMesh(List<Part> parts, List<Texture2D> owned, (List<XnaVector3> Torches, List<WallLeak> Leaks, List<XnaVector3> Candles) marks, int textureOverrides)
+    private RoomMesh(List<Part> parts, List<Texture2D> owned, (List<XnaVector3> Torches, List<WallLeak> Leaks, List<XnaVector3> Candles, List<float> Glows) marks, int textureOverrides)
     {
         _parts = parts;
         IsRoyal = parts.Exists(p => p.Name == "royal_seal");
@@ -109,6 +109,7 @@ public sealed class RoomMesh : IDisposable
         Torches = marks.Torches;
         Leaks = marks.Leaks;
         Candles = marks.Candles;
+        CandleGlows = marks.Glows;
         TextureOverrides = textureOverrides;
     }
 
@@ -222,6 +223,8 @@ public sealed class RoomMesh : IDisposable
     /// <c>WorldRenderer</c> 가 횃불처럼 작은 입체 불·바닥 빛을 그린다.
     /// </summary>
     public IReadOnlyList<XnaVector3> Candles { get; }
+    /// <summary><see cref="Candles"/> 마다의 빛 배율(없으면 1). 0 이면 불꽃만 그리고 둘레를 비추지 않는다. 여러 자루를 모아 세운 초는 한 자루가 빛을 맡는다.</summary>
+    public IReadOnlyList<float> CandleGlows { get; }
 
     /// <summary>
     /// 앞 두 변 벽의 빠진 돌 틈·창살 창(2026-12-03 사용자 "벽돌이 빠져 빛이 새게"): <c>torches.json</c> 의 <c>leaks</c>. 없으면 빈 목록.
@@ -293,8 +296,8 @@ public sealed class RoomMesh : IDisposable
         {
             if (verts.Length == 0 || idx.Length < 3) return;
             // 매달린 물체를 바닥부터 찬 벽으로 해석하면 아래 촛불까지 차단된다. 천장 그림자는 VolumeLight에서 투영한다.
-            // 바깥 방에서는 머리 위 가지와 얇은 잎, 벽 밖으로 튀어나온 돌과 벽감의 천장(wild_vault), 절벽, 땅 자체도 뺀다(가지 그림자는 Moonlight 가 미리 구운 그림으로 드리운다).
-            if (name is not ("runner" or "pall" or "emblem" or "vault" or "wild_ground" or "wild_bough" or "wild_leaf" or "wild_fern" or "wild_stick" or "wild_cliff" or "wild_face1" or "wild_face2" or "wild_vault") && !name.StartsWith("glow_", StringComparison.Ordinal) && !(floor == 2 && name is ("effigy" or "ormolu" or "links")))
+            // 바깥 방에서는 머리 위 가지와 얇은 잎, 덩굴, 사이프러스, 벽 밖으로 튀어나온 돌과 벽감의 천장(wild_vault*), 절벽, 땅 자체도 뺀다(가지 그림자는 Moonlight 가 미리 구운 그림으로 드리운다).
+            if (name is not ("runner" or "pall" or "emblem" or "vault" or "wild_ground" or "wild_bough" or "wild_leaf" or "wild_fern" or "wild_stick" or "wild_cliff" or "wild_face1" or "wild_face2" or "wild_ivy" or "wild_cypress") && !name.StartsWith("wild_vault", StringComparison.Ordinal) && !name.StartsWith("glow_", StringComparison.Ordinal) && !(floor == 2 && name is ("effigy" or "ormolu" or "links")))
                 CollectRaised(verts, idx, raised);
             var vb = new VertexBuffer(device, RoomVertex.Declaration, verts.Length, BufferUsage.WriteOnly);
             vb.SetData(verts);
@@ -435,12 +438,13 @@ public sealed class RoomMesh : IDisposable
         }
     }
 
-    private static (List<XnaVector3> Torches, List<WallLeak> Leaks, List<XnaVector3> Candles) ReadTorches(string file)
+    private static (List<XnaVector3> Torches, List<WallLeak> Leaks, List<XnaVector3> Candles, List<float> Glows) ReadTorches(string file)
     {
         var list = new List<XnaVector3>();
         var leaks = new List<WallLeak>();
         var candles = new List<XnaVector3>();
-        if (!File.Exists(file)) return (list, leaks, candles);
+        var glows = new List<float>();
+        if (!File.Exists(file)) return (list, leaks, candles, glows);
         using var doc = System.Text.Json.JsonDocument.Parse(File.ReadAllText(file));
         if (doc.RootElement.TryGetProperty("torches", out var arr))
             foreach (var t in arr.EnumerateArray())
@@ -451,8 +455,11 @@ public sealed class RoomMesh : IDisposable
                 leaks.Add(new WallLeak(new XnaVector3(l[0].GetSingle(), l[1].GetSingle(), l[2].GetSingle()), l[3].GetSingle(), l[4].GetSingle(), l[5].GetInt32() == 1, l[6].GetInt32() == 1));
         if (doc.RootElement.TryGetProperty("candles", out var ca))
             foreach (var c in ca.EnumerateArray())
+            {
                 candles.Add(new XnaVector3(c[0].GetSingle(), c[1].GetSingle(), c[2].GetSingle()));
-        return (list, leaks, candles);
+                glows.Add(c.GetArrayLength() > 3 ? c[3].GetSingle() : 1f);
+            }
+        return (list, leaks, candles, glows);
     }
 
     private static string Str(BinaryReader r) => Encoding.UTF8.GetString(r.ReadBytes(r.ReadInt32()));

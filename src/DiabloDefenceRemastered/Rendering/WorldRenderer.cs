@@ -494,7 +494,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
             if (Outdoors && _room is not null && _arena is not null) StirForest(device, _roomRenderer, _room, _arena.Iso, f, heroDraw);
         }
         _shafts?.SetVault(_room?.Floor ?? 0, (tick + _alphaInterp) * World.Dt);
-        if (_shafts is not null) (_shafts.Outdoors, _shafts.HeightMax) = (Outdoors, _room?.HeightMax ?? RoomHeightMap.MaxZ);
+        if (_shafts is not null) (_shafts.Outdoors, _shafts.HeightMax, _shafts.Haze) = (Outdoors, _room?.HeightMax ?? RoomHeightMap.MaxZ, _room?.Sky?.Shafts ?? 1f);
         if (_shaderLight is not null) { _shaderLight.Room = _room; _shaderLight.RoomRenderer = _roomRenderer; if (_arena is not null) _shaderLight.RoomIso = _arena.Iso; }
         if (_shaderLight is not null) { _shaderLight.SoftShadows = _app.Save.Settings.SoftShadows; _shaderLight.Ao = _app.Save.Settings.AmbientOcclusion; }   // 설정 "조명"(2026-11-29) — 바로 적용
         var hall = _room is not null && _arena is not null ? RoyalHall.Prepare(f, _arena.Iso, _alphaInterp, Fx) : null;
@@ -3501,7 +3501,8 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
             if (pos.X < f.View.X0 - 64f || pos.X > f.View.X1 + 64f || pos.Y < f.View.Y0 - 64f || pos.Y > f.View.Y1 + 64f) continue;
             if (BehindShopDoor(shopDoor, floor, pos)) continue;
             var depthY = h16 + 16f * (t.X + t.Y + 0.8165f * t.Z + TorchDepthBias);
-            AddCandle(f, floor, pos, depthY, RoomCandleScale, RoomCandleLightRadius, RoomCandleLightIntensity);
+            var glow = room.CandleGlows[i];
+            AddCandle(f, floor, pos, depthY, RoomCandleScale * (room.Sky?.Candle ?? 1f), RoomCandleLightRadius * MathF.Sqrt(glow), RoomCandleLightIntensity * glow);
         }
         if (room.Sky is null) return;
         foreach (var lamp in room.Sky.Lamps)
@@ -3520,7 +3521,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
             var (r0, r1, r2, r3) = TorchSeeds(fire.At);
             var (heat, lean) = TorchMotion(time, r0, r1, r2, r3);
             var height = (40f + 16f * heat + 4f * r2) * fire.Size;
-            _volumeFire?.AddBrazier(foot, new Vector2(43f * fire.Size, height), lean, r0, floor.Y, h16 + 16f * (fire.At.X + fire.At.Y + 0.8165f * fire.At.Z + TorchDepthBias));
+            _volumeFire?.AddBrazier(foot, new Vector2(43f * fire.Size, height), lean, r0, floor.Y, h16 + 16f * (fire.At.X + fire.At.Y + 0.8165f * fire.At.Z + TorchDepthBias), fire.Haze);
             _torchFx?.Source(foot + new Vector2(lean * 2f, -height * 0.42f), scale: 0.62f * fire.Size);
         }
     }
@@ -3545,6 +3546,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         lean = Math.Clamp(lean + Fx.Reactions.Gust(floor, (f.StageTick + _alphaInterp) * World.Dt).X, -1f, 1f);
         var size = new Vector2(9f, 14f + heat * 5f + d * 2f) * scale;
         _volumeFire?.AddCandle(wick, size, lean, a, floor.Y, depthY, alpha);
+        if (radius <= 0f || intensity <= 0f) return;
         var lift = floor.Y - wick.Y + size.Y * 0.26f;
         var center = new Vector2(wick.X + lean * scale * 0.55f, floor.Y);
         f.ShortLights.Add(new PointLight(center, radius * (0.92f + heat * 0.14f), Lerp(TorchLight, LampLight, heat),

@@ -27,4 +27,8 @@
 
 2026-12-27: `wild/crow_diff.png`는 까마귀의 날개깃·비늘깃·부리·다리 색 질감이다. 외부 자산 없이 `tools/Room3D/crow.py`가 계산해 굽고 `Rendering/CrowBody.cs`가 자리를 나눠 쓴다.
 
+2026-12-27: `tex/shrine_leaf/diff.png`는 제사장의 덩굴·풀꽃·사이프러스 잎의 색이다. 가로가 색조이고 세로가 밝기인 128×128 그림이며, 외부 자산 없이 `tools/Room3D/gothic.py`의 `leaf_picture`가 계산해 굽는다.
+
+2026-12-28: `tex/shrine_stone`·`shrine_flag`·`shrine_moss`·`shrine_cliff`·`shrine_earth`는 제사장의 돌과 흙이다. 내장 imagegen으로 만든 사진풍 원본을 `tools/Room3D/shrine_tex.py`가 이음매를 없애고 법선을 뽑아 굽는다. 같은 도구가 띠 장식 높이 그림도 `tools/Room3D/shrine_frieze.npz`에 담는다. 프롬프트와 SHA-256은 `texture-manifest.json`의 `shrine_…` 항목에 있다.
+
 2026-12-27: `forest_road/brier.bin`은 싸우는 동안 길목을 막는 덤불 모양이다. `tools/Room3D/brier.py`가 지도의 `bar_n` 앵커에 맞춰 굽고 `Rendering/BrierGate.cs`가 읽는다. 앵커를 옮기면 다시 굽는다.

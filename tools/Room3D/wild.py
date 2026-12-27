@@ -41,10 +41,14 @@ class Scene:
         self.rng = random.Random(seed)
         self.walk = []      # 막는 원: (x, y, 반지름, 투사체도 막나)
         self.lamps = []
-        self.fires = []     # 화로의 불길: {'at': (x, y, 숯 높이), 'size': 크기}
-        self.candles = []
+        self.fires = []     # 화로의 불길: {'at': (x, y, 숯 높이), 'size': 크기, 'haze': 아지랑이 배율(없으면 1)}
+        self.candles = []   # 초의 심지: (x, y, z) 또는 (x, y, z, 빛 배율). 배율 0 이면 불꽃만 그린다
         self.normals = {}   # 재질마다 모서리 법선(collect 가 채운다)
         self.shades = {}    # 재질마다 따로 정한 가림(collect 가 채운다)
+        self.trim = False   # 카메라가 볼 수 없는 돌의 면을 내보내지 않는다. solid 표시가 있는 물체만 본다. 판과 잎은 그대로 둔다
+        self.grime = None   # (점, 점의 법선, 모서리→점) → 모서리마다 가림에 곱할 때의 짙기. 여러 물체에 걸친 넓은 얼룩을 만든다
+        self.hidden = []    # 내보내지 않는 면. 가림을 구울 때만 빛을 막는다
+        self.solids = {}    # 재질마다, 속이 찬 돌의 세모인가(collect 가 채운다)
 
     def mat(self, name, **kw):
         self.mats[name] = Mat(**kw)
@@ -483,10 +487,13 @@ def coffin_lid(rng, scratched=True, plain=False, rotten=0.0):
 
 # ── 내보내기 ─────────────────────────────────────────────────────
 
+VIEW = np.array([math.sqrt(0.375), -math.sqrt(0.375), 0.5])        # 면에서 카메라로 가는 쪽(합친 메시의 좌표)
+
+
 def collect(scene, part):
     """한 재질의 물체를 하나로 합친 메시(칸 좌표). 삼각형과 UV 만 남긴다."""
     dg = bpy.context.evaluated_depsgraph_get()
-    cos, tris, uvs, smooth, nors, dims = [], [], [], [], [], []
+    cos, tris, uvs, smooth, nors, dims, full = [], [], [], [], [], [], []
     off = 0
     for ob in scene.parts[part]:
         ev = ob.evaluated_get(dg)
@@ -524,6 +531,7 @@ def collect(scene, part):
         if flip:
             vi, uv, nr = vi[:, ::-1], uv[:, ::-1], nr[:, ::-1]
         dims.append(dim[vi])
+        full.append(np.full(nt, bool(ob.get('solid'))))
         cos.append(co)
         tris.append(vi + off)
         uvs.append(uv)
@@ -536,6 +544,16 @@ def collect(scene, part):
     co, tri, uv, sm = np.concatenate(cos), np.concatenate(tris), np.concatenate(uvs), np.concatenate(smooth)
     s = math.sqrt(0.5)
     game = np.stack([scene.c + (co[:, 0] - co[:, 1]) * s, -scene.c + (co[:, 0] + co[:, 1]) * s, co[:, 2]], 1)
+    nr, dim, body = np.concatenate(nors), np.concatenate(dims), np.concatenate(full)
+    if scene.trim and body.any():
+        c = game[tri]
+        n = np.cross(c[:, 1] - c[:, 0], c[:, 2] - c[:, 0])
+        size = np.linalg.norm(n, axis=1)
+        n /= np.maximum(1e-12, size)[:, None]
+        keep = ~body | (size > 1e-9) & ((n @ VIEW > -0.02) | (n[:, 2] > 0.15))
+        scene.hidden.append((game, tri[~keep & (size > 1e-9)]))
+        tri, uv, sm, nr, dim, body = tri[keep], uv[keep], sm[keep], nr[keep], dim[keep], body[keep]
+    scene.solids[part] = body
     me = bpy.data.meshes.new(part)
     me.vertices.add(len(game))
     me.vertices.foreach_set('co', game.astype(np.float32).ravel())
@@ -548,11 +566,13 @@ def collect(scene, part):
     me.update(calc_edges=True)
     me.validate()
     # 다듬은 법선(worn 의 넓은 면 우선)을 그대로 내보낸다. 합친 메시에서 다시 계산하면 잃는다
-    nr = np.concatenate(nors).reshape(-1, 3)
+    nr = nr.reshape(-1, 3)
     nr = np.stack([(nr[:, 0] - nr[:, 1]) * s, (nr[:, 0] + nr[:, 1]) * s, nr[:, 2]], 1)
     scene.normals[part] = nr / np.maximum(1e-9, np.linalg.norm(nr, axis=1, keepdims=True))
     # 점 속성 shade: 구운 가림에 곱하는 값. 음수면 구운 값을 버리고 그 크기를 쓴다(흙에 살짝 묻힌 점은 구운 값이 0 이 된다)
-    scene.shades[part] = np.concatenate(dims).ravel()
+    scene.shades[part] = dim.ravel()
+    if len(me.loops) != len(nr):
+        print(f'WARN {part}: 겹친 면 {len(nr) // 3 - len(me.polygons)}개가 빠져 다듬은 법선을 쓰지 못한다')
     ob = bpy.data.objects.new('out_' + part, me)
     return ob
 
@@ -572,8 +592,8 @@ def write_walk(scene, folder, stand, res=4):
         f.write(struct.pack('<ii', scene.n, res) + z.tobytes())
 
 
-def bake_shade(obs, ao_dist, ao_samples):
-    """모은 메시들만 장면에 놓고 주변광 가림을 정점에 굽는다."""
+def bake_shade(obs, ao_dist, ao_samples, hidden=()):
+    """모은 메시들만 장면에 놓고 주변광 가림을 정점에 굽는다. hidden = 빛만 막는 면들. 환경 변수 AO_GPU 가 있으면 OptiX 로 굽는다."""
     for o in list(bpy.context.scene.collection.objects):
         bpy.context.scene.collection.objects.unlink(o)
     sc = bpy.context.scene
@@ -589,7 +609,25 @@ def bake_shade(obs, ao_dist, ao_samples):
     sc.world.light_settings.distance = ao_dist
     sc.render.engine = 'CYCLES'
     sc.cycles.device = 'CPU'
+    if os.environ.get('AO_GPU'):
+        rig = bpy.context.preferences.addons['cycles'].preferences
+        rig.compute_device_type = 'OPTIX'
+        rig.get_devices()
+        for d in rig.devices:
+            d.use = d.type == 'OPTIX'
+        sc.cycles.device = 'GPU'
     sc.cycles.samples = ao_samples
+    for co, tri in hidden:
+        used, tri = np.unique(tri, return_inverse=True)
+        me = bpy.data.meshes.new('hidden')
+        me.vertices.add(len(used))
+        me.vertices.foreach_set('co', co[used].astype(np.float32).ravel())
+        me.loops.add(tri.size)
+        me.loops.foreach_set('vertex_index', tri.astype(np.int32).ravel())
+        me.polygons.add(tri.size // 3)
+        me.polygons.foreach_set('loop_start', np.arange(0, tri.size, 3, dtype=np.int32))
+        me.update(calc_edges=True)
+        sc.collection.objects.link(bpy.data.objects.new('hidden', me))
     bake = [o for p, o in obs if p.startswith('wild_')]
     bpy.ops.object.select_all(action='DESELECT')
     for o in bake:
@@ -616,16 +654,33 @@ def pack(scene, p, o):
     me.uv_layers['uv'].data.foreach_get('uv', uv)
     me.color_attributes['ao'].data.foreach_get('color', ao)
     shade = ao.reshape(-1, 4)[:, 0] if p.startswith('wild_') and p not in ('wild_scratch', 'wild_gate_scratch') else np.ones(n, dtype=np.float32)
+    if p in ('wild_ivy', 'wild_cypress'):       # 잎은 서로 가려 새까매진다. 얇은 잎 사이로 드는 빛만큼 올린다
+        shade = 0.38 + 0.62 * shade
     if len(scene.shades[p]) == n and (scene.shades[p] != 1).any():
         shade = np.where(scene.shades[p] < 0, -scene.shades[p], shade * scene.shades[p])
+    if scene.grime and p.startswith('wild_') and p not in ('wild_wax', 'wild_scratch', 'wild_petal'):
+        shade = shade * scene.grime(co.reshape(-1, 3), nor.reshape(-1, 3), vi)
     if me.polygons[0].use_smooth:
         # 매끈한 면은 점마다 하나의 값으로 고른다. 모서리마다 다르면 점이 네 배로 갈라진다
         shade = (np.bincount(vi, shade, len(me.vertices)) / np.maximum(1, np.bincount(vi, minlength=len(me.vertices))))[vi]
     w = np.where(sign < 0, -1, 1) * np.clip(np.round(shade * 48) / 48, 0.03, 1)
+    if scene.trim:      # 끝자리를 잘라 더 잘 줄어들게 한다. 화면에서 1/50px 보다 작다
+        co, uv = np.round(co * 2048) / 2048, np.round(uv * 4096) / 4096
     rows = np.concatenate([co.reshape(-1, 3)[vi], np.round(nor.reshape(-1, 3) * 96) / 96, np.round(tan.reshape(-1, 3) * 24) / 24,
                            w[:, None], uv.reshape(-1, 2)], 1).astype(np.float32) + 0.0
+    if scene.trim and len(scene.solids[p]) * 3 == n:
+        # 돌과 돌 사이에 파묻혀 빛이 전혀 닿지 않는 면도 뺀다
+        lit = ~scene.solids[p] | (ao.reshape(-1, 4)[:, 0].reshape(-1, 3).max(1) > 0)
+        rows = rows[np.repeat(lit, 3)]
     uniq, idx = np.unique(rows.view(np.dtype((np.void, rows.shape[1] * 4))), return_inverse=True)
     verts = uniq.view(np.float32).reshape(-1, 12)
+    if scene.trim:      # 세모에 처음 나오는 차례로 점을 놓는다. 모양은 같고 파일이 16% 작아진다(room.r3d 는 50MB 를 넘지 않는다)
+        idx = idx.ravel()
+        _, at = np.unique(idx, return_index=True)
+        order = np.argsort(at)
+        rank = np.empty(len(order), dtype=np.int32)
+        rank[order] = np.arange(len(order))
+        verts, idx = verts[order], rank[idx]
     return verts, idx.astype(np.int32)
 
 
@@ -634,7 +689,7 @@ def export(scene, folder, sky, ao_dist=1.6, ao_samples=48):
     os.makedirs(folder, exist_ok=True)
     bpy.context.view_layer.update()
     obs = [(p, collect(scene, p)) for p in scene.parts if scene.parts[p]]
-    bake_shade(obs, ao_dist, ao_samples)
+    bake_shade(obs, ao_dist, ao_samples, scene.hidden)
 
     out = bytearray(b'R3D2' + struct.pack('<i', 0) + struct.pack('<i', len(obs)))
 
@@ -657,7 +712,7 @@ def export(scene, folder, sky, ao_dist=1.6, ao_samples=48):
         print(f'PART {p} tris={len(idx) // 3} verts={len(verts)}')
     size = roompack.save(os.path.join(folder, 'room.r3d'), out)
     with open(os.path.join(folder, 'torches.json'), 'w', encoding='utf-8') as f:
-        json.dump({'torches': [], 'candles': [[round(v, 3) for v in scene.game(*c)] for c in scene.candles]}, f)
+        json.dump({'torches': [], 'candles': [[round(v, 3) for v in (*scene.game(*c[:3]), *c[3:])] for c in scene.candles]}, f)
     sky = dict(sky)
     sky['lamps'] = [dict(l, at=[round(v, 3) for v in scene.game(*l['at'])]) for l in scene.lamps]
     if scene.fires:

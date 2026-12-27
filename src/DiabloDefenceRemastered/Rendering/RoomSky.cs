@@ -13,8 +13,8 @@ public sealed class RoomSky
     /// <summary>방에 놓인 등불 하나: 자리(Tx, Ty, 높이 — 하위 칸), 바닥 빛 반경(월드 px), 색, 세기, 일렁임.</summary>
     public readonly record struct Lamp(XnaVector3 At, float Radius, Rgb Color, float Power, float Flicker);
 
-    /// <summary>화로의 불길: 숯 자리(Tx, Ty, 높이)와 크기(왕묘 화로 = 1). 빛은 <see cref="Lamps"/> 에 따로 둔다.</summary>
-    public readonly record struct Fire(XnaVector3 At, float Size);
+    /// <summary>화로의 불길: 숯 자리(Tx, Ty, 높이)와 크기(왕묘 화로 = 1), 아지랑이 배율. 빛은 <see cref="Lamps"/> 에 따로 둔다.</summary>
+    public readonly record struct Fire(XnaVector3 At, float Size, float Haze = 1f);
 
     /// <summary>방에 함께 구워진 관 뚜껑 하나: 누운 자리와 머리 쪽, 게임에서 놓일 때의 머리 쪽(Tx, Ty). <see cref="LooseLid"/> 가 떼어 따로 움직인다.</summary>
     public sealed record LidMark(XnaVector3 At, Vector2 Head, Vector2 Rest);
@@ -74,6 +74,10 @@ public sealed class RoomSky
     public IReadOnlyList<Fire> Fires { get; init; } = [];
     public LidMark? Lid { get; init; }
     public WaterSheet? Water { get; init; }
+    /// <summary>등불과 촛불이 공기에 번지는 정도의 배율(<see cref="LightShafts"/>).</summary>
+    public float Shafts { get; init; } = 1f;
+    /// <summary>촛불 불꽃 크기의 배율. 사람 키에 견줘 불꽃이 크면 방이 모형처럼 보인다.</summary>
+    public float Candle { get; init; } = 1f;
     /// <summary>높이 지도가 담는 가장 높은 곳(하위 칸). 층이 진 배경은 납골당 벽보다 높다.</summary>
     public float Top { get; init; } = RoomHeightMap.MaxZ;
 
@@ -99,7 +103,8 @@ public sealed class RoomSky
             foreach (var h in hearths.EnumerateArray())
             {
                 var at = h.GetProperty("at");
-                fires.Add(new Fire(new(at[0].GetSingle(), at[1].GetSingle(), at[2].GetSingle()), h.GetProperty("size").GetSingle()));
+                fires.Add(new Fire(new(at[0].GetSingle(), at[1].GetSingle(), at[2].GetSingle()), h.GetProperty("size").GetSingle(),
+                    h.TryGetProperty("haze", out var haze) ? haze.GetSingle() : 1f));
             }
         return new RoomSky
         {
@@ -113,6 +118,8 @@ public sealed class RoomSky
                     new(lid.GetProperty("head")[0].GetSingle(), lid.GetProperty("head")[1].GetSingle()), new(lid.GetProperty("rest")[0].GetSingle(), lid.GetProperty("rest")[1].GetSingle()))
                 : null,
             Water = r.TryGetProperty("water", out var water) && texture(water.GetProperty("map").GetString()!) is { } depth ? new WaterSheet(depth, water) : null,
+            Shafts = r.TryGetProperty("shafts", out var shafts) ? shafts.GetSingle() : 1f,
+            Candle = r.TryGetProperty("candle", out var candle) ? candle.GetSingle() : 1f,
             Lamps = lamps,
             Fires = fires,
             Top = r.TryGetProperty("top", out var top) ? top.GetSingle() : RoomHeightMap.MaxZ,

@@ -196,17 +196,32 @@ float4 WetDisplayPS(VSOut i):COLOR0
     return DisplayColor(scene);
 }
 // 절벽 아래 멀리 있는 숲은 고정하고 밝은 수면의 반사광과 능선을 따라 흐르는 안개만 움직인다.
+// 절벽의 바위는 바닥에서 깊이 내려갈수록 같은 안개에 잠긴다.
 float4 ValleyDisplayPS(VSOut i):COLOR0
 {
     float4 c = DisplayColor(tex2D(Source,i.UV));
-    if (tex2D(FloorSampler,i.UV).a != 0 || tex2D(GroundSampler,i.UV).a != 0) return c;
     float2 uv = VistaUV.xy+i.UV*VistaUV.zw;
+    float4 foot = tex2D(GroundSampler,i.UV);
+    if (foot.a != 0)
+    {
+        float deep = i.UV.y*ViewSize.y-((foot.r*65280+foot.g*255)/16-512);
+        if (deep < 40) return c;
+        float2 q = uv*float2(17,30)+float2(VistaTime*.021,0);
+        float wisp = .5+.25*sin(q.x+1.7*sin(q.y*.9+VistaTime*.05))+.25*sin(q.x*2.3-q.y*1.6+1.3*sin(q.y*2.1-VistaTime*.04));
+        float veil = smoothstep(40,430,deep+(wisp-.5)*190);
+        c.rgb = lerp(c.rgb,float3(.050,.092,.132)*(.62+.76*wisp),veil*.88);
+        return c;
+    }
+    if (tex2D(FloorSampler,i.UV).a != 0) return c;
     float3 lake = tex2Dlod(VistaSampler,float4(uv,0,0)).rgb;
     float reflection = smoothstep(.56,.83,lake.g)*smoothstep(.50,.73,uv.x);
-    float ripple = sin(uv.y*874+VistaTime*3.6+3*sin(uv.x*101+uv.y*72-VistaTime));
+    float haze = lake.b;
+    lake = lerp(dot(lake,float3(.30,.59,.11)),lake,.56);      // 잿빛 폐허 뒤에서 호수의 파랑만 튀지 않게 한다
+    // 잔물결 둘이 어긋나 겹친 자리만 반짝인다. 한 겹이면 화면을 가로지르는 줄무늬가 된다
+    float ripple = sin(uv.y*1130+VistaTime*2.1+2.7*sin(uv.x*173+uv.y*61-VistaTime*.8))*sin(uv.x*438-uv.y*367+1.9*sin(uv.y*241+VistaTime*.9)-VistaTime*1.3);
     float band = uv.y*28+sin(uv.x*14-VistaTime*.31)+.4*sin(uv.x*32-VistaTime*.47);
-    float mist = smoothstep(-.2,1,sin(band+VistaTime*.26)) * smoothstep(.14,.42,lake.b);
-    c.rgb += lake*float3(.44,.54,.61)*(.93+.21*ripple*reflection)+float3(.033,.055,.072)*mist;
+    float mist = smoothstep(-.2,1,sin(band+VistaTime*.26)) * smoothstep(.14,.42,haze);
+    c.rgb += lake*float3(.47,.54,.60)*(.93+.21*ripple*reflection)+float3(.039,.053,.064)*mist;
     return c;
 }
 

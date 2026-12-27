@@ -46,6 +46,8 @@ public sealed class LightShafts : IDisposable
     ];
     /// <summary>바깥 방에는 천장 틈이 없다(달빛은 <see cref="Moonlight"/>).</summary>
     internal bool Outdoors { get; set; }
+    /// <summary>지금 방의 불빛이 공기에 번지는 정도의 배율(<see cref="RoomSky.Shafts"/>).</summary>
+    internal float Haze { get; set; } = 1f;
     /// <summary>지금 방의 높이 지도 값 1 의 높이(하위 칸).</summary>
     internal float HeightMax { get; set; } = RoomHeightMap.MaxZ;
     private static readonly Opening[] VaultOpenings =
@@ -200,7 +202,7 @@ public sealed class LightShafts : IDisposable
         batch.Begin(SpriteSortMode.Immediate, Add, SamplerState.PointClamp, DepthStencilState.None, RasterizerState.CullNone, _effect);
         foreach (var (pos, radius, color, k, height, lantern) in lights)
         {
-            var strength = k * (lantern ? LanternShaftStrength : ShaftStrength);
+            var strength = k * (lantern ? LanternShaftStrength : ShaftStrength) * Haze;
             if (strength <= 0.01f || radius <= 1f) continue;
             // 바닥 반경 + 위로 공기 기둥만큼(화면에서 공기 점은 바닥 자리보다 높이만큼 위)
             var rect = new RectF(pos.X - radius, pos.Y - radius - FogTop, pos.X + radius, pos.Y + radius);

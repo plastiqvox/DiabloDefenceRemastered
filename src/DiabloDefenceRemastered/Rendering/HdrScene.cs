@@ -129,6 +129,7 @@ public sealed class HdrScene : IDisposable
         p["Vista"].SetValue(valley);
         p["VistaUV"].SetValue(new Microsoft.Xna.Framework.Vector4(start.X / span.X, start.Y / span.Y, viewSize.X / span.X, viewSize.Y / span.Y));
         p["VistaTime"].SetValue(time);
+        p["ViewSize"].SetValue(viewSize.ToXna());
         Convert(batch, world, "ValleyDisplay");
     }
 

@@ -525,6 +525,79 @@
                        "model_sha256": "65C6B1A776C66D4170DAB3657F0809B1A8A88219507589D6C9AAD70FFBE687A3",
                        "albedo_sha256": "5A346E7E3335E9502EB4E25178D16BA29AE49786B75853D7BD36B386EDF7A30D",
                        "normal_sha256": "06A7D3BB7342B5AA96D8C22D46883153DF8948B59CAB26E19F0E91BA82DBA9EF"
+                   },
+                   {
+                       "id": "shrine_stone",
+                       "folder": "shrine_stone",
+                       "use": "제사장의 벽돌·기둥·쇠시리",
+                       "width": 1024,
+                       "height": 1024,
+                       "generator": "built-in imagegen + tools/Room3D/shrine_tex.py",
+                       "source_size": 1254,
+                       "albedo_prompt": "Use case: photorealistic-natural\nAsset type: production tileable base-color/albedo texture captured by photogrammetry, for a realistic, grim, weathered medieval ruin in a real-time 3D action game.\nPrimary request: One continuous face of an eight-hundred-year-old cathedral limestone surface, mapped onto INDIVIDUAL modeled blocks, columns and mouldings. NO bricks, NO block outlines, NO mortar lines. Coarse sugary eroded grain, clusters of small weathering pits and honeycomb pockets, thin spalled skins where the outer crust has fallen away to show a slightly paler rough core, black sooty sulphate crust in broad soft-edged patches, faint vertical grime runs, dust settled in the pits. Ashen grey with a trace of cold brown. Very little lichen. Mostly small and medium features with large quiet areas between them.\nOutput: a single square texture swatch filling the ENTIRE canvas, no margins, no labels, no text or watermark. It must look like a PHOTOGRAPH of a real surface from a photogrammetry scan library: real mineral grain, real erosion, irregular and unpredictable. NOT an illustration, NOT hand-painted, NOT stylized, no brush strokes, no outlined shapes, no evenly repeated motifs. Flat orthographic capture, perpendicular to the surface. Seamlessly periodic in BOTH axes: left/right and top/bottom edges must join naturally. No compositional center, no large unique stain, no border, no vignette, no hotspot. Neutral cross-polarized diffuse albedo: NO directional lighting, NO cast shadows, NO specular reflections. Heavily desaturated, grim, ashen, readable midtones.",
+                       "source_sha256": "3F84E53024E479B4EEECDC37A46DAE477013A21E5CB15AA5DDBD4FC56CAF1829",
+                       "albedo_sha256": "F39EB4526A671A8B9B9F01DCF27865180DA2AA48A6A77CA34D9E20A3C4021E94",
+                       "normal_sha256": "4825E5DB4EFCB19EEE1566568DB16DAF098F0107A516B133AFA9A1C917DB0A25"
+                   },
+                   {
+                       "id": "shrine_flag",
+                       "folder": "shrine_flag",
+                       "use": "제사장의 포석",
+                       "width": 1024,
+                       "height": 1024,
+                       "generator": "built-in imagegen + tools/Room3D/shrine_tex.py",
+                       "source_size": 1254,
+                       "albedo_prompt": "Use case: photorealistic-natural\nAsset type: production tileable base-color/albedo texture captured by photogrammetry, for a realistic, grim, weathered medieval ruin in a real-time 3D action game.\nPrimary request: One continuous surface of ancient limestone floor worn by centuries of feet, mapped onto INDIVIDUAL modeled paving slabs. NO slab outlines, NO joints, NO tiles. Rubbed-down dull stone with pocks, gouges, shallow scratches and chipped scars, fine grit and dark dried mud packed into every low spot, ash-grey dust films, old dark damp stains with soft edges, a few thin broken cracks. Grey-brown and charcoal. No green.\nOutput: a single square texture swatch filling the ENTIRE canvas, no margins, no labels, no text or watermark. It must look like a PHOTOGRAPH of a real surface from a photogrammetry scan library: real mineral grain, real erosion, irregular and unpredictable. NOT an illustration, NOT hand-painted, NOT stylized, no brush strokes, no outlined shapes, no evenly repeated motifs. Flat orthographic capture, perpendicular to the surface. Seamlessly periodic in BOTH axes: left/right and top/bottom edges must join naturally. No compositional center, no large unique stain, no border, no vignette, no hotspot. Neutral cross-polarized diffuse albedo: NO directional lighting, NO cast shadows, NO specular reflections. Heavily desaturated, grim, ashen, readable midtones.",
+                       "source_sha256": "CBAA46C1F5D14E4C335DE101EADB72236077E851506ABAAFDCFFD2562C2AC0AC",
+                       "albedo_sha256": "8214A9D5D43869D8D975FE016C112762982E4A59D1A66B5B0F3824A53F4F66BA",
+                       "normal_sha256": "94365CF81284BDFE2975D577B361BC659C89381F8FEF9EB2737ED8FEBA4AE3F0"
+                   },
+                   {
+                       "id": "shrine_moss",
+                       "folder": "shrine_moss",
+                       "use": "제사장의 젖고 이끼 낀 돌",
+                       "width": 1024,
+                       "height": 1024,
+                       "generator": "built-in imagegen + tools/Room3D/shrine_tex.py",
+                       "source_size": 1254,
+                       "albedo_prompt": "Use case: photorealistic-natural\nAsset type: production tileable base-color/albedo texture captured by photogrammetry, for a realistic, grim, weathered medieval ruin in a real-time 3D action game.\nPrimary request: One continuous damp old limestone face that has been wet for centuries: rough dark grey stone with a thin grimy biofilm, blackish-brown algae staining, and sparse low clumps of dying, dusty, very dark olive-brown moss clinging only in the pits over about 20 percent of the area, breaking up into crumbs at the edges. No lush green, no thick cushions, no leaves, no bricks, no joints.\nOutput: a single square texture swatch filling the ENTIRE canvas, no margins, no labels, no text or watermark. It must look like a PHOTOGRAPH of a real surface from a photogrammetry scan library: real mineral grain, real erosion, irregular and unpredictable. NOT an illustration, NOT hand-painted, NOT stylized, no brush strokes, no outlined shapes, no evenly repeated motifs. Flat orthographic capture, perpendicular to the surface. Seamlessly periodic in BOTH axes: left/right and top/bottom edges must join naturally. No compositional center, no large unique stain, no border, no vignette, no hotspot. Neutral cross-polarized diffuse albedo: NO directional lighting, NO cast shadows, NO specular reflections. Heavily desaturated, grim, ashen, readable midtones.",
+                       "source_sha256": "CE39B9BC14A0619C73379C57B94E5810E293FBA363519DA4A7B72D1BB2C16A39",
+                       "albedo_sha256": "659E48C3EAC902B1E5EB2F76D604BB0DAA408FE5570AC2AC8E2EE5400DC0027A",
+                       "normal_sha256": "61EB06804E09A0F2B32DE41618B69F4B5122019D3DBF0D93C847BFC38E2BF6BE"
+                   },
+                   {
+                       "id": "shrine_cliff",
+                       "folder": "shrine_cliff",
+                       "use": "제사장의 절벽",
+                       "width": 1024,
+                       "height": 1024,
+                       "generator": "built-in imagegen + tools/Room3D/shrine_tex.py",
+                       "source_size": 1254,
+                       "albedo_prompt": "Use case: photorealistic-natural\nAsset type: production tileable base-color/albedo texture captured by photogrammetry, for a realistic, grim, weathered medieval ruin in a real-time 3D action game.\nPrimary request: One continuous natural cliff face seen straight on: massive weathered dark grey basalt and gneiss, irregular blocky fractures of very different sizes, broken overhanging lips, deep crooked fissures running mostly downward, crumbling ledges with grit, dull mineral stains and wet black streaks. Irregular geology, no repeated parallel ribs. Neutral charcoal grey, not blue. No sky, no plants, no man-made stone.\nOutput: a single square texture swatch filling the ENTIRE canvas, no margins, no labels, no text or watermark. It must look like a PHOTOGRAPH of a real surface from a photogrammetry scan library: real mineral grain, real erosion, irregular and unpredictable. NOT an illustration, NOT hand-painted, NOT stylized, no brush strokes, no outlined shapes, no evenly repeated motifs. Flat orthographic capture, perpendicular to the surface. Seamlessly periodic in BOTH axes: left/right and top/bottom edges must join naturally. No compositional center, no large unique stain, no border, no vignette, no hotspot. Neutral cross-polarized diffuse albedo: NO directional lighting, NO cast shadows, NO specular reflections. Heavily desaturated, grim, ashen, readable midtones.",
+                       "source_sha256": "E804CDF8C5ABB7D48400F6E7DD5B71C7F7775FBF0CE9E7844066A990347BB437",
+                       "albedo_sha256": "336376C845C6BB60B459B651F9C8738D186A2F1D0688E31A0C4E0E12A85C1EF1",
+                       "normal_sha256": "135E1B70E3D879620EA846FDFCFF0EEE84E9D8BE0A0FCBFF715BC18DFE28454C"
+                   },
+                   {
+                       "id": "shrine_earth",
+                       "folder": "shrine_earth",
+                       "use": "제사장의 흙바닥",
+                       "width": 1024,
+                       "height": 1024,
+                       "generator": "built-in imagegen + tools/Room3D/shrine_tex.py",
+                       "source_size": 1254,
+                       "albedo_prompt": "Use case: photorealistic-natural\nAsset type: production tileable base-color/albedo texture captured by photogrammetry, for a realistic, grim, weathered medieval ruin in a real-time 3D action game.\nPrimary request: Top-down view of trampled barren ground in an old ruined graveyard: compacted dark grey-brown mud and ash, coarse gravel, crushed stone rubble and splinters of masonry of many sizes half sunk in the dirt, sparse flattened dead straw-coloured grass fibres and black rotted rootlets. Even density everywhere. No fresh green, no whole leaves, no flowers, no footprints, no large rocks.\nOutput: a single square texture swatch filling the ENTIRE canvas, no margins, no labels, no text or watermark. It must look like a PHOTOGRAPH of a real surface from a photogrammetry scan library: real mineral grain, real erosion, irregular and unpredictable. NOT an illustration, NOT hand-painted, NOT stylized, no brush strokes, no outlined shapes, no evenly repeated motifs. Flat orthographic capture, perpendicular to the surface. Seamlessly periodic in BOTH axes: left/right and top/bottom edges must join naturally. No compositional center, no large unique stain, no border, no vignette, no hotspot. Neutral cross-polarized diffuse albedo: NO directional lighting, NO cast shadows, NO specular reflections. Heavily desaturated, grim, ashen, readable midtones.",
+                       "source_sha256": "22A9689F96D8736D5108E74A933BD81D583A3D5A2626C31C33182D48CEE2D62D",
+                       "albedo_sha256": "F90CEB0DF57EFC4311711342BB00699F6432CBBA5F5D8BE81392FFFC8AC92A31",
+                       "normal_sha256": "9F0D5885494239B89B41F073BF0BA2FB15247769D30B4171CD5BD00B77F97F0A"
+                   },
+                   {
+                       "id": "shrine_frieze",
+                       "use": "제사장의 띠 장식 높이 그림(tools/Room3D/shrine_frieze.npz)",
+                       "generator": "built-in imagegen + tools/Room3D/shrine_tex.py",
+                       "height_prompt": "Use case: precise technical asset\nAsset type: grayscale HEIGHT MAP (displacement map) of a carved medieval gothic stone ornament for a real-time 3D game. White = highest relief, black = deepest background.\nPrimary request: Four separate horizontal carved friezes stacked in four equal rows, each row spanning the full canvas width and seamlessly repeating left-to-right. Row 1 (top): an undulating vine stem with large lobed ivy leaves alternating up and down. Row 2: a dense row of upright curled acanthus-like stiff leaves, as on an early gothic column capital, each leaf bending over at its tip. Row 3: a repeating row of quatrefoils inside circles with small trefoil fillings between them. Row 4: a twisted rope moulding between two rows of small round beads.\nEvery row sits on a flat pure black background with a thin black gap between rows. Smooth rounded sculpted relief: height rises gradually toward the middle of each leaf, with incised vein grooves. This is pure height data: NO lighting, NO cast shadows, NO stone texture, NO noise, NO cracks, NO colour, NO outlines, NO perspective. Original ornament, no letters, no faces, no religious or cultural symbols.\nOutput: one square image filling the ENTIRE canvas, no margins, no labels, no text or watermark.",
+                       "source_sha256": "A2213AF12BD9172F435F66FFB87C68686D507967DBE97EC194FCECF8B202F397",
+                       "height_sha256": "6649193565E0E5D0873A587245E0E47B401AB31713AE1FE2B26316615BEB9198"
                    }
                ]
 }

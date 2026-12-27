@@ -3934,7 +3934,7 @@ public interface IWorldBound { void Attach(World world); }   // 새 World 를 �
 
 ### 7.12 바깥 방 그리기 (2026-12-26, `docs/story.md` 4·5절의 숲길과 섬)
 
-- 방 메시 옆에 `sky.json` 이 있으면 바깥 방이다(`RoomMesh.Sky` = `RoomSky`). 시야 안개와 실내의 움직임(`AmbientLife`)은 그리지 않는다. 달빛은 `Moonlight` 가 빛 지도에 더하고, 제사장의 `valley` 원경은 `HdrScene.ToValleyDisplay`가 메시 없는 자리에 그린다. 숲은 시차를 두고 움직이며 물안개와 달빛 반사는 시간에 따라 변한다.
+- 방 메시 옆에 `sky.json` 이 있으면 바깥 방이다(`RoomMesh.Sky` = `RoomSky`). 시야 안개와 실내의 움직임(`AmbientLife`)은 그리지 않는다. 달빛은 `Moonlight` 가 빛 지도에 더하고, 제사장의 `valley` 원경은 `HdrScene.ToValleyDisplay`가 메시 없는 자리에 그린다. 숲은 시차를 두고 움직이며 물안개와 달빛 반사는 시간에 따라 변한다. `candle`(촛불 불꽃 크기)과 `shafts`(불빛이 공기에 번지는 정도)는 방마다 주는 배율이고 없으면 1이다.
 - **고인 물** `StillWater`(`StillWater.fx`): 자리와 깊이, 물낯에 비치는 숲은 `sky.json` 의 `water` 와 물 그림이 준다(만드는 법과 그림의 세 채널은 `tools/Room3D/README.md`). 규칙에는 영향이 없다.
   - 순서는 빛 지도 곱하기 → 빛줄기와 스스로 빛나는 면 → 녹은 얼음 웅덩이 → 고인 물 → 바닥 안개·빛줄기 → 표시 색 변환이다. 빛을 곱한 뒤라 바닥이 그대로 비치고, 표시 색 변환 앞이라 반사도 선형 값으로 섞인다.
   - 바닥은 `HdrScene.Snapshot` 이 뜬 사본을 잔물결만큼 비틀어 읽는다. 표시 색 변환이 쓰는 대상을 빌리므로 렌더 타깃이 늘지 않는다. 사본은 바로 다음 그리기에서만 쓸 수 있다.

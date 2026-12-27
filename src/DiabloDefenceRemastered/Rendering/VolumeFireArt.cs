@@ -25,7 +25,7 @@ public sealed class VolumeFireArt : IDisposable
     private readonly List<Flame> _flames = new(32);
     private enum FlameKind { Torch, Candle, Brazier, Cast }
     /// <summary>불길 하나. <paramref name="GroundY"/> = 가림 견주기의 바닥 y(바닥 y 버퍼), <paramref name="DepthY"/> = 방 깊이 견주기 y — 바닥 불은 둘 다 발 y, 벽 횃불은 벽 밑동.</summary>
-    private readonly record struct Flame(Vector2 Foot, Vector2 Size, float Rise, float Alpha, float Seed, float GroundY, float DepthY, FlameKind Kind, float Lean = 0f);
+    private readonly record struct Flame(Vector2 Foot, Vector2 Size, float Rise, float Alpha, float Seed, float GroundY, float DepthY, FlameKind Kind, float Lean = 0f, float Haze = 1f);
     private readonly List<Ball> _balls = new(16);
     internal HydraArt Hydra { get; } = new();
     /// <summary>
@@ -151,8 +151,8 @@ public sealed class VolumeFireArt : IDisposable
     public void AddCandle(Vector2 wick, Vector2 size, float lean, float seed, float groundY, float depthY, float alpha) =>
         _flames.Add(new Flame(wick, size, 1f, alpha, seed, groundY, depthY, FlameKind.Candle, lean));
 
-    public void AddBrazier(Vector2 bed, Vector2 size, float lean, float seed, float groundY, float depthY) =>
-        _flames.Add(new Flame(bed, size, 1f, 1f, seed, groundY, depthY, FlameKind.Brazier, lean));
+    public void AddBrazier(Vector2 bed, Vector2 size, float lean, float seed, float groundY, float depthY, float haze = 1f) =>
+        _flames.Add(new Flame(bed, size, 1f, 1f, seed, groundY, depthY, FlameKind.Brazier, lean, haze));
 
     // TitleArt의 손불과 같은 씨앗, 흐르는 속도와 기울기. 컷신에서 문 뒤에 합성할 투명 판 한 장만 그린다.
     internal void DrawShrineFire(SpriteBatch batch, Texture2D pixel, RenderTarget2D target, float time)
@@ -222,7 +222,7 @@ public sealed class VolumeFireArt : IDisposable
             foreach (var f in _flames)
                 if (f.Kind is not (FlameKind.Cast or FlameKind.Candle) && f.Alpha > 0.01f)
                     _haze.Add(new HazeItem(f.Foot, f.Size.X * HazeWidthMul, f.Size.Y * 0.9f * HazeHeightMul, f.Seed,
-                        f.Rise * f.Alpha * (f.Kind == FlameKind.Torch ? 0.28f : f.Kind == FlameKind.Brazier ? 0.45f : 1f)));
+                        f.Rise * f.Alpha * f.Haze * (f.Kind == FlameKind.Torch ? 0.28f : f.Kind == FlameKind.Brazier ? 0.45f : 1f)));
             if (_haze.Count > 0) DrawHaze(batch, pixel, scene, p);
         }
     }
