@@ -101,7 +101,7 @@ public sealed class MusicPlayer : IDisposable
             }
             else
             {
-                fading.Volume = Mixed(fadeLeft, now);
+                fading.Volume = Mixed(fadeLeft * fading.Rise(now), now);
             }
         }
 
@@ -111,10 +111,10 @@ public sealed class MusicPlayer : IDisposable
             _pending = null;
             var song = read.Status == TaskStatus.RanToCompletion ? read.Result : null;
             if (song is null) _log.Warn($"AUDIO 곡 파일을 읽지 못했다: {next.File}");
-            else _current = Create(next, song);
+            else _current = Create(next, song, now);
         }
 
-        if (_current is { } cur) cur.Volume = Mixed(1f, now);
+        if (_current is { } cur) cur.Volume = Mixed(cur.Rise(now), now);
     }
 
     public void AddLevels()
@@ -148,7 +148,7 @@ public sealed class MusicPlayer : IDisposable
         _fading = _current = null;
     }
 
-    private Track? Create(MusicDef music, Song song)
+    private Track? Create(MusicDef music, Song song, AppTick now)
     {
         try
         {
@@ -160,7 +160,7 @@ public sealed class MusicPlayer : IDisposable
             instance.Play();
             DeviceSource.Prepare(instance);
             AudioTape.Active?.Start(instance, Path.Combine(_root, music.File), 0f, 0f, 0f, 0f, music.Loop);
-            return new Track(effect, instance, new LevelCursor(music.File, song.Levels, looped: music.Loop, mono: false));
+            return new Track(effect, instance, new LevelCursor(music.File, song.Levels, looped: music.Loop, mono: false), now.Value, Ticks(music.FadeIn));
         }
         catch (Exception ex) when (ex is ArgumentException or InvalidOperationException or NotSupportedException or InstancePlayLimitException or NoAudioHardwareException)
         {
@@ -207,12 +207,20 @@ public sealed class MusicPlayer : IDisposable
 
     private sealed record Song(byte[] Bytes, LevelEnvelope Levels);
 
-    private sealed class Track(SoundEffect effect, SoundEffectInstance instance, LevelCursor levels) : IDisposable
+    private sealed class Track(SoundEffect effect, SoundEffectInstance instance, LevelCursor levels, long startTick, long riseTicks) : IDisposable
     {
         public SoundEffectInstance Instance { get; } = instance;
         public LevelCursor Levels { get; } = levels;
         /// <summary>설정·페이드·덕킹까지 반영한 음량(합 조절 전).</summary>
         public float Volume { get; set; }
+
+        /// <summary>켤 때 커지는 정도(0~1, <see cref="MusicDef.FadeIn"/>). 곡을 만든 프레임이 늦어 틱을 몇 개 건너뛰어도 튀지 않게 처음은 완만하다.</summary>
+        public float Rise(AppTick now)
+        {
+            if (riseTicks <= 0) return 1f;
+            var t = Math.Clamp((now.Value - startTick) / (float)riseTicks, 0f, 1f);
+            return t * t * (3f - 2f * t);
+        }
 
         public void Dispose()
         {

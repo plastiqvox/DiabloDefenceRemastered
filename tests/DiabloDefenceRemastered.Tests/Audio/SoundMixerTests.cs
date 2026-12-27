@@ -43,6 +43,11 @@ public class SoundMixerTests
         Assert.True(alert.Gain >= .85f);
         Assert.Equal(RoomTone.Dry, alert.Tone);
         Assert.Equal(RoomTone.BehindWall, wall.Tone);
+        // 보스 소리는 방 끝에서도 음악에 묻히지 않는다. 벽 뒤에서는 그래도 조금 작다.
+        var boss = RoomAcoustics.At(600, false, false, boss: true);
+        var behind = RoomAcoustics.At(600, true, false, boss: true);
+        Assert.True(boss.Gain >= .8f && behind.Gain >= .6f && behind.Gain < boss.Gain);
+        Assert.Equal(1f, RoomAcoustics.At(40, false, false, boss: true).Gain);
     }
 
     [Fact]

@@ -21,7 +21,7 @@ public static class AudioTestDefs
             Category("boss_voice", 1.0f, true),
             Category("hero", 1.0f, true),
             Category("ui", 0.7f, true),
-            Category("boss", 0.8f, true),
+            Category("boss", 1.2f, true),
             Category("weapon_fire", 0.6f, true),
             Category("weapon_hit", 0.5f, false),
             Category("monster", 0.5f, false),

@@ -51,7 +51,10 @@ public sealed class GateKnightAudioTests
 
     [Theory]
     [InlineData(KnightMove.Rush, 1f, "drag swing")]
-    [InlineData(KnightMove.Leap, 1.1f, "swing slam")]
+    [InlineData(KnightMove.Thrust, 1f, "thrust")]
+    [InlineData(KnightMove.Leap, 1.1f, "cleave slam")]
+    [InlineData(KnightMove.Triple, 2.7f, "swing swing swing cleave slam")]
+    [InlineData(KnightMove.Flips, 3.2f, "cleave slam cleave slam cleave slam")]
     [InlineData(KnightMove.Stomp, 1f, "stomp swing")]
     [InlineData(KnightMove.Sweep, 1.5f, "swing lash")]
     [InlineData(KnightMove.Flail, 1.3f, "lash helm")]

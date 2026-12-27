@@ -305,7 +305,7 @@ public sealed class SoundMixer
         }
         var distance = Vector2.Distance(listener, at);
         var blocked = distance > 8f && world.Nav != null && !world.Nav.ProjectileLineClear(listener, at);
-        var (gain, tone) = RoomAcoustics.At(distance, blocked, def.Alert);
+        var (gain, tone) = RoomAcoustics.At(distance, blocked, def.Alert, category == SoundRouter.BossCategory);
         return (gain, pan, tone);
     }
 

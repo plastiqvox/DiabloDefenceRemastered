@@ -143,6 +143,8 @@ public enum CueKind : byte
     DashLanded, ManaShort, LampRestored, LampExpired,
     /// <summary>문지기 기사가 달려들며 칼끝을 끌거나 촉수로 후려친다.</summary>
     KnightDrag, KnightLash,
+    /// <summary>문지기 기사의 대검 찌르기와 내려베기. 바닥에 닿는 소리는 KnightSlam이 맡는다.</summary>
+    KnightThrust, KnightCleave,
 }
 
 /// <summary>

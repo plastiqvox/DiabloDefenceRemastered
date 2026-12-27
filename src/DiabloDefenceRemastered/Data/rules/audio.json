@@ -17,7 +17,7 @@
         { "id": "boss_voice",  "volume": 1.0, "yield": 0.0, "send": 0.0, "offscreen": true },
         { "id": "hero",        "volume": 1.0, "yield": 0.2, "send": 0.35, "offscreen": true },
         { "id": "ui",          "volume": 0.7, "yield": 0.2, "send": 0.0, "offscreen": true },
-        { "id": "boss",        "volume": 0.8, "yield": 0.4, "send": 0.6, "offscreen": true },
+        { "id": "boss",        "volume": 1.2, "yield": 0.25, "send": 0.6, "offscreen": true },
         { "id": "weapon_fire", "volume": 0.6, "yield": 0.6, "send": 0.45, "offscreen": true },
         { "id": "weapon_hit",  "volume": 0.5, "yield": 0.8, "send": 0.6, "offscreen": false },
         { "id": "monster",     "volume": 0.5, "yield": 0.8, "send": 0.6, "offscreen": false },

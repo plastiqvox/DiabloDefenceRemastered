@@ -116,6 +116,8 @@ public sealed class SoundRouter(GameDefs defs)
             case CueKind.KnightStir: sound = Ui(UiKeys.KnightStir); break;
             case CueKind.KnightDraw: sound = Ui(UiKeys.KnightDraw); break;
             case CueKind.KnightSwing: sound = Ui(UiKeys.KnightSwing); break;
+            case CueKind.KnightThrust: sound = Ui(UiKeys.KnightThrust); break;
+            case CueKind.KnightCleave: sound = Ui(UiKeys.KnightCleave); break;
             case CueKind.KnightDrag: sound = Ui(UiKeys.KnightDrag); break;
             case CueKind.KnightLash: sound = Ui(UiKeys.KnightLash); break;
             case CueKind.KnightSlam:
@@ -543,6 +545,7 @@ public static class UiKeys
     public const string KnightStir = "knight_stir", KnightDraw = "knight_draw", KnightSwing = "knight_swing", KnightSlam = "knight_slam";
     public const string KnightBurst = "knight_burst", KnightSwell = "knight_swell", KnightSpike = "knight_spike", KnightStep = "knight_step";
     public const string KnightDrag = "knight_drag", KnightLash = "knight_lash", KnightPlant = "knight_plant";
+    public const string KnightThrust = "knight_thrust", KnightCleave = "knight_cleave";
     public const string KnightStomp = "knight_stomp", KnightHelm = "knight_helm";
     public const string CryptDrip = "crypt_drip";
     public const string ForestWind = "forest_wind", ForestWood = "forest_wood", ForestLeaves = "forest_leaves";
@@ -616,6 +619,7 @@ public static class UiKeys
         RoadShut, RoadOpened, PilgrimWake, PilgrimEffort,
         KnightStir, KnightDraw, KnightSwing, KnightSlam, KnightBurst, KnightSwell, KnightSpike, KnightStep,
         KnightDrag, KnightLash, KnightPlant, KnightStomp, KnightHelm,
+        KnightThrust, KnightCleave,
         ShieldHold, ShieldShatter, Parry, PotionDenied, HealOnEnter, ShopBuy, ShopDenied, ChestDrop, Blink, EnemyShatter, BlizzardImpact, StormStrike, LampCandle, LampLit, LampCursed, PortalClose, PortalRedClose, PortalRedOpen, EquipOther, EquipHead, EquipBody, EquipBodyHeavy, EquipShield, EquipStaff, EquipRing,
     ];
 }

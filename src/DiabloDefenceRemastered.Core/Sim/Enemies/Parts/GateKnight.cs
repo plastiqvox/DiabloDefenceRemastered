@@ -7,14 +7,14 @@ public sealed record GateKnightParams
     /// <summary>체력이 이 비율 아래로 내려가면 하던 동작을 마치고 투구가 떨어진다.</summary>
     public float Unhelm { get; init; } = .5f;
     /// <summary>자세를 되찾지 않고 다음 동작을 바로 잇는 확률. 투구가 떨어지기 전과 뒤.</summary>
-    public float Chain { get; init; } = .3f;
-    public float LaterChain { get; init; } = .55f;
+    public float Chain { get; init; } = .2f;
+    public float LaterChain { get; init; } = .4f;
     /// <summary>첫 칼 뒤의 되베기를 잇는 확률. 늘 이으면 한 동작마다 두 번 굴러야 해서 스태미나가 남지 않는다.</summary>
     public float Follow { get; init; } = .35f;
     public float LaterFollow { get; init; } = .7f;
-    /// <summary>한 동작을 마치고 다음 동작을 고르기까지(초). 투구가 떨어지기 전과 뒤.</summary>
-    public float Rest { get; init; } = .8f;
-    public float LaterRest { get; init; } = .45f;
+    /// <summary>한 동작을 마치고 다음 동작을 고르기까지(초). 투구가 떨어지기 전과 뒤. 성장하지 못한 주인공이 반격하고 스태미나를 되찾는 틈이다.</summary>
+    public float Rest { get; init; } = 1.3f;
+    public float LaterRest { get; init; } = .9f;
     /// <summary>노려보며 다가서는 빠르기(땅 기준 px/초), 달리는 빠르기, 옆으로 도는 빠르기.</summary>
     public float Walk { get; init; } = 66f;
     public float Run { get; init; } = 176f;
@@ -42,8 +42,10 @@ public sealed class GateKnight(GateKnightParams p) : IAbilityPart, IPositioningP
     private const float Stand = 142f;
     /// <summary>이보다 멀면 달린다. 달리다가 이 안에 들면 다시 걷는다(땅 기준 px).</summary>
     private const float RunFrom = 214f, RunTo = 176f;
-    /// <summary>상대가 물러서 있으면 이만큼 덜 쉬고 거리를 좁힌다(땅 기준 px, 초).</summary>
-    private const float Chase = 176f, ChaseRest = .45f;
+    /// <summary>상대가 이보다 물러서 있으면 쉬는 시간의 이만큼을 남기고 거리를 좁히는 공격을 고른다(땅 기준 px, 비율). 크게 줄이면 멀리서 쏘는 상대에게는 틈이 없다.</summary>
+    private const float Chase = 176f, ChaseRest = .2f;
+    /// <summary>달아난 상대를 쫓을 때 쉬는 비율. 자세를 되찾지 않는 대신 바로 덤비지는 않는다.</summary>
+    private const float FledRest = .7f;
     /// <summary>헛친 뒤 상대가 이보다 멀어졌으면 자세를 되찾지 않고 바로 쫓는다(땅 기준 px).</summary>
     private const float Fled = 236f;
 
@@ -97,7 +99,7 @@ public sealed class GateKnight(GateKnightParams p) : IAbilityPart, IPositioningP
         float far = to.Length();
         bool chain = (slot.Counter & Chaining) != 0;
         slot.Counter &= ~Chaining;
-        if (slot.Cooldown > (far > Chase ? ChaseRest : 0f)) return false;
+        if (slot.Cooldown > (far > Chase ? ctx.Cooldown(Rest(slot)) * ChaseRest : 0f)) return false;
         float off = Angle(self.Facing, ctx.HeroPos - self.Pos);
         if (!ctx.World.Nav.ProjectileLineClear(self.Pos, ctx.HeroPos)) return false;
         var choices = slot.Pursued ? Later : First;
@@ -158,8 +160,14 @@ public sealed class GateKnight(GateKnightParams p) : IAbilityPart, IPositioningP
         var blows = GateKnightBody.Blows(move);
         for (var i = 0; i < blows.Length; i++)
         {
-            // 바람을 가르는 소리는 칼이 가장 빠른 때에 맞춘다.
-            if (Passed(blows[i].On - .10f)) Cue(ctx, CueKind.KnightSwing, self.Pos);
+            // 직선 공격 뒤의 되베기는 횡베기다. 칼바람이 가장 커지는 순간을 각 타격에 맞춘다.
+            var (sound, lead) = (blows[i].Line, move) switch
+            {
+                (false, _) => (CueKind.KnightSwing, .18f),
+                (true, KnightMove.Thrust) => (CueKind.KnightThrust, .19f),
+                _ => (CueKind.KnightCleave, .23f),
+            };
+            if (Passed(blows[i].On - lead)) Cue(ctx, sound, self.Pos);
             if ((action.Count >> i & 1) != 0 || !GateKnightBody.BladeTouches(move, before, now, self.Pos, action.Dir, blows[i], ctx.HeroPos, Body(ctx))) continue;
             action.Count |= 1 << i;
             Hit(ctx, blows[i].Damage, blows[i].Knock);
@@ -182,7 +190,7 @@ public sealed class GateKnight(GateKnightParams p) : IAbilityPart, IPositioningP
                 ctx.World.Presentation.Shake(new ShakeEvent(ctx.Tick, 3f, .5f));
                 break;
             case KnightMove.Sweep:
-                if (Passed(GateKnightBody.LashAt - .1f)) Cue(ctx, CueKind.KnightLash, self.Pos);
+                if (Passed(GateKnightBody.LashAt - .2f)) Cue(ctx, CueKind.KnightLash, self.Pos);
                 if (!action.Hit && GateKnightBody.LashTouches(before, now, self.Pos, action.Dir, ctx.HeroPos, Body(ctx)))
                 {
                     action.Hit = true;
@@ -227,7 +235,7 @@ public sealed class GateKnight(GateKnightParams p) : IAbilityPart, IPositioningP
         if (Passed(GateKnightBody.Chain(move)) && Ground(ctx.HeroPos - self.Pos).Length() > Fled)
         {
             slot.Counter |= Running;
-            slot.Cooldown = ChaseRest * .5f;
+            slot.Cooldown = ctx.Cooldown(Rest(slot)) * FledRest;
             return ActionStatus.Done;
         }
         if (now < GateKnightBody.Length(move)) return ActionStatus.Running;

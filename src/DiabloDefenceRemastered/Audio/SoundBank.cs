@@ -68,7 +68,7 @@ public sealed class SoundBank : ISoundSink, IDisposable
         {
             SoundRouter.BossVoiceCategory => _dialogue,
             "monster" or "monster_hit" => _monsters,
-            "weapon_hit" or "weapon_fire" or "boss" => _effectsGain,
+            "weapon_hit" or "weapon_fire" => _effectsGain,
             _ => 1f,
         };
         return Math.Clamp(voice.Volume * gain * _master * (voice.Spoken ? _speech : _sfx), 0f, 1f) * voice.Fade;

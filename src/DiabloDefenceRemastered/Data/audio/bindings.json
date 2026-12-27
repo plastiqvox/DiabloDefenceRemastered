@@ -294,6 +294,7 @@
       // 문지기 기사: 석상이 갈라질 때, 칼을 뽑을 때, 칼이 지나갈 때, 땅을 칠 때, 투구가 떨어질 때, 촉수가 솟기 전과 솟을 때, 쇠 발을 디딜 때
       "knight_stir": "snd_knight_stir", "knight_draw": "snd_knight_draw", "knight_swing": "snd_knight_swing", "knight_slam": "snd_knight_slam",
       "knight_plant": "snd_knight_plant", "knight_drag": "snd_knight_drag", "knight_stomp": "snd_knight_stomp",
+      "knight_thrust": "snd_knight_thrust", "knight_cleave": "snd_knight_cleave",
       "knight_lash": "snd_knight_lash", "knight_helm": "snd_knight_helm",
       "knight_burst": "snd_knight_burst", "knight_swell": "snd_knight_swell", "knight_spike": "snd_knight_spike", "knight_step": "snd_knight_step",
       "step_light": "snd_step_light",

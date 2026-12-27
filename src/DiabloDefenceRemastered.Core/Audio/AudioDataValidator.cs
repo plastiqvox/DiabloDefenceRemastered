@@ -116,6 +116,7 @@ public sealed class AudioDataValidator : IDataValidator
         {
             var m = defs.Music[i];
             if (!IsSoundPath(m.File)) ctx.Add(SoundsFile, $"$.music[{i}].file", $"음악 '{m.Id}' 파일 '{m.File}' 는 {SoundRoot}·{D2SoundRoot}·{OwnSoundRoot}… 아래 소문자 .wav 여야 한다");
+            if (m.FadeIn < 0f) ctx.Add(SoundsFile, $"$.music[{i}].fade_in", $"음악 '{m.Id}' fade_in {m.FadeIn} < 0");
             if (m.Fallback is { } f && !defs.Music.TryGet(f.Id, out _))
                 ctx.Add(SoundsFile, $"$.music[{i}].fallback", $"음악 '{m.Id}' 의 대체 곡 '{f.Id}' 가 없다");
         }

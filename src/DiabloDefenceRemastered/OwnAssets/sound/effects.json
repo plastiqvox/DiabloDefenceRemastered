@@ -27,7 +27,7 @@
     },
     {
       "path": "own/sound/arken_eclipse2.wav",
-      "samples": 18301,
+      "samples": 17838,
       "rate": 44100,
       "channels": 1
     },
@@ -620,14 +620,20 @@
       "channels": 1
     },
     {
+      "path": "own/sound/effects/knight_cleave.wav",
+      "samples": 37646,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
       "path": "own/sound/effects/knight_death.wav",
-      "samples": 109355,
+      "samples": 114390,
       "rate": 44100,
       "channels": 1
     },
     {
       "path": "own/sound/effects/knight_drag.wav",
-      "samples": 32119,
+      "samples": 37075,
       "rate": 44100,
       "channels": 1
     },
@@ -639,25 +645,25 @@
     },
     {
       "path": "own/sound/effects/knight_helm.wav",
-      "samples": 45444,
+      "samples": 52426,
       "rate": 44100,
       "channels": 1
     },
     {
       "path": "own/sound/effects/knight_hit1.wav",
-      "samples": 16576,
+      "samples": 16154,
       "rate": 44100,
       "channels": 1
     },
     {
       "path": "own/sound/effects/knight_hit2.wav",
-      "samples": 17805,
+      "samples": 16118,
       "rate": 44100,
       "channels": 1
     },
     {
       "path": "own/sound/effects/knight_lash.wav",
-      "samples": 19903,
+      "samples": 27191,
       "rate": 44100,
       "channels": 1
     },
@@ -669,25 +675,25 @@
     },
     {
       "path": "own/sound/effects/knight_slam.wav",
-      "samples": 46081,
+      "samples": 55986,
       "rate": 44100,
       "channels": 1
     },
     {
       "path": "own/sound/effects/knight_spike.wav",
-      "samples": 19929,
+      "samples": 22650,
       "rate": 44100,
       "channels": 1
     },
     {
       "path": "own/sound/effects/knight_step1.wav",
-      "samples": 27122,
+      "samples": 17895,
       "rate": 44100,
       "channels": 1
     },
     {
       "path": "own/sound/effects/knight_step2.wav",
-      "samples": 28732,
+      "samples": 18139,
       "rate": 44100,
       "channels": 1
     },
@@ -699,25 +705,31 @@
     },
     {
       "path": "own/sound/effects/knight_stomp.wav",
-      "samples": 35398,
+      "samples": 58208,
       "rate": 44100,
       "channels": 1
     },
     {
       "path": "own/sound/effects/knight_swell.wav",
-      "samples": 18955,
+      "samples": 21949,
       "rate": 44100,
       "channels": 1
     },
     {
       "path": "own/sound/effects/knight_swing1.wav",
-      "samples": 26973,
+      "samples": 31635,
       "rate": 44100,
       "channels": 1
     },
     {
       "path": "own/sound/effects/knight_swing2.wav",
-      "samples": 24236,
+      "samples": 31984,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/effects/knight_thrust.wav",
+      "samples": 34715,
       "rate": 44100,
       "channels": 1
     },

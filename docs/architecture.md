@@ -2759,7 +2759,7 @@ public static class StageReach
   ],
   "music": [
     { "id": "mus_title",     "file": "own/sound/ossuary_title.wav" },
-    { "id": "mus_cathedral", "file": "own/sound/ossuary_cathedral.wav" },
+    { "id": "mus_cathedral", "file": "own/sound/ossuary_cathedral.wav", "fade_in": 0.5 },
     { "id": "mus_morden",    "file": "own/sound/ossuary_morden.wav" },
     { "id": "mus_isella",    "file": "own/sound/ossuary_isella.wav" },
     { "id": "mus_catacombs", "file": "d1/sound/music/dlvlb.wav" },
@@ -2805,7 +2805,7 @@ public static class StageReach
       { "id": "boss_voice",  "volume": 1.0, "yield": 0.0, "send": 0.0,  "offscreen": true },
       { "id": "hero",        "volume": 1.0, "yield": 0.2, "send": 0.35, "offscreen": true },
       { "id": "ui",          "volume": 0.7, "yield": 0.2, "send": 0.0,  "offscreen": true },
-      { "id": "boss",        "volume": 0.8, "yield": 0.4, "send": 0.6,  "offscreen": true },
+      { "id": "boss",        "volume": 1.2, "yield": 0.25, "send": 0.6,  "offscreen": true },
       { "id": "weapon_fire", "volume": 0.6, "yield": 0.6, "send": 0.45, "offscreen": true },
       { "id": "weapon_hit",  "volume": 0.5, "yield": 0.8, "send": 0.6,  "offscreen": false },
       { "id": "monster",     "volume": 0.5, "yield": 0.8, "send": 0.6,  "offscreen": false },
@@ -3767,7 +3767,7 @@ public readonly record struct CueEvent(int Tick, CueKind Kind, Vector2 Pos, IDef
 - `SoundPipeline`은 `own/sound/boss_voices.json`에 있는 녹음 길이와 `sounds.json`의 `captions[].at`(초)에 맞춰 한국어 자막을 바꾼다. 일시정지 중에는 대사와 자막이 함께 멈춘다. 마지막 대사는 결과 화면에서 이어지며 방 이동이나 결과 화면 종료 시 정지한다.
   중간 보스는 등장 신호에 따라 모르덴 또는 이셀라 전용곡을 튼다. 정예 방이 정리 단계에 들어가면 일반 전투곡으로 복귀한다.
   `PlayScene` 은 아르켄의 `BossArrived`·`BossPhase` 신호를 `SoundRouter.BossMusicKey` 로 전용곡에 연결한다. 낮은 체력으로 2페이즈부터 시작하면 곧바로 두 번째 구간을 튼다.
-  장면이 바뀌면 **파일 읽기는 작업 스레드**에서(`File.ReadAllBytes` → `byte[]`) 시작하고 옛 곡을 `music_fade`(0.5s)에 걸쳐 줄인다. 읽기가 끝난 뒤 첫 프레임에 주 스레드가 `SoundEffect` 를 만들어 튼다
+  장면이 바뀌면 **파일 읽기는 작업 스레드**에서(`File.ReadAllBytes` → `byte[]`) 시작하고 옛 곡을 `music_fade`(0.5s)에 걸쳐 줄인다. 새 곡은 처음부터 제 음량으로 켜고, `fade_in`(초)을 준 곡만 그만큼에 걸쳐 키운다(납골당 곡은 반복점이 파형 중간이라 바로 켜면 톡 튄다). 읽기가 끝난 뒤 첫 프레임에 주 스레드가 `SoundEffect` 를 만들어 튼다
   (`SoundEffect.FromStream` — OpenAL 버퍼 올리기는 주 스레드). 플레이 씬의 곡은 `PreloadStage` 가 미리 읽는다. 페이드가 끝나는 프레임에 15MB 읽기·버퍼 올리기가 겹쳐 멈추지 않게 한다.
   `slow_frames`(10.3) 로그로 장면 바뀜 프레임을 확인한다.
   일시정지 오버레이가 열리면 효과음 인스턴스를 `Pause()`, 음악을 `pause_music`(50%)로 — 닫히면 되돌린다(기획 12.3). 페이드·덕킹은 앱 틱으로 센다.

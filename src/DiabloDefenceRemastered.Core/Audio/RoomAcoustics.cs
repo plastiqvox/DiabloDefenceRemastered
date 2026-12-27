@@ -5,11 +5,13 @@ public enum RoomTone : byte { Dry, Stone, Distant, BehindWall }
 /// <summary>청취자는 주인공 위치다. 카메라 확대와 무관하게 같은 거리에서 같은 크기로 들린다.</summary>
 public static class RoomAcoustics
 {
-    public static (float Gain, RoomTone Tone) At(float distance, bool blocked, bool alert)
+    public static (float Gain, RoomTone Tone) At(float distance, bool blocked, bool alert, bool boss = false)
     {
         float t = Math.Clamp((distance - 65f) / 350f, 0f, 1f);
         float gain = 1f - .68f * t * t * (3f - 2f * t);
         if (blocked) gain *= .54f;
+        // 보스와는 방 끝에서도 싸운다. 멀리서 휘두르고 내리치는 소리가 음악에 묻히지 않게 조금만 줄인다.
+        if (boss) gain = MathF.Max(blocked ? .66f : .82f, gain);
         // 공격을 피할 단서는 벽 뒤에서도 남긴다. 자신의 시전음은 원래 음색 그대로 둔다.
         if (alert) return (MathF.Max(.87f, gain), RoomTone.Dry);
         return (gain, blocked ? RoomTone.BehindWall : distance > 210f ? RoomTone.Distant :
