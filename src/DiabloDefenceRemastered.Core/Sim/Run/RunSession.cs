@@ -1,3 +1,5 @@
+using DiabloDefenceRemastered.Core.Sim.Road;
+
 namespace DiabloDefenceRemastered.Core.Sim.Run;
 
 /// <summary>
@@ -114,7 +116,7 @@ public sealed class RunSession
     public bool Suspended => _suspended;
 
     /// <summary>
-    /// 다음 방으로. <c>World.Room.Phase == Exit</c> 이고 <c>World.Outcome == Running</c> 일 때만(아니면 예외 — 죽은 주인공의 짐을 넘기지 않는다).
+    /// 다음 방으로(길 스테이지에서는 문 너머의 길로). <c>World.Room.Phase == Exit</c> 이고 <c>World.Outcome == Running</c> 일 때만(아니면 예외 — 죽은 주인공의 짐을 넘기지 않는다).
     /// <see cref="Conclude"/>·<see cref="Suspend"/> 뒤에는 예외.
     /// </summary>
     public void Advance()
@@ -126,6 +128,13 @@ public sealed class RunSession
         if (room.Phase != RoomPhase.Exit) throw new InvalidOperationException($"방 {room.Plan.Act}:{room.Plan.Number} 이 나감 단계가 아니다({room.Phase})");
         if (world.Outcome != RunOutcome.Running)
             throw new InvalidOperationException($"방 {room.Plan.Act}:{room.Plan.Number} — 판이 끝나 간다({world.Outcome}, Advance 대신 Conclude)");
+        if (world.Road is { } road)
+        {
+            var beyond = road.Next ?? throw new InvalidOperationException($"길 '{Run.Act.Act.Id}' 의 끝에 문이 없다");
+            if (beyond.Road is null) throw new InvalidOperationException($"'{beyond.Id}' 는 길이 아니라 액트다(Advance 대신 그 액트로 새 RunSession)");
+            Cross(beyond);
+            return;
+        }
 
         // ①~③ 짐·방 닫기·고른 문의 보상(계단이면 계단 보상)
         var (carry, stairs) = Settle(room);
@@ -151,6 +160,16 @@ public sealed class RunSession
 
         // ⑤ 새 월드 — 개발 옵션은 무적·계측만 다시(레벨·무기·패시브·시작 시각은 첫 방만) → 짐 풀기 → 상인 물건(v0.9)
         World = Enter(next, reward, 0, _nextOptions, carry);
+    }
+
+    /// <summary>길 끝의 문을 지나 다음 길 스테이지로 간다. 길에는 방 기록이 없고, 지니던 물약과 상처도 두고 간다.</summary>
+    private void Cross(StageDef next)
+    {
+        World.Fairness.AddTo(Run.Fairness);
+        Run.ElapsedTicks += World.Tick;
+        Run.Act = RunPlanner.PlanAct(next, RunPlanner.ActNumber(_defs, next), Run.Seed, _rules);
+        Run.Road = new RoadMemory();
+        World = Enter(0, null, 0, _nextOptions, carry: null);
     }
 
     /// <summary>치트 무적(2026-11-15 임시 콘솔 <c>god</c>): 켜 두면 새 방 월드에도 <c>Options.God</c> 를 다시 켠다.</summary>

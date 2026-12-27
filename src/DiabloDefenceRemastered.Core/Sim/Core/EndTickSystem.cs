@@ -46,7 +46,9 @@ public sealed class EndTickSystem : ISimSystem
         }
 
         // 방 보상 단계부터(무너짐 뒤) 남은 적 공격을 지운다 — 승리 대기와 같은 함수(3.6)
-        if (world.Room is { Phase: >= RoomPhase.Reward } && world.Outcome == RunOutcome.Running) ClearEnemyAttacks(world);
+        // 길 끝의 싸움이 끝난 뒤에도 같다. 쓰러지는 문지기를 지켜보는 동안 남은 공격에 맞지 않게 한다
+        if (world.Outcome == RunOutcome.Running && (world.Room is { Phase: >= RoomPhase.Reward } || world.Road?.LastFight is { ClearTick: >= 0 }))
+            ClearEnemyAttacks(world);
 
         var elapsed = (world.Tick - world.OutcomeTick + 1) * World.Dt;
         switch (world.Outcome)

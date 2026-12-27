@@ -18,7 +18,7 @@ internal sealed partial class Cinema
         else Passage(batch, t);
 
         device.SetRenderTarget(world);
-        _fx.Parameters["Light"].SetValue(Ease(0, .92f, t) * (1 - Ease(GateEnd - 1.72f, GateEnd, t)));
+        _fx.Parameters["Light"].SetValue(GateLight(t));
         _fx.Parameters["Blend"].SetValue(1f);
         _fx.Parameters["Previous"].SetValue(_scene);
         Plate(batch, "Print", _scene!);
@@ -70,11 +70,6 @@ internal sealed partial class Cinema
         _fx.Parameters["KeyPose"].SetValue(key);
         Plate(batch, "Approach", Layer("gate_path"));
     }
-
-    // 첫 힘에 살짝 열린 문이 되밀린다. 두 번째로 힘을 실으면 관성으로 끝까지 열린다.
-    private static float DoorOpening(float t) =>
-        .134f * Ease(Swing, Catch, t) - .048f * Ease(Catch, Heave - .4f, t)
-        + .914f * Ease(Heave, Heave + 4.32f, t);
 
     private static XnaVector3 FollowThrough(float t, float travel)
     {
@@ -164,7 +159,7 @@ internal sealed partial class Cinema
         {
             // 손목은 경첩을 따라 돌다가 문에서 떨어진다. 두 관절 사이 거리로 팔꿈치가 굽힐 각도를 구한다.
             float letGo = Ease(Release, Release + (side < 0 ? 1.26f : 1.13f), t);
-            float angle = 1.78f * Math.Min(opening, DoorOpening(Release));
+            float angle = DoorSwing * Math.Min(opening, DoorOpening(Release));
             var wrist = new XnaVector3(side * (384 - 279 * MathF.Cos(angle)), 55, 279 * MathF.Sin(angle));
             wrist = XnaVector3.Lerp(wrist, shoulder + new XnaVector3(side * 24, 113, 51), letGo);
             wrist.Y += 19 * MathF.Sin(MathF.PI * letGo);

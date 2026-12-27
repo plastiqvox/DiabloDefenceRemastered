@@ -250,7 +250,8 @@ internal static class DataRules
             if (s.Rooms.Count != 1 || s.Rooms[0].Kind != RoomKind.Passage) Err("stages", s.Id, ".rooms", "길 스테이지의 방은 passage 하나여야 한다");
             if (s.SpawnIntervals.Count > 0) Err("stages", s.Id, ".spawn_intervals", "길 스테이지에는 생성 구간을 두지 않는다");
             if (s.NextAct is not null) Err("stages", s.Id, ".next_act", "길 스테이지는 액트 사슬에 들지 않는다");
-            if (road.Legs.Count == 0) Err("stages", s.Id, ".road.legs", "싸우는 구간이 없다");
+            if (road.Legs.Count == 0 && road.Door is { At.Length: > 0 }) Err("stages", s.Id, ".road.legs", "닫힌 문을 열 싸움이 없다");
+            if (road.Legs.Count > 0 && road.Door is { At.Length: 0 }) Err("stages", s.Id, ".road.door.at", "싸움이 끝나야 열리는 문에 닫힌 선이 없다");
             if (road.Spell is { IsBound: true } spell && spell.Def.ManaCost <= 0f) Err("stages", s.Id, ".road.spell", $"{spell.Id} 는 키로 쏘는 주문이 아니다");
             if (s.RoomMaps.Passage is not { } map)
             {
@@ -262,7 +263,16 @@ internal static class DataRules
             {
                 if (string.IsNullOrEmpty(name) || !map.Def.AnchorsTile.ContainsKey(name)) Err("stages", s.Id, ".road" + at, $"맵 {map.Id} 에 자리 '{name}' 이 없다");
             }
-            Anchor(road.End, ".end");
+            if (road.Start is not null) Anchor(road.Start, ".start");
+            if (road.Legs.Count > 0) Anchor(road.End, ".end");
+            if (road.Door is { } door)
+            {
+                foreach (var line in door.At.Length == 0 ? (string[])[door.Sill] : [door.At, door.Sill])
+                {
+                    Anchor(line, ".door");
+                    Anchor(line + "_to", ".door");
+                }
+            }
             for (var i = 0; i < road.Gifts.Count; i++) Anchor(road.Gifts[i].At, $".gifts[{i}]");
             for (var i = 0; i < road.Legs.Count; i++)
             {

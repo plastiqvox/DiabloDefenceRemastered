@@ -45,22 +45,73 @@ public sealed class RoadTests
     [InlineData(null)]
     [InlineData("novice")]
     [InlineData("average")]
-    public void Autopilot_WalksToTheGate(string? player)
+    public void Autopilot_GoesThroughTheGate_ToTheShrine(string? player)
     {
         var session = Start();
         var policy = new AutoplayPolicy(AutoplayVisit.None, player is null ? null : HumanSkill.Find(player));
-        for (var i = 0; i < 60 * 60 * 6 && session.World.Outcome != RunOutcome.Victory; i++)
+        var step = StageStep.Stepped;
+        for (var i = 0; i < 60 * 60 * 20 && step != StageStep.RoomExit; i++)
         {
             if (session.World.Outcome == RunOutcome.Defeat) session.Rewake();
-            StageStepper.AppTick(session.World, policy.Next(session.World));
+            step = StageStepper.AppTick(session.World, policy.Next(session.World));
             session.World.Presentation.Clear();
         }
+        var forest = session.World;
+        Assert.Equal(StageStep.RoomExit, step);
+        Assert.Equal(RunOutcome.Running, forest.Outcome);
+        Assert.All(forest.Road!.Legs, leg => Assert.All(leg.Folk, f => Assert.True(f.Fallen)));
+        Assert.Equal(1, forest.Progression?.Level ?? 1);
+
+        session.Advance();
         var w = session.World;
-        Assert.Equal(RunOutcome.Victory, w.Outcome);
-        Assert.All(w.Road!.Legs, leg => Assert.All(leg.Folk, f => Assert.True(f.Fallen)));
-        Assert.True(Ground(w.Hero.Pos - w.Road.End) < 80f);
-        Assert.Equal(1, w.Progression?.Level ?? 1);
+        Assert.NotSame(forest, w);
+        Assert.Equal("stage_shrine", w.Stage!.Id);
+        Assert.Equal("isle", w.Map!.Id);
+        Assert.True(Vector2.Distance(w.Hero.Pos, Anchor(w, "bridge")) < 4f);
         Assert.Empty(session.Run.Rooms);
+        // 제사장에는 싸움이 없다. 나선 계단을 끝까지 올라도 판은 그대로이고, 묘지 철문 안의 계단을 내려가야 떠난다.
+        var climbed = false;
+        for (var i = 0; i < 60 * 60 * 5 && w.Room!.Phase != RoomPhase.Exit; i++)
+        {
+            Step(w, policy.Next(w));
+            climbed |= Vector2.Distance(w.Hero.Pos, Anchor(w, "door")) < 90f;
+            if (!climbed) Assert.Equal(RoomPhase.Survive, w.Room.Phase);
+        }
+        Assert.True(climbed);
+        Assert.Equal(RunOutcome.Running, w.Outcome);
+        Assert.Equal(RoomPhase.Exit, w.Room!.Phase);
+        Assert.Empty(w.Barriers);
+        Assert.Empty(w.Enemies.Items.ToArray());
+    }
+
+    /// <summary>제사장에서 가만히 있으면 아무 일도 없고, 다리에서 묘지 철문을 지나 걸어가면 납골당 앞에서 나감 단계가 된다. 납골당은 길이 아니므로 새 판으로 연다.</summary>
+    [Fact]
+    public void Shrine_CemeteryGate_LeadsDownToTheOssuary()
+    {
+        var defs = RealArtDefs.Defs;
+        var session = new RunSession(defs, GameModules.CreateContext(), new RunStart(7, defs.Stages.Get("stage_shrine"), defs.HeroClasses.Get("sorcerer"), RunOptions.Default, 0));
+        var w = session.World;
+        for (var i = 0; i < 600; i++) Step(w);
+        Assert.Equal(RoomPhase.Survive, w.Room!.Phase);
+        Assert.Null(w.Road!.Door);
+        var act = w.Road.Next!;
+        Assert.Same(RunPlanner.Root(defs), act);
+
+        var (gate, sill) = (Anchor(w, "cemetery"), w.Road.Sill!.Value);
+        var (middle, passed) = ((sill.From + sill.To) * .5f, false);
+        for (var i = 0; i < 60 * 30 && w.Room.Phase != RoomPhase.Exit; i++)
+        {
+            passed |= Vector2.Distance(w.Hero.Pos, gate) < 14f;
+            var goal = passed ? middle + Vector2.Normalize(middle - gate) * 20f : gate;
+            Step(w, new PlayerCommand(w.Nav!.TryPathStep(w.Hero.Pos, goal, w.Hero.Radius, out var next) ? MathX.NormalizeOr(next - w.Hero.Pos, Vector2.Zero) : Vector2.Zero));
+        }
+        Assert.True(passed);
+        Assert.Equal(RoomPhase.Exit, w.Room.Phase);
+        Assert.Throws<InvalidOperationException>(session.Advance);
+
+        var below = new RunSession(defs, GameModules.CreateContext(), new RunStart(7, act, w.HeroClass, RunOptions.Default, 0)).World;
+        Assert.Null(below.Road);
+        Assert.Equal(1, below.Room!.Plan.Number);
     }
 
     [Fact]
@@ -142,17 +193,19 @@ public sealed class RoadTests
         }
         foreach (var e in Folk(w, leg)) (e.Hp, e.Dead, e.KillCause) = (0f, true, KillCause.Damage);
         for (var i = 0; i < RoadFlow.Rest + RoadFlow.Withdraw + 5; i++) Step(w);
-        Assert.Empty(w.Barriers);
+        Assert.Equal([w.Road!.Door!.Value], w.Barriers);
         for (var i = 0; i < 240 && leg.Holds(w.Hero.Pos); i++) Step(w, new PlayerCommand(through));
         Assert.False(leg.Holds(w.Hero.Pos));
     }
 
     [Fact]
-    public void LastFight_EndsOnlyWhenTheKnightFalls_EvenPastTheGateLine()
+    public void GateDoor_OpensOnlyAfterTheKnightHasFallen_AndLeadsToTheShrine()
     {
-        var w = Start(options: new RunOptions { God = true }).World;
+        var session = Start(options: new RunOptions { God = true });
+        var w = session.World;
         Step(w);
         var leg = w.Road!.Legs[^1];
+        var door = w.Road.Door!.Value;
         Put(w, w.Road.End);
         Step(w);
         Assert.True(leg.Fighting);
@@ -168,10 +221,56 @@ public sealed class RoadTests
             Assert.Equal(RunOutcome.Running, w.Outcome);
         }
         (knight.Hp, knight.Dead, knight.KillCause) = (0f, true, KillCause.Damage);
-        Put(w, w.Road.End);
-        for (var i = 0; i < 3; i++) Step(w);
+        Put(w, past);
+        Step(w);
         Assert.True(leg.Cleared);
-        Assert.NotEqual(RunOutcome.Running, w.Outcome);
+        // 무릎 꿇고 굳는 동안에는 문도 컷신도 기다린다. 판은 끝나지 않는다.
+        Assert.True(RoadFlow.Settle > GateKnightBody.Length(KnightMove.Die) * World.TicksPerSecond);
+        while (w.Tick <= leg.ClearTick + RoadFlow.Settle)
+        {
+            Assert.Equal(-1, w.Road.DoorTick);
+            Step(w);
+        }
+        Assert.Equal(leg.ClearTick + RoadFlow.Settle, w.Road.DoorTick);
+        Assert.Equal(RunOutcome.Running, w.Outcome);
+
+        RoadFlow.StandAtDoor(w);
+        var into = w.Hero.Facing;
+        Assert.True(into.Y < -.9f);
+        for (var i = 0; w.Tick < w.Road.DoorTick + RoadFlow.Swing; i++)
+        {
+            Assert.Contains(door, w.Barriers);
+            Step(w, new PlayerCommand(into));
+            Assert.Equal(RoomPhase.Survive, w.Room!.Phase);
+        }
+        for (var i = 0; i < 120 && w.Room!.Phase != RoomPhase.Exit; i++) Step(w, new PlayerCommand(into));
+        Assert.Equal(RoomPhase.Exit, w.Room!.Phase);
+        Assert.DoesNotContain(door, w.Barriers);
+        session.Advance();
+        Assert.Equal("stage_shrine", session.World.Stage!.Id);
+    }
+
+    [Fact]
+    public void GateDoor_WaitsForTheHero_WhenTheKnightFellInAnEarlierLife()
+    {
+        var session = Start(options: new RunOptions { God = true });
+        var w = session.World;
+        Step(w);
+        Put(w, w.Road!.End);
+        Step(w);
+        var knight = w.Enemies.Get(w.Road.Legs[^1].Folk[0].Id)!;
+        (knight.Hp, knight.Dead, knight.KillCause) = (0f, true, KillCause.Damage);
+        Step(w);
+        // 굳기 전에 함께 쓰러졌다.
+        (w.Hero.Hp, w.Hero.Dead, w.Outcome) = (0f, true, RunOutcome.Defeat);
+        session.Rewake();
+        w = session.World;
+        for (var i = 0; i < RoadFlow.Settle + 60; i++) Step(w);
+        Assert.Equal(-1, w.Road!.DoorTick);
+        Assert.Contains(w.Road.Door!.Value, w.Barriers);
+        Put(w, w.Road.End);
+        Step(w);
+        Assert.True(w.Road.DoorTick >= 0);
     }
 
     [Fact]
@@ -192,7 +291,7 @@ public sealed class RoadTests
         Assert.Equal(RunOutcome.Running, again.Outcome);
         Assert.True(again.Road!.Legs[1].Folk[0].Fallen);
         Assert.Equal(6, again.Enemies.Items.Length);
-        Assert.Empty(again.Barriers);
+        Assert.Equal([again.Road.Door!.Value], again.Barriers);
         Assert.True(Vector2.Distance(again.Hero.Pos, Anchor(again, leg.Def.Wake!)) < 4f);
         Assert.Equal(again.Hero.MaxHp, again.Hero.Hp);
         Assert.Equal(1, again.Hero.Potions);

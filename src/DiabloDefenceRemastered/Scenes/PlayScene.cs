@@ -42,6 +42,10 @@ public sealed class PlayScene : IScene
     private Vector2? _pendingRoadDash;
     /// <summary>관에서 눈을 뜨거나 성문을 여는 컷신. 끝나거나 건너뛰면 null.</summary>
     private AwakeningFilm? _film;
+    /// <summary>문이 열리기 시작한 것을 이미 본 길.</summary>
+    private Core.Sim.Road.RoadState? _opened;
+    /// <summary>컷신 뒤나 제사장에서 내려온 뒤에 화면이 밝아지기까지 남은 틱. 그동안에도 판은 돈다.</summary>
+    private int _dawn;
 
     private int _loggedRooms;
     private int _loggedDoorSkips;
@@ -114,8 +118,7 @@ public sealed class PlayScene : IScene
             else _keys = new KeyboardMouseSource(app) { Shop = _shop, MouseVirtual = _flow.MouseVirtual };
         }
         if (app.Art is not null) _renderer = new WorldRenderer(app);
-        if (_renderer is { } screen && _guide is not null && !_continued && (_policy is null || app.Options.Cutscene))
-            screen.Film = _film = new AwakeningFilm();
+        if (!_continued && HasFilm(World)) _renderer!.Film = _film = new AwakeningFilm();
         _hud.Minimap.Visible = app.Save.Settings.ShowMinimap;
         _flow.SettingsChanged += OnSettings;
         AttachWorld();
@@ -154,6 +157,7 @@ public sealed class PlayScene : IScene
             TickFilm(input);
             return;
         }
+        if (_dawn > 0) _dawn--;
 
         // --cheat: 첫 틱에 콘솔 명령을 차례로 실행한다. 방 이동은 상인 확인용 shop만 허용한다.
         // 첫 방에서 시작 주문을 고르기 전에는 방 이동용 짐을 담을 수 없다.
@@ -257,6 +261,12 @@ public sealed class PlayScene : IScene
                 BeginTransition(world);
                 return;
         }
+        if (world.Road is { DoorTick: >= 0 } road && road != _opened)
+        {
+            _opened = road;
+            OpenGate(world);
+            return;
+        }
 
         var phase = world.Room?.Phase ?? RoomPhase.Enter;
         if (phase != _lastPhase)
@@ -278,18 +288,48 @@ public sealed class PlayScene : IScene
     /// <summary>상영 중엔 판에 명령을 보내지 않는다. Space를 1초간 누르면 건너뛴다.</summary>
     private void TickFilm(InputFrame input)
     {
-        // 성문에 닿은 판은 이미 끝났다. 컷신 시계와 건너뛰기만 진행한다.
-        bool atGate = _film!.AtGate;
-        if (!atGate && StageStepper.AppTick(World, default) == StageStep.Stepped) Consume(World);
+        // 성문에서는 판을 멈춰 두고 컷신 시계와 건너뛰기만 진행한다.
+        var film = _film!;
+        if (!film.AtGate && StageStepper.AppTick(World, default) == StageStep.Stepped) Consume(World);
         var audio = _flow.App.Audio;
-        var cue = _film.Tick(_policy is null && input.SpaceHeld, input.IsPressed(UiButtons.Blink));
+        var cue = film.Tick(_policy is null && input.SpaceHeld, input.IsPressed(UiButtons.Blink));
         if (cue == UiKeys.ForestDigThree && World.Road is { } road) audio?.PlayAt(cue, road.End);
         else if (cue is not null) audio?.PlayUi(cue);
-        if (!_film.Done && _renderer?.Film is not null) return;
+        if (!film.Done && _renderer?.Film is not null) return;
         audio?.SetForestOpening(false);
         _film = null;
         if (_renderer is not null) _renderer.Film = null;
-        if (atGate) ReturnToTitle();
+        if (!film.AtGate) return;
+        if (film.Cut == FilmCut.Through) Advance();
+        else
+        {
+            // 컷신에서 민 만큼 열린 문이 판에서 마저 열린다. 밀기 전에 건너뛰었으면 여는 소리부터 낸다.
+            if (_renderer is not null) _renderer.DoorAjar = SwingGate.Pushed(AwakeningFilm.DoorSwing * AwakeningFilm.DoorOpening(film.Time(0f)));
+            if (film.Time(0f) < AwakeningFilm.Heave) audio?.PlayAt(UiKeys.GateOpen, World.Road!.End);
+        }
+        _dawn = DawnTicks;
+    }
+
+    /// <summary>숲길의 컷신을 보여 주는 판인가. 자동 조작은 <c>--cutscene</c> 일 때만이다.</summary>
+    private bool HasFilm(World world) => _renderer is not null && world.Stage?.Id == ForestAmbience.Stage && (_policy is null || _flow.App.Options.Cutscene);
+
+    private void ShowFilm(FilmCut cut)
+    {
+        _transitionAge = -1;
+        _renderer!.Film = _film = new AwakeningFilm(cut);
+        _flow.Log.Info($"ROAD film cut={cut} app_tick={_flow.Now.Value} tick={World.Tick}");
+    }
+
+    /// <summary>문지기가 무릎 꿇고 굳은 뒤 성문이 열린다. 열쇠를 얻어 문을 미는 데까지 컷신으로 보이고, 끝나면 주인공은 열리는 문 앞에 서 있다.</summary>
+    private void OpenGate(World world)
+    {
+        if (HasFilm(world))
+            Darken(GateDarkness, () =>
+            {
+                Core.Sim.Road.RoadFlow.StandAtDoor(world);
+                ShowFilm(FilmCut.Unlock);
+            });
+        else _flow.App.Audio?.PlayAt(UiKeys.GateOpen, world.Road!.End);
     }
 
     private void OpenChoice(World world)
@@ -383,7 +423,21 @@ public sealed class PlayScene : IScene
         var rules = world.Defs.Rules.Rooms ?? throw new InvalidOperationException("rules.rooms 없음");
         var floor = world.Room?.ChosenExitInfo is { NextFloor: not 0 };
         if (world.Room?.ChosenExitInfo is { Stairs: false }) _flow.App.Audio?.PlayUi(UiKeys.PortalEnter);
-        Darken(floor ? rules.TransitionFloor : rules.Transition, Advance);
+        if (world.Road?.Next is { Road: null } act) Darken(rules.TransitionFloor, () => Descend(act));
+        // 성문을 지나는 모습까지 컷신으로 보이고 나서 제사장으로 넘어간다
+        else if (HasFilm(world)) Darken(rules.TransitionFloor, () => ShowFilm(FilmCut.Through));
+        else Darken(floor || world.Road is not null ? rules.TransitionFloor : rules.Transition, Advance);
+    }
+
+    /// <summary>제사장에서 액트로 내려간다. 길의 판은 여기서 끝나고, 타이틀의 새 게임과 같은 새 판이 1번 방부터 시작한다.</summary>
+    private void Descend(StageDef act)
+    {
+        Consume(World);
+        _finished = true;
+        _flow.Log.Info($"ROAD descend act={act.Id}");
+        var run = TitleScene.StartRun(_flow, _session.Run.HeroClass, act);
+        run._dawn = DawnTicks;
+        _stack?.Replace(run);
     }
 
     /// <summary>화면을 어둡게 했다가 되돌린다. 가장 어두울 때 <paramref name="between"/> 을 한 번 부른다.</summary>
@@ -396,25 +450,16 @@ public sealed class PlayScene : IScene
         TickTransition();
     }
 
-    /// <summary>길에서 쓰러졌다 깨어나기까지와 길이 끝나 화면이 닫히기까지(초).</summary>
-    private const float RoadDarkness = 2.4f;
+    /// <summary>길에서 쓰러졌다 깨어나거나 그만두고 나갈 때, 성문 컷신으로 넘어갈 때 화면이 어두워졌다 밝아지는 시간(초).</summary>
+    private const float RoadDarkness = 2.4f, GateDarkness = 1.6f;
+    private const int DawnTicks = World.TicksPerSecond;
 
     /// <summary>
-    /// 길 스테이지의 끝. 쓰러졌으면 어두워졌다가 가까운 관에서 다시 깨어나고, 끝까지 갔거나 그만두었으면 타이틀로 돌아간다. 판 기록과 결과 화면은 없다.
+    /// 길에서 쓰러지면 가까운 관에서 다시 깨어나고, 그만두면 타이틀로 돌아간다.
     /// </summary>
     private void EndRoad(World world)
     {
         if (world.Outcome == RunOutcome.Defeat && world.Hero.Dead) Darken(RoadDarkness, Rewake);
-        else if (world.Outcome == RunOutcome.Victory && world.Stage?.Id == ForestAmbience.Stage &&
-                 _renderer is { } screen && (_policy is null || _flow.App.Options.Cutscene))
-        {
-            Darken(RoadDarkness, () =>
-            {
-                _transitionAge = -1;
-                screen.Film = _film = new AwakeningFilm(atGate: true);
-                _flow.Log.Info($"ROAD gate film app_tick={_flow.Now.Value}");
-            });
-        }
         else Darken(RoadDarkness, ReturnToTitle);
     }
 
@@ -630,6 +675,7 @@ public sealed class PlayScene : IScene
             var dark = 1f - MathF.Abs(_transitionAge - half) / half;
             c.Fill(Ui.Screen, Theme.Black, Math.Clamp(dark, 0f, 1f));
         }
+        else if (_dawn > 0) c.Fill(Ui.Screen, Theme.Black, _dawn / (float)DawnTicks);
         c.End();
     }
 }

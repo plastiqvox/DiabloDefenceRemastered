@@ -9,6 +9,8 @@ namespace DiabloDefenceRemastered.Core.Sim.Road;
 /// 길 스테이지의 진행(<c>RoomFlow</c> 의 생존 단계가 부른다). 주인공이 곁을 지나가도 무리는 비석을 보거나 빌기만 한다.
 /// 나가는 길목에 다가서거나 먼저 주문을 쏘면 앞뒤 길목이 막히고 그 구간의 무리가 가까운 순서로 돌아본다. 모두 쓰러지면 다시 열린다.
 /// 길의 끝에 있는 구간에는 나가는 길목이 없다. 닫힌 문에 다가서면 문 앞의 석상이 깨어난다.
+/// 문지기가 다 쓰러지고 나면 문이 열리고, 문 안으로 걸어 들어가면 방 나감 단계(<see cref="RoomPhase.Exit"/>)로 바뀌어 다음 스테이지로 간다.
+/// 제사장의 묘지 철문처럼 처음부터 열려 있는 문은 들어서기만 하면 된다.
 /// </summary>
 public static class RoadFlow
 {
@@ -18,13 +20,16 @@ public static class RoadFlow
     public const int Startled = 20, Stagger = 13;
     /// <summary>마지막 하나가 쓰러진 뒤 길목이 열리기 시작하기까지, 열리기 시작해 지나갈 수 있기까지(틱).</summary>
     public const int Rest = 50, Withdraw = 77;
-    /// <summary>길의 끝에 다다랐다고 보는 거리(땅 기준 px).</summary>
-    public const float Arrive = 60f;
+    /// <summary>문지기가 죽은 뒤 무릎 꿇고 굳기까지 지켜보는 시간과, 문이 열리기 시작해 지나갈 수 있기까지(틱).</summary>
+    public static readonly int Settle = MathX.SecondsToTicks(GateKnightBody.Length(KnightMove.Die) + 1.2f, World.Dt);
+    public const int Swing = 100;
     /// <summary>길의 끝에 이만큼 다가서면 석상이 깨어난다. 한 번 깨어난 뒤에는 들어온 길목에서 이만큼만 들어서도 싸움이 시작된다(땅 기준 px).</summary>
     public const float Stirs = 150f, Enters = 62f;
     /// <summary>처음 겪는 근접 공격이 시작되고 시간이 느려지기까지(초), 느려진 빠르기와 그동안의 앱 틱. 무기가 지나가기 전에 제 빠르기로 돌아온다.</summary>
     private const float SlowFrom = .3f, SlowScale = .35f;
     private const int SlowTicks = 66;
+    /// <summary>문을 지난 것으로 보는 깊이(땅 기준 px). 문턱의 연장선 너머나 문 뒤로 돌아가는 길을 걷는 것과 가른다.</summary>
+    private const float Depth = 45f;
 
     public static void Step(World world)
     {
@@ -33,13 +38,41 @@ public static class RoadFlow
         var hero = world.Hero;
         foreach (var leg in road.Legs) StepLeg(world, road, leg);
         Slow(world, road);
-        if (!hero.Dead && road.Fighting is null && road.Legs.All(leg => leg.Out is not null || leg.Cleared) &&
-            Ground(road.End - hero.Pos).Length() < Arrive) world.BeginVictory();
+        if (hero.Dead || road.Fighting is not null || road.Sill is not { } sill) return;
+        if (road.Door is { } door)
+        {
+            if (road.DoorTick < 0)
+            {
+                if (Settled(world, road)) road.DoorTick = world.Tick;
+                return;
+            }
+            if (world.Tick - road.DoorTick == Swing) world.Barriers.Remove(door);
+        }
+        if (sill.Side(hero.Pos) * sill.Side(road.End) < 0f && Near(sill, hero.Pos) < Depth) world.Room!.EnterPhase(RoomPhase.Exit, world.Tick);
+    }
+
+    /// <summary>문을 열 때가 되었는가. 지난번에 이미 쓰러뜨린 문지기라면 문 앞에 다시 다가섰을 때다.</summary>
+    private static bool Settled(World world, RoadState road) => road.LastFight switch
+    {
+        { ClearTick: >= 0 } fight => world.Tick - fight.ClearTick >= Settle,
+        { Cleared: false } => false,
+        _ => Ground(road.End - world.Hero.Pos).Length() < Stirs,
+    };
+
+    /// <summary>주인공을 문턱 앞에 문을 보고 세운다. 문까지 걸어가 미는 모습은 컷신이 보여 준다.</summary>
+    public static void StandAtDoor(World world)
+    {
+        if (world.Road is not { Door: { } door, Sill: { } sill }) return;
+        var hero = world.Hero;
+        Vector2 at = (door.From + door.To) * .5f, way = MathX.NormalizeOr((sill.From + sill.To) * .5f - at, -Vector2.UnitY);
+        hero.Pos = hero.PrevPos = at - way * (hero.Radius + 12f);
+        hero.Facing = way;
     }
 
     private static void Place(World world, RoadState road)
     {
         road.Placed = true;
+        if (road.Door is { } door) world.Barriers.Add(door);
         foreach (var leg in road.Legs)
             foreach (var folk in leg.Folk)
             {

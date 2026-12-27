@@ -267,6 +267,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         _lampSounds.Clear();
         foreach (var gate in RoomGates) gate.Dispose();
         RoomGates.Clear();
+        DoorAjar = 0f;
         if (world.Road is { } road && world.Map is { } roadMap)
             foreach (var leg in road.Legs)
                 foreach (var name in (ReadOnlySpan<string>)[leg.Def.In, leg.Def.Out])
@@ -339,10 +340,15 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         ForestTakeoff = _forestLife.Takeoff;
     }
 
-    /// <summary>길목이 막히고 열린 틱을 울타리에 알린다.</summary>
+    /// <summary>컷신에서 이미 밀어 둔 만큼(0~1). 판의 문은 여기서부터 열린다.</summary>
+    internal float DoorAjar { get; set; }
+
+    /// <summary>길목이 막히고 열린 틱을 울타리에, 문이 열리기 시작한 틱을 성문에 알린다.</summary>
     private void TickRoomGates(World world)
     {
         if (world.Road is not { } road) return;
+        if (_room?.Door is { } door)
+            door.Turn = road.DoorTick < 0 ? 0f : SwingGate.Opening(MathF.Max(0f, world.Tick + _alphaInterp - road.DoorTick) * World.Dt, DoorAjar);
         for (var i = 0; i < RoomGates.Count; i++)
         {
             var (gate, leg) = (RoomGates[i], road.Legs[i / 2]);
@@ -1117,8 +1123,9 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
     /// <summary>그 자리의 걷는 면 높이(월드 px). 평평한 방은 0.</summary>
     private float LiftAt(World w, Vector2 pos)
     {
-        if (!RoomDrawable || w.Arena is not { } grid || Art.RoomFor(w.Map)?.Walk is not { } walk) return 0f;
-        return walk.At(grid.Iso.ToTile(pos)) * RoomHeightMap.ZPx;
+        if (!RoomDrawable || w.Arena is not { } grid || Art.RoomFor(w.Map) is not { } room) return 0f;
+        var tile = grid.Iso.ToTile(pos);
+        return (room.Walk?.At(tile) ?? room.Door?.Lift(tile.Tx, tile.Ty) ?? 0f) * RoomHeightMap.ZPx;
     }
 
     private void DrawHero(SpriteBatch batch, WorldFrame f)
@@ -3505,13 +3512,17 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
             AddCandle(f, floor, pos, depthY, RoomCandleScale * (room.Sky?.Candle ?? 1f), RoomCandleLightRadius * MathF.Sqrt(glow), RoomCandleLightIntensity * glow);
         }
         if (room.Sky is null) return;
-        foreach (var lamp in room.Sky.Lamps)
+        void AddLamp(RoomSky.Lamp lamp, float share)
         {
             var floor = new Vector2(32f * iso.N + 32f * (lamp.At.X - lamp.At.Y), h16 + 16f * (lamp.At.X + lamp.At.Y));
             var (r0, r1, r2, r3) = TorchSeeds(lamp.At);
             var (heat, _) = TorchMotion(time, r0, r1, r2, r3);
-            f.ShortLights.Add(new PointLight(floor, lamp.Radius, lamp.Color, lamp.Power * (1f - lamp.Flicker * (1f - heat)), 39.1918f * lamp.At.Z));
+            f.ShortLights.Add(new PointLight(floor, lamp.Radius, lamp.Color, lamp.Power * share * (1f - lamp.Flicker * (1f - heat)), 39.1918f * lamp.At.Z));
         }
+        foreach (var lamp in room.Sky.Lamps) AddLamp(lamp, 1f);
+        // 문 너머의 빛은 문이 열리는 만큼 새어 나온다
+        if (room.Door is { Ajar: > 0f and var ajar })
+            foreach (var lamp in room.Sky.Door!.Lamps) AddLamp(lamp, ajar);
         foreach (var fire in room.Sky.Fires)
         {
             var floor = new Vector2(32f * iso.N + 32f * (fire.At.X - fire.At.Y), h16 + 16f * (fire.At.X + fire.At.Y));

@@ -818,7 +818,7 @@ public sealed class AutoplayPolicy
     private int _roadStep;
 
     /// <summary>
-    /// 길 스테이지에서 싸우지 않는 동안: 떨어진 물건을 줍고 맵의 <c>walk_n</c> 을 따라 끝까지 걷는다.
+    /// 길 스테이지에서 싸우지 않는 동안: 떨어진 물건을 줍고 맵의 <c>walk_n</c> 을 따라 끝까지 걷는다. 끝의 문이 열리면 들어간다.
     /// 둘째 구간부터는 하나씩 걸러 먼저 쏜다. 다가가 막히는 시작과 먼저 쏴서 막히는 시작을 모두 밟는다. 싸우는 중이거나 길이 아니면 null.
     /// </summary>
     internal PlayerCommand? RoadWay(World world)
@@ -832,7 +832,14 @@ public sealed class AutoplayPolicy
         var hero = world.Hero;
         if (hero.Dead || world.Outcome != RunOutcome.Running) return PlayerCommand.None;
         if (NearestPickup(world, PickupRadius) is { } item) return new PlayerCommand(PathDir(world, item));
-        if (world.Barriers.Count > 0) return PlayerCommand.None;   // 덤불이 물러나기를 기다린다
+        if (world.Barriers.Exists(b => b != road.Door)) return PlayerCommand.None;   // 덤불이 물러나기를 기다린다
+        if (road.DoorTick >= 0 && road.Sill is { } sill)
+        {
+            // 문이 열리기를 기다렸다가 문 안으로 들어간다
+            if (world.Barriers.Count > 0) return PlayerCommand.None;
+            var way = (sill.From + sill.To) * .5f;
+            return new PlayerCommand(PathDir(world, way + MathX.NormalizeOr(way - road.End, Vector2.Zero) * 24f));
+        }
         foreach (var leg in road.Legs)
         {
             if (leg.Index % 2 == 0 || leg.ShutTick >= 0 || !leg.Holds(hero.Pos)) continue;
@@ -847,7 +854,12 @@ public sealed class AutoplayPolicy
                 if (Vector2.DistanceSquared(At(i), hero.Pos) < Vector2.DistanceSquared(At(_roadStep), hero.Pos)) _roadStep = i;
         }
         if (world.Map!.AnchorsTile.ContainsKey(Step(_roadStep)) && Vector2.DistanceSquared(At(_roadStep), hero.Pos) < 36f * 36f) _roadStep++;
-        return new PlayerCommand(PathDir(world, world.Map.AnchorsTile.ContainsKey(Step(_roadStep)) ? At(_roadStep) : road.End));
+        if (world.Map.AnchorsTile.ContainsKey(Step(_roadStep))) return new PlayerCommand(PathDir(world, At(_roadStep)));
+        if (road.Door is not null) return new PlayerCommand(PathDir(world, road.End));
+        if (road.Sill is not { } open) return PlayerCommand.None;
+        // 늘 열려 있는 문: 문턱 너머로 걸어 들어간다
+        Vector2 middle = (open.From + open.To) * .5f, along = MathX.NormalizeOr(open.To - open.From, Vector2.UnitX), inward = new(-along.Y, along.X);
+        return new PlayerCommand(PathDir(world, middle + inward * (open.Side(middle + inward) * open.Side(road.End) < 0f ? 14f : -14f)));
 
         static string Step(int i) => $"walk_{i}";
         Vector2 At(int i) => world.Arena!.Iso.ToWorld(world.Map!.AnchorsTile[Step(i)]);

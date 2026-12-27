@@ -221,7 +221,9 @@ BLENDER=<blender 실행 파일> sh tools/Room3D/build_rooms.sh <질감 폴더> [
 - `heap.py`는 빈터 뒤의 관 산이다. 관과 뚜껑을 물리로 쏟아 얻은 자세를 `coffin_heap.json`에 저장하고 `forest.py`는 그 자세로 짓는다. 봉우리(`PEAKS`)나 관 수를 바꿨을 때만 `heap.py`를 따로 돌려 다시 쏟는다.
 - `remains.py`는 말라붙은 시체다. 자세 다섯과 천 시뮬레이션으로 덮은 수의를 `remains.npz`에 저장한다. 놓는 자리는 `forest.py`의 `fallen`이 고른다. 주인공의 모형이나 옷은 쓰지 않는다(`docs/story.md` 2.0).
 - 관 산과 시체는 다른 배치가 끝난 뒤 저마다의 난수로 얹는다. 앞에서 난수를 쓰면 숲 전체의 자리가 바뀐다.
-- `door.py`는 성문의 문짝이다. 문지기를 쓰러뜨리면 바로 성문 컷신으로 넘어가므로 `OwnAssets/cutscene/gate_path.png`의 문과 같은 문으로 보여야 한다. 컷신의 문을 바꾸면 함께 바꾼다.
+- `door.py`는 성문의 문짝이다. 성문 컷신이 끝나면 게임 속 문이 이어 열리므로 `OwnAssets/cutscene/gate_path.png`의 문과 같은 문으로 보여야 한다. 컷신의 문을 바꾸면 함께 바꾼다.
+  - 문짝은 닫힌 채로 굽고, 게임이 문 자리의 재질(`wild_door`·`wild_gate_*`·`wild_void`)을 떼어 연다(`Rendering/SwingGate.cs`). 재질 이름을 바꾸면 함께 고친다. 자리·너비·문턱 높이·문 너머 불빛은 `forest.py`의 `DOOR`가 `sky.json`의 `door`로 내보낸다.
+  - 문을 지나는 칸은 `doorway`가 연다. 닫힌 동안에는 앵커 `door`·`door_to`의 선이 막고, `sill`·`sill_to`를 넘으면 제사장으로 건너간다.
   - 쇠 장식은 `tracery`에 있다. 점은 컷신 그림에서 문만 잘라 가로 1400px로 키운 그림의 왼쪽 문짝에서 쟀고, `at`이 문짝 자리로 옮긴다. 오른쪽은 거울상이다.
   - 널은 `tex/forest_gate`에서 덩굴과 왕관이 없는 곳(`CLEAN`)만 쓴다. 왕관은 컷신의 문에 없어 뺐다(사용자 2026-12-27).
   - 널에 붙은 쇠와 자물쇠 판은 `shade`로 밝기를 정한다. 가림을 구우면 가장자리 점이 0이 되어 통째로 검게 묻힌다.

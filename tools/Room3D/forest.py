@@ -2306,11 +2306,17 @@ def snuff():
 snuff()
 g = S.game
 tilt = (g(*MOON[:2])[0] - S.c, g(*MOON[:2])[1] - S.c, MOON[2])
+# 성문의 두 문짝(SwingGate.cs 가 떼어 연다): 문틈의 자리, 문이 열리는 쪽, 구멍의 폭, 문턱의 단(앞 모서리까지의 거리, 높이)
+DOOR = {'at': [round(v, 4) for v in g(*GATE)[:2]], 'into': [round(g(GATE[0], GATE[1] + 1)[k] - g(*GATE)[k], 4) for k in (0, 1)],
+        'width': 3.30, 'steps': [[round(y0, 3), z] for _, y0, _, z in paving.STEPS[:2]],
+        # 문 너머 돌길에 드는 달빛. 문이 열린 만큼만 켜진다
+        'lamps': [{'at': [*(round(v, 3) for v in g(GATE[0], GATE[1] + 4.6)[:2]), 2.2], 'radius': 330, 'color': [128, 158, 214], 'power': 1.1, 'flicker': 0.0}]}
 SPAN = 38.0
 sky = {'moon': [round(v, 4) for v in tilt], 'moon_color': [0.95, 1.4, 2.55], 'fill': [0.032, 0.05, 0.097], 'under': [0, 0, 0],
        'mask': f'own/r3d/{NAME}/moon.png', 'span': SPAN, 'air': 0.004,
        # 주인공의 관 뚜껑: 누운 자리와 머리 쪽, 게임에서 놓일 때의 머리 쪽(LooseLid.cs 가 떼어 따로 움직인다)
        'lid': {'at': [51.42, 65.12, 0.0], 'head': [0.8075, 0.5899], 'rest': [-0.8075, -0.5899]},
+       'door': DOOR,
        'water': water_note(PUDDLES[0])}
 
 
@@ -2360,10 +2366,21 @@ for k, (a, b) in enumerate((((8.20, -16.83), (10.75, -19.37)), ((0.57, -2.97), (
 marks += [('statue_1', (-0.60, 31.60)), ('statue_1_to', (-0.60, 30.18)), ('statue_2', (3.60, 31.60)), ('statue_2_to', (3.60, 30.18))]
 
 
+# 성문: 닫힌 문이 막는 선과, 넘어서면 문을 지난 것으로 보는 선(RoadFlow.cs)
+marks += [('door', (GATE[0] - 1.9, GATE[1] - 0.25)), ('door_to', (GATE[0] + 1.9, GATE[1] - 0.25)), ('sill', (GATE[0] - 1.9, GATE[1] + 0.35)), ('sill_to', (GATE[0] + 1.9, GATE[1] + 0.35))]
+
+
+def doorway(x, y):
+    """문턱에서 문 너머까지 걸어 들어가는 자리. 문이 열릴 때까지는 위의 선이 막는다. 비스듬한 통로라 좁거나 짧으면 grid_rows 가 틈으로 보고 메운다."""
+    return abs(x - GATE[0]) < 1.65 and -1.9 < y - GATE[1] < 2.6
+
+
 # 성문 앞 공터로 들어서는 길의 오른쪽: 평평한 낙엽 바닥인데 길 가장자리 곡선에 걸려 막히던 자리(가운데, 반지름).
 # 앞에 놓인 낮은 촛불 돌도 막지 않는다. 뒤의 가시덤불과 그루터기는 그대로 막는다
 OPEN = (7.3, 20.2, 1.18)
 S.walk[:] = [w for w in S.walk if math.dist(w[:2], (6.8, 19.5)) > 0.3]
+# 문짝과 문턱을 막던 원. 닫힌 동안은 door 선이 막고, 열리면 비어야 한다
+S.walk[:] = [w for w in S.walk if not (abs(w[0] - GATE[0]) < 1.75 and -1.9 < w[1] - GATE[1] < 2.6)]
 
 
 def walkable():
@@ -2374,7 +2391,7 @@ def walkable():
         for tx in range(n):
             a, b = tx - S.c, ty - S.c
             x, y = (a - b) * h, -(a + b) * h
-            free[ty, tx] = (edge(x, y) < 0 or math.dist((x, y), OPEN[:2]) < OPEN[2]) and pit_gap(x, y, PITS[1:]) > 0.1 and y < GATE[1] and not any((x - q[0]) ** 2 + (y - q[1]) ** 2 < (q[2] + 0.18) ** 2 for q in S.walk)
+            free[ty, tx] = doorway(x, y) or (edge(x, y) < 0 or math.dist((x, y), OPEN[:2]) < OPEN[2]) and pit_gap(x, y, PITS[1:]) > 0.1 and y < GATE[1] and not any((x - q[0]) ** 2 + (y - q[1]) ** 2 < (q[2] + 0.18) ** 2 for q in S.walk)
     wide = free[:-1, :-1] & free[1:, :-1] & free[:-1, 1:] & free[1:, 1:]
     sx, sy = (int(v) for v in S.game(A[0] + START[0], A[1] + START[1])[:2])
     todo = [(sx + i, sy + j) for i in (-1, 0, 1) for j in (-1, 0, 1) if wide[sy + j, sx + i]]

@@ -131,6 +131,8 @@ public sealed class RoomMesh : IDisposable
     public float HeightMax => Sky?.Top ?? RoomHeightMap.MaxZ;
     /// <summary>따로 움직이는 관 뚜껑. 없는 방은 null.</summary>
     internal LooseLid? Lid { get; private init; }
+    /// <summary>열리는 문짝. 없는 방은 null.</summary>
+    internal SwingGate? Door { get; private init; }
     /// <summary>길목을 막는 울타리들의 모양(<see cref="BrierGate"/>), 앵커 이름마다. 없는 방은 비어 있다.</summary>
     internal IReadOnlyDictionary<string, BrierShape> Briers { get; private init; } = new Dictionary<string, BrierShape>();
     /// <summary>바깥 방에서 새가 내려앉을 만한 자리: 길섶의 그루터기와 쓰러진 줄기의 윗면(메시 좌표).</summary>
@@ -292,6 +294,7 @@ public sealed class RoomMesh : IDisposable
             return t;
         });
         var lid = sky?.Lid is { } mark ? new LooseLid(mark) : null;
+        var gate = sky?.Door is { } way ? new SwingGate(way) : null;
         void Upload(string name, Texture2D? diffuse, Texture2D? normal, XnaVector4 color, RoomVertex[] verts, int[] idx, float rough = 0f, Texture2D? diffuse2 = null, Texture2D? normal2 = null)
         {
             if (verts.Length == 0 || idx.Length < 3) return;
@@ -337,11 +340,13 @@ public sealed class RoomMesh : IDisposable
             }
             if (name == "wild_ground")
             {
-                earth = verts;
                 if (sky is not null) land = new EarthMap(verts, idx);
+                gate?.Beyond(name, ref verts, ref idx);
+                earth = verts;
                 layEarth = () => Upload(name, diffuse, normal, color, verts, idx, rough, diffusePath.Length > 1 ? Tex(diffusePath[1]) : null, normalPath.Length > 1 ? Tex(normalPath[1]) : null);
                 continue;
             }
+            gate?.Beyond(name, ref verts, ref idx);
             if (name == "wild_fern" && land is not null) Measure(verts, land);
             if (name is "wild_stump1" or "wild_stump2" or "wild_log" or "wild_oldwood") FindPerches(verts, perches);
             if (name is "wild_shroud" or "wild_rag") FindPerches(verts, carrion, 0.12f);
@@ -349,6 +354,11 @@ public sealed class RoomMesh : IDisposable
             {
                 parts.Add(new Part(name, diffuse, normal, color, loose.Vertices, loose.Indices, loose.Triangles) { Rough = rough });
                 CollectRaised(loose.Placed, loose.Order, raised);
+            }
+            if (gate?.Take(device, name, verts, ref idx) is { } leaves)
+            {
+                parts.Add(new Part(name, diffuse, normal, color, leaves.Vertices, leaves.Indices, leaves.Triangles) { Rough = rough });
+                CollectRaised(leaves.Model, leaves.Order, raised);
             }
             if (name == "floor" && overrides.Contains(FloorTexture(name, floor, "diff") ?? ""))
                 for (var i = 0; i < verts.Length; i++)
@@ -368,11 +378,13 @@ public sealed class RoomMesh : IDisposable
         cells = Math.Min(cells, MaxHeightCells);
         var heights = raised.Count > 0 ? RoomHeightMap.Build(device, raised, cells, sky?.Top ?? RoomHeightMap.MaxZ) : null;
         if (heights is not null) owned.Add(heights);
+        if (heights is not null) gate?.Shade(heights);
         return new RoomMesh(parts, owned, ReadTorches(Path.Combine(folder, "torches.json")), overrides.Count)
         {
             Heights = heights,
             Sky = sky,
             Lid = lid,
+            Door = gate,
             Walk = RoomWalk.Read(Path.Combine(folder, "walk.bin")),
             _earth = land,
             Perches = [.. perches.Values],

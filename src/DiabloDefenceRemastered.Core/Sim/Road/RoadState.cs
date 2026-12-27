@@ -8,7 +8,8 @@ public sealed class RoadState
     internal RoadState(RoadDef def, ResolvedMap map, RoadMemory memory)
     {
         Memory = memory;
-        End = map.Anchor(def.End);
+        var start = def.Start is { } first ? map.Anchor(first) : map.HeroStart;
+        End = def.End.Length > 0 ? map.Anchor(def.End) : start;
         Legs = [.. def.Legs.Select((leg, i) => new RoadLeg(leg, i, map, memory, End))];
         foreach (var leg in Legs)
         {
@@ -17,13 +18,28 @@ public sealed class RoadState
             foreach (var (at, _) in leg.Statues) Stones.Add(at);
         }
         Gifts = [.. def.Gifts.Select(g => (g.Pickup.Def, map.Anchor(g.At)))];
-        Start = Legs.Count > memory.Leg && Legs[memory.Leg].Def.Wake is { } wake ? map.Anchor(wake) : map.HeroStart;
+        Start = Legs.Count > memory.Leg && Legs[memory.Leg].Def.Wake is { } wake ? map.Anchor(wake) : start;
+        if (def.Door is not { } door) return;
+        Next = door.To.Def;
+        if (door.At.Length > 0) Door = new Barrier(map.Anchor(door.At), map.Anchor(door.At + "_to"));
+        Sill = new Barrier(map.Anchor(door.Sill), map.Anchor(door.Sill + "_to"));
     }
 
     /// <summary>주인공이 눈을 뜨는 자리. 쓰러진 적이 있으면 그 구간에 가까운 관이다.</summary>
     public Vector2 Start { get; }
+    /// <summary>길 끝의 문 앞. 문이 없는 곳에서는 <see cref="Start"/> 와 같다.</summary>
     public Vector2 End { get; }
+    /// <summary>닫힌 문이 막는 선. 열려서 지나갈 수 있게 되면 <c>World.Barriers</c> 에서 빠진다. 늘 열려 있는 문에는 없다.</summary>
+    public Barrier? Door { get; }
+    /// <summary>넘어서면 문을 지난 것으로 보는 선.</summary>
+    public Barrier? Sill { get; }
+    /// <summary>문 너머의 스테이지.</summary>
+    public StageDef? Next { get; }
+    /// <summary>문이 열리기 시작한 틱. 아직이면 −1.</summary>
+    public int DoorTick { get; internal set; } = -1;
     public IReadOnlyList<RoadLeg> Legs { get; }
+    /// <summary>출구 없이 전투로 끝나는 길의 마지막 구간.</summary>
+    public RoadLeg? LastFight => Legs is [.., { Out: null } last] ? last : null;
     public IReadOnlyList<(PickupDef Pickup, Vector2 At)> Gifts { get; }
     /// <summary>길에 선 석상의 자리. 몸도 투사체도 지나가지 못한다.</summary>
     public List<Vector2> Stones { get; } = [];

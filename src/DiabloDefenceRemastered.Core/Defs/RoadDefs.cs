@@ -8,12 +8,27 @@ public sealed record RoadDef
 {
     /// <summary>싸우는 구간. 적힌 순서로 지나간다.</summary>
     public IReadOnlyList<RoadLegDef> Legs { get; init; } = [];
-    /// <summary>다다르면 길이 끝나는 자리.</summary>
+    /// <summary>길 끝의 문 앞. 다가서면 문지기가 깨어난다. 싸움이 없는 곳(제사장)에서는 비운다.</summary>
     public string End { get; init; } = "";
+    /// <summary>다른 스테이지로 가는 문. 없으면 머무는 곳이다.</summary>
+    public RoadDoorDef? Door { get; init; }
+    /// <summary>주인공이 처음 서는 자리. 비우면 맵의 시작 자리다.</summary>
+    public string? Start { get; init; }
     /// <summary>이 길에서 주인공이 지닌 하나뿐인 주문. 비우면 직업의 시작 주문을 쓴다.</summary>
     public DefRef<WeaponDef>? Spell { get; init; }
     /// <summary>길에 놓여 있는 물건.</summary>
     public IReadOnlyList<RoadGiftDef> Gifts { get; init; } = [];
+}
+
+/// <summary>다른 스테이지로 가는 문. 닫힌 문은 마지막 싸움이 끝나야 열린다. 열린 문 안으로 걸어 들어가면 <see cref="To"/> 로 간다.</summary>
+public sealed record RoadDoorDef
+{
+    /// <summary>닫힌 문이 막는 선. 앵커 <c>이름</c> 과 <c>이름_to</c> 를 잇는다. 늘 열려 있는 문(제사장의 묘지 철문)은 비운다.</summary>
+    public string At { get; init; } = "";
+    /// <summary>문을 지났다고 보는 선. 앵커 <c>이름</c> 과 <c>이름_to</c> 를 잇는다.</summary>
+    public string Sill { get; init; } = "";
+    /// <summary>문 너머의 스테이지. 길 스테이지면 같은 판으로 이어지고, 액트면 그 액트의 1번 방부터 새 판을 연다.</summary>
+    public required DefRef<StageDef> To { get; init; }
 }
 
 /// <summary>앵커 <c>At</c> 에 놓인 물건 하나.</summary>

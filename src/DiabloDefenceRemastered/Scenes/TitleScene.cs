@@ -81,8 +81,8 @@ public sealed class TitleScene(GameFlow flow) : IScene
         _menu.Top = _confirming ? 300f : _items.Count switch { 8 => 226f, 7 => 240f, 6 => 254f, 5 => 268f, _ => 274f };
     }
 
-    /// <summary>걸어서 지나는 길 스테이지(숲길). 섬이 생기기 전까지는 여기서 고른다.</summary>
-    private StageDef? Road => flow.Defs.Stages.All.FirstOrDefault(s => s.Road is not null);
+    /// <summary>싸우며 걸어 지나는 길 스테이지(숲길). 절벽 위 제사장은 숲길의 성문으로만 들어간다.</summary>
+    private StageDef? Road => flow.Defs.Stages.All.FirstOrDefault(s => s.Road is { Legs.Count: > 0 });
 
     private string ActName(string actId) => flow.Defs.Stages.TryGet(actId, out var a) ? RunText.ActName(a) : actId;
 
