@@ -30,7 +30,7 @@ public sealed partial class World
     /// 주인공은 들어온 문 진입점(<c>inside</c>)에서 <c>center</c> 쪽 방위로 서고, 첫 틱 전에 그 액트의 지난 <c>light_change</c>(<c>RoomSchedule.Replay</c>)를 다시 적용한다.
     /// </summary>
     public World(GameDefs defs, RoomStart room)
-        : this(defs, room.Plan.RoomSeed, room.Run.Act.Act, room.Run.HeroClass, room)
+        : this(defs, room.Plan.RoomSeed ^ room.Run.Road.Falls * 0x9E3779B97F4A7C15UL, room.Run.Act.Act, room.Run.HeroClass, room)
     {
     }
 

@@ -371,6 +371,8 @@ public sealed class EnemyThinkSystem : ISimSystem
             _ => w.Hero.Pos - e.Pos,
         };
         if (e.Action.Active && e.Action.Dir.LengthSquared() < 1e-6f) face = w.Hero.Pos - e.Pos;
+        // 문지기 기사는 옆으로 돌 때도 상대를 보고, 무거운 몸을 천천히 돌린다.
+        if (!e.Action.Active && e.Def.Id == GateKnight.Id) face = GateKnight.Watch(e, w.Hero.Pos);
         e.Facing = MathX.NormalizeOr(face, e.Facing);
 
         // 행동 중이 아닐 때의 애니메이션(행동 클립은 부품이 진행)

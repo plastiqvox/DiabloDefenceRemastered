@@ -11,15 +11,24 @@ namespace DiabloDefenceRemastered.Rendering;
 internal sealed class GraveSweep : IDisposable
 {
     private readonly LightningCastRibbon _ribbon = new(), _axe = new();
+    private readonly KnightSlash _slash = new();
+    internal KnightSlash Slash => _slash;
+    /// <summary>문지기 기사의 칼이 지나온 자리.</summary>
+    internal KnightTrail Knight { get; }
     private Texture2D? _edge, _smear, _warp;
     private VertexPositionColorTexture[] _bent = new VertexPositionColorTexture[1024];
     private int _bends;
     private BasicEffect? _bend;
 
+    public GraveSweep() => Knight = new(this, _slash);
+
+    public void Load(GraphicsDevice device, IAppLog log) => _slash.Load(device, log);
+
     public void Clear()
     {
         _ribbon.Clear();
         _axe.Clear();
+        _slash.Clear();
         _bends = 0;
     }
 
@@ -280,7 +289,7 @@ internal sealed class GraveSweep : IDisposable
     private static readonly Rgb SteelLight = new(208, 220, 236);
 
     // 왜곡 지도에 넣을 띠. 꼭짓점 색이 미는 방향이고(네 채널 = +x, −x, +y, −y) 재질이 세기다. 날이 간 쪽으로 끌고, 바깥 테에서 밖으로 벌린다.
-    private void Bend(ReadOnlySpan<Vector2> inner, ReadOnlySpan<Vector2> outer, ReadOnlySpan<float> along, float power)
+    internal void Bend(ReadOnlySpan<Vector2> inner, ReadOnlySpan<Vector2> outer, ReadOnlySpan<float> along, float power)
     {
         if (inner.Length < 2 || power <= .01f) return;
         int needed = _bends + (inner.Length - 1) * 12;
@@ -425,5 +434,6 @@ internal sealed class GraveSweep : IDisposable
         _bend?.Dispose();
         _ribbon.Dispose();
         _axe.Dispose();
+        _slash.Dispose();
     }
 }

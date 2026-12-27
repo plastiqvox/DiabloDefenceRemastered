@@ -221,6 +221,7 @@ public sealed class RunSession
         if (_concluded || _suspended || World.Outcome != RunOutcome.Defeat) throw new InvalidOperationException($"다시 깨어날 때가 아니다({World.Outcome})");
         World.Fairness.AddTo(Run.Fairness);
         Run.ElapsedTicks += World.Tick;
+        Run.Road.Falls++;
         World = Enter(Run.RoomIndex, null, 0, _nextOptions, carry: null);
     }
 

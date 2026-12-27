@@ -46,6 +46,14 @@ public sealed class EnemyModule : IGameModule
             Positive(c, "bolt_cooldown", p.BoltCooldown);
             if (p.Rest < .8f) c.Error("rest", "숨을 고르는 .8초보다 짧을 수 없다");
         });
+        parts.Register<GateKnightParams>(B, "gate_knight", p => new GateKnight(p), (p, c) =>
+        {
+            if (p.Unhelm is <= 0f or >= 1f) c.Error("unhelm", "0 초과 1 미만이어야 한다");
+            Positive(c, "rest", p.Rest);
+            Positive(c, "later_rest", p.LaterRest);
+            Positive(c, "walk", p.Walk);
+            Positive(c, "circle", p.Circle);
+        });
         parts.Register<ChaseMeleeParams>(B, "chase_melee", p => new ChaseMelee(p), (p, c) =>
         {
             Positive(c, "cooldown", p.Cooldown);

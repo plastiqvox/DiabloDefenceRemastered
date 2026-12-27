@@ -28,12 +28,14 @@ public sealed record RoadGiftDef
 /// </summary>
 public sealed record RoadLegDef
 {
-    /// <summary>들어오는 길목과 나가는 길목. 앵커 <c>이름</c> 과 <c>이름_to</c> 를 잇는 선이다.</summary>
+    /// <summary>들어오는 길목과 나가는 길목. 앵커 <c>이름</c> 과 <c>이름_to</c> 를 잇는 선이다. 길의 끝에 있는 구간은 나가는 길목을 비운다(닫힌 문이 막고 있다).</summary>
     public string In { get; init; } = "";
     public string Out { get; init; } = "";
     /// <summary>이 구간에서 쓰러진 주인공이 다시 깨어나는 자리. 비우면 길의 처음.</summary>
     public string? Wake { get; init; }
     public IReadOnlyList<RoadFolkDef> Folk { get; init; } = [];
+    /// <summary>끝까지 깨어나지 않는 석상. 머무는 적의 석상과 같은 모습으로 앵커 <c>이름</c> 에 서서 <c>이름_to</c> 를 바라본다.</summary>
+    public IReadOnlyList<string> Statues { get; init; } = [];
 }
 
 /// <summary>구간에 머무는 적 하나. 앵커 <c>이름</c> 에 서서 <c>이름_to</c> 를 바라본다.</summary>
@@ -43,4 +45,8 @@ public sealed record RoadFolkDef
     public string At { get; init; } = "";
     /// <summary>엎드려 비는 중(아니면 서서 바라본다).</summary>
     public bool Prays { get; init; }
+    /// <summary>석상으로 서 있다가 그 자리에서 깨어난다. 깨어나기 전에는 적이 아니라 길에 놓인 돌이다.</summary>
+    public bool Statue { get; init; }
+    /// <summary>한 번 깨어난 석상은 쓰러진 주인공이 돌아왔을 때 여기 서서 기다린다.</summary>
+    public string? Again { get; init; }
 }

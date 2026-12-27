@@ -381,7 +381,15 @@ public sealed class AutoplayPolicy
         foreach (var t in world.Telegraphs.Items)
         {
             if (t.Removed || t.Faction != Faction.Enemy || t.TimeLeft <= 0f) continue;
-            if (!TryDanger(world, t, out var from, out var end, out var reach)) continue;
+            if (TryDanger(world, t, out var from, out var end, out var reach)) Consider(from, end, reach, t.TimeLeft);
+        }
+        // 바닥 표시 없이 몸짓으로만 예고하는 공격
+        foreach (var e in world.Enemies.Items)
+            if (GateKnight.Danger(e, hero.Pos, hero.Radius, out var from, out var end, out var reach, out var time) && time < 1.1f) Consider(from, end, reach, time);
+        return dangers > 1 && escape is { Urgent: false } && escape.Dir != Vector2.Zero ? escape with { Dir = WayOut(world, escape.Dir, going) } : escape;
+
+        void Consider(Vector2 from, Vector2 end, float reach, float time)
+        {
             dangers++;
             var line = from != end;
             var origin = line ? Geo.ClosestOnSegment(hero.Pos, from, end) : from;
@@ -389,7 +397,7 @@ public sealed class AutoplayPolicy
             var depth = reach - away.Length();
             var inside = depth >= 0f;
             if (depth < -DodgeMargin || (!inside && escape.Inside)
-                || (inside == escape.Inside && t.TimeLeft >= earliest)) continue;
+                || (inside == escape.Inside && time >= earliest)) return;
             var center = world.MapSize * .5f - hero.Pos;
             var fallback = center;
             if (line)
@@ -400,7 +408,7 @@ public sealed class AutoplayPolicy
             }
             var dir = MathX.NormalizeOr(away, MathX.NormalizeOr(fallback, Vector2.UnitY));
             var urgent = inside && world.Defs.Rules.Hero?.Blink is { } rules
-                && t.TimeLeft <= MathF.Max(World.Dt, HeroBlink.InvulnTime(hero, rules) - World.Dt);
+                && time <= MathF.Max(World.Dt, HeroBlink.InvulnTime(hero, rules) - World.Dt);
             var probe = urgent ? BlinkMinDistance : Math.Clamp(depth + DodgeMargin, 16f, BlinkMinDistance);
             bool Clear(Vector2 d) => world.Nav.HasClearLine(hero.Pos, hero.Pos + d * probe, hero.Radius);
             if (!Clear(dir))
@@ -412,11 +420,10 @@ public sealed class AutoplayPolicy
                 else if (Clear(-side)) dir = -side;
                 else dir = -dir;
             }
-            if (going != Vector2.Zero && !urgent && Vector2.Dot(going, dir) < 0.5f && Outlasts(world, from, end, reach + DodgeMargin, going, t.TimeLeft)) dir = going;
-            escape = new Escape(dir, inside, urgent, t.TimeLeft);
-            earliest = t.TimeLeft;
+            if (going != Vector2.Zero && !urgent && Vector2.Dot(going, dir) < 0.5f && Outlasts(world, from, end, reach + DodgeMargin, going, time)) dir = going;
+            escape = new Escape(dir, inside, urgent, time);
+            earliest = time;
         }
-        return dangers > 1 && escape is { Urgent: false } && escape.Dir != Vector2.Zero ? escape with { Dir = WayOut(world, escape.Dir, going) } : escape;
     }
 
     /// <summary>

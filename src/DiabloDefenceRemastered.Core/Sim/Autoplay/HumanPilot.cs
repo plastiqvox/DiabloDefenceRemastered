@@ -275,6 +275,13 @@ internal sealed class HumanPilot(HumanSkill skill, AutoplayPolicy policy)
         foreach (var e in _near)
         {
             var vel = (e.Pos - e.PrevPos) / World.Dt;
+            if (e.Def.Id == GateKnight.Id)
+            {
+                // 문지기 기사는 몸이 아니라 칼이 다친다. 달려와도 칼이 오는 때를 본다.
+                if (_windups.TryGetValue(e.Id, out var strike) && strike.Tick <= tick && GateKnight.Danger(e, hero.Pos, hero.Radius, out var from, out var to, out var reach, out var due))
+                    _threats.Add(new Threat(Kind.Blast, from, to, default, reach + 6f + strike.Error, due, strike.Dash));
+                continue;
+            }
             // 걷는 적보다 훨씬 빠르면 달려드는 중이다.
             if (vel.LengthSquared() < 190f * 190f || !_windups.TryGetValue(e.Id, out var n) || n.Tick > tick) continue;
             var r = hero.Pos - e.Pos;
@@ -466,7 +473,7 @@ internal sealed class HumanPilot(HumanSkill skill, AutoplayPolicy policy)
         foreach (var e in _near)
         {
             var swing = Swing(world, e, out var striking);
-            if (!striking || !_windups[e.Id].Dash) continue;
+            if (!striking || !_windups[e.Id].Dash || e.Def.Id == GateKnight.Id) continue;
             var body = e.Radius + hero.Radius;
             if (Vector2.Distance(hero.Pos + pick * pickFree, e.Pos) - body > swing * 0.75f) continue;
             pickHarm = MathF.Max(pickHarm, 3f);

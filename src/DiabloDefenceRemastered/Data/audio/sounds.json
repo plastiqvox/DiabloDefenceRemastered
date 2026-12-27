@@ -464,6 +464,17 @@
       "files": ["own/sound/forest/pilgrim_murmur1.wav", "own/sound/forest/pilgrim_murmur2.wav", "own/sound/forest/pilgrim_murmur3.wav", "own/sound/forest/pilgrim_murmur4.wav"] },
     { "id": "snd_pilgrim_hit", "files": ["own/sound/forest/pilgrim_hit1.wav", "own/sound/forest/pilgrim_hit2.wav", "own/sound/forest/pilgrim_hit3.wav"], "category": "monster_hit", "volume": 0.85, "pitch_jitter": 0.05, "min_interval": 0.24, "max_instances": 1 },
     { "id": "snd_pilgrim_death", "avoid_repeat": true, "files": ["own/sound/forest/pilgrim_death1.wav", "own/sound/forest/pilgrim_death2.wav", "own/sound/forest/pilgrim_death3.wav"], "category": "monster", "volume": 0.88, "pitch_jitter": 0.04, "min_interval": 0.22, "max_instances": 2 },
+    // 문지기 기사. 이미 있는 소리를 낮춰 쓴다. 칼바람과 땅이 들썩이는 소리는 피할 단서라 다른 소리에 묻히지 않게 한다.
+    { "id": "snd_knight_stir", "alert": true, "files": ["own/sound/effects/morg_door.wav"], "category": "boss", "volume": 1.25, "pitch": 0.72, "min_interval": 1, "max_instances": 1 },
+    { "id": "snd_knight_draw", "files": ["own/sound/knife_draw.wav"], "category": "boss", "volume": 1.1, "pitch": 0.56, "min_interval": 1, "max_instances": 1 },
+    { "id": "snd_knight_swing", "alert": true, "files": ["own/sound/effects/grave_swing.wav", "own/sound/effects/grave_swing2.wav"], "category": "boss", "volume": 1.35, "pitch": 0.72, "min_interval": 0.1, "max_instances": 2 },
+    { "id": "snd_knight_slam", "files": ["own/sound/effects/grave_slam.wav"], "category": "boss", "volume": 1.45, "pitch": 0.8, "pitch_jitter": 0.04, "min_interval": 0.12, "max_instances": 2 },
+    { "id": "snd_knight_burst", "alert": true, "files": ["own/sound/belly_rupture.wav"], "category": "boss", "volume": 1.1, "pitch": 0.84, "min_interval": 1, "max_instances": 1 },
+    { "id": "snd_knight_swell", "alert": true, "files": ["own/sound/effects/grave_dig.wav"], "category": "boss", "volume": 1.2, "pitch": 0.68, "min_interval": 0.2, "max_instances": 2 },
+    { "id": "snd_knight_spike", "files": ["own/sound/arken_snap.wav"], "category": "boss", "volume": 0.95, "pitch": 0.86, "pitch_jitter": 0.05, "min_interval": 0.15, "max_instances": 2 },
+    { "id": "snd_knight_step", "avoid_repeat": true, "files": ["own/sound/effects/step_heavy1.wav", "own/sound/effects/step_heavy2.wav", "own/sound/effects/step_heavy3.wav", "own/sound/effects/step_heavy4.wav"], "category": "boss", "volume": 1.1, "pitch": 0.66, "pitch_jitter": 0.045, "min_interval": 0.12, "max_instances": 2 },
+    { "id": "snd_knight_hit", "files": ["own/sound/effects/guard_block.wav"], "category": "monster_hit", "volume": 0.8, "pitch": 0.84, "pitch_jitter": 0.05, "min_interval": 0.12, "max_instances": 2 },
+    { "id": "snd_knight_death", "files": ["own/sound/effects/grave_slam.wav"], "category": "boss", "volume": 1.5, "pitch": 0.56, "min_interval": 1, "max_instances": 1 },
     { "id": "snd_acid_land", "category": "monster", "volume": 0.88, "max_instances": 3, "min_interval": 0.08,
       "files": ["own/sound/acid_land1.wav", "own/sound/acid_land2.wav", "own/sound/acid_land3.wav"] },
     // 물을 밟으면 갑옷별 돌바닥 발소리에 ElevenLabs의 얕은 물 튀는 소리를 겹친다.

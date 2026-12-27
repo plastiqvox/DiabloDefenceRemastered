@@ -58,6 +58,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
     private PoisonCloudArt? _poisonCloud;
     private RotAcidArt? _rotAcid;
     private LarvaArt? _larva;
+    private GateKnightArt? _knight;
     private LiveHero? _liveHero;
     private readonly EnemyMagic _enemyMagic = new();
     private readonly LanternAura _lanternAura = new();
@@ -210,6 +211,8 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
 
     internal Vector2? DripAt(Vector2 hero, float time) => Outdoors ? null : _ambient?.DripAt(hero, time);
     internal Vector2? ForestDrop { get; private set; }
+    /// <summary>이번 프레임에 문지기 기사가 디딘 발.</summary>
+    internal IReadOnlyList<Vector2> KnightSteps => _knight?.Steps ?? [];
     /// <summary>벽 없는 바깥 방(숲·섬)이면 낙수·사슬·거미줄·쥐 같은 실내 기척을 두지 않는다.</summary>
     private bool Outdoors => _room?.Sky is not null;
     /// <summary>섬 아래 은하수에 켜진 별자리 수.</summary>
@@ -220,7 +223,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
     /// <summary>섬에 머무는 주민들. 충돌과 말 걸기는 장면이 맡고 여기서는 그리기만 한다.</summary>
     internal List<Resident> Residents { get; } = [];
     private readonly List<PilgrimArt.HeldBolt> _heldBolts = [];
-    /// <summary>싸우는 동안 길목을 막는 가시 울타리들. <c>World.Road</c> 의 구간마다 들어온 길목과 나가는 길목 둘씩이다.</summary>
+    /// <summary>싸우는 동안 길목을 막는 가시 울타리들. <c>World.Road</c> 의 구간마다 들어온 길목과 나가는 길목 둘씩이고, 문 앞의 마지막 구간에는 들어온 길목뿐이다.</summary>
     internal List<BrierGate> RoomGates { get; } = [];
 
     internal bool OnBones(Vector2 pos)
@@ -264,7 +267,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         if (world.Road is { } road && world.Map is { } roadMap)
             foreach (var leg in road.Legs)
                 foreach (var name in (ReadOnlySpan<string>)[leg.Def.In, leg.Def.Out])
-                    RoomGates.Add(new BrierGate(name, roadMap.AnchorsTile[name], roadMap.AnchorsTile[name + "_to"], 41 + RoomGates.Count));
+                    if (name.Length > 0) RoomGates.Add(new BrierGate(name, roadMap.AnchorsTile[name], roadMap.AnchorsTile[name + "_to"], 41 + RoomGates.Count));
         var art = Art;
         art.PreloadStage(world.Stage, world.HeroClass, HeroLook.Key(world.Hero.Equipment, world.Defs));
         // 3D 방 맵은 2D 바닥·기둥 그림 없이(메시가 그림). 셰이더를 못 띄운 것이 이미 드러났으면 2D 그림까지 — 첫 그리기에서 드러나면 그때 다시 읽는다(Draw)
@@ -450,11 +453,12 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
                 meteors.AddProjectile(projectile, _alphaInterp, _shaderLight is not null && _arena is not null);
                 _volumeFire?.AddMeteor(projectile, _alphaInterp);   // 꼬리 불씨·아지랑이 — 2026-12-02
             }
-        _meteors?.AddSlams(Fx.Effects, (f.StageTick + _alphaInterp) * World.Dt, world.Arena, _shaderLight is not null && _arena is not null);
+        _meteors?.AddSlams(Fx.Effects, Fx.Knocks, (f.StageTick + _alphaInterp) * World.Dt, world.Arena, _shaderLight is not null && _arena is not null);
         _bladeWaves?.Update(f, _alphaInterp, _meteors);
         _cinders?.Update(f, _alphaInterp);
         _ringTex = prim.Ring;
         _larva?.Prepare(device, batch, f, Fx, _alphaInterp, s);
+        _knight?.Prepare(device, f, Fx, _alphaInterp, s);
         if (_liveHero is { } body && HeroFrame(world) is { } posed)
             body.Prepare(device, batch, posed.Sprite.Action, posed.Dir, posed.Frame, Vector2.Lerp(world.Hero.PrevPos, world.Hero.Pos, _alphaInterp), (f.StageTick + _alphaInterp) * World.Dt, s, posed.Hit);
 
@@ -596,7 +600,8 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
 
         // 천장 먼지·돌 부스러기(2026-11-30 — 큰 흔들림이 새로 걸린 순간): 빛 곱하기 앞이라 빛이 닿는 곳에서만 보임
         _frameImpact = NewImpactPx(tick);
-        _debris.Update(tick, Fx.ShakePx(tick), _frameImpact, _frameImpactPos, f.View, _debrisFloor ??= p => _arena?.Iso.IsInsideMap(p) ?? true);
+        // 천장이 없는 바깥에서는 아무리 울려도 먼지가 떨어지지 않는다.
+        _debris.Update(tick, Outdoors ? 0f : Fx.ShakePx(tick), Outdoors ? 0f : _frameImpact, _frameImpactPos, f.View, _debrisFloor ??= p => _arena?.Iso.IsInsideMap(p) ?? true);
         _debris.Draw(batch, toTarget, prim.Light, prim.Diamond, (f.StageTick + _alphaInterp) * World.Dt);
 
         // ── 셰이더 빛: 벽·유닛이 서 있는 바닥 y 버퍼(위에서 모은 그림을 같은 차례로) ───
@@ -935,6 +940,8 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
             _poisonCloud = PoisonCloudArt.TryLoad(device, _app.Log);
             _rotAcid = RotAcidArt.TryLoad(device, _app.Log);
             _larva = LarvaArt.TryLoad(device, Art.Store.AssetRoot, _app.Log);
+            _knight = GateKnightArt.TryLoad(device, Art.Store.AssetRoot, _app.Log);
+            _graveSweep.Load(device, _app.Log);
             _liveHero = LiveHero.TryLoad(device, Art.Store.AssetRoot, _app.Log);
             _volumeFire = VolumeFireArt.TryLoad(device, _app.Log);
             _rim = RimLight.TryLoad(device, _app.Log, _volumeFire?.NoiseVolume);
@@ -1305,6 +1312,8 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
             _graveSweep.Add(batch.GraphicsDevice, f, e, draw, a, _alphaInterp, melee: melee);
         else if (PilgrimArt.Is(def) && Pilgrim.Strikes(e) && (PilgrimMove)e.Action.Stage == PilgrimMove.Swing)
             _graveSweep.AddStaff(f, batch.GraphicsDevice, e, draw, a, _alphaInterp);
+        else if (def.Id == GateKnight.Id)
+            _graveSweep.Knight.Follow(f, e, draw, a, _alphaInterp);
         else if (e.IsAlive && e.Action.Active && def.Id == "gravedigger")
         {
             if (e.Action.Stage == Gravedigger.Dig)
@@ -1391,6 +1400,12 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         }
         if (def.Id == LarvaArt.EnemyId && _larva?.Apply(e, anchor, ref tex, ref src, ref dest, out var eggGlow) == true && eggGlow > 0f)
             _glows.Add(new GlowDraw(tex, src, dest, EggGlow, 0.42f * eggGlow * a));
+        Texture2D? relief = null;
+        if (def.Id == GateKnight.Id)
+        {
+            _knight?.Apply(e, anchor, ref tex, ref src, ref dest, out relief);
+            _knight?.AddSparks(e, _graveSweep.Slash, a, _alphaInterp);
+        }
         _enemiesDrawn++;
         // 냉기 몸 물들이기(2026-11-19 — 가산 덧칠만으로는 하얀 해골이 하얗게 날아가 얼어 보이지 않았다): 언 적은 몸 색 × 짙은 푸름, 둔화는 비율만큼 옅은 푸름
         var bodyTint = MonsterTint(e);
@@ -1496,7 +1511,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         else if (charge.BodyGlow > 0f)
             _glows.Add(new GlowDraw(tex, src, dest, new Rgb(255, 174, 83), charge.BodyGlow * a));
         _rim?.Add(tex, new Rectangle(src.X0, src.Y0, src.Width, src.Height), dest, draw, a, status);
-        _shaderLight?.AddGround(tex, new Rectangle(src.X0, src.Y0, src.Width, src.Height), dest, floorY, unit: true, enemy: e, cloth: pilgrim);
+        _shaderLight?.AddGround(tex, new Rectangle(src.X0, src.Y0, src.Width, src.Height), dest, floorY, relief, unit: true, enemy: e, cloth: pilgrim);
         // 벽 뒤 윤곽(안개에 반 넘게 가린 적·맵 밖 입장 중인 적은 뺌)
         if (_arena is not null && a >= 0.5f && _arena.Iso.IsInsideMap(e.Pos))
             _outlines.Add(tex, new Rectangle(src.X0, src.Y0, src.Width, src.Height), dest, DrawOrder.UnitSortY(_arena.Table, _arena.Iso, draw), draw.Y, f.View,
@@ -1849,6 +1864,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
                 DrawShatter(batch, f, c, fogA, prim);
                 continue;
             }
+            if (_knight?.Keeps(c) == true) continue;     // 무릎 꿇고 굳은 채 서 있다(DrawStatue)
             var clip = set.Clips.Die;
             if (clip is null) continue;
             var anim = new AnimClock { Clip = ClipKind.Die, Time = (f.StageTick - c.Tick) * World.Dt, Rate = 1f, Loop = false };
@@ -2462,6 +2478,8 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         }
         for (var i = 0; i < Residents.Count; i++)
             _items.Add(new DrawItem(_arena is null ? Residents[i].Pos.Y : DrawOrder.UnitSortY(_arena.Table, _arena.Iso, Residents[i].Pos), int.MaxValue - 2 - i, DrawKind.Resident, i));
+        for (var i = 0; i < (_knight?.Pieces.Count ?? 0); i++)
+            _items.Add(new DrawItem(_arena is null ? _knight!.Pieces[i].At.Y : DrawOrder.UnitSortY(_arena.Table, _arena.Iso, _knight!.Pieces[i].At), int.MinValue + 1 + i, DrawKind.Statue, i));
         CollectGrates(f);
         System.Runtime.InteropServices.CollectionsMarshal.AsSpan(_items).Sort(DrawItem.Comparer.Compare);
 
@@ -2477,6 +2495,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
                     break;
                 case DrawKind.Grate: DrawGrate(batch, it, _grateDraws); break;
                 case DrawKind.Resident: DrawResident(batch, f, Residents[it.Index]); break;
+                case DrawKind.Statue: DrawStatue(batch, f, _knight!.Pieces[it.Index]); break;
                 default:
                     // 벽은 늘 불투명(2026-11-13 — 가려진 유닛은 UnitOutlines 윤곽선)
                     _arena!.DrawItem(batch, it.Index, prim, 1f);
@@ -2484,6 +2503,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
                     break;
             }
         }
+        _graveSweep.Knight.Show(f, (f.StageTick + _alphaInterp) * World.Dt);
     }
 
     /// <summary>앞(화면 아래) 안쪽 벽·앞 턱이 겹친 유닛(7.7 ④ — 최소 밝기·발광을 건너뜀).</summary>
@@ -2588,6 +2608,16 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         DrawUnit(batch, h.Pages[page], src, dest, Rgb.White, 1f, who.Pos.Y);
         _shaderLight?.AddGround(h.Pages[page], part, dest, who.Pos.Y, unit: true);
         f.Shapes.Add(new ShapeDraw(h.Pages[page], part, dest, who.Pos, 1f, false, true, FogShape: true, Caster: true) { Lift = lift });
+    }
+
+    // 성문 앞의 석상, 꽂힌 칼집, 솟는 촉수, 무릎 꿇고 굳은 기사
+    private void DrawStatue(SpriteBatch batch, WorldFrame f, in GateKnightArt.Piece piece)
+    {
+        var dest = piece.Dest(ArtScale.RoundToTarget(piece.At, _scale));
+        var part = piece.Source;
+        DrawUnit(batch, piece.Color, new RectI(part.X, part.Y, part.Right, part.Bottom), dest, Rgb.White, 1f, piece.At.Y);
+        _shaderLight?.AddGround(piece.Color, part, dest, piece.At.Y, piece.Relief, unit: true);
+        f.Shapes.Add(new ShapeDraw(piece.Color, part, dest, piece.At, 1f, false, true, FogShape: true, Caster: piece.Caster));
     }
 
     /// <summary>행상 문 그림 정의 ID. 북서 벽에서는 좌우 반전한다.</summary>
@@ -4715,6 +4745,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         _inferno?.Draw(batch, toTarget, new Int2(_worldRT.Width, _worldRT.Height));
         _meteors?.DrawAir(batch, toTarget, new Int2(_worldRT.Width, _worldRT.Height), _room is not null ? _arena?.Iso : null, _room is not null ? DepthRead : null,
             (f.StageTick + _alphaInterp) * World.Dt, _shaderLight?.GroundRT, _light?.LightRT, f.Camera, w.ViewSize, f.HeroDraw, Art.RockSurface);
+        _graveSweep.Slash.Draw(batch, toTarget, _worldRT, ribbonDepth is not null);   // 불길과 튀는 돌도 문지기 기사의 궤적에 꺾여 비친다
         _blizzard?.DrawShards(batch, toTarget, new Int2(_worldRT.Width, _worldRT.Height), _room is not null ? _arena?.Iso : null, _room is not null ? DepthRead : null,
             _worldRT, prim.Pixel, _shaderLight?.GroundRT, f.Camera, w.ViewSize, (f.StageTick + _alphaInterp) * World.Dt);   // 3D 결정 굴절·바닥 서리(2026-12-02)
         _iceCrystals?.Draw(batch, _worldRT, toTarget, _room is not null ? DepthRead : null, _shaderLight?.GroundRT, _coldFog?.Field, f.Camera, w.ViewSize);   // 얼음 탄·솟은 결정
@@ -5161,6 +5192,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         _poisonCloud?.Dispose();
         _rotAcid?.Dispose();
         _larva?.Dispose();
+        _knight?.Dispose();
         _liveHero?.Dispose();
         _enemyMagic.Dispose();
         _lanternAura.Dispose();

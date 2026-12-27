@@ -343,7 +343,7 @@ public sealed class ForestAmbienceTests
         var audio = Audio(sink);
         audio.Consume(w.Presentation, w, 0);
         var leg = w.Road!.Legs[0];
-        var middle = (leg.Out.From + leg.Out.To) * .5f;
+        var middle = (leg.Out!.Value.From + leg.Out.Value.To) * .5f;
         w.Hero.Pos = w.Hero.PrevPos = middle + Vector2.Normalize((leg.In.From + leg.In.To) * .5f - middle) * 40f;
         w.Simulation!.Step();
         Assert.True(leg.Fighting);

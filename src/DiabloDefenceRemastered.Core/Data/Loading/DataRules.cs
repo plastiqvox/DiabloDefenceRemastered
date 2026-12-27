@@ -268,7 +268,8 @@ internal static class DataRules
             {
                 var leg = road.Legs[i];
                 var at = $".legs[{i}]";
-                foreach (var gate in (string[])[leg.In, leg.Out])
+                // 나가는 길목은 길의 끝에 있는 구간만 비울 수 있다.
+                foreach (var gate in leg.Out.Length == 0 && i == road.Legs.Count - 1 ? (string[])[leg.In] : [leg.In, leg.Out])
                 {
                     Anchor(gate, at);
                     Anchor(gate + "_to", at);
@@ -279,6 +280,12 @@ internal static class DataRules
                 {
                     Anchor(leg.Folk[k].At, $"{at}.folk[{k}]");
                     Anchor(leg.Folk[k].At + "_to", $"{at}.folk[{k}]");
+                    if (leg.Folk[k].Again is { } again) Anchor(again, $"{at}.folk[{k}].again");
+                }
+                foreach (var statue in leg.Statues)
+                {
+                    Anchor(statue, at + ".statues");
+                    Anchor(statue + "_to", at + ".statues");
                 }
             }
         }

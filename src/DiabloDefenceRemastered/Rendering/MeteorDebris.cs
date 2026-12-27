@@ -102,10 +102,10 @@ internal sealed class MeteorDebris : IDisposable
     }
 
     /// <summary>지팡이에 찍힌 석판 조각. <paramref name="aim"/> = 휘두른 쪽(바닥 방향).</summary>
-    public void AddSlab(Vector2 foot, Vector2 aim, float radius, int tick, uint seed, ArenaGrid? arena)
+    public void AddSlab(Vector2 foot, Vector2 aim, float radius, int tick, uint seed, ArenaGrid? arena, float glow = 0.55f)
     {
         if (_impacts.Count == MaxImpacts) _impacts.RemoveAt(0);
-        _impacts.Add(new Impact(foot, radius, tick, Chip(foot, aim, radius, seed, arena), Glow: 0.55f, Pool: 0f));
+        _impacts.Add(new Impact(foot, radius, tick, Chip(foot, aim, radius, seed, arena), Glow: glow, Pool: 0f));
     }
 
     /// <summary>달리는 균열이 지나는 순간마다 양옆으로 들썩이는 돌. <paramref name="speed"/> = 머리의 속도(px/초).</summary>

@@ -9,7 +9,13 @@ public sealed class RoadState
     {
         Memory = memory;
         End = map.Anchor(def.End);
-        Legs = [.. def.Legs.Select((leg, i) => new RoadLeg(leg, i, map, memory))];
+        Legs = [.. def.Legs.Select((leg, i) => new RoadLeg(leg, i, map, memory, End))];
+        foreach (var leg in Legs)
+        {
+            foreach (var folk in leg.Folk)
+                if (folk.Stone) Stones.Add(folk.At);
+            foreach (var (at, _) in leg.Statues) Stones.Add(at);
+        }
         Gifts = [.. def.Gifts.Select(g => (g.Pickup.Def, map.Anchor(g.At)))];
         Start = Legs.Count > memory.Leg && Legs[memory.Leg].Def.Wake is { } wake ? map.Anchor(wake) : map.HeroStart;
     }
@@ -19,6 +25,10 @@ public sealed class RoadState
     public Vector2 End { get; }
     public IReadOnlyList<RoadLeg> Legs { get; }
     public IReadOnlyList<(PickupDef Pickup, Vector2 At)> Gifts { get; }
+    /// <summary>길에 선 석상의 자리. 몸도 투사체도 지나가지 못한다.</summary>
+    public List<Vector2> Stones { get; } = [];
+    /// <summary>석상의 굵기(px).</summary>
+    public const float StoneRadius = 15f;
     /// <summary>머무는 무리를 세웠는가.</summary>
     public bool Placed { get; internal set; }
     internal RoadMemory Memory { get; }
@@ -42,21 +52,28 @@ public sealed class RoadState
 /// <summary>구간 하나.</summary>
 public sealed class RoadLeg
 {
-    internal RoadLeg(RoadLegDef def, int index, ResolvedMap map, RoadMemory memory)
+    private readonly Vector2 _end;
+
+    internal RoadLeg(RoadLegDef def, int index, ResolvedMap map, RoadMemory memory, Vector2 end)
     {
         Def = def;
         Index = index;
         In = Gate(def.In);
-        Out = Gate(def.Out);
-        Folk = [.. def.Folk.Select((folk, i) => new RoadFolk(folk, map, i) { Fallen = memory.Fallen.Contains((index, i)) })];
+        if (def.Out.Length > 0) Out = Gate(def.Out);
+        _end = end;
+        Folk = [.. def.Folk.Select((folk, i) => new RoadFolk(folk, map, i, memory.Woken.Contains((index, i))) { Fallen = memory.Fallen.Contains((index, i)) })];
+        Statues = [.. def.Statues.Select(name => (map.Anchor(name), RoadFolk.Toward(map, name)))];
         Barrier Gate(string anchor) => new(map.Anchor(anchor), map.Anchor(anchor + "_to"));
     }
 
     public RoadLegDef Def { get; }
     public int Index { get; }
     public Barrier In { get; }
-    public Barrier Out { get; }
+    /// <summary>나가는 길목. 길의 끝에 있는 구간에는 없다.</summary>
+    public Barrier? Out { get; }
     public IReadOnlyList<RoadFolk> Folk { get; }
+    /// <summary>깨어나지 않는 석상의 자리와 바라보는 쪽.</summary>
+    public IReadOnlyList<(Vector2 At, Vector2 Look)> Statues { get; }
 
     /// <summary>길목이 막히기 시작한 틱, 무리가 모두 쓰러진 틱, 열리기 시작한 틱. 아직이면 −1.</summary>
     public int ShutTick { get; internal set; } = -1;
@@ -65,21 +82,29 @@ public sealed class RoadLeg
 
     public bool Fighting => ShutTick >= 0 && ClearTick < 0;
 
-    /// <summary>두 길목 사이인가. 상대 길목이 있는 쪽을 안쪽으로 본다.</summary>
+    /// <summary>모두 쓰러뜨려 지나갈 수 있는가.</summary>
+    public bool Cleared => ClearTick >= 0 || Folk.All(f => f.Fallen);
+
+    /// <summary>두 길목 사이인가. 상대 길목(없으면 길의 끝)이 있는 쪽을 안쪽으로 본다.</summary>
     public bool Holds(Vector2 p) =>
-        In.Side(p) * In.Side((Out.From + Out.To) * .5f) > 0f && Out.Side(p) * Out.Side((In.From + In.To) * .5f) > 0f;
+        In.Side(p) * In.Side(Out is { } far ? (far.From + far.To) * .5f : _end) > 0f &&
+        (Out is not { } gate || gate.Side(p) * gate.Side((In.From + In.To) * .5f) > 0f);
 }
 
 /// <summary>구간에 머무는 적 하나.</summary>
 public sealed class RoadFolk
 {
-    internal RoadFolk(RoadFolkDef def, ResolvedMap map, int index)
+    internal RoadFolk(RoadFolkDef def, ResolvedMap map, int index, bool woken)
     {
         Def = def;
         Index = index;
         At = map.Anchor(def.At);
-        Look = MathX.NormalizeOr(map.Anchor(def.At + "_to") - At, Vector2.UnitY);
+        Look = Toward(map, def.At);
+        Woken = def.Statue && woken;
+        Stands = Woken && def.Again is { } again ? map.Anchor(again) : At;
     }
+
+    internal static Vector2 Toward(ResolvedMap map, string name) => MathX.NormalizeOr(map.Anchor(name + "_to") - map.Anchor(name), Vector2.UnitY);
 
     public RoadFolkDef Def { get; }
     public int Index { get; }
@@ -87,6 +112,12 @@ public sealed class RoadFolk
     /// <summary>바라보는 비석이나 제단 쪽.</summary>
     public Vector2 Look { get; }
     public bool Prays => Def.Prays;
+    /// <summary>지난번에 이미 깨어난 석상인가. 그러면 <see cref="Stands"/> 에 칼을 뽑아 들고 서 있다.</summary>
+    public bool Woken { get; }
+    /// <summary>이번에 처음 서는 자리.</summary>
+    public Vector2 Stands { get; }
+    /// <summary>아직 석상인가. 적으로 세우지 않고 길에 놓인 돌로 둔다.</summary>
+    public bool Stone => Def.Statue && !Woken && !Fallen && Id == EntityId.None;
     public EntityId Id { get; internal set; } = EntityId.None;
     /// <summary>주인공을 알아챌 틱. 아직이면 −1.</summary>
     public int WakeTick { get; internal set; } = -1;
@@ -97,10 +128,14 @@ public sealed class RoadFolk
 /// <summary>쓰러진 주인공이 다시 깨어날 때 이어지는 것(판 수명 — <c>RunState.Road</c>).</summary>
 public sealed class RoadMemory
 {
+    /// <summary>쓰러진 횟수. 다시 깨어날 때마다 적의 움직임이 달라지게 월드의 씨앗에 섞는다.</summary>
+    public ulong Falls { get; internal set; }
     /// <summary>마지막으로 들어선 구간.</summary>
     public int Leg { get; internal set; }
     /// <summary>쓰러뜨린 적(구간, 자리).</summary>
     public HashSet<(int Leg, int Folk)> Fallen { get; } = [];
+    /// <summary>한 번이라도 깨어난 석상(구간, 자리).</summary>
+    public HashSet<(int Leg, int Folk)> Woken { get; } = [];
     /// <summary>첫 근접 공격의 전조를 느리게 보여 주었다.</summary>
     public bool Slowed { get; internal set; }
 }

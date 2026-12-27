@@ -1,4 +1,5 @@
 using DiabloDefenceRemastered.Core.Art;
+using DiabloDefenceRemastered.Core.Sim.Enemies.Parts;
 
 namespace DiabloDefenceRemastered.Rendering;
 
@@ -42,6 +43,11 @@ public sealed class FxSystem : IWorldBound
     /// <summary>모르덴이 돌진 끝에 내려찍은 자리. 차올라 있던 담즙이 튀었다가 빠질 때까지 남긴다.</summary>
     public readonly record struct Crush(Vector2 Pos, float Radius, int Tick);
     internal Queue<Crush> Crushes { get; } = new(2);
+
+    /// <summary>문지기 기사가 땅을 울린 자리와, 촉수가 밀어 올리고 솟는 자리. 그리는 쪽이 저마다 한 번씩 읽게 잠깐만 남긴다.</summary>
+    internal Queue<CueEvent> KnightCues { get; } = new(8);
+    internal Queue<Knock> Knocks { get; } = new(8);
+    internal readonly record struct Knock(Vector2 At, Vector2 Dir, float Radius, int Tick);
 
     public DamageNumberPool Numbers { get; } = new();
     internal HitImpactArt Impacts { get; } = new();
@@ -192,12 +198,23 @@ public sealed class FxSystem : IWorldBound
             else if (cue.Kind == CueKind.Parry && _world is not null) SparkShield.Parried(cue.Pos - _world.Hero.Pos, cue.Tick);
             else if (cue.Kind == CueKind.SwampStep && _world?.Enemies.Get(cue.Source) is { } wader)
                 Splashes.Enqueue(new(cue.Pos, wader.Action.Dir, cue.Tick, wader.Action.Sub == 1 ? 1f : 1.6f));
+            else if (cue.Kind is CueKind.KnightSlam or CueKind.KnightSwell or CueKind.KnightSpike)
+            {
+                if (cue.Kind != CueKind.KnightSlam) KnightCues.Enqueue(cue);
+                if (cue.Kind != CueKind.KnightSwell && _world?.Enemies.Get(cue.Source) is { } knight)
+                {
+                    var (size, points) = GateKnight.Crater(knight.Action);
+                    Knocks.Enqueue(new(cue.Pos, points ? knight.Action.Dir : Vector2.Zero, size, cue.Tick));
+                }
+            }
             else if (cue.Kind == CueKind.ProjectileLanded && RotAcidMotion.Small(cue.Subject?.Id))
                 Splats.Enqueue(new(cue.Pos, cue.Tick));
             else if (cue.Kind is CueKind.EggLanded or CueKind.EggHatched or CueKind.EggBurst)
                 Splats.Enqueue(new(cue.Pos, cue.Tick, cue.Kind == CueKind.EggBurst ? 1.6f : 0.75f));
         while (Splats.TryPeek(out var splat) && (stageTick - splat.Tick >= 60 || Splats.Count > 48)) Splats.Dequeue();
         while (Crushes.TryPeek(out var crush) && stageTick - crush.Tick >= 90) Crushes.Dequeue();
+        while (KnightCues.TryPeek(out var knock) && stageTick - knock.Tick >= 30) KnightCues.Dequeue();
+        while (Knocks.TryPeek(out var crater) && stageTick - crater.Tick >= 30) Knocks.Dequeue();
         while (Splashes.TryPeek(out var splash) && (stageTick - splash.Tick >= 90 || Splashes.Count > 8)) Splashes.Dequeue();
         Expire(stageTick);
     }
@@ -276,6 +293,8 @@ public sealed class FxSystem : IWorldBound
         Splashes.Clear();
         Splats.Clear();
         Crushes.Clear();
+        KnightCues.Clear();
+        Knocks.Clear();
         _flashTick = int.MinValue / 2;
         _flashStrength = 0f;
         FlashRadiusMultiplier = 1f;

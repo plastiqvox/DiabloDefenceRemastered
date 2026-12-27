@@ -34,7 +34,7 @@ public sealed class RoadTests
     {
         Step(w);
         var leg = w.Road!.Legs[index];
-        var middle = (leg.Out.From + leg.Out.To) * .5f;
+        var middle = (leg.Out!.Value.From + leg.Out.Value.To) * .5f;
         Put(w, middle + Vector2.Normalize((leg.In.From + leg.In.To) * .5f - middle) * 40f);
         Step(w);
         Assert.True(leg.Fighting);
@@ -107,7 +107,7 @@ public sealed class RoadTests
         var w = Start().World;
         var leg = Shut(w);
         Assert.Contains(leg.In, w.Barriers);
-        Assert.Contains(leg.Out, w.Barriers);
+        Assert.Contains(leg.Out!.Value, w.Barriers);
         var order = leg.Folk.OrderBy(f => f.WakeTick).ToArray();
         Assert.All(order, f => Assert.True(f.WakeTick > w.Tick));
         Assert.Equal(order, leg.Folk.OrderBy(f => Ground(w.Hero.Pos - f.At)));
@@ -134,7 +134,7 @@ public sealed class RoadTests
     {
         var w = Start(options: new RunOptions { God = true }).World;
         var leg = Shut(w);
-        var through = MathX.NormalizeOr((leg.Out.From + leg.Out.To) * .5f - w.Hero.Pos, Vector2.UnitX);
+        var through = MathX.NormalizeOr((leg.Out!.Value.From + leg.Out.Value.To) * .5f - w.Hero.Pos, Vector2.UnitX);
         for (var i = 0; i < 600; i++)
         {
             Step(w, new PlayerCommand(through, i % 90 == 0 ? CommandButtons.Blink : CommandButtons.None));
@@ -145,6 +145,33 @@ public sealed class RoadTests
         Assert.Empty(w.Barriers);
         for (var i = 0; i < 240 && leg.Holds(w.Hero.Pos); i++) Step(w, new PlayerCommand(through));
         Assert.False(leg.Holds(w.Hero.Pos));
+    }
+
+    [Fact]
+    public void LastFight_EndsOnlyWhenTheKnightFalls_EvenPastTheGateLine()
+    {
+        var w = Start(options: new RunOptions { God = true }).World;
+        Step(w);
+        var leg = w.Road!.Legs[^1];
+        Put(w, w.Road.End);
+        Step(w);
+        Assert.True(leg.Fighting);
+        var knight = w.Enemies.Get(leg.Folk[0].Id)!;
+        // 공터는 들어온 길목의 연장선 너머까지 이어진다.
+        var past = w.Arena!.Iso.CellCenter(16, 23);
+        Assert.False(leg.Holds(past));
+        for (var i = 0; i < RoadFlow.Rest; i++)
+        {
+            knight.Pos = knight.PrevPos = past;
+            Step(w);
+            Assert.True(leg.Fighting);
+            Assert.Equal(RunOutcome.Running, w.Outcome);
+        }
+        (knight.Hp, knight.Dead, knight.KillCause) = (0f, true, KillCause.Damage);
+        Put(w, w.Road.End);
+        for (var i = 0; i < 3; i++) Step(w);
+        Assert.True(leg.Cleared);
+        Assert.NotEqual(RunOutcome.Running, w.Outcome);
     }
 
     [Fact]

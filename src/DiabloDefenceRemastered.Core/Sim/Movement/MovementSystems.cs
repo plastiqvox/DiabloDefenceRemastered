@@ -186,12 +186,26 @@ public sealed class CollisionSystem(NavWorld nav, SpatialHash hash) : ISimSystem
             if (!e.IsAlive || e.Life == LifeState.Entering) continue;
             PushOut(ref e.Pos, e.Radius, e.PassThroughObstacles, e.Id);
             foreach (var barrier in world.Barriers) e.Pos = barrier.Hold(e.PrevPos, e.Pos, e.Radius);
+            AroundStones(world, ref e.Pos, e.Radius);
         }
         PushOut(ref world.Hero.Pos, world.Hero.Radius, false, EntityId.Hero);
         foreach (var barrier in world.Barriers) world.Hero.Pos = barrier.Hold(world.Hero.PrevPos, world.Hero.Pos, world.Hero.Radius);
+        AroundStones(world, ref world.Hero.Pos, world.Hero.Radius);
         HeroGateBlock(world);
         Heroes.HeroBlink.FinishMovement(world);
         UpdateBlocked(enemies);
+    }
+
+    /// <summary>길에 선 석상(<c>World.Road.Stones</c>)은 충돌 격자에 없으므로 여기서 돌아가게 한다.</summary>
+    private static void AroundStones(World world, ref Vector2 pos, float radius)
+    {
+        if (world.Road is not { Stones.Count: > 0 } road) return;
+        foreach (var stone in road.Stones)
+        {
+            var off = pos - stone;
+            float d = off.Length(), reach = radius + Road.RoadState.StoneRadius;
+            if (d < reach) pos = stone + (d > 1e-3f ? off / d : Vector2.UnitY) * reach;
+        }
     }
 
     private void ResolvePairs(ReadOnlySpan<Enemy> enemies)

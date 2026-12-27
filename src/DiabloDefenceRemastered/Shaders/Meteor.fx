@@ -126,6 +126,7 @@ sampler2D StoneSampler : register(s3) = sampler_state
 };
 
 float TickAge;
+float Ember;          // 찍힌 자리의 붉은 기운(아르켄의 지팡이 1, 문지기 기사 0)
 
 // 용암 위에서 피어오른 가는 연무. 분출 직후에는 아래쪽에만 주황빛이 남는다.
 float4 VaporPS(VSOut i) : COLOR0
@@ -545,7 +546,7 @@ float4 BreakPS(VSOut i) : COLOR0
 
     // 붉은 기운은 찍힌 자리에서 금을 타고 번졌다가 바깥부터 식는다.
     float late = secs - span * 0.035;
-    float heat = smoothstep(0.0, 0.03, late) * exp(-max(late, 0.0) * (1.25 + 0.95 * span)) * (1.0 - smoothstep(1.0, 2.0, span + n.r)) * close;
+    float heat = smoothstep(0.0, 0.03, late) * exp(-max(late, 0.0) * (1.25 + 0.95 * span)) * (1.0 - smoothstep(1.0, 2.0, span + n.r)) * close * Ember;
     float mottle = saturate(0.55 + 1.5 * grit.b + 0.8 * n.b);
     // 틈 속은 텅 빈 검정이 아니라 부서진 돌이 찬 그늘이다.
     float3 deep = lerp(here * 0.30 * rock + 0.004, Royal(saturate(heat * (0.55 + 0.75 * mottle))), saturate(heat * 2.4) * (0.35 + 0.65 * mottle));
@@ -724,7 +725,7 @@ float4 SkirtPS(VSOut i) : COLOR0
         float body = band * (1.0 - smoothstep(0.35, 1.0, h / top + n.b * 0.9));
         float a = saturate(body * (0.80 + 2.7 * n.r + 2.2 * fine.r)) * 0.74;
         float3 c = lerp(float3(0.185, 0.163, 0.146), float3(0.760, 0.688, 0.610), saturate(0.34 + 1.4 * n.b + 1.5 * fine.b + 0.52 * h / top));
-        c += float3(0.80, 0.16, 0.10) * exp(-t * 8.0) * exp(-r * 1.3) * (0.35 + 0.65 * (1.0 - h / top));
+        c += Ember * float3(0.80, 0.16, 0.10) * exp(-t * 8.0) * exp(-r * 1.3) * (0.35 + 0.65 * (1.0 - h / top));
         dust += (1.0 - dust.a) * float4(c, 1.0) * a;
     }
     float fade = pow(saturate(1.0 - t), 1.10) * smoothstep(0.0, 0.03, t);

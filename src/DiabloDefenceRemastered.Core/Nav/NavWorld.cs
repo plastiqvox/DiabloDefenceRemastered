@@ -110,6 +110,8 @@ public sealed class NavWorld : INavWorld, INavDebugView
         // 막힌 길목은 격자에 없으므로 따로 잰다. 플로우 필드는 이것을 모르지만 막힌 구간 안에서는 길이 트여 있다.
         if (_world is { Barriers.Count: > 0 } w)
             foreach (var barrier in w.Barriers) clear = MathF.Min(clear, barrier.Distance(p));
+        if (_world?.Road is { Stones.Count: > 0 } road)
+            foreach (var stone in road.Stones) clear = MathF.Min(clear, Vector2.Distance(p, stone) - Sim.Road.RoadState.StoneRadius);
         return clear;
     }
 
@@ -128,6 +130,9 @@ public sealed class NavWorld : INavWorld, INavDebugView
         if (_world is { Barriers.Count: > 0 } w)
             foreach (var barrier in w.Barriers)
                 if (barrier.Crosses(a, b)) return false;
+        if (_world?.Road is { Stones.Count: > 0 } road)
+            foreach (var stone in road.Stones)
+                if (Vector2.Distance(stone, Geometry.Geo.ClosestOnSegment(stone, a, b)) < Sim.Road.RoadState.StoneRadius) return false;
         return Obstacles.ProjectileLineClear(a, b);
     }
 

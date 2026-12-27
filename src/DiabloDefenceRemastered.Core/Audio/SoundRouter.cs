@@ -111,6 +111,13 @@ public sealed class SoundRouter(GameDefs defs)
             case CueKind.RoadOpened: sound = Ui(UiKeys.RoadOpened); break;
             case CueKind.PilgrimWake: sound = Ui(UiKeys.PilgrimWake); break;
             case CueKind.PilgrimEffort: sound = Ui(UiKeys.PilgrimEffort); break;
+            case CueKind.KnightStir: sound = Ui(UiKeys.KnightStir); break;
+            case CueKind.KnightDraw: sound = Ui(UiKeys.KnightDraw); break;
+            case CueKind.KnightSwing: sound = Ui(UiKeys.KnightSwing); break;
+            case CueKind.KnightSlam: sound = Ui(UiKeys.KnightSlam); break;
+            case CueKind.KnightBurst: sound = Ui(UiKeys.KnightBurst); break;
+            case CueKind.KnightSwell: sound = Ui(UiKeys.KnightSwell); break;
+            case CueKind.KnightSpike: sound = Ui(UiKeys.KnightSpike); break;
             case CueKind.WeaponFired:
                 if (cue.Subject is WeaponDef w && b.Weapons.TryGetValue(w.Id, out var wf)) sound = Resolve(wf.Fire);
                 break;
@@ -484,6 +491,9 @@ public static class UiKeys
     /// <summary>길목의 덤불이 솟아 막음 · 도로 땅속으로 물러남 · 순례자가 돌아봄.</summary>
     public const string RoadShut = "forest_road_shut", RoadOpened = "forest_road_opened", PilgrimWake = "forest_pilgrim_wake";
     public const string PilgrimEffort = "forest_pilgrim_effort";
+    /// <summary>문지기 기사: 석상이 갈라짐 · 칼을 뽑음 · 칼이나 촉수가 바람을 가름 · 땅을 침 · 투구가 떨어지고 촉수가 나옴 · 땅이 들썩임 · 촉수가 솟음 · 쇠 발을 디딤(그림 쪽 시간표).</summary>
+    public const string KnightStir = "knight_stir", KnightDraw = "knight_draw", KnightSwing = "knight_swing", KnightSlam = "knight_slam";
+    public const string KnightBurst = "knight_burst", KnightSwell = "knight_swell", KnightSpike = "knight_spike", KnightStep = "knight_step";
     public const string CryptDrip = "crypt_drip";
     public const string ForestWind = "forest_wind", ForestWood = "forest_wood", ForestLeaves = "forest_leaves";
     public const string ForestBrush = "forest_brush", ForestCrow = "forest_crow", ForestDrop = "forest_drop";
@@ -549,6 +559,7 @@ public static class UiKeys
         ArkenShift, TendrilPulse, ArkenEye, VenomSlosh, LarvaSpawn, LarvaCrawl, EggLand, EggHatch, EggHit, EggBurst, GraveChain, BrideWeep, RallyArmor,
         IsellaDraw, IsellaLock, GhoulPounce, GhoulStep, GhoulLeap, GuardBreak, TendrilSweep, TendrilSnap, StaffArc, VeilVanish, VeilReturn, JudgmentDraw,
         RoadShut, RoadOpened, PilgrimWake, PilgrimEffort,
+        KnightStir, KnightDraw, KnightSwing, KnightSlam, KnightBurst, KnightSwell, KnightSpike, KnightStep,
         ShieldHold, ShieldShatter, Parry, PotionDenied, HealOnEnter, ShopBuy, ShopDenied, ChestDrop, Blink, EnemyShatter, BlizzardImpact, StormStrike, LampCandle, LampLit, LampCursed, PortalClose, PortalRedClose, PortalRedOpen, EquipOther, EquipHead, EquipBody, EquipBodyHeavy, EquipShield, EquipStaff, EquipRing,
     ];
 }

@@ -138,6 +138,8 @@ public enum CueKind : byte
     PilgrimWake,
     /// <summary>순례자가 지팡이를 휘두르기 직전 힘을 짜낸다.</summary>
     PilgrimEffort,
+    /// <summary>문지기 기사: 석상에 금이 감 · 칼집에서 칼이 빠짐 · 칼이나 촉수가 바람을 가름 · 칼이나 발이나 투구가 땅을 침(Pos = 그 자리) · 투구가 떨어지고 촉수가 터져 나옴 · 땅이 들썩이기 시작함(Pos) · 그 자리에서 촉수가 솟음(Pos).</summary>
+    KnightStir, KnightDraw, KnightSwing, KnightSlam, KnightBurst, KnightSwell, KnightSpike,
 }
 
 /// <summary>

@@ -2,7 +2,7 @@
 //  Write: 구운 법선 그림(premultiplied)의 불투명 픽셀에 법선(RGB = n × 0.5 + 0.5, 화면 오른쪽·화면 아래(바닥)·위)과 A = 1 을 쓴다.
 //  Erase: 법선 없는 그림(유닛·원작 그림)의 불투명 픽셀을 0 으로 — 빛은 그 픽셀에서 법선을 쓰지 않는다(예전 그대로).
 //  Unit: 유닛 그림의 명암과 윤곽에서 요철을 짐작한다.
-//  Body: 3D 로 그린 주인공(LiveHero.cs). 면 방향을 모형에서 그대로 받고 그림의 명암은 붓 자국만큼만 더한다.
+//  Body: 3D 로 그린 주인공(LiveHero.cs)과 문지기 기사(GateKnightArt.cs). 면 방향을 모형에서 그대로 받고 그림의 명암은 붓 자국만큼만 더한다.
 #if OPENGL
     #define SV_POSITION POSITION
     #define VS_SHADERMODEL vs_3_0
@@ -155,7 +155,9 @@ float4 BodyPS(VSOut input):COLOR0
     float luminance=dot(c.rgb,float3(0.2126,0.7152,0.0722))/max(c.a,0.001);
     float dx=SpriteHeight(input.Tex+float2(Texel.x,0),luminance)-SpriteHeight(input.Tex-float2(Texel.x,0),luminance);
     float dy=SpriteHeight(input.Tex+float2(0,Texel.y),luminance)-SpriteHeight(input.Tex-float2(0,Texel.y),luminance);
+    // 가장자리의 화소는 몸이 덮은 만큼만 적혀 있다.
     float4 face=tex2D(BodySampler,input.Tex);
+    face.rgb/=max(face.a,0.001);
     float pale=1-smoothstep(0.07,0.34,(max(c.r,max(c.g,c.b))-min(c.r,min(c.g,c.b)))/max(c.a,0.01));
     float shine=lerp(Attire(c,luminance,saturate(length(float2(dx,dy))*2.8),pale).x,FEATHER_SHINE,face.b);
     float2 side=face.a>0?face.rg*2-1:0;
