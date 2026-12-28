@@ -48,6 +48,24 @@ public class FireWallSpanTests
     }
 
     [Fact]
+    public void WallRisesFullThenSettlesLowUntilItDies()
+    {
+        Hazard[] pools = [Pool(Vector2.Zero)];
+        pools[0].TimeLeft = 5f;
+        List<FireWallSpan> walls = [];
+        float Rise(int tick)
+        {
+            FireWallSpan.Collect(pools, tick, 0f, walls);
+            return Assert.Single(walls).Rise;
+        }
+        Assert.Equal(1f, Rise(32), 3);
+        Assert.Equal(1f, Rise(70), 3);
+        for (int tick = 71; tick <= 130; tick++) Assert.InRange(Rise(tick - 1) - Rise(tick), 0f, 0.012f);   // 튀지 않고 가라앉는다
+        Assert.Equal(FireWallSpan.Settled, Rise(130), 3);
+        Assert.Equal(FireWallSpan.Settled, Rise(260), 3);
+    }
+
+    [Fact]
     public void FadeFollowsLifetimeWithoutChangingDamagePools()
     {
         Hazard[] pools = [Pool(Vector2.Zero)];

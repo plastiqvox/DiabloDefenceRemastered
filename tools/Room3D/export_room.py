@@ -1299,13 +1299,20 @@ def sarcophagus(tx, ty):
 
 def sub_cells(mx, my): return [(2 * mx + dx, 2 * my + dy) for dx in (0, 1) for dy in (0, 1)]
 
+# 2×2 로 선 무리의 앞기둥. 뒤 기둥과 화면 세로줄이 같아 온전히 세우면 무리 가운데에 선 주인공과 적을 가린다.
+# 자리는 그대로 막고 높이만 낮춘다(메가 칸, 거울판도 같은 두 칸).
+LOW_PILLARS = {'cathedral_room_f': {(13, 4), (4, 13)}}.get(mdef['id'], set())
+
 places = expand_places(mdef['layout'])
-covered = set(); first_pillar = True; wall_cells = []; memorials = []
+covered = set(); first_pillar = True; wall_cells = []; memorials = []; stubs = []
 for (piece, mx, my) in places:
     tx, ty = 2 * mx, 2 * my
     if piece == 'pillar':
         covered |= set(sub_cells(mx, my))
         if first_pillar and not ROYAL: first_pillar = False; broken_pillar(tx, ty); continue
+        if (mx, my) in LOW_PILLARS:
+            apart(f'low_pillar{tx}:{ty}', lambda: broken_pillar(tx, ty))
+            stubs.append((tx, ty))
         memorials.append((tx, ty))
         continue
     if piece == 'sarcophagus':
@@ -2224,7 +2231,8 @@ def arch_bones(along_y, t):
 def memorial(c):
     """유골함과 첨탑을 올린 독립 기둥. 촛불은 기둥 밑동 앞의 기존 자리 안에 둔다."""
     cap = 'spire' if theme in ('b','f','royal') else 'urn'
-    carving(cap, c, rot=(0, 0, math.pi/2 if MIRROR else 0))
+    if (round(c.x), round(-c.y)) not in stubs:   # 부러진 앞기둥은 촛불만 남긴다
+        carving(cap, c, rot=(0, 0, math.pi/2 if MIRROR else 0))
     candle_cluster(wax, wax_uv, c.x+0.55, c.y-0.55, 0, 5, 1)
 
 def bone_shelf(c, n, width, height, front=False):

@@ -56,7 +56,7 @@ blender -b --factory-startup --python-exit-code 1 -P tools/Room3D/floor_sculpt.p
 
 ## 부러진 기둥과 왕실 장식
 
-부러진 기둥은 받침과 몸통(`stump`), 옆으로 쓰러진 두 토막(`splinter`), 머리돌(`fallen_cap`)을 따로 배치한다. CRY1 재질 12번은 방의 `rubble` 버퍼에 합친다. `broken_pillar`는 이전 돌 배치의 난수 순서를 유지해 다른 석관, 벽과 잔해 위치가 바뀌지 않도록 한다.
+부러진 기둥은 받침과 몸통(`stump`), 옆으로 쓰러진 두 토막(`splinter`), 머리돌(`fallen_cap`)을 따로 배치한다. CRY1 재질 12번은 방의 `rubble` 버퍼에 합친다. `broken_pillar`는 이전 돌 배치의 난수 순서를 유지해 다른 석관, 벽과 잔해 위치가 바뀌지 않도록 한다. 방마다 첫 기둥 하나가 부러져 있고, `LOW_PILLARS`에 적은 기둥도 부러뜨린다. 기둥 숲(`cathedral_room_f`)의 두 앞기둥은 뒤 기둥과 화면 세로줄이 같아 무리 가운데를 가렸다. 자리와 충돌 판정, 촛불은 그대로 두고 높이만 낮춘다.
 
 왕묘의 융단과 깃발은 방 메시에 해진 가장자리를 만들고, 중앙 문장 둘레의 황동 띠에는 받침돌이 드러나는 틈을 둔다. `RoomMesh.fx`의 `Relic`에서 직물의 탈색과 금박 마모를 계산한 뒤 `PhaseColor`에서 아르켄의 남은 체력과 페이즈에 따라 문장과 균열을 물들인다.
 

@@ -8,6 +8,10 @@ public readonly record struct FireWallSpan(Vector2 Start, Vector2 End, float Rad
 {
     public const string EffectId = "fx_fire_wall";
 
+    /// <summary>다 솟은 뒤 이 몫까지 낮아진다. 솟을 때는 키를 넘겨 타오르고, 자리를 잡으면 뒤에 선 적과 주인공의 상체가 보인다. 길이와 폭, 피해는 그대로다.</summary>
+    public const float Settled = 0.56f;
+    private const float SettleFrom = 1f, SettleTo = 2f;
+
     public static void Collect(ReadOnlySpan<Hazard> hazards, int tick, float interpolation, List<FireWallSpan> output)
     {
         output.Clear();
@@ -35,7 +39,9 @@ public readonly record struct FireWallSpan(Vector2 Start, Vector2 End, float Rad
             var rise = Math.Clamp(age / 0.35f, 0f, 1f);
             var fade = Math.Clamp(age / 0.08f, 0f, 1f) * Math.Clamp(first.TimeLeft / 0.45f, 0f, 1f);
             if (fade <= 0f || first.Radius <= 0f) continue;
-            output.Add(new(first.Pos, last.Pos, first.Radius, rise * (2f - rise), fade,
+            var calm = Math.Clamp((age - SettleFrom) / (SettleTo - SettleFrom), 0f, 1f);
+            var height = rise * (2f - rise) * (1f - (1f - Settled) * calm * calm * (3f - 2f * calm));
+            output.Add(new(first.Pos, last.Pos, first.Radius, height, fade,
                 StableHash.ToUnit(StableHash.Of(first.Id.Key, (uint)first.SpawnTick)), effect.Light));
         }
     }
