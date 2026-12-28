@@ -157,6 +157,8 @@ public static class AudioTestDefs
         public void StopFuse(EntityId source) => StoppedFuses.Add(source);
         public List<SoundPlay> Plays { get; } = [];
         public List<string> Loops { get; } = [];
+        public List<(float Monsters, float Effects, float Dialogue)> Mixes { get; } = [];
+        public void SetCombatMix(float monsters, float effects, float dialogue) => Mixes.Add((monsters, effects, dialogue));
 
         public void Play(in SoundPlay play) => Plays.Add(play);
         public void StartLoop(SoundDef sound) => Loops.Add("+" + sound.Id);

@@ -1,6 +1,7 @@
 using System.Text.Json;
 using DiabloDefenceRemastered.Core.Assets;
 using DiabloDefenceRemastered.Core.Audio;
+using DiabloDefenceRemastered.Core.Modules;
 using DiabloDefenceRemastered.Tests.Art;
 using DiabloDefenceRemastered.Tests.Data;
 using DiabloDefenceRemastered.Tests.Enemies;
@@ -124,7 +125,7 @@ public class RealAudioDataTests
             "$.sound_bindings.effects.fx_ash_impact",
             "$.sound_bindings.effects.fx_ash_rain_burst",
             "$.sound_bindings.effects.fx_axe_chop", "$.sound_bindings.effects.fx_ball_burst",
-            "$.sound_bindings.effects.fx_bolt_hit", "$.sound_bindings.effects.fx_burning_dead_burst", "$.sound_bindings.effects.fx_electrocute", "$.sound_bindings.effects.fx_ember_wake", "$.sound_bindings.effects.fx_fire_explosion", "$.sound_bindings.effects.fx_fireball_explosion", "$.sound_bindings.effects.fx_grave_earth", "$.sound_bindings.effects.fx_grave_skull", "$.sound_bindings.effects.fx_lightning_arc_hit", "$.sound_bindings.effects.fx_meteor_explode", "$.sound_bindings.effects.fx_morden_slam", "$.sound_bindings.effects.fx_poison_pool", "$.sound_bindings.effects.fx_portal_red", "$.sound_bindings.effects.fx_royal_judgment", "$.sound_bindings.effects.fx_royal_sentence", "$.sound_bindings.effects.fx_soul_impact", "$.sound_bindings.effects.fx_staff_slam", "$.sound_bindings.effects.fx_thunder_strike", "$.sound_bindings.effects.fx_venom_crush", "$.sound_bindings.effects.fx_whirl_burst",
+            "$.sound_bindings.effects.fx_bolt_hit", "$.sound_bindings.effects.fx_burning_dead_burst", "$.sound_bindings.effects.fx_electrocute", "$.sound_bindings.effects.fx_ember_wake", "$.sound_bindings.effects.fx_fire_explosion", "$.sound_bindings.effects.fx_fireball_explosion", "$.sound_bindings.effects.fx_firebolt_hit", "$.sound_bindings.effects.fx_grave_earth", "$.sound_bindings.effects.fx_grave_skull", "$.sound_bindings.effects.fx_lightning_arc_hit", "$.sound_bindings.effects.fx_meteor_explode", "$.sound_bindings.effects.fx_morden_slam", "$.sound_bindings.effects.fx_poison_pool", "$.sound_bindings.effects.fx_portal_red", "$.sound_bindings.effects.fx_royal_judgment", "$.sound_bindings.effects.fx_royal_sentence", "$.sound_bindings.effects.fx_soul_impact", "$.sound_bindings.effects.fx_staff_slam", "$.sound_bindings.effects.fx_thunder_strike", "$.sound_bindings.effects.fx_venom_crush", "$.sound_bindings.effects.fx_whirl_burst",
             "$.sound_bindings.enemies.blackash", "$.sound_bindings.enemies.rotfeast", "$.sound_bindings.enemies.skeleton_king",
             "$.sound_bindings.hazard_loops.fx_blizzard", "$.sound_bindings.hazard_loops.fx_fire_wall", "$.sound_bindings.hazard_loops.fx_meteor_fire", "$.sound_bindings.hazard_loops.fx_poison_pool",
             "$.sound_bindings.hero.sorcerer",
@@ -239,6 +240,7 @@ public class RealAudioDataTests
                 "snd_egg_burst" or "snd_larva_spit" => .1f,
                 "snd_larva_bite" or "snd_larva_rear" or "snd_larva_death" or "snd_pilgrim_wake" => .06f,
                 "snd_grave_skull" or "snd_burning_step" or "snd_flippot" => .04f,
+                "snd_step_light" or "snd_step_medium" or "snd_step_heavy" => .04f,
                 "snd_pilgrim_effort" or "snd_pilgrim_swing" or "snd_pilgrim_fire" or "snd_pilgrim_ice" or "snd_pilgrim_death" => .04f,
                 "snd_knight_slam" => .04f,
                 "snd_knight_spike" => .05f,
@@ -341,14 +343,17 @@ public class RealAudioDataTests
         {
             mixer.Request(new SoundRequest(bolt, tick));
             var shot = Assert.Single(mixer.Mix(tick, AudioTestDefs.View));
-            Assert.Equal(90L, shot.EndTick - tick);
+            Assert.Equal(57L, shot.EndTick - tick);
             Assert.NotEqual(previous, shot.File);
             previous = shot.File;
         }
     }
 
-    [Fact]
-    public void FrozenDeath_MutesOnlyTheSameEnemysHitInThatTick()
+    /// <summary>막타에는 쓰러지는 소리만 난다. 같은 자리의 다른 적이 맞는 소리는 그대로 둔다.</summary>
+    [Theory]
+    [InlineData(DeathMark.Shatter, "snd_d2_shatter")]
+    [InlineData(DeathMark.None, "snd_skelaxe_death")]
+    public void Death_MutesOnlyTheSameEnemysHitInThatTick(DeathMark mark, string death)
     {
         var defs = RealArtDefs.Defs;
         var t = Wp4Defs.World(defs, presentation: true);
@@ -360,13 +365,13 @@ public class RealAudioDataTests
         var mixer = AudioTestDefs.Mixer();
         var hit = new CueEvent(11, CueKind.EnemyHit, pos, enemy.Def, enemy.Id);
         var dead = new CorpseSpawned(11, enemy.Def, enemy.CurrentSprites, enemy.Def.Variant, pos, enemy.Facing,
-            enemy.Def.Tint, 1, 1, default, 0, enemy.Def.Death, Mark: DeathMark.Shatter, Id: enemy.Id);
+            enemy.Def.Tint, 1, 1, default, 0, enemy.Def.Death, Mark: mark, Id: enemy.Id);
         b.Cue(hit);
         b.Cue(hit with { Source = other.Id });
         b.Corpse(dead);
         router.Route(b, t.World, mixer);
         var plays = mixer.Mix(11, AudioTestDefs.View);
-        Assert.Contains(plays, p => p.Def.Id == "snd_d2_shatter");
+        Assert.Contains(plays, p => p.Def.Id == death);
         Assert.Equal(other.Id, Assert.Single(plays, p => p.Category == "monster_hit").Source);
 
         b.Clear();
@@ -819,6 +824,61 @@ public class RealAudioDataTests
             Assert.InRange(steps[i].StartTick - steps[i - 1].StartTick, 13, 14);
     }
 
+    /// <summary>대사와 짧은 예고가 나오는 동안 일반 몬스터와 주문이 자리를 내주고, 끝나면 돌아온다. 이어지는 달리기 소리는 둘레를 비우지 않는다.</summary>
+    [Fact]
+    public void SpeechAndShortWarnings_MakeRoomThenRecover()
+    {
+        var defs = RealArtDefs.Defs;
+        (float Monsters, float Effects, float Dialogue)[] After(CueKind kind, string enemy, int ticks)
+        {
+            var t = Wp4Defs.World(defs, presentation: true);
+            var w = t.World;
+            var sink = new AudioTestDefs.RecordingSink();
+            var pipeline = new SoundPipeline(defs, defs.Rules.Audio!, new AudioTestDefs.FakeDurations(.6), 2, false, sink);
+            var e = Wp4Defs.Spawn(t, enemy, w.Hero.Pos + new Vector2(110, 0));
+            e.Life = LifeState.Active;
+            e.Igniting = kind == CueKind.BurningFuse;
+            w.Presentation.Clear();
+            w.Presentation.Cue(new CueEvent(w.Tick, kind, e.Pos, e.Def, e.Id));
+            pipeline.Consume(w.Presentation, w, w.Tick);
+            w.Presentation.Clear();
+            for (int i = 1; i <= ticks; i++) pipeline.Consume(w.Presentation, w, w.Tick + i);
+            return [.. sink.Mixes];
+        }
+
+        var speech = After(CueKind.BossPhase, "skeleton_king", 30);
+        Assert.InRange(speech[^1].Effects, .4f, .55f);
+        Assert.InRange(speech[^1].Monsters, .4f, .55f);
+
+        var fuse = After(CueKind.BurningFuse, "burning_dead", 90);
+        Assert.InRange(fuse[12].Effects, .65f, .75f);
+        Assert.InRange(fuse[12].Monsters, .55f, .65f);
+        Assert.Equal((1f, 1f, 1f), fuse[^1]);
+    }
+
+    /// <summary>두 발의 세기가 달라 같은 간격으로 걸어도 똑같이 반복되지 않는다. 제사장에서는 조금 낮춘다.</summary>
+    [Fact]
+    public void Footsteps_AlternateStrengthAndSoftenInShrine()
+    {
+        var defs = RealArtDefs.Defs;
+        (float First, float Second) Steps(string stage)
+        {
+            var w = new RunSession(defs, GameModules.CreateContext(),
+                new RunStart(7, defs.Stages.Get(stage), defs.HeroClasses.Get("sorcerer"), RunOptions.Default, 0)).World;
+            var sink = new AudioTestDefs.RecordingSink();
+            var pipeline = new SoundPipeline(defs, defs.Rules.Audio!, new AudioTestDefs.FakeDurations(.2), 2, false, sink);
+            pipeline.PlayUiAt(UiKeys.StepMedium, w.Hero.Pos, 0, w.ViewRect, w);
+            pipeline.PlayUiAt(UiKeys.StepMedium, w.Hero.Pos, 60, w.ViewRect, w);
+            var plays = sink.Plays.Where(p => p.Def.Id == "snd_step_medium").ToArray();
+            Assert.Equal(2, plays.Length);
+            Assert.NotEqual(plays[0].File, plays[1].File);
+            return (plays[0].Volume, plays[1].Volume);
+        }
+        var shrine = Steps(ShrineAmbience.Stage);
+        Assert.InRange(shrine.Second / shrine.First, .75f, .9f);
+        Assert.True(shrine.First < Steps(ForestAmbience.Stage).First);
+    }
+
     /// <summary>구울의 돌진은 소리만으로 알아챌 수 있어야 한다: 으르렁 → 맨발로 달리는 소리 → 뛰어오르며 포효 → 접촉.</summary>
     [Fact]
     public void GhoulCharge_IsHeardFromGrowlToBareFeetToLeap()
@@ -842,9 +902,11 @@ public class RealAudioDataTests
         long growl = Assert.Single(At("snd_ghoul_pounce")), leap = Assert.Single(At("snd_ghoul_leap"));
         var steps = At("snd_ghoul_step");
         Assert.True(growl < steps[0]);
-        Assert.True(steps.Count(s => s < leap) >= 5);
+        Assert.True(steps.Count(s => s < leap) >= 3);
         Assert.InRange(touched - leap, 6, 24);
         Assert.InRange(touched - growl, 45, 100);
+        // 뒷발까지 울리면 한 마리만으로 다른 예고를 덮는다. 두 손이 짚는 박자만 낸다.
+        for (int i = 1; i < steps.Length; i++) Assert.True(steps[i] - steps[i - 1] >= 5, $"{steps[i - 1]} → {steps[i]}");
         Assert.All(sink.Plays.Where(p => p.Def.Id.StartsWith("snd_ghoul")), p => Assert.True(p.Def.Alert && p.Source == ghoul.Id));
 
         // 빙결 중에는 자세가 멈추므로 발소리도 멎는다.

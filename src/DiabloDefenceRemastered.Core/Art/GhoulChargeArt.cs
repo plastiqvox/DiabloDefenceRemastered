@@ -19,8 +19,8 @@ public static class GhoulChargeArt
         return e.FrozenTime > 0f ? pose with { BodyGlow = 0f, Alpha = 0f } : pose;
     }
 
-    /// <summary>이 프레임이 시작될 때 맨살이 바닥을 친다. 질주의 5·8번은 손, 6·9번은 뒷발, 3번은 웅크리거나 착지하며 짚는 두 손이다.</summary>
-    public static bool Touches(int frame) => frame is 3 or 5 or 6 or 8 or 9;
+    /// <summary>이 프레임이 시작될 때 맨손이 바닥을 친다. 질주의 5·8번과, 웅크리거나 착지하며 짚는 3번이다. 뒷발(6·9번)은 바로 뒤따라와 소리로 내면 초당 열여섯 번이 되어 다른 예고를 덮는다.</summary>
+    public static bool Pounds(int frame) => frame is 3 or 5 or 8;
 
     /// <summary>바닥을 차고 뛰어오르는 첫 프레임.</summary>
     public const int LeapFrame = 10;

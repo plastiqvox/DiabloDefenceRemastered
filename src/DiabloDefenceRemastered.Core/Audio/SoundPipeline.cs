@@ -68,7 +68,7 @@ public sealed class SoundPipeline
     private long _subtitleTicks;
     private IReadOnlyList<DialogueCaption> _captions = [];
     private int _elapsed, _next;
-    private long _warningUntil, _lockUntil;
+    private long _warningUntil, _lockUntil, _noticeUntil;
     private float _monsters = 1f, _effects = 1f, _speech = 1f;
     public bool Speaking => _captions.Count > 0;
 
@@ -109,7 +109,7 @@ public sealed class SoundPipeline
             foreach (var s in _stopped) _sink!.StopLoop(s);
         _mixer.StopInactiveFuses(null, Muted ? null : _sink);
         _mixer.StopFieldSounds(Muted ? null : _sink);
-        _warningUntil = _lockUntil = 0;
+        _warningUntil = _lockUntil = _noticeUntil = 0;
         _monsters = _effects = _speech = 1f;
         if (!Muted) _sink!.SetCombatMix(1f, 1f, 1f);
         _creatures.Reset();
@@ -181,21 +181,34 @@ public sealed class SoundPipeline
     public bool PlayUiAt(string key, Vector2 pos, long now, RectF view, World? world = null)
     {
         if (!_router.TryUi(key, out var r)) return false;
-        bool stone = world?.Stage?.Id == ShrineAmbience.Stage && key is UiKeys.StepLight or UiKeys.StepMedium or UiKeys.StepHeavy;
-        _mixer.Request(r with { Pos = pos, StoneStep = stone });
+        bool step = key is UiKeys.StepLight or UiKeys.StepMedium or UiKeys.StepHeavy;
+        bool stone = step && world?.Stage?.Id == ShrineAmbience.Stage;
+        _mixer.Request(r with { Pos = pos, StoneStep = stone, Level = step ? StepLevel(stone) : 1f });
         Flush(now, view, world);
         return true;
     }
 
+    private bool _left;
+
+    // 두 발의 세기가 다르다. 같은 간격으로 똑같이 울리면 메트로놈처럼 들린다. 음악도 싸움도 없는 제사장에서는 발소리만 튀지 않게 낮춘다.
+    private float StepLevel(bool shrine)
+    {
+        _left = !_left;
+        return (_left ? 1f : .82f) * (shrine ? .84f : 1f);
+    }
+
+    // 피할 틈이 짧은 일반 적의 예고. 이 순간에만 둘레를 비운다. 이어지는 달리기 소리까지 비우면 난전 내내 작아진다.
+    private static bool Notice(SoundDef def) => def.Id is "snd_burning_fuse" or "snd_ghoul_pounce" or "snd_ghoul_leap";
+
     private void UpdateCombatMix(long now)
     {
         if (Muted) return;
-        // 예고 직후 빠르게 비우고 서서히 복귀. 조준 고정 순간에만 대사도 잠깐 낮춘다.
+        // 예고 직후 빠르게 비우고 서서히 복귀. 조준 고정 순간에만 대사도 잠깐 낮춘다. 대사 중에는 주문도 자리를 내준다. 보스의 공격음은 낮추지 않는다.
         static float Follow(float gain, float target) =>
             MathF.Abs(target - gain) < .001f ? target : gain + (target - gain) * (target < gain ? .6f : .11f);
-        bool warning = now < _warningUntil;
-        _monsters = Follow(_monsters, warning ? .50f : Speaking ? .72f : 1f);
-        _effects = Follow(_effects, warning ? .65f : 1f);
+        bool warning = now < _warningUntil, notice = now < _noticeUntil;
+        _monsters = Follow(_monsters, warning || Speaking ? .50f : notice ? .60f : 1f);
+        _effects = Follow(_effects, Speaking ? .45f : warning ? .65f : notice ? .70f : 1f);
         _speech = Follow(_speech, now < _lockUntil ? .63f : 1f);
         _sink!.SetCombatMix(_monsters, _effects, _speech);
     }
@@ -210,6 +223,7 @@ public sealed class SoundPipeline
                 _warningUntil = Math.Max(_warningUntil, Math.Min(now + 32, p.EndTick));
                 if (p.Def.Id == "snd_isella_lock") _lockUntil = p.EndTick;
             }
+            else if (Notice(p.Def)) _noticeUntil = Math.Max(_noticeUntil, Math.Min(now + 18, p.EndTick));
             if (string.Equals(p.Category, SoundRouter.BossVoiceCategory, StringComparison.Ordinal)) BossVoicePlayed = true;
             if (p.Def.Captions.Count > 0)
             {

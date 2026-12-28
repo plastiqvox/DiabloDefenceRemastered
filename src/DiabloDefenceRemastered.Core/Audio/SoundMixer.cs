@@ -21,6 +21,8 @@ public readonly record struct SoundRequest(SoundDef Def, int Tick, Vector2? Pos 
                                            SoundLimit Limit = SoundLimit.None, string? Group = null, EntityId Fuse = default, EntityId Source = default)
 {
     public bool StoneStep { get; init; }
+    /// <summary>정의 음량에 곱하는 세기. 같은 소리를 번갈아 여리게 낼 때 쓴다.</summary>
+    public float Level { get; init; } = 1f;
 }
 
 /// <summary>
@@ -281,7 +283,7 @@ public sealed class SoundMixer
             ticks = 1;
         }
 
-        var dry = (category?.Volume ?? 1f) * def.Volume;
+        var dry = (category?.Volume ?? 1f) * def.Volume * r.Level;
         var inRoom = world != null && r.Pos != null;
         var (gain, pan, tone) = inRoom ? Place(world!, view, r.Pos!.Value, categoryId, def) : (1f, Pan(r.Pos, view), RoomTone.Dry);
         // 제사장은 천장이 열려 있다. 돌벽의 초기 반사만 남기고 긴 잔향은 빼 둔다.

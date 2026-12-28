@@ -85,7 +85,7 @@ internal sealed class CreatureSounds
             Request(e, key);
         }
 
-        // 그림이 바뀌는 순간에 맞춘다. 손발이 바닥을 칠 때마다 맨발 소리, 뛰어오를 때 포효.
+        // 그림이 바뀌는 순간에 맞춘다. 두 손이 바닥을 칠 때마다 맨발 소리, 뛰어오를 때 포효.
         void Charge(Enemy e)
         {
             int frame = GhoulChargeArt.Sample(e).Frame;
@@ -98,7 +98,7 @@ internal sealed class CreatureSounds
             }
             _charge[e.Id] = frame;
             if (frame == GhoulChargeArt.LeapFrame) Request(e, UiKeys.GhoulLeap);
-            else if (GhoulChargeArt.Touches(frame)) Request(e, UiKeys.GhoulStep);
+            else if (GhoulChargeArt.Pounds(frame)) Request(e, UiKeys.GhoulStep);
         }
 
         void Request(Enemy e, string key)

@@ -101,6 +101,7 @@
       "fx_venom_crush": "snd_venom_crush",
       "fx_royal_judgment": "snd_arken_judgment",
       "fx_burning_dead_burst": "snd_monster_fire_impact",
+      "fx_firebolt_hit": "snd_firebolt_hit",
       "fx_fireball_explosion": "snd_firimp",
       "fx_bolt_hit":       "snd_elecimp",
       "fx_lightning_arc_hit": "snd_elecimp",

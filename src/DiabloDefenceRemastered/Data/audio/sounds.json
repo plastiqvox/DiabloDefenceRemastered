@@ -15,7 +15,7 @@
     // 무기 발사(발동 한 번에 하나, 기획 12.7)
     {"id": "snd_cbolt", "files": ["d2/sound/chargedbolt1.wav"], "category": "weapon_fire"},
     // 파이어 볼트는 타는 소리를 살린 채 0.75초부터 줄인다. 파이어 볼은 원래 길이와 재생 칸을 따로 유지한다.
-    {"id": "snd_fbolt", "files": ["d2/sound/firebolt1.wav", "d2/sound/firebolt2.wav", "d2/sound/firebolt3.wav"], "category": "weapon_fire", "envelope": {"fade_end": 1.5}, "max_instances": 4, "avoid_repeat": true},
+    {"id": "snd_fbolt", "files": ["d2/sound/firebolt1.wav", "d2/sound/firebolt2.wav", "d2/sound/firebolt3.wav"], "category": "weapon_fire", "envelope": {"fade_end": 0.95}, "max_instances": 4, "avoid_repeat": true},
     {"id": "snd_fireball", "files": ["d2/sound/firebolt1.wav", "d2/sound/firebolt2.wav", "d2/sound/firebolt3.wav"], "category": "weapon_fire"},
     {"id": "snd_boss_fireball", "files": ["own/sound/effects/firebolt1.wav", "own/sound/effects/firebolt2.wav", "own/sound/effects/firebolt3.wav"], "category": "weapon_fire", "volume": 1.2},
     {"id": "snd_holybolt", "files": ["d2/sound/holybolt1.wav", "d2/sound/holybolt2.wav", "d2/sound/holybolt3.wav"], "category": "weapon_fire", "volume": 1.5},
@@ -95,6 +95,8 @@
     {"id": "snd_blood_star", "files": ["d2/sound/unholybolt1.wav", "d2/sound/unholybolt2.wav", "d2/sound/unholybolt3.wav"], "category": "weapon_fire"},
     // 화염과 전기 적중음.
     {"id": "snd_firimp", "files": ["d2/sound/largefireimpact1.wav", "d2/sound/largefireimpact2.wav", "d2/sound/largefireimpact3.wav"], "category": "weapon_hit", "pitch_jitter": 0.05},
+    // 파이어 볼트 적중. 파이어볼 폭발을 짧고 높게 줄여 발사음과 폭발 사이에 둔다.
+    {"id": "snd_firebolt_hit", "files": ["own/sound/effects/largefireimpact1.wav", "own/sound/effects/largefireimpact2.wav", "own/sound/effects/largefireimpact3.wav"], "category": "weapon_hit", "volume": 0.6, "pitch": 1.35, "pitch_jitter": 0.05, "min_interval": 0.08, "max_instances": 3, "avoid_repeat": true, "envelope": {"fade_end": 0.24}},
     {"id": "snd_monster_fire_impact", "files": ["own/sound/effects/largefireimpact1.wav", "own/sound/effects/largefireimpact2.wav", "own/sound/effects/largefireimpact3.wav"], "category": "weapon_hit", "pitch_jitter": 0.05},
     {"id": "snd_elecimp", "files": ["d2/sound/zap1.wav", "d2/sound/zap2.wav", "d2/sound/zap3.wav"], "category": "weapon_hit", "pitch_jitter": 0.05},
     // 감전 발동.
@@ -473,7 +475,7 @@
     { "id": "snd_isella_lock", "alert": true, "files": ["own/sound/isella_lock.wav"], "category": "boss", "volume": 1.48, "min_interval": 0.45, "max_instances": 1 },
     // 구울 돌진: 웅크리며 으르렁 → 네 발로 달리는 맨발(손발이 닿을 때마다, 초당 최대 16번) → 뛰어오르며 포효. 피할 단서라 벽 뒤와 화면 밖에서도 들린다.
     { "id": "snd_ghoul_pounce", "alert": true, "files": ["d2/sound/ghoul_growl1.wav", "d2/sound/ghoul_growl2.wav"], "category": "monster", "volume": 1.6, "min_interval": 0.12, "max_instances": 3 },
-    { "id": "snd_ghoul_step", "alert": true, "offscreen": true, "files": ["d2/sound/ghoul_step1.wav", "d2/sound/ghoul_step2.wav", "d2/sound/ghoul_step3.wav", "d2/sound/ghoul_step4.wav"], "category": "monster", "volume": 1.3, "min_interval": 0.03, "max_instances": 8 },
+    { "id": "snd_ghoul_step", "alert": true, "offscreen": true, "files": ["d2/sound/ghoul_step1.wav", "d2/sound/ghoul_step2.wav", "d2/sound/ghoul_step3.wav", "d2/sound/ghoul_step4.wav"], "category": "monster", "volume": 1.05, "min_interval": 0.05, "max_instances": 5 },
     { "id": "snd_ghoul_leap", "alert": true, "offscreen": true, "files": ["d2/sound/ghoul_leap1.wav", "d2/sound/ghoul_leap2.wav", "d2/sound/ghoul_leap3.wav"], "category": "monster", "min_interval": 0.12, "max_instances": 3 },
     { "id": "snd_guard_break", "files": ["own/sound/guard_break.wav"], "category": "monster", "volume": 0.72, "min_interval": 0.07, "max_instances": 3 },
     { "id": "snd_arken_tendril_sweep", "alert": true, "files": ["own/sound/arken_tendril_sweep.wav"], "category": "boss", "volume": 0.93, "min_interval": 0.25, "max_instances": 1 },
@@ -576,11 +578,11 @@
     { "id": "snd_acid_land", "category": "monster", "volume": 0.88, "max_instances": 3, "min_interval": 0.08,
       "files": ["own/sound/acid_land1.wav", "own/sound/acid_land2.wav", "own/sound/acid_land3.wav"] },
     // 물을 밟으면 갑옷별 돌바닥 발소리에 ElevenLabs의 얕은 물 튀는 소리를 겹친다.
-    { "id": "snd_step_light", "category": "ambient", "volume": 0.90,
+    { "id": "snd_step_light", "category": "ambient", "volume": 0.90, "pitch_jitter": 0.04, "avoid_repeat": true,
       "files": ["d2/sound/step_light1.wav", "d2/sound/step_light2.wav", "d2/sound/step_light3.wav", "d2/sound/step_light4.wav"] },
-    { "id": "snd_step_medium", "category": "ambient", "volume": 0.90,
+    { "id": "snd_step_medium", "category": "ambient", "volume": 0.90, "pitch_jitter": 0.04, "avoid_repeat": true,
       "files": ["d2/sound/step_med1.wav", "d2/sound/step_med2.wav", "d2/sound/step_med3.wav", "d2/sound/step_med4.wav"] },
-    { "id": "snd_step_heavy", "category": "ambient", "volume": 0.90,
+    { "id": "snd_step_heavy", "category": "ambient", "volume": 0.90, "pitch_jitter": 0.04, "avoid_repeat": true,
       "files": ["d2/sound/step_heavy1.wav", "d2/sound/step_heavy2.wav", "d2/sound/step_heavy3.wav", "d2/sound/step_heavy4.wav"] },
     { "id": "snd_step_water", "category": "ambient", "volume": 0.33,
       "files": ["own/sound/effects/step_water1.wav", "own/sound/effects/step_water2.wav", "own/sound/effects/step_water3.wav", "own/sound/effects/step_water4.wav"] },
