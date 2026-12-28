@@ -14,6 +14,7 @@ public sealed class CapeCloth
     private const float Thick = .7f, Floor = .35f, TopSpeed = 300f;
     private const float Loose = .6f, Rear = .9f;                               // 등 한가운데 긴 깃이 제 모양으로 돌아가려는 힘과 몸을 따라가는 몫에서 덜어 내는 몫
     private const float Catch = 14f, Kick = 70f;                               // 들리는 뒤꿈치에 걸린 자락이 올라가는 세기와, 그 뒤꿈치 빠르기의 끝(px/초)
+    private const float MostTwist = .95f;                                      // 그림 속 몸이 먼저 돌았을 때 끝단이 남는 각의 끝(라디안)
     private const int Sub = 8;
 
     private readonly record struct Link(int A, int B, float Length, float Soft);
@@ -88,6 +89,19 @@ public sealed class CapeCloth
             _x[i] = new(p.X * cos - p.Y * sin, p.X * sin + p.Y * cos, p.Z);
             _v[i] = new(v.X * cos - v.Y * sin, v.X * sin + v.Y * cos, v.Z);
         }
+    }
+
+    /// <summary>
+    /// 그림 속 몸이 천을 푸는 몸보다 <paramref name="ahead"/>(라디안)만큼 먼저 돌아 있을 때 그 점을 그릴 자리(그림 속 몸에서 본 좌표).
+    /// 어깨는 몸을 따라가고, 끝단은 세상에 남은 채 늦게 따라온다. 그대로 얹으면 긴 깃까지 한 번에 돌아 튀어 보인다.
+    /// </summary>
+    public Vector3 Trailing(int point, float ahead)
+    {
+        var p = _x[point];
+        float angle = Math.Clamp(ahead, -MostTwist, MostTwist) * Smooth(58f, 24f, _rest[point].Z);
+        if (angle == 0f) return p;
+        var (sin, cos) = MathF.SinCos(-angle);
+        return new(p.X * cos - p.Y * sin, p.X * sin + p.Y * cos, p.Z);
     }
 
     /// <summary>몸이 갑자기 빨라지거나 멎었다. 천에 남은 빠르기를 몸에서 본 <paramref name="speed"/>(px/초)만큼 더한다. 몸에 붙은 줄은 그대로다.</summary>

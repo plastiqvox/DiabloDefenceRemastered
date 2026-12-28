@@ -193,7 +193,7 @@ public static class Ui
 
     public static void CardFrame(UiCanvas c, RectF r, Rgb band, bool focused, float alpha = 1f)
     {
-        Panel(c, r);
+        Panel(c, r, .92f * alpha);
         var x = r.Center.X;
         c.Fill(new RectF(r.X0 + 10, r.Y0 + 2, r.X1 - 10, r.Y0 + 5), band, 0.70f * alpha);
         Rule(c, r.X0 + 10, r.X1 - 10, r.Y0 + 2, band, alpha);

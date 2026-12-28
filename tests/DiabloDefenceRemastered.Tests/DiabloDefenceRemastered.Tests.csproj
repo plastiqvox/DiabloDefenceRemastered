@@ -21,6 +21,7 @@
   <ItemGroup>
     <ProjectReference Include="..\..\src\DiabloDefenceRemastered.Core\DiabloDefenceRemastered.Core.csproj" />
     <Compile Include="..\..\src\DiabloDefenceRemastered\UI\CombatLayout.cs" Link="Art\CombatLayout.cs" />
+    <Compile Include="..\..\src\DiabloDefenceRemastered\UI\ChoiceShade.cs" Link="Art\ChoiceShade.cs" />
   </ItemGroup>
 
   <!-- 실제 정의 JSON·가져오기 표를 링크로 출력 Data\·ImportTable\ 에 복사한다 → 실제 데이터 시험·이름 대조(13.5-10)가 자원 없이 돈다 -->

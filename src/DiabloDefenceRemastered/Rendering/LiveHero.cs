@@ -71,6 +71,7 @@ internal sealed class LiveHero : IDisposable
     private double _drawnAt;
     private Vector2 _pos, _speed;
     private Vector3 _sway, _swaySpeed, _waist, _waistSpeed;
+    private float _trail = 1f;                                             // 돌아설 때 끝단을 남기는 몫. 얼음 검을 휘두르는 동안에는 남기지 않는다
     private double _last = double.NaN;
 
     // 얼음 검
@@ -312,6 +313,7 @@ internal sealed class LiveHero : IDisposable
             float turn = MathF.IEEERemainder(yaw - _yaw, MathF.Tau) * (1f - MathF.Exp(-(_cut ? Whirl : Turn) * CapeCloth.Dt));
             _yaw += turn;
             _cape.Turn(turn);
+            _trail += ((_cut ? 0f : 1f) - _trail) * (1f - MathF.Exp(-Raise * CapeCloth.Dt));
             var wind = -AirDrag * OnBody(_speed);
             if (wind.Length() > TopWind) wind *= TopWind / wind.Length();
             float gust = .5f * MathF.Sin(1.7f * clock) + .3f * MathF.Sin(3.1f * clock + 1.1f) + .2f * MathF.Sin(6.3f * clock), calm = 1f - .7f * Math.Clamp(_speed.Length() / 115f, 0f, 1f);
@@ -346,9 +348,10 @@ internal sealed class LiveHero : IDisposable
     /// <summary>보이는 부품의 점에 바깥 방향을 붙여 담는다.</summary>
     private (int Vertices, int Indices) Build(int cell, int dir)
     {
-        var points = _cape.Points;
         var rest = _cape.Rest;
-        for (int i = 0; i < _drift.Length; i++) _drift[i] = points[i] - _now.Carry(rest[i]);
+        // 보이는 몸은 방향이 바뀌는 순간 돌아가지만 천이 걸린 몸은 늦게 따라간다. 그 차이만큼 끝단을 돌던 쪽에 남긴다
+        float ahead = _trail * MathF.IEEERemainder(_face - _yaw, MathF.Tau);
+        for (int i = 0; i < _drift.Length; i++) _drift[i] = _cape.Trailing(i, ahead) - _now.Carry(rest[i]);
         var (count, corners) = _mesh.Pose(cell, dir, _drift, _sway, _phase, live: true, _turn);
         var place = _mesh.Points[..count];
         var uv = _mesh.Pictures;

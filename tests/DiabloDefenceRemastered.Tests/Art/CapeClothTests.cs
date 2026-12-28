@@ -174,6 +174,27 @@ public class CapeClothTests
         Assert.InRange(Hem(cloth).X - before, -1f, 1f);
     }
 
+    /// <summary>보이는 몸이 먼저 돌아도 끝단은 세상에서 제자리에 남고, 어깨에 붙은 줄은 몸과 함께 돈다. 반 바퀴를 돌아도 몸 앞까지 남지는 않는다.</summary>
+    [Fact]
+    public void BodyAhead_LeavesTheHemBehind()
+    {
+        var body = Body();
+        var cloth = Hung(body);
+        for (int i = 0; i < 60; i++) cloth.Step(body, body, default);
+        // 몸에서 본 자리를 다시 세상의 자리로
+        static Vector3 Out(Vector3 p, float angle) => new(p.X * MathF.Cos(angle) - p.Y * MathF.Sin(angle), p.X * MathF.Sin(angle) + p.Y * MathF.Cos(angle), p.Z);
+        foreach (float ahead in (float[])[.4f, -.8f])
+            for (int c = 0; c < Columns; c++)
+            {
+                Assert.Equal(cloth.Points[c], cloth.Trailing(c, ahead));
+                int hem = (Rows - 1) * Columns + c;
+                Assert.Equal(0f, Vector3.Distance(cloth.Points[hem], Out(cloth.Trailing(hem, ahead), ahead)), 3);
+            }
+        int end = (Rows - 1) * Columns + Columns / 2;
+        Assert.True(cloth.Trailing(end, MathF.PI).Y < 0f, "끝단이 몸 앞으로 넘어왔다");
+        Assert.Equal(cloth.Points[end], cloth.Trailing(end, 0f));
+    }
+
     [Fact]
     public void SameMotion_SameCloth_NoGarbage()
     {

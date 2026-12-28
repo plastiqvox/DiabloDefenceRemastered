@@ -796,6 +796,7 @@ public sealed class PlayScene : IScene
         if (world.Room?.Shop is { Open: true } shop)
             _shop.Draw(c, new ShopView(shop, world.Defs.Merchants.TryGet(shop.MerchantId, out var merchant) ? merchant : null, world.Hero, world.Defs));
         if (_stack?.Top == this && _transitionAge < 0 && !_finished && !shopOpen) DrawHints(c);
+        if (_stack?.Top == this && _flow.Shade.Depth(_flow.Now.Value) is var shade and > 0f) Ui.Dim(c, shade);
         // 상점을 닫아도 인사는 계속된다. 고르는 창이 뜨면 그 창이 어두운 바탕 위에 자막을 이어 그린다.
         if (_stack?.Top is not (LevelUpOverlay or ChestOverlay)) DrawCombatSubtitle(c, _flow.App.Audio?.Subtitle);
         if (_transitionAge >= 0 && _transitionTicks > 0)

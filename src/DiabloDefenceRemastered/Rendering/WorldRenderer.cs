@@ -476,7 +476,12 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
             Fx.Fallen is { } fell ? Clearing.Fallen(fell.At, fell.Height, (f.StageTick - fell.Tick + _alphaInterp) * World.Dt) : Struck(world, _alphaInterp));
         if (_meteors is not null) _meteors.Shade = _shade;
         if (_volumeFire is not null) _volumeFire.Shade = _shade;
-        if (_rim is not null) _rim.Shade = _shade;
+        if (_rim is not null)
+        {
+            _rim.Shade = _shade;
+            _rim.Fray = false;
+            foreach (var e in world.Enemies.Items) if (e.IsAlive && Vector2.DistanceSquared(e.Pos, heroDraw) < RimLight.FrayRange * RimLight.FrayRange) { _rim.Fray = true; break; }
+        }
         if (_meteors is { } meteors)
             foreach (var projectile in world.Projectiles.Items)
             {
@@ -1190,7 +1195,8 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
             _rim?.Add(tex, new Rectangle(src.X0, src.Y0, src.Width, src.Height), dest, f.HeroDraw, 1f, hero: !hero.Dead);
             _shaderLight?.AddGround(tex, new Rectangle(src.X0, src.Y0, src.Width, src.Height), dest, f.HeroDraw.Y, normal: _liveHero?.Relief, unit: true, hero: true);
             if (_arena is not null)
-                _outlines.Add(tex, new Rectangle(src.X0, src.Y0, src.Width, src.Height), dest, DrawOrder.UnitSortY(_arena.Table, _arena.Iso, f.HeroDraw), f.HeroDraw.Y, f.View, UnitOutlines.Kind.Hero);
+                _outlines.Add(tex, new Rectangle(src.X0, src.Y0, src.Width, src.Height), dest, DrawOrder.UnitSortY(_arena.Table, _arena.Iso, f.HeroDraw), f.HeroDraw.Y, f.View, UnitOutlines.Kind.Hero,
+                              hero.Dead ? 0f : UnitOutlines.HeroClear + f.HeroLift);
         }
         var shape = new ShapeDraw(tex, new Rectangle(src.X0, src.Y0, src.Width, src.Height), dest, f.HeroDraw, alpha, Forced: true, MinLight: !FrontWallCovers(dest), FogShape: false, Caster: !hero.Dead) { Lift = f.HeroLift };
         f.Shapes.Add(shape);
@@ -1964,18 +1970,23 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
             if (_knight?.Keeps(c) == true) continue;     // 무릎 꿇고 굳은 채 서 있다(DrawStatue)
             var clip = set.Clips.Die;
             if (clip is null) continue;
-            var anim = new AnimClock { Clip = ClipKind.Die, Time = (f.StageTick - c.Tick) * World.Dt, Rate = 1f, Loop = false };
+            // 뒤로 무너지는 빠르기만 시체마다 조금 다르다. 큰 적은 소리와 연출이 그림의 박자에 맞춰져 있어 그대로 둔다.
+            var fallTime = clip.Sprite.Def.Frames * (clip.FrameTime ?? set.FrameTime);
+            var pace = c.Enemy.Rank == DefRank.Normal ? CorpsePace.Of(c.Id.Key) : 1f;
+            var age0 = (f.StageTick - c.Tick) * World.Dt;
+            var anim = new AnimClock { Clip = ClipKind.Die, Time = CorpsePace.At(age0, fallTime, pace), Rate = 1f, Loop = false };
             var foot = c.Pos;
             if (!UnitFrame(set, ClipKind.Die, anim, c.Facing, c.Variant, c.Scale, foot, out var h, out var page, out var src, out var dest)) continue;
             var a = fogA * Math.Clamp(c.Alpha <= 0f ? 1f : c.Alpha, 0f, 1f);
             var tint = c.Tint == default ? Rgb.White : c.Tint;
-            var elapsed = anim.Time + _alphaInterp * World.Dt;
+            var elapsed = age0 + _alphaInterp * World.Dt;
             var corpseTex = h.Pages[page];
             Texture2D? relief = null;
             if (c.Enemy.Id == MordenFleshArt.Boss) _morden?.Apply(c.Id.Key, foot, c.Scale, ref corpseTex, ref src, ref dest, ref relief);
             else if (c.Enemy.Id == IsellaFleshArt.Boss) _isella?.Apply(c.Id.Key, foot, c.Scale, ref corpseTex, ref src, ref dest);
-            var fallTime = clip.Sprite.Def.Frames * (clip.FrameTime ?? set.FrameTime);
-            if (LieDown(c, elapsed, ref corpseTex, ref src, ref dest)) fallTime = (c.PoseTo - c.PoseFrom + 1) * ZombieBody.FrameTime;
+            var lie = (c.PoseTo - c.PoseFrom + 1) * ZombieBody.FrameTime;
+            if (LieDown(c, CorpsePace.At(elapsed, lie, pace), ref corpseTex, ref src, ref dest)) fallTime = lie;
+            fallTime = CorpsePace.End(fallTime, pace);
             var larva = false;
             if (c.Enemy.Id == LarvaArt.EnemyId && _larva is not null)
             {
@@ -2063,7 +2074,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
             // 누운 뒤에만 몸 윤곽을 따라 짧은 접촉 그림자. 재로 잘린 부분과 시야 알파도 그대로 따른다.
             if (_room is not null && _shaderLight is { Ao: true })
             {
-                var settled = Math.Clamp((anim.Time - fallTime + (clip.FrameTime ?? set.FrameTime)) * 6f, 0f, 1f);
+                var settled = Math.Clamp((age0 - fallTime + (clip.FrameTime ?? set.FrameTime)) * 6f, 0f, 1f);
                 if (settled > 0f)
                 {
                     var d = Math.Clamp(c.Scale, 0.75f, 2f);

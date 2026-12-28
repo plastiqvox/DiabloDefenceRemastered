@@ -37,6 +37,9 @@ public sealed class RimLight : IDisposable
     private static readonly Vector3 LiftColor = new(1f, .97f, .93f);
     private float _lift, _liftAt;
     internal ClearingShade Shade;
+    /// <summary>적이 가까이 있는가. 싸움이 없는 곳의 화로와 촛불 곁에서는 주인공을 들지 않는다(깃 끝이 빛나는 테두리처럼 떴다).</summary>
+    internal bool Fray;
+    internal const float FrayRange = 480f;
     /// <summary>화상 불꽃이 몸 윤곽 위로 솟는 높이(잔불만 이는 보스, 활활 타는 적)와 옆으로 흔들리는 폭. 크기 1에서 월드 px.</summary>
     internal const float EmberReach = 12f, FlameReach = 26f, FlameSway = 8f;
 
@@ -190,7 +193,7 @@ public sealed class RimLight : IDisposable
                 BatchX.Blit(batch, tex, t.Dest, t.Source, new Color(c.X, c.Y, c.Z, 1f));
             }
             if (!t.Hero) continue;
-            var goal = Math.Clamp((lit - LiftFrom) / (LiftFull - LiftFrom), 0f, 1f);
+            var goal = Fray ? Math.Clamp((lit - LiftFrom) / (LiftFull - LiftFrom), 0f, 1f) : 0f;
             var step = time - _liftAt;
             _lift = step is < 0f or > .5f ? goal : _lift + (goal - _lift) * (1f - MathF.Exp(-step / LiftTime));
             _liftAt = time;

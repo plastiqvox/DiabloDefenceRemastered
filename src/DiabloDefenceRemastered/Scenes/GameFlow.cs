@@ -39,6 +39,9 @@ public sealed class GameFlow : IAppSignals
     /// <summary>지금 앱 틱(맨 위 씬의 <c>FixedTick</c> 이 넣는다 — <c>SCENE</c> 로그·메뉴 연출의 기준).</summary>
     public AppTick Now { get; set; }
 
+    /// <summary>고르는 창 뒤의 어두운 바탕. 창이 바뀌는 사이에도 이어지도록 창 밖에 둔다.</summary>
+    public ChoiceShade Shade { get; } = new();
+
     /// <summary>있는 자원 묶음(6.17). 시작 검사(WP7)가 <c>SceneFactory.CreateStart</c> 로 넘긴다 — 없으면 모두 있음.</summary>
     public ContentAvailability Content { get; set; } = ContentAvailability.All;
 
