@@ -174,6 +174,29 @@ float4 Smoulder(VSOut input, float body)
     return float4((embers + flame * lerp(0.53 + 0.63 * skin, 0.42 + 0.50 * skin, Flare)) * body * bare + tip, soot * body * bare);
 }
 
+// 몸을 알아볼 자리의 불을 걷는다(Clearing.cs 와 같은 식). xy = 가운데(월드 px), zw = 반지름의 역수. 주인공의 머리와 어깨다.
+float4 ClearHero;
+float2 ClearAmount;
+float Clear(float2 world)
+{
+    return 1.0 - ClearAmount.x * (1.0 - smoothstep(0.375, 1.0, length((world - ClearHero.xy) * ClearHero.zw)));
+}
+
+// 밝은 불 앞에서 검은 깃이 한 덩이로 뭉치지 않게 머리와 어깨의 깃 가운데 빛을 받는 면만 중간 밝기로 든다. 윤곽에는 아무것도 더하지 않는다.
+// 정점 색 = 둘레 불빛의 색 × 세기
+float4 PlumagePS(VSOut input) : COLOR0
+{
+    float3 skin = tex2Dlod(SpriteSampler, float4(input.Tex, 0, 0)).rgb;
+    float tone = dot(skin, float3(0.33,0.54,0.13));
+    // 가장 밝은 깃 끝까지 들면 흰 줄이 테두리처럼 뜬다. 중간 밝기의 면을 주로 든다.
+    float feather = 0.45 + 1.05 * smoothstep(0.07, 0.24, tone) * (1.0 - 0.62 * smoothstep(0.26, 0.60, tone));
+    float high = smoothstep(16.0, 46.0, FootY - input.World.y);
+    float4 g = tex2Dlod(GroundSampler, float4((input.World - Camera) / ViewSize, 0, 0));
+    float seen = g.a > 0.5 && GroundY(g) > FootY + 2.0 ? 0.0 : 1.0;
+    // 깃의 색이 드러나되 주황에 물들지 않게 반쯤 바랜 빛으로 든다.
+    return float4(lerp(tone.xxx, skin, 0.55) * input.Color.rgb * (feather * high * Body(input.Tex) * seen), 0);
+}
+
 float4 StatusLight(VSOut input, bool burning)
 {
     float2 uv = (input.Tex - SrcMin) / max(SrcMax - SrcMin, 0.00001);
@@ -245,7 +268,7 @@ float4 StatusLight(VSOut input, bool burning)
     {
         // 얼어붙은 몸에서는 불이 사그라든다.
         float4 fire = Smoulder(input, mask) * input.Color.g * (1.0 - 0.7 * input.Color.b);
-        light = min(light + fire.rgb, 1.1);
+        light = min(light + fire.rgb * Clear(input.World), 1.1);
         soot = fire.a;
     }
     return float4(light, soot) * visible;
@@ -260,6 +283,15 @@ technique Rim
     {
         VertexShader = compile VS_SHADERMODEL MainVS();
         PixelShader = compile PS_SHADERMODEL RimPS();
+    }
+};
+
+technique Plumage
+{
+    pass P0
+    {
+        VertexShader = compile VS_SHADERMODEL MainVS();
+        PixelShader = compile PS_SHADERMODEL PlumagePS();
     }
 };
 

@@ -172,6 +172,16 @@ float4 FireWallPS(VSOut i) : COLOR0
 
 technique FireWall { pass P0 { VertexShader = compile VS_SHADERMODEL MainVS(); PixelShader = compile PS_SHADERMODEL FireWallPS(); } };
 
+// 몸을 알아볼 자리의 불과 연기를 걷는다(Clearing.cs 와 같은 식). xy = 가운데(월드 px), zw = 반지름의 역수. 앞은 주인공의 머리와 어깨, 뒤는 쓰러진 보스.
+float4 ClearHero, ClearFallen;
+float2 ClearAmount;
+float Clear(float2 world)
+{
+    float4 d = (world.xyxy - float4(ClearHero.xy, ClearFallen.xy)) * float4(ClearHero.zw, ClearFallen.zw);
+    d.xy = 1.0 - ClearAmount * (1.0 - smoothstep(0.375, 1.0, sqrt(float2(dot(d.xy, d.xy), dot(d.zw, d.zw)))));
+    return d.x * d.y;
+}
+
 // 불정령의 발과 소환 지점을 잇는 불길. 바닥에서 위로 흩어지는 가닥만 남긴다.
 float4 SpiritSpan;
 texture SpriteTexture;
@@ -207,6 +217,7 @@ float4 HydraPS(VSOut i) : COLOR0
     float glow = smoothstep(0.2, 0.72, h) * i.Color.g;
     float3 color = sprite.rgb * (0.90 + 0.30 * n.g + glow * 0.18);
     color += float3(0.34, 0.14, 0.015) * sprite.r * (n.b * (1.0 - h) + glow);
+    color *= lerp(1.0, Clear(i.World), 0.6);   // 불정령은 비치지 않고 밝기만 물러선다
     return float4(color, sprite.a * 0.92) * life;
 }
 
@@ -679,7 +690,7 @@ float4 BurstPS(VSOut i) : COLOR0
     float fade = 1.0 - smoothstep(0.55, 1.0, a);
     float edge = 1.0 - smoothstep(0.84, 1.0, max(abs(screen.x / 2.4), abs((screen.y + 0.75) / 1.7)));
     if (groundY > FootY + 2.0) return 0;
-    return fire * (fade * edge * (OnHero(i.World, groundY) ? 0.15 : 1.0));
+    return fire * (fade * edge * (OnHero(i.World, groundY) ? 0.15 : 1.0) * Clear(i.World));
 }
 
 // 깨진 껍질. 앞쪽은 금 간 바윗덩이, 뒤쪽은 날아가며 끌리는 불꽃이다. 바닥에 닿을 무렵에는 검게 식는다.
@@ -765,7 +776,7 @@ float4 DetonationPS(VSOut i) : COLOR0
         float jets = smoothstep(0.42, 0.72, sparks) * saturate(1.0 - abs(r - reach) * 6.5);
         cloud.rgb += float3(1.5, 0.84, 0.24) * flash + float3(0.98, 0.39, 0.06) * jets * (1.0 - smoothstep(0.14, 0.48, a));
     }
-    return cloud * cover * (1.0 - smoothstep(0.57, 1.0, a));
+    return cloud * cover * (1.0 - smoothstep(0.57, 1.0, a)) * Clear(i.World);
 }
 
 technique Detonation { pass P0 { VertexShader = compile VS_SHADERMODEL MainVS(); PixelShader = compile PS_SHADERMODEL DetonationPS(); } };

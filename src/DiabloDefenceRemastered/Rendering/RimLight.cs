@@ -32,6 +32,11 @@ public sealed class RimLight : IDisposable
     public const float MoonLeast = 0.7f, MoonIndoors = 1.8f;
     private static readonly (Vector2 Dir, float Power)[] Moon = [(Vector2.Normalize(new(-.55f, -.84f)), .42f), (Vector2.Normalize(new(.80f, -.60f)), .24f)];
     private static readonly Vector3 MoonColor = new(.60f, .74f, .95f);
+    /// <summary>밝은 불에 둘러싸였을 때 주인공의 머리와 어깨 깃을 드는 세기, 들기 시작하는 둘레 불빛과 다 드는 불빛, 따라가는 시간(초). 폭발마다 번쩍이지 않게 천천히 따라간다.</summary>
+    private const float Lift = .95f, LiftFrom = .18f, LiftFull = .85f, LiftTime = .22f;
+    private static readonly Vector3 LiftColor = new(1f, .97f, .93f);
+    private float _lift, _liftAt;
+    internal ClearingShade Shade;
     /// <summary>화상 불꽃이 몸 윤곽 위로 솟는 높이(잔불만 이는 보스, 활활 타는 적)와 옆으로 흔들리는 폭. 크기 1에서 월드 px.</summary>
     internal const float EmberReach = 12f, FlameReach = 26f, FlameSway = 8f;
 
@@ -88,6 +93,8 @@ public sealed class RimLight : IDisposable
         if (_targets.Count == 0) return;
         var p = _effect.Parameters;
         p["Time"]?.SetValue(time);
+        Shade.Apply(p);
+        var plumage = _effect.Techniques["Plumage"];
         var rim = _effect.Techniques["Rim"];
         var status = _effect.Techniques["Status"];
         var smoulder = _effect.Techniques["Smoulder"];
@@ -169,6 +176,17 @@ public sealed class RimLight : IDisposable
                 BatchX.Blit(batch, tex, t.Dest, t.Source, new Color(c.X, c.Y, c.Z, 1f));
             }
             if (!t.Hero) continue;
+            var goal = Math.Clamp((lit - LiftFrom) / (LiftFull - LiftFrom), 0f, 1f);
+            var step = time - _liftAt;
+            _lift = step is < 0f or > .5f ? goal : _lift + (goal - _lift) * (1f - MathF.Exp(-step / LiftTime));
+            _liftAt = time;
+            if (_lift > .01f)
+            {
+                var c = LiftColor * (Lift * _lift * t.Alpha);
+                _effect.CurrentTechnique = plumage;
+                BatchX.Blit(batch, tex, t.Dest, t.Source, new Color(c.X, c.Y, c.Z, 1f));
+                _effect.CurrentTechnique = rim;
+            }
             var dark = Math.Clamp(1f - lit, MoonLeast, 1f) * (indoors ? MoonIndoors : 1f) * t.Alpha;
             foreach (var (dir, power) in Moon)
             {

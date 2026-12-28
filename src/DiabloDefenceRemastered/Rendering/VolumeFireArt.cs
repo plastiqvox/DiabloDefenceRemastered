@@ -33,6 +33,7 @@ public sealed class VolumeFireArt : IDisposable
     /// 키 = 효과 틱·자리, 값 = 터진 스테이지 초.
     /// </summary>
     private readonly Dictionary<(int Tick, float X, float Y), (Burst Burst, float Start, float Quench)> _active = [];
+    internal ClearingShade Shade;
     private readonly List<(int Tick, float X, float Y)> _expired = new(8);
     private readonly List<Burst> _bursts = new(8);
     /// <summary>날아가는 불덩이: 바닥 자리·띠 방향(라디안, 꼬리 쪽)·머리 반지름(px)·세기·씨앗.</summary>
@@ -460,7 +461,7 @@ public sealed class VolumeFireArt : IDisposable
                 var k = t / SmokeLife;
                 var pos = burst.Foot + new Vector2((R(2) - 0.5f) * 40f * scale + (R(3) - 0.5f) * 30f * t, -(20f + 55f * t) * scale);
                 var s = (12f + 26f * k) * scale;
-                var a = 0.38f * MathF.Sin(MathF.PI * k) * (0.7f + 0.3f * R(4)) * (1f - quench);
+                var a = 0.38f * MathF.Sin(MathF.PI * k) * (0.7f + 0.3f * R(4)) * (1f - quench) * Shade.Hero.Keep(pos) * Shade.Fallen.Keep(pos);
                 batch.Draw(dot, pos.ToXna(), null, SmokeColor.ToXna(a), R(5) * MathF.Tau, origin,
                     new XnaVector2(s * 2f / dot.Width, s * 2f / dot.Height), SpriteEffects.None, 0f);
             }
@@ -552,6 +553,7 @@ public sealed class VolumeFireArt : IDisposable
         p["IsoH16"]?.SetValue((iso?.H ?? 0) + 16f);
         p["Camera"]?.SetValue(camera.ToXna());
         p["ViewSize"]?.SetValue(viewSize.ToXna());
+        Shade.Apply(p);
         p["Occlude"]?.SetValue(ground is null ? 0f : 1f);
         if (ground is not null) p["GroundTexture"]?.SetValue(ground);
         p["NoiseVolume"]?.SetValue(_noise);
@@ -600,6 +602,9 @@ public sealed class VolumeFireArt : IDisposable
                 p["FootY"]?.SetValue(b.Foot.Y);
                 p["Age"]?.SetValue(b.Age);
                 if (!compact) p["Eruption"]?.SetValue(Eruption(b.Age));
+                // 터지는 순간의 섬광은 두고, 뒤이어 남는 불과 재만 걷는다.
+                var settle = Math.Clamp((b.Age - 0.06f) / 0.20f, 0f, 1f);
+                p["ClearAmount"]?.SetValue(new XnaVector2(Shade.Hero.Amount, Shade.Fallen.Amount) * settle);
                 // 반지름 단위의 폭·높이·발 위치를 각 셰이더의 광선 시작면과 맞춘다.
                 var w = b.Radius * (compact ? 2.6f : 4.8f);
                 var h = b.Radius * (compact ? 2.5f : 3.4f);

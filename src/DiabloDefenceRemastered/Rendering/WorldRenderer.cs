@@ -127,6 +127,8 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
     private bool _groundFogEnabled;
     /// <summary>림라이트(<c>RimLight.fx</c>, 2026-11-29). 못 읽으면 null.</summary>
     private RimLight? _rim;
+    private ClearingShade _shade;
+    private (Texture2D Texture, RectI Source, RectF Dest)? _heroSprite;   // 이번 프레임에 그린 주인공. 앞의 적 너머로 다시 비출 때 쓴다
     /// <summary>열 왜곡·충격파(<c>Distortion.fx</c>, 2026-11-29). 못 읽으면 null.</summary>
     private Distortion? _distortion;
     /// <summary>냉기 김(2026-11-29 — 빙결 탄 꼬리·냉기 장판).</summary>
@@ -469,6 +471,12 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         _blizzard?.Begin(Art.Store.Load(BlizzardArt.ShardFile), Art.Store.Load(BlizzardArt.GroundFile));
         _inferno?.Begin(Art.Store.Load(InfernoArt.TextureFile), world, _heroSet);
         _meteors?.Begin(prim.Pixel, Art.RockSurface);
+        // 주인공의 머리와 어깨를 덮는 불과 연기를 걷는다.
+        _shade = new ClearingShade(Clearing.Hero(heroDraw - new Vector2(0f, f.HeroLift), !world.Hero.Dead),
+            default);
+        if (_meteors is not null) _meteors.Shade = _shade;
+        if (_volumeFire is not null) _volumeFire.Shade = _shade;
+        if (_rim is not null) _rim.Shade = _shade;
         if (_meteors is { } meteors)
             foreach (var projectile in world.Projectiles.Items)
             {
@@ -1177,6 +1185,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         DrawUnit(batch, tex, src, dest, Rgb.White, alpha, f.HeroDraw.Y);
         if (alpha >= 1f)
         {
+            if (!hero.Dead) _heroSprite = (tex, src, dest);
             // 나타나는 중(반투명)에는 테두리·가림 버퍼·윤곽을 빼 포탈 막이 몸 위에 덮인다 — "포탈 안에 있다"
             _rim?.Add(tex, new Rectangle(src.X0, src.Y0, src.Width, src.Height), dest, f.HeroDraw, 1f, hero: !hero.Dead);
             _shaderLight?.AddGround(tex, new Rectangle(src.X0, src.Y0, src.Width, src.Height), dest, f.HeroDraw.Y, normal: _liveHero?.Relief, unit: true, hero: true);
@@ -2561,8 +2570,12 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         CollectGrates(f);
         System.Runtime.InteropServices.CollectionsMarshal.AsSpan(_items).Sort(DrawItem.Comparer.Compare);
 
+        _heroSprite = null;
+        var veiled = false;
         foreach (var it in _items)
         {
+            if (it.Kind == DrawKind.Enemy) veiled |= _heroSprite is not null && Clearing.Veils(f.HeroDraw, enemies[it.Index].Pos);
+            else ShowVeiled();   // 창살이나 문은 주인공을 그대로 가린다
             switch (it.Kind)
             {
                 case DrawKind.Hero: DrawHero(batch, f); break;
@@ -2581,7 +2594,15 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
                     break;
             }
         }
+        ShowVeiled();
         _graveSweep.Knight.Show(f, (f.StageTick + _alphaInterp) * World.Dt);
+
+        // 앞을 막아선 적 너머로 주인공을 옅게 한 번 더 그린다. 가리지 않은 자리는 같은 그림이 겹쳐 그대로 보이고, 벽은 깊이 검사로 계속 가린다.
+        void ShowVeiled()
+        {
+            if (veiled && _room is not null && _heroSprite is { } h) DrawUnit(batch, h.Texture, h.Source, h.Dest, Rgb.White, Clearing.HeroThrough, f.HeroDraw.Y);
+            if (_heroSprite is not null) (veiled, _heroSprite) = (false, null);
+        }
     }
 
     /// <summary>앞(화면 아래) 안쪽 벽·앞 턱이 겹친 유닛(7.7 ④ — 최소 밝기·발광을 건너뜀).</summary>

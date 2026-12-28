@@ -25,6 +25,7 @@ public sealed class MeteorArt : IDisposable
     private const float SmokeLife = 1.85f, DustLife = 0.62f;
     private readonly record struct Impact(Vector2 Foot, float Radius, int Tick, uint Seed);
     private readonly List<Impact> _impacts = new(4);
+    internal ClearingShade Shade;
     private const float SlamLife = 3.4f, SkirtLife = 0.95f, SlamUnit = 0.90f;   // Unit = 깨진 바닥 그림의 단위 길이(효과 반경 배)
     private readonly record struct Slam(Vector2 Foot, Vector2 Aim, float Radius, int Tick, uint Seed, float Ember = 1f);
     private readonly List<Slam> _slams = new(2);
@@ -376,6 +377,7 @@ public sealed class MeteorArt : IDisposable
         if (_air.Count == 0 && _rocks.Count == 0 && _scatter.Count == 0) return;
         var p = _effect.Parameters;
         p["Time"].SetValue(time);
+        Shade.Apply(p);
         p["Occlude"].SetValue(ground is null ? 0f : 1f);
         if (ground is not null) p["GroundTexture"].SetValue(ground);
         p["Camera"].SetValue(camera.ToXna());

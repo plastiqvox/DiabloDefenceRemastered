@@ -52,6 +52,16 @@ float Cover(float2 world)
     return (abs(y-HeroFoot.y) < 0.1 && abs(world.x-HeroFoot.x) < 38.0) ? 0.16 : 1.0;
 }
 
+// 몸을 알아볼 자리의 불과 연기를 걷는다(Clearing.cs 와 같은 식). xy = 가운데(월드 px), zw = 반지름의 역수. 앞은 주인공의 머리와 어깨, 뒤는 쓰러진 보스.
+float4 ClearHero, ClearFallen;
+float2 ClearAmount;
+float Clear(float2 world)
+{
+    float4 d = (world.xyxy - float4(ClearHero.xy, ClearFallen.xy)) * float4(ClearHero.zw, ClearFallen.zw);
+    d.xy = 1.0 - ClearAmount * (1.0 - smoothstep(0.375, 1.0, sqrt(float2(dot(d.xy, d.xy), dot(d.zw, d.zw)))));
+    return d.x * d.y;
+}
+
 // 짙은 재와 불꽃 사이에 달아오른 주황색 띠가 드러난다.
 float3 Heat(float h)
 {
@@ -155,7 +165,7 @@ float4 VaporPS(VSOut i) : COLOR0
         soot += float3(0.52,0.124,0.012) * exp(-h * 3.5) * (0.48 + 0.52 * sin(Progress * 3.14159));
         smoke += (1.0 - smoke.a) * float4(soot, 1.0) * density * 0.82;
     }
-    return smoke * (fade * cover) * i.Color;
+    return smoke * (fade * cover) * i.Color * Clear(i.World);
 }
 
 // 빛 합성까지 끝난 바닥 그림. 깨진 조각이 이 그림을 그대로 싣고 꺼지거나 들린다.
@@ -621,7 +631,7 @@ float4 ImpactPS(VSOut i) : COLOR0
     cloud.rgb += float3(2.4,1.74,0.82)*exp(-dot(core,core)*4.2-t*17.0);
     float fade = 1.0-smoothstep(0.43,1.0,t);
     float edge = 1.0-smoothstep(0.82,1.0,max(abs(i.Tex.x-0.5),abs(i.Tex.y-0.5))*2.0);
-    return cloud*cover*fade*edge*i.Color;
+    return cloud*cover*fade*edge*i.Color*lerp(1.0,Clear(i.World),smoothstep(0.05,0.22,t));
 }
 
 // 독액이 용암에 닿으면 황색 섬광이 터지고 탁한 올리브색 가장자리만 남는다.
@@ -667,7 +677,7 @@ float4 SmokePS(VSOut i) : COLOR0
         * saturate(0.45+detail.b) * (1.0-smoothstep(0.0,0.38,abs(dustR-1.27*spread)));
     smoke += (1.0-smoke.a)*float4(0.34,0.21,0.12,1.0)*dust;
     float edge = 1.0-smoothstep(0.80,1.0,max(abs(i.Tex.x-0.5),abs(i.Tex.y-0.5))*2.0);
-    return smoke * edge * cover * i.Color;
+    return smoke * edge * cover * i.Color * Clear(i.World);
 }
 
 // 튄 돌 밑의 접지 그늘
