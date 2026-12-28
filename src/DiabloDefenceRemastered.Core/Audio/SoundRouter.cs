@@ -633,11 +633,12 @@ public static class UiKeys
     public const string CryptDrip = "crypt_drip";
     public const string ForestWind = "forest_wind", ForestWood = "forest_wood", ForestLeaves = "forest_leaves";
     public const string ForestBrush = "forest_brush", ForestCrow = "forest_crow", ForestDrop = "forest_drop";
-    public const string ForestDig = "forest_dig", ForestStep = "forest_step", ForestMurmur = "forest_murmur";
+    public const string ForestStep = "forest_step", ForestMurmur = "forest_murmur";
     public const string TorchLow = "torch_low";
     public const string CoffinKnock = "coffin_knock";
     public const string LidKnock = "forest_lid_knock";
-    public const string ForestSummon = "forest_summon", ForestDigThree = "forest_dig_three";
+    public const string ForestSummon = "forest_summon";
+    public const string ShrineWind = "shrine_wind", ShrineBrazier = "shrine_brazier", ShrineGrate = "shrine_grate";
     public const string BoneStep = "bone_step";
     public const string ShardGain = "shard_gain";
     public const string PassiveSeal = "passive_seal";
@@ -693,7 +694,8 @@ public static class UiKeys
         CriticalHit, LampHeal, PortalEnter, TomeFire, TomeCold,
         TomeLightning, ShardSpend, BoneFall, CryptChains, LampOut, FineEquip,
         CryptDrip, TorchLow, CoffinKnock, LidKnock, BoneStep, ShardGain, PassiveSeal,
-        ForestWind, ForestWood, ForestLeaves, ForestBrush, ForestCrow, ForestDrop, ForestDig, ForestStep, ForestMurmur, ForestSummon, ForestDigThree,
+        ForestWind, ForestWood, ForestLeaves, ForestBrush, ForestCrow, ForestDrop, ForestStep, ForestMurmur, ForestSummon,
+        ShrineWind, ShrineBrazier, ShrineGrate,
         StepLight, StepMedium, StepHeavy, StepWater, BreathLight, BreathHard,
         KnifeDraw, WallCrash, RallyCry, BellyRupture, TendrilSever, TendrilHit,
         BurningStep, BurningFuse, GuardBlock, ZombieGrab, GraveFlight, LancePass, DevourHeal, DeathDefiance,

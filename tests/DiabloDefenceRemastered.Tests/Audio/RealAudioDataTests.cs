@@ -229,7 +229,7 @@ public class RealAudioDataTests
                 "snd_forest_wood" or "snd_forest_leaves" => .08f,
                 "snd_forest_brush" => .07f,
                 "snd_forest_drop" => .09f,
-                "snd_forest_dig" or "snd_forest_crow" => .05f,
+                "snd_forest_crow" => .05f,
                 "snd_forest_step" => .045f,
                 "snd_swamp_step" or "snd_venom_spray" or "snd_sentry_bolt" or "snd_pilgrim_lash" => .05f,
                 "snd_grave_swing" or "snd_potion_land" or "snd_lid_knock" => .035f,
@@ -1141,7 +1141,8 @@ public class RealAudioDataTests
             .Where(path => path.StartsWith("own/sound/", StringComparison.Ordinal)
                 && !path.StartsWith("own/sound/ossuary/", StringComparison.Ordinal));
         Assert.Equal(297, index.Files.Count);
-        var all = SoundIndex.Merge(index, SoundIndex.Read(Path.Combine(root, "forest", "index.json")));
+        var all = SoundIndex.Merge(index, SoundIndex.Read(Path.Combine(root, "forest", "index.json")),
+            SoundIndex.Read(Path.Combine(root, "shrine", "index.json")));
         Assert.All(paths, path => Assert.True(all.TryGet(path, out _), path));
         foreach (var f in index.Files)
         {

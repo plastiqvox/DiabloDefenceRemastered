@@ -177,7 +177,7 @@ public sealed class AudioDataValidator : IDataValidator
         {
             var p = $"{root}.ui.{k}";
             if (!UiKeys.All.Contains(k)) ctx.Add(BindingsFile, p, $"모르는 UI 키 '{k}'(알려진 키: {string.Join(", ", UiKeys.All)})", DataSeverity.Warning);
-            Sound(v, p, loop: k is UiKeys.TorchLow or UiKeys.ForestWind);
+            Sound(v, p, loop: k is UiKeys.TorchLow or UiKeys.ForestWind or UiKeys.ShrineWind or UiKeys.ShrineBrazier);
         }
         foreach (var (k, v) in Sorted(b.Music))
         {

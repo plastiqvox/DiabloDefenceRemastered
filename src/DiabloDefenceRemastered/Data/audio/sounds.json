@@ -486,7 +486,11 @@
     { "id": "snd_bride_step", "files": ["own/sound/bride_step.wav"], "category": "monster", "volume": 0.5, "min_interval": 0.1, "max_instances": 2 },
     { "id": "snd_judgment_draw", "alert": true, "files": ["own/sound/judgment_draw.wav"], "category": "boss", "volume": 0.49, "min_interval": 0.55, "max_instances": 1 },
     { "id": "snd_arken_judgment", "files": ["own/sound/arken_judgment.wav"], "category": "boss", "volume": 1.19, "min_interval": 0.55, "max_instances": 1 },
-    // 숲길 환경음. 바람만 반복한다. 단발음의 hear_radius는 땅 위 거리이며, 삽질은 관 빈터까지 닿는다.
+    // 성문을 지나는 동안 절벽 바람이 숲 바람을 이어받는다. 화로와 철문은 가까이에서만 들린다.
+    { "id": "snd_shrine_wind", "files": ["own/sound/shrine/wind.wav"], "category": "ambient", "volume": 0.62, "loop": true },
+    { "id": "snd_shrine_brazier", "files": ["own/sound/shrine/brazier.wav"], "category": "ambient", "volume": 0.58, "loop": true, "hear_radius": 246 },
+    { "id": "snd_shrine_grate", "files": ["own/sound/shrine/grate1.wav", "own/sound/shrine/grate2.wav"], "category": "ambient", "volume": 0.19, "hear_radius": 260, "avoid_repeat": true, "min_interval": 14 },
+    // 숲길 환경음. 바람만 반복한다. 단발음의 hear_radius는 땅 위 거리다.
     {"id": "snd_forest_waking", "files": ["own/sound/forest/waking.wav"], "category": "ambient", "volume": 0.65, "min_interval": 1, "max_instances": 1},
     {"id": "snd_forest_lid", "files": ["own/sound/forest/lid.wav"], "category": "ambient", "volume": 0.82, "min_interval": 1, "max_instances": 1},
     {"id": "snd_forest_gust", "files": ["own/sound/forest/gust.wav"], "category": "ambient", "volume": 0.57, "min_interval": 1, "max_instances": 1},
@@ -531,12 +535,9 @@
     { "id": "snd_forest_brush", "files": ["own/sound/forest/brush.wav"], "category": "ambient", "volume": 0.56, "hear_radius": 750, "pitch_jitter": 0.07, "min_interval": 14 },
     { "id": "snd_forest_crow", "files": ["own/sound/forest/crow.wav"], "category": "ambient", "volume": 0.43, "hear_radius": 1100, "pitch_jitter": 0.05, "min_interval": 30 },
     { "id": "snd_forest_drop", "files": ["own/sound/forest/drop.wav"], "category": "ambient", "volume": 0.27, "hear_radius": 365, "pitch": 0.89, "pitch_jitter": 0.09, "min_interval": 2.8 },
-    { "id": "snd_forest_dig", "files": ["own/sound/forest/dig.wav"], "category": "ambient", "volume": 0.74, "hear_radius": 4500, "pitch": 0.9, "pitch_jitter": 0.05, "min_interval": 6 },
     { "id": "snd_forest_step", "category": "ambient", "volume": 0.55, "max_instances": 2, "pitch_jitter": 0.045,
       "files": ["own/sound/forest/step1.wav", "own/sound/forest/step2.wav", "own/sound/forest/step3.wav", "own/sound/forest/step4.wav", "own/sound/forest/step5.wav", "own/sound/forest/step6.wav"] },
-    // 도입부의 삽질은 관을 두드린 간격 그대로 세 번. 걸을 때는 기존 환경음으로 돌아간다.
     { "id": "snd_forest_summon", "files": ["own/sound/forest/staff_summon.wav"], "category": "ambient", "volume": 0.94 },
-    { "id": "snd_forest_dig_three", "files": ["own/sound/forest/dig_three.wav"], "category": "ambient", "volume": 1.12, "hear_radius": 6700 },
     // 가시덤불과 순례자. 앞뒤 길목이 동시에 막힐 때는 한 번만 울린다.
     { "id": "snd_road_shut", "alert": true, "files": ["own/sound/forest/thorns_rise.wav"], "category": "boss", "volume": 0.65, "min_interval": 0.3, "max_instances": 2 },
     { "id": "snd_road_opened", "files": ["own/sound/forest/thorns_retreat.wav"], "category": "ambient", "volume": 1.08, "min_interval": 0.3, "max_instances": 2 },

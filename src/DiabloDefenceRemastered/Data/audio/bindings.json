@@ -242,13 +242,13 @@
       "fine_equip": "snd_fine_equip",
       "crypt_drip": "snd_crypt_drip",
       "torch_low": "snd_torch_low",
+      "shrine_wind": "snd_shrine_wind", "shrine_brazier": "snd_shrine_brazier", "shrine_grate": "snd_shrine_grate",
       "coffin_knock": "snd_coffin_knock",
       "forest_lid_knock": "snd_lid_knock",
       "forest_wind": "snd_forest_wind", "forest_wood": "snd_forest_wood",
       "forest_leaves": "snd_forest_leaves", "forest_brush": "snd_forest_brush",
       "forest_crow": "snd_forest_crow", "forest_drop": "snd_forest_drop",
-      "forest_dig": "snd_forest_dig", "forest_step": "snd_forest_step",
-      "forest_summon": "snd_forest_summon", "forest_dig_three": "snd_forest_dig_three",
+      "forest_step": "snd_forest_step", "forest_summon": "snd_forest_summon",
       "bone_step": "snd_bone_step",
       "shard_gain": "snd_shard_gain",
       "passive_seal": "snd_passive_seal",
@@ -365,7 +365,7 @@
     "music": {
       "title": "mus_title",
       "stage_cathedral": "mus_cathedral",
-      // 줄이 없는 스테이지는 음악 없이 간다: stage_forest(숲길). 문지기 기사와 싸우는 동안만 아래 gate_knight 두 곡을 튼다.
+      // 숲길과 제사장은 음악 없이 간다. 문지기 기사와 싸우는 동안만 아래 gate_knight 두 곡을 튼다.
       "morden_battle": "mus_morden",
       "isella_battle": "mus_isella",
       "arken_arrival": "mus_arken_battle",

@@ -18,7 +18,10 @@ public enum SoundLimit : byte
 /// <paramref name="Source"/> = 소리를 낸 개체. 재생하는 동안 그 개체를 따라간다(<see cref="SoundFollow"/>).
 /// </summary>
 public readonly record struct SoundRequest(SoundDef Def, int Tick, Vector2? Pos = null, string? Category = null,
-                                           SoundLimit Limit = SoundLimit.None, string? Group = null, EntityId Fuse = default, EntityId Source = default);
+                                           SoundLimit Limit = SoundLimit.None, string? Group = null, EntityId Fuse = default, EntityId Source = default)
+{
+    public bool StoneStep { get; init; }
+}
 
 /// <summary>
 /// 고른 소리 하나. 재생 쪽(게임 <c>AudioSystem</c>)은 이것만 보고 튼다. <paramref name="Volume"/> = 분류 × 정의(설정 음량은 재생 쪽이 곱함),
@@ -191,7 +194,7 @@ public sealed class SoundMixer
 
     public void StopDialogue() => _voices.RemoveAll(static v => v.Dialogue);
 
-    // 다음 장면에 성문 쪽 삽질이나 숲의 기척이 남지 않도록 짧게 잦아들게 한다.
+    // 다음 장면에 숲의 기척이 남지 않도록 짧게 잦아들게 한다.
     internal void StopFieldSounds(ISoundSink? sink, string? soundId = null)
     {
         for (int i = _voices.Count - 1; i >= 0; i--)
@@ -281,6 +284,8 @@ public sealed class SoundMixer
         var dry = (category?.Volume ?? 1f) * def.Volume;
         var inRoom = world != null && r.Pos != null;
         var (gain, pan, tone) = inRoom ? Place(world!, view, r.Pos!.Value, categoryId, def) : (1f, Pan(r.Pos, view), RoomTone.Dry);
+        // 제사장은 천장이 열려 있다. 돌벽의 초기 반사만 남기고 긴 잔향은 빼 둔다.
+        if (r.StoneStep) tone = RoomTone.Stone;
         var end = now + ticks;
         int id = ++_plays;
         _voices.Add(new Voice(def.Id, end, r.Limit == SoundLimit.MonsterDeath, dialogue, r.Fuse, field ? id : 0));
@@ -289,7 +294,8 @@ public sealed class SoundMixer
         if (r.Limit == SoundLimit.MonsterDeath) _lastDeathByGroup[r.Group ?? def.Id] = now;
         _played.Add(new SoundPlay(def, file, categoryId, dry * gain, pan, pitch, now, end, tone, r.Fuse)
         {
-            Id = id, Pos = r.Pos, Source = r.Source, Dry = dry, Gain = gain, Send = inRoom && !def.Alert && !field ? category?.Send ?? 0f : 0f,
+            Id = id, Pos = r.Pos, Source = r.Source, Dry = dry, Gain = gain,
+            Send = inRoom && !def.Alert && !field && !r.StoneStep ? category?.Send ?? 0f : 0f,
         });
         _playedCount++;
     }

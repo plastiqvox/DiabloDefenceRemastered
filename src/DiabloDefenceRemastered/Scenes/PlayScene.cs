@@ -293,8 +293,9 @@ public sealed class PlayScene : IScene
         if (!film.AtGate && StageStepper.AppTick(World, default) == StageStep.Stepped) Consume(World);
         var audio = _flow.App.Audio;
         var cue = film.Tick(_policy is null && input.SpaceHeld, input.IsPressed(UiButtons.Blink));
-        if (cue == UiKeys.ForestDigThree && World.Road is { } road) audio?.PlayAt(cue, road.End);
-        else if (cue is not null) audio?.PlayUi(cue);
+        if (film.Cut == FilmCut.Through)
+            audio?.CrossGate(AwakeningFilm.Ease(AwakeningFilm.Through, AwakeningFilm.Pass + .9f, film.Time(0f)));
+        if (cue is not null) audio?.PlayUi(cue);
         if (!film.Done && _renderer?.Film is not null) return;
         audio?.SetForestOpening(false);
         _film = null;

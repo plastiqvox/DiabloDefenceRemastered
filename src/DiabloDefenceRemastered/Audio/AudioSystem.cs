@@ -71,7 +71,8 @@ public sealed class AudioSystem : IAudioServices
 
     public void Attach(World world)
     {
-        StopWorldAudio();
+        _torches = null;
+        _pipeline.Attach(world);
         _world = world;
         _view = world.ViewRect;
         _bank?.SetRoom(RoomAcoustics.Decay(_rules.Reverb, world.MapSize.X));
@@ -116,6 +117,10 @@ public sealed class AudioSystem : IAudioServices
     public void PlayMusic(string key) => _music.Play(key, _now);
 
     public void SetForestOpening(bool playing) => _pipeline.ForestOpening = playing;
+    public void CrossGate(float blend)
+    {
+        if (_world is { } world) _pipeline.CrossGate(world, blend);
+    }
 
     public void SetPaused(bool paused)
     {

@@ -14,18 +14,6 @@
       "channels": 1
     },
     {
-      "path": "own/sound/forest/dig.wav",
-      "samples": 180369,
-      "rate": 44100,
-      "channels": 1
-    },
-    {
-      "path": "own/sound/forest/dig_three.wav",
-      "samples": 112455,
-      "rate": 44100,
-      "channels": 1
-    },
-    {
       "path": "own/sound/forest/drop.wav",
       "samples": 29679,
       "rate": 44100,

@@ -33,6 +33,8 @@ public sealed class SoundPipeline
     private readonly CreatureSounds _creatures = new();
     private readonly HeroSounds _heroSounds = new();
     private readonly ForestAmbience _forest;
+    private readonly ShrineAmbience _shrine;
+    private float _gateWind;
     private readonly HazardLoops _loops;
     private readonly SoundFollow _follow;
     private readonly ISoundSink? _sink;
@@ -45,6 +47,7 @@ public sealed class SoundPipeline
         _dialogue = new BossDialogue(_router);
         _mixer = new SoundMixer(rules, durations, seed);
         _forest = new ForestAmbience(seed);
+        _shrine = new ShrineAmbience(seed);
         _loops = new HazardLoops(_router);
         _follow = new SoundFollow(_mixer);
         Muted = muted || sink is null;
@@ -96,11 +99,12 @@ public sealed class SoundPipeline
     }
 
     /// <summary>새 월드(방 이동·판 시작): 옛 월드의 장판 반복을 끄고 간격 기록을 비운다.</summary>
-    public void Attach()
+    public void Attach(World? destination = null)
     {
         StopDialogue();
         _stopped.Clear();
-        _loops.Clear(_stopped);
+        _loops.Clear(_stopped, _gateWind > 0f && destination?.Stage?.Id == ShrineAmbience.Stage);
+        _gateWind = 0f;
         if (!Muted)
             foreach (var s in _stopped) _sink!.StopLoop(s);
         _mixer.StopInactiveFuses(null, Muted ? null : _sink);
@@ -111,6 +115,7 @@ public sealed class SoundPipeline
         _creatures.Reset();
         _heroSounds.Reset();
         _forest.Reset();
+        _shrine.Reset();
         ForestOpening = false;
         _follow.Clear();   // 새 방의 좌표와 섞이지 않게 남은 소리는 마지막 자리에 둔다
         _mixer.ResetCooldowns();
@@ -127,15 +132,29 @@ public sealed class SoundPipeline
         if (_dialogue.Select(buffer, world) is { } line) _mixer.Request(line);
         _creatures.Update(buffer, world, _router, _mixer);
         if (!ForestOpening) _heroSounds.Update(buffer, world, _router, _mixer);
-        // 도입부에는 삽질과 낙엽을 장면에 맞춘다. 바람은 재생을 이어 간다.
-        _forest.Update(world, _router, _mixer, Muted ? null : _sink, ForestOpening);
+        // 도입부에는 낙엽을 장면에 맞춘다. 바람은 재생을 이어 간다.
+        _forest.Update(world, _router, _mixer, Muted ? null : _sink, ForestOpening || _gateWind > 0f);
+        _shrine.Update(world, _router, _mixer);
         _mixer.StopInactiveFuses(world, Muted ? null : _sink);
         Flush(now, world.ViewRect, world);
         UpdateCombatMix(now);
+        UpdateLoops(world, torches);
+    }
 
+    // 성문 컷신에는 월드가 멈춘다. 표시 이벤트는 다시 읽지 않고 반복음만 갱신한다.
+    public void CrossGate(World world, float blend)
+    {
+        if (world.Stage?.Id != ForestAmbience.Stage) return;
+        if (_gateWind == 0f && blend > 0f) _mixer.StopFieldSounds(Muted ? null : _sink);
+        _gateWind = Math.Clamp(blend, 0f, 1f);
+        UpdateLoops(world, null);
+    }
+
+    private void UpdateLoops(World world, IReadOnlyList<Vector2>? torches)
+    {
         _started.Clear();
         _stopped.Clear();
-        _loops.Update(world, _started, _stopped, torches);
+        _loops.Update(world, _started, _stopped, torches, _gateWind);
         if (Muted) return;
         foreach (var s in _stopped) _sink!.StopLoop(s);
         // 첫 프레임부터 거리 감쇠와 좌우를 적용한다.
@@ -162,7 +181,8 @@ public sealed class SoundPipeline
     public bool PlayUiAt(string key, Vector2 pos, long now, RectF view, World? world = null)
     {
         if (!_router.TryUi(key, out var r)) return false;
-        _mixer.Request(r with { Pos = pos });
+        bool stone = world?.Stage?.Id == ShrineAmbience.Stage && key is UiKeys.StepLight or UiKeys.StepMedium or UiKeys.StepHeavy;
+        _mixer.Request(r with { Pos = pos, StoneStep = stone });
         Flush(now, view, world);
         return true;
     }

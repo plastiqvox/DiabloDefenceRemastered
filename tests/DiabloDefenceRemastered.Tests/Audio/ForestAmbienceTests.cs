@@ -38,7 +38,8 @@ public sealed class ForestAmbienceTests
         Assert.Empty(index.Validate());
         var forest = AudioReach.Sounds(Defs, Defs.Stages.Get(ForestAmbience.Stage))
             .Where(s => s.Files.Any(f => f.StartsWith("own/sound/forest/", StringComparison.Ordinal))).ToArray();
-        Assert.Equal(37, forest.Length);
+        Assert.Equal(35, forest.Length);
+        Assert.DoesNotContain(AudioReach.Files(forest), path => path.StartsWith("own/sound/forest/dig", StringComparison.Ordinal));
         Assert.Equal("snd_forest_wind", Assert.Single(forest, s => s.Loop).Id);
         Assert.Equal(6, Assert.Single(forest, s => s.Id == "snd_forest_step").Files.Count);
         Assert.Equal(index.Files.Select(f => f.Path), AudioReach.Files(forest));
@@ -167,7 +168,7 @@ public sealed class ForestAmbienceTests
         audio.Attach();
         w.Hero.Pos = w.Road!.Legs[0].Folk[1].At;
         audio.PlayUiAt(UiKeys.ForestDrop, w.Hero.Pos, w.Tick, w.ViewRect, w);
-        audio.PlayUiAt(UiKeys.ForestDig, w.Hero.Pos, w.Tick, w.ViewRect, w);
+        audio.PlayUiAt(UiKeys.ForestBrush, w.Hero.Pos, w.Tick, w.ViewRect, w);
         audio.Consume(w.Presentation, w, w.Tick);
         Assert.Equal(2, sink.Plays.Count);
         var free = sink.Plays.Min(p => p.EndTick);
@@ -274,7 +275,7 @@ public sealed class ForestAmbienceTests
     }
 
     [Fact]
-    public void Opening_KeepsWindAndLeavesDiggingToTheFilm()
+    public void Opening_KeepsWindAndStaffSummonUntilControlReturns()
     {
         var world = Start();
         var sink = new Sink();
@@ -286,24 +287,17 @@ public sealed class ForestAmbienceTests
             world.Tick = tick;
             audio.Consume(world.Presentation, world, tick);
             if (tick == 882) audio.PlayUi(UiKeys.ForestSummon, tick, world.ViewRect);
-            if (tick == 1152) audio.PlayUiAt(UiKeys.ForestDigThree, world.Road!.End, tick, world.ViewRect, world);
         }
         Assert.Equal(1, sink.Starts);
-        Assert.Collection(sink.Plays,
-            p => Assert.Equal(("snd_forest_summon", 882L), (p.Def.Id, p.StartTick)),
-            p =>
-            {
-                Assert.Equal(("snd_forest_dig_three", 1152L), (p.Def.Id, p.StartTick));
-                Assert.Equal(world.Road!.End, p.Pos);
-                Assert.InRange(p.Gain, .35f, .95f);
-            });
+        var summon = Assert.Single(sink.Plays);
+        Assert.Equal(("snd_forest_summon", 882L), (summon.Def.Id, summon.StartTick));
         audio.ForestOpening = false;
         for (int tick = world.Tick + 1; tick <= 30 * World.TicksPerSecond; tick++)
         {
             world.Tick = tick;
             audio.Consume(world.Presentation, world, tick);
         }
-        Assert.True(sink.Plays.Count > 2);
+        Assert.Contains(sink.Plays, p => p.Def.Id == "snd_forest_pile");
         audio.ForestOpening = true;
         audio.Attach();
         Assert.False(audio.ForestOpening);
@@ -332,7 +326,7 @@ public sealed class ForestAmbienceTests
     }
 
     [Fact]
-    public void ForestClock_PlacesDiggingAtGateAndSpacesCrowCalls()
+    public void ForestClock_SpacesCrowCallsWithoutDigging()
     {
         var w = Start();
         var sink = new Sink();
@@ -347,9 +341,7 @@ public sealed class ForestAmbienceTests
         Assert.Equal(1, sink.Starts);
         Assert.Equal(1f, sink.Wind);
         Assert.Equal(0, audio.Counts.MissingLength);
-        var dig = sink.Plays.First(p => p.Def.Id == "snd_forest_dig");
-        Assert.Equal(w.Road!.End, dig.Pos);
-        Assert.InRange(dig.Gain, .05f, .45f);
+        Assert.DoesNotContain(sink.Plays, p => p.File.StartsWith("own/sound/forest/dig", StringComparison.Ordinal));
         foreach (var key in new[] { UiKeys.ForestWood, UiKeys.ForestBrush, UiKeys.ForestLeaves })
             Assert.Contains(sink.Plays, p => p.Def == audio.Router.Ui(key) && p.Pos != w.Hero.Pos);
         var crows = sink.Plays.Where(p => p.Def.Id == "snd_forest_crow").Select(p => p.StartTick).ToArray();
@@ -373,7 +365,7 @@ public sealed class ForestAmbienceTests
         Assert.Empty(sink.Plays);
         w.Hero.Pos = gate + new Vector2(80f, 0f);
         Play(UiKeys.ForestDrop, gate);
-        Play(UiKeys.ForestDig, gate);
+        Play(UiKeys.ForestBrush, gate);
         Assert.True(sink.Plays.Last().Gain > .95f);
         Play(UiKeys.ForestWood, gate);
         Assert.Equal(2, sink.Plays.Count);

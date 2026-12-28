@@ -9,7 +9,7 @@ public sealed class ForestAmbience(ulong seed)
 {
     private readonly RandomStream _random = new(seed ^ 0xF0E5_7A11UL);
     private static readonly string[] Woods = [UiKeys.ForestWood, UiKeys.ForestLeaves, UiKeys.ForestBrush];
-    private int _woods, _crow, _dig, _next, _last = -1;
+    private int _woods, _crow, _next, _last = -1;
     private readonly RandomStream _whispers = new(seed ^ 0xF0E5_7A12UL);
     private EntityId _speaker;
     private int _murmur;
@@ -28,7 +28,6 @@ public sealed class ForestAmbience(ulong seed)
         _last = -1;
         _next = 0;
         _woods = Delay(2, 4);
-        _dig = Delay(5, 7);
         _crow = Delay(12, 18);
     }
 
@@ -41,7 +40,7 @@ public sealed class ForestAmbience(ulong seed)
             mixer.StopFieldSounds(sink, sound.Id);
             _speaker = default;
         }
-        // 삽질과 물방울이 두 자리를 모두 쓰면 빈자리가 날 때까지 첫마디를 미룬다.
+        // 숲의 기척과 물방울이 두 자리를 모두 쓰면 빈자리가 날 때까지 첫마디를 미룬다.
         if (!allowed || world.Tick < _murmur || mixer.FieldSoundsFull) return;
 
         // 들리는 끝에서 첫마디를 흘리지 않게 조금 더 다가온 뒤 시작한다.
@@ -72,7 +71,7 @@ public sealed class ForestAmbience(ulong seed)
     public void Update(World world, SoundRouter router, SoundMixer mixer, ISoundSink? sink = null, bool opening = false)
     {
         if (world.Stage?.Id != Stage || world.Road is not { } road) return;
-        if (_dig == 0) Reset();
+        if (_woods == 0) Reset();
         bool quiet = !opening && !world.Hero.Dead && world.Outcome == RunOutcome.Running;
         Murmur(world, road, router, mixer, sink, quiet && road.Fighting is null);
         if (!quiet) return;
@@ -98,15 +97,8 @@ public sealed class ForestAmbience(ulong seed)
         if (now >= _crow)
         {
             Play(UiKeys.ForestCrow, Side(480, 630));
-            _crow = now + Delay(30, 55);   // 삽질이 끝나기를 기다리는 최장 5초를 포함해 60초 이내
+            _crow = now + Delay(30, 55);
             _next = now + 4 * World.TicksPerSecond;
-        }
-        else if (now >= _dig)
-        {
-            // 성문에서 실제로 나는 소리라 걸어가는 중에도 방향과 거리가 바뀐다.
-            Play(UiKeys.ForestDig, road.End);
-            _dig = now + Delay(8, 13);
-            _next = now + 5 * World.TicksPerSecond;
         }
         else if (now >= _woods)
         {

@@ -33,9 +33,16 @@ public static class AudioReach
         foreach (var h in b.HazardLoops.Values) Add(h);
         foreach (var p in b.Pickups.Values) { Add(p.Collect); Add(p.Drop); Add(p.Fall); Add(p.Land); }
         foreach (var (key, u) in b.Ui)
-            if (stage is null || stage.Id == ForestAmbience.Stage ||
-                !(key.StartsWith("forest_", StringComparison.Ordinal) || key.StartsWith("knight_", StringComparison.Ordinal)))
-                Add(u);
+        {
+            if (stage is not null)
+            {
+                if (stage.Id != ForestAmbience.Stage && (key.StartsWith("forest_", StringComparison.Ordinal) || key.StartsWith("knight_", StringComparison.Ordinal))) continue;
+                // 성문을 통과할 때 이미 절벽 바람이 분다.
+                if (key is UiKeys.ShrineBrazier or UiKeys.ShrineGrate && stage.Id != ShrineAmbience.Stage) continue;
+                if (key == UiKeys.ShrineWind && stage.Id is not (ShrineAmbience.Stage or ForestAmbience.Stage)) continue;
+            }
+            Add(u);
+        }
         foreach (var r in b.Rewards.Values) { Add(r.Collect); Add(r.Open); }
         foreach (var h in b.Hero.Values) { Add(h.Hurt); Add(h.Death); }
 

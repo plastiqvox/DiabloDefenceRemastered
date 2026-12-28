@@ -22,7 +22,7 @@ public sealed class AwakeningFilm(FilmCut cut = FilmCut.Coffin)
     internal const float Pushed = 31.7f, Through = 32.3f;
     internal const float Pass = 36f, GateEnd = 40f;
     internal const float Open = 3.5f, Grip = 6.55f, Climb = 8.85f, Rise = 11.65f;
-    internal const float Summon = 14.7f, Lift = 17.3f, Dig = 19.2f, Turn = Dig + .4f, Gate = 21.9f;
+    internal const float Summon = 14.7f, Lift = 17.3f, Turn = 19.6f, Gate = 21.9f;
     internal const float Fade = 26.55f;
     private const float Black = 27.7f, End = 29.2f;
     private const int HoldTicks = World.TicksPerSecond;
@@ -80,7 +80,6 @@ public sealed class AwakeningFilm(FilmCut cut = FilmCut.Coffin)
             (int)(Rise * World.TicksPerSecond) + 54 => UiKeys.ForestFeathers,
             // 소환음의 타격이 1.67초 뒤 장갑이 닫히는 장에 맞는다.
             (int)(Summon * World.TicksPerSecond) => UiKeys.ForestSummon,
-            (int)(Dig * World.TicksPerSecond) => UiKeys.ForestDigThree,
             _ => null,
         };
     }
@@ -113,7 +112,7 @@ public sealed class AwakeningFilm(FilmCut cut = FilmCut.Coffin)
         < .91f => 0, < 1.17f => 1, < 1.58f => 2, _ => 3,
     };
 
-    // 수정이 켜지면 고개를 든 뒤, 삽질 소리가 들릴 때까지 정면에서 멈춘다.
+    // 수정이 켜지면 고개를 들어 잠시 정면을 보고 성문 쪽으로 돌아선다.
     internal static int Head(float t) => t < Turn
         ? (t - Lift) switch { < 0 => 0, < .15f => 1, < .29f => 2, < .45f => 3, < .72f => 4, _ => 5 }
         : (t - Turn) switch { < .12f => 6, < .22f => 7, < .32f => 8, < .44f => 9, < .61f => 10, _ => 11 };
