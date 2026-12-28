@@ -26,6 +26,8 @@ public sealed class FxSystem : IWorldBound
     private int _corpseCount;
     private int _corpseNext;
     private readonly List<ShakeEvent> _shakes = [];
+    /// <summary>마지막으로 쓰러진 보스의 자리, 몸 높이(월드 px), 스테이지 틱. 그 몸을 덮는 효과와 글자를 비킨다(<see cref="Clearing"/>).</summary>
+    internal (Vector2 At, float Height, int Tick, EntityId Id)? Fallen { get; private set; }
     private CueEvent? _bossFocus;
     internal CueEvent? RoyalPhase => _bossFocus is { Kind: CueKind.BossPhase, Subject.Id: "skeleton_king" } cue ? cue : null;
     internal Vector2 PhaseCenter { get; private set; }
@@ -172,6 +174,7 @@ public sealed class FxSystem : IWorldBound
         foreach (ref readonly var c in buffer.Corpses.AsSpan())
         {
             AddCorpse(c);
+            if (!c.Vanish && c.Enemy.Rank is DefRank.Boss or DefRank.Miniboss) Fallen = (c.Pos, c.Sprites.BodyHeight * (c.Scale > 0f ? c.Scale : 1f), c.Tick, c.Id);
             // 죽인 한 방도 큰 타격 — 한 방에 죽은 적은 피해 숫자를 처리할 때 이미 목록에서 빠져 있어 시체 자리에 남긴다.
             // 원소 죽음(2026-11-30): 타 죽으면 피 대신 그을음, 얼어 깨지면 자국 없음
             if (c.Mark == DeathMark.Burnt) Marks.AddScorch(c.Pos, BurntScorchRadius * (c.Scale > 0f ? c.Scale : 1f), now);
@@ -289,6 +292,7 @@ public sealed class FxSystem : IWorldBound
         Array.Clear(_corpses);
         _corpseCount = 0;
         _corpseNext = 0;
+        Fallen = null;
         _shakes.Clear();
         _bossFocus = null;
         _previousPan = _bossGoal = Vector2.Zero;

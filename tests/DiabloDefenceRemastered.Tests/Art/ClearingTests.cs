@@ -2,7 +2,7 @@ using DiabloDefenceRemastered.Core.Art;
 
 namespace DiabloDefenceRemastered.Tests.Art;
 
-/// <summary>몸을 덮는 불과 연기를 걷는 자리.</summary>
+/// <summary>몸을 덮는 불과 연기를 걷는 자리와 때.</summary>
 public class ClearingTests
 {
     [Fact]
@@ -29,4 +29,26 @@ public class ClearingTests
 
     [Fact]
     public void Hero_Dead_ClearsNothing() => Assert.Equal(1f, Clearing.Hero(Foot, alive: false).Keep(Foot - new Vector2(0f, 55f)));
+
+    [Fact]
+    public void Fallen_KeepsTheKillingFlash_ThenClears_ThenReturns()
+    {
+        float Keep(float age) => Clearing.Fallen(Foot, 90f, age).Keep(Foot - new Vector2(0f, 27f));
+        Assert.Equal(1f, Keep(-1f));
+        Assert.Equal(1f, Keep(Clearing.FallStart), 3);
+        Assert.True(Keep(Clearing.FallClear) < .1f);
+        Assert.True(Keep(Clearing.FallKeep) < .1f);
+        Assert.Equal(1f, Keep(Clearing.FallEnd), 3);
+    }
+
+    [Fact]
+    public void Fallen_NumbersLeave_BeforeLabelsArrive()
+    {
+        Assert.Equal(1f, Clearing.NumberAlpha(-1f));
+        Assert.Equal(0f, Clearing.NumberAlpha(Clearing.NumberTicks));
+        Assert.Equal(0f, Clearing.LabelAlpha(.5f));
+        Assert.Equal(0f, Clearing.LabelAlpha(Clearing.LabelStart));
+        Assert.Equal(1f, Clearing.LabelAlpha(Clearing.LabelStart + Clearing.LabelFade), 3);
+        Assert.Equal(1f, Clearing.LabelAlpha(-1f));                                       // 시간이 되감기면 숨기지 않는다
+    }
 }

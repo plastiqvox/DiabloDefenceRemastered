@@ -471,9 +471,9 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         _blizzard?.Begin(Art.Store.Load(BlizzardArt.ShardFile), Art.Store.Load(BlizzardArt.GroundFile));
         _inferno?.Begin(Art.Store.Load(InfernoArt.TextureFile), world, _heroSet);
         _meteors?.Begin(prim.Pixel, Art.RockSurface);
-        // 주인공의 머리와 어깨를 덮는 불과 연기를 걷는다.
+        // 주인공의 머리와 어깨, 쓰러지는 보스를 덮는 불과 연기를 걷는다.
         _shade = new ClearingShade(Clearing.Hero(heroDraw - new Vector2(0f, f.HeroLift), !world.Hero.Dead),
-            default);
+            Fx.Fallen is { } fell ? Clearing.Fallen(fell.At, fell.Height, (f.StageTick - fell.Tick + _alphaInterp) * World.Dt) : default);
         if (_meteors is not null) _meteors.Shade = _shade;
         if (_volumeFire is not null) _volumeFire.Shade = _shade;
         if (_rim is not null) _rim.Shade = _shade;
@@ -5144,6 +5144,8 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
                 if (!n.ToHero && f.Fog)
                     a *= w.Enemies.TryGet(n.Target, out var e) ? FogMath.EnemyAlpha(w, e, f.StageTick, f.HeroDraw, e.Pos)
                                                                 : FogMath.PosAlpha(w.Visibility, n.Pos, f.StageTick, f.HeroDraw);
+                if (Fx.Fallen is { } fell && !n.ToHero && n.Target != fell.Id && _shade.Fallen.Holds(n.Pos) && f.StageTick - fell.Tick < Clearing.FallKeep * World.TicksPerSecond)
+                    a *= Clearing.NumberAlpha(f.StageTick - fell.Tick + _alphaInterp);
                 if (a <= 0f) continue;
                 var text = n.Value.ToString(CultureInfo.InvariantCulture);
                 // 치명(2026-11-15 사용자 결정 "크리티컬 데미지는 글씨를 좀 더 굵고 크게"): 18 → 24, 처음 9틱(0.15초) 1.4배에서 줄어드는 튐,
@@ -5225,6 +5227,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
             if (p.Removed || (p.Reward is null && p.Def.Kind != PickupKind.Chest)) continue;
             var pos = Vector2.Lerp(p.PrevPos, p.Pos, _alphaInterp);
             var fogA = f.Fog ? FogMath.PosAlpha(w.Visibility, pos, f.StageTick, f.HeroDraw) : 1f;
+            if (Fx.Fallen is { } fell && _shade.Fallen.Holds(pos)) fogA *= Clearing.LabelAlpha((f.StageTick - fell.Tick + _alphaInterp) * World.Dt);
             if (fogA <= 0f) continue;
             var icons = RewardOsd.Icons(p, w);
             if (icons.Count == 0) continue;
