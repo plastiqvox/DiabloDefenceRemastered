@@ -526,6 +526,7 @@ public sealed class ProjectilesSystem : ISimSystem
             return;
         }
         var mul = p.Def.Explosion?.DamageMul ?? 1f;
+        var flags = p.Def.Explosion is { Heavy: true } ? DamageFlags.Heavy : DamageFlags.None;
         var buf = world.Combat.Query;
         var n = Math.Min(world.Spatial.Query(at, p.ExplodeRadius + MaxEnemyRadius, buf), buf.Length);
         var effectAt = at;
@@ -535,7 +536,7 @@ public sealed class ProjectilesSystem : ISimSystem
             if (Vector2.Distance(e.Pos, at) > p.ExplodeRadius + e.Radius) continue;
             if (p.Def.Id == "pj_fireball" && p.HasHit(e.Id)) effectAt = e.Pos;
             var scale = p.ExplosionHits is { } hits && !hits.Add(e.Id) ? p.RepeatDamageMul : 1f;
-            world.Damage.ToEnemy(e.Id, p.ExplodeDamage * mul * scale, p.DamagePct, p.CritChance, p.WeaponSlot, FirePatternsDir(e.Pos - at, p.Vel), p.Knockback);
+            world.Damage.ToEnemy(e.Id, p.ExplodeDamage * mul * scale, p.DamagePct, p.CritChance, p.WeaponSlot, FirePatternsDir(e.Pos - at, p.Vel), p.Knockback, flags);
         }
         var fx = p.Weapon?.Override?.ExplosionEffect ?? p.Def.Explosion?.Effect;
         if (fx is not null) CombatFx.Effect(world, fx, effectAt, p.ExplodeRadius, default);

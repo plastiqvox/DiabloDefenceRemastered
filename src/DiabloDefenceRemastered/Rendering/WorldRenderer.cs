@@ -473,7 +473,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         _meteors?.Begin(prim.Pixel, Art.RockSurface);
         // 주인공의 머리와 어깨, 쓰러지는 보스를 덮는 불과 연기를 걷는다.
         _shade = new ClearingShade(Clearing.Hero(heroDraw - new Vector2(0f, f.HeroLift), !world.Hero.Dead),
-            Fx.Fallen is { } fell ? Clearing.Fallen(fell.At, fell.Height, (f.StageTick - fell.Tick + _alphaInterp) * World.Dt) : default);
+            Fx.Fallen is { } fell ? Clearing.Fallen(fell.At, fell.Height, (f.StageTick - fell.Tick + _alphaInterp) * World.Dt) : Struck(world, _alphaInterp));
         if (_meteors is not null) _meteors.Shade = _shade;
         if (_volumeFire is not null) _volumeFire.Shade = _shade;
         if (_rim is not null) _rim.Shade = _shade;
@@ -1259,6 +1259,15 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
     private static readonly Rgb BlinkGlow = new(150, 190, 255);
 
     /// <summary>띄우기 높이(월드 px — 몸 크기 비례). 떠 있는 시간 동안 반 사인으로 떴다 내려온다(뜬 순간·땅에 닿는 순간이 빠름).</summary>
+    // 방금 무거운 한 방에 밀린 보스. 없으면 걷을 것도 없다
+    private static Clearing Struck(World world, float interpolation)
+    {
+        foreach (var e in world.Enemies.Items)
+            if (e.FlinchHeavy && e.IsAlive && !e.Removed && e.Def.Rank != DefRank.Normal && (world.Tick - e.FlinchTick) * World.Dt < Clearing.StruckEnd)
+                return Clearing.Struck(e.Pos, e.CurrentSprites.BodyHeight * e.Def.Scale, (world.Tick - e.FlinchTick + interpolation) * World.Dt);
+        return default;
+    }
+
     private float LiftOffset(Enemy e)
     {
         if (e.LiftTime <= 0f || e.LiftTotal <= 0f) return 0f;
@@ -1411,6 +1420,10 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         // 비틀거린 기록은 다 지난 뒤에도 남아 있으므로, 새로 움찔하면 늘 그쪽을 먼저 그린다.
         if (flinch == default && combat.Sheet == null && e.Beat.Kind is BodyCue.Stagger or BodyCue.Thaw)
             lifted += CryptCombatArt.Recoil(e, w.Tick - 1);
+        // 실시간 3D 보스는 발을 두고 상체부터 밀린다. 몸을 그릴 때 이미 기울였다(CryptCombatArt.Lean, GateKnightBody.Jolt).
+        else if (combat.Sheet == CryptSheet.Morden && _morden is not null || combat.Sheet == CryptSheet.Isella && _isella is not null) { }
+        else if (def.Id == GateKnight.Id) lifted += flinch * .3f;
+        else if (def.Rank != DefRank.Normal && flinch.Length() is > CryptCombatArt.FlatPush and var far) lifted += flinch * (CryptCombatArt.FlatPush / far);
         else lifted += flinch;
         if (e.IsAlive && e.Beat.Kind == BodyCue.Thaw && e.FrozenTime <= 0)
             _iceCrystals?.Thaw(draw, (w.Tick - 1 - e.Beat.Tick + _alphaInterp) * World.Dt, def.Scale, a, e.Id.Key);
@@ -4658,7 +4671,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
                 _additive.Add(new GlowDraw(prim.Light, lightSrc, new RectF(at.X - r, at.Y - r * 0.5f, at.X + r, at.Y + r * 0.5f),
                     IceCrystalArt.RootColor, strength));
         }
-        _frostBlade?.Build(f, _room is not null ? _iceCrystals : null);
+        _frostBlade?.Build(f, _room is not null ? _iceCrystals : null, Fx.Impacts.Cuts);
         Fx.FrostShield.Track(w, f.HeroDraw, (f.StageTick - 1 + _alphaInterp) * World.Dt);
         Fx.SparkShield.Track(w, f.HeroDraw, (f.StageTick - 1 + _alphaInterp) * World.Dt);
         Fx.FrostShield.BuildFrost(_iceCrystals, w);

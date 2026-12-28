@@ -127,10 +127,11 @@ public sealed class DamageResolveSystem : ISimSystem
             if (direct && applied > 0)
             {
                 float share = applied / MathF.Max(1f, e.MaxHp);
-                e.Flinch(incoming, stream ? 0f : share, world.Tick);
+                bool blow = (r.Flags & DamageFlags.Heavy) != 0;
+                e.Flinch(incoming, stream ? 0f : share, world.Tick, blow);
                 // 버티고 선 적에게 꽂힌 큰 한 방에만 아주 짧게 멈춘다. 한 방에 쓰러지는 무리에서는 멈추지 않는다.
                 float heavy = e.Def.HeavyHit ?? (e.Def.Rank != DefRank.Normal ? .04f : e.Rank != EnemyRank.Normal ? .15f : float.MaxValue);
-                if ((guardBreak || !stream && share >= heavy) && world.Tick >= world.Combat.HeavyHitReadyTick)
+                if ((guardBreak || !stream && (share >= heavy || blow && heavy < float.MaxValue)) && world.Tick >= world.Combat.HeavyHitReadyTick)
                 {
                     world.Freeze(HeavyHitStop);
                     world.Combat.HeavyHitReadyTick = world.Tick + MathX.SecondsToTicks(.5f, World.Dt);

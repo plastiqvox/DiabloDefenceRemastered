@@ -51,6 +51,48 @@ public sealed class HitFeelTests
         Assert.Equal(0, w.FreezeTicks);
     }
 
+    /// <summary>무거운 한 방에는 졸개도 보스도 더 멀리 밀리고, 밀린 채 버티다가 늦게 돌아온다. 뒤이은 가벼운 직격이 그 자세를 끊지 않는다.</summary>
+    [Theory]
+    [InlineData(EnemyRank.Normal)]
+    [InlineData(EnemyRank.Elite)]
+    public void A_heavy_blow_pushes_further_and_holds(EnemyRank rank)
+    {
+        var (w, e) = Make(rank);
+        Hit(w, e, 40f);
+        float light = CryptCombatArt.Flinch(e, w.Tick + 1).X;
+        (w, e) = Make(rank);
+        Hit(w, e, 40f, DamageFlags.Heavy);
+        var path = Enumerable.Range(0, Enemy.HeavyFlinchTicks + 1).Select(i => CryptCombatArt.Flinch(e, w.Tick + i).X).ToArray();
+        Assert.True(path.Max() > light + 1.5f, $"{light} → {path.Max()}");
+        Assert.True(path[7] > .95f * path.Max(), "밀리자마자 돌아왔다");
+        Assert.True(path[Enemy.FlinchTicks] > .4f * path.Max());
+        Assert.Equal(0f, path[^1]);
+        w.Tick += 5;
+        Hit(w, e, 40f);
+        Assert.True(e.FlinchHeavy);
+    }
+
+    /// <summary>실시간 3D 보스는 발을 디딘 채 상체부터 넘어가고, 그 몸을 담는 자리도 함께 넓어진다.</summary>
+    [Fact]
+    public void A_heavy_blow_leans_a_boss_from_the_shoulders()
+    {
+        var (w, _) = Make();
+        var boss = Enemies.Wp4Defs.Spawn(Enemies.Wp4Defs.World(Art.RealArtDefs.Defs), "blackash", new Vector2(200f, 0f), source: SpawnSource.Miniboss);
+        boss.Flinch(Vector2.UnitX, .002f, w.Tick);
+        float light = CryptCombatArt.Lean(boss, w.Tick + 1).X;
+        boss.FlinchTick = -100;
+        boss.Flinch(Vector2.UnitX, .002f, w.Tick, heavy: true);
+        var lean = CryptCombatArt.Lean(boss, w.Tick + 1);
+        Assert.True(lean.X > light * 2f && lean.Z > 0f, $"{light} → {lean}");
+        var (low, high) = CryptCombatArt.Reach(lean, new(-10f, 0f), new(10f, 80f));
+        Assert.True(low.X == -10f && high.X > 10f + lean.X);
+    }
+
+    /// <summary>운석은 몸으로 맞았을 때 무거운 한 방이다. 바닥에 남는 불은 아니다.</summary>
+    [Fact]
+    public void Meteor_is_a_heavy_blow() =>
+        Assert.True(Art.RealArtDefs.Defs.Weapons.Get("meteor").Projectile?.Def.Explosion?.Heavy);
+
     /// <summary>쉬지 않고 맞히는 주문은 몸을 크게 밀지 않는다. 크게 밀면 맞는 내내 떨어 보인다.</summary>
     [Fact]
     public void A_stream_only_nudges_the_enemy()

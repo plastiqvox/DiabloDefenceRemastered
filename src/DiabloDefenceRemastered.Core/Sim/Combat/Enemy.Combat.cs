@@ -81,6 +81,7 @@ public sealed partial class Enemy
         Beat = default;
         FlinchTick = -FlinchTicks;
         FlinchPush = default;
+        FlinchHeavy = false;
         GuardDamage = 0f;
         GuardBroken = false;
         RuptureTick = SeverTick = -1;

@@ -10,11 +10,19 @@ internal sealed class HitImpactArt
     private readonly DamageNumber[] _hits = new DamageNumber[96];
     private int _next, _count;
 
-    public void Clear() => _next = _count = 0;
+    /// <summary>얼음 검에 베인 기록. <see cref="FrostBlade"/> 가 조각을 튀기고 비운다.</summary>
+    public List<DamageNumber> Cuts { get; } = [];
+
+    public void Clear()
+    {
+        _next = _count = 0;
+        Cuts.Clear();
+    }
 
     public void Add(in DamageNumber hit)
     {
         if (hit.Value <= 0 || (hit.Impact.Height <= 0f && hit.FissureHitRadius <= 0f)) return;
+        if (hit.Impact.Blade && Cuts.Count < 24) Cuts.Add(hit);
         // 같은 대상에 연속으로 닿는 탄은 한 번만 튀긴다.
         for (var i = 1; !hit.GuardBreak && i <= _count; i++)
         {
@@ -140,6 +148,7 @@ internal sealed class HitImpactArt
             var blood = surface.Bleeds && (i < 2 || surface.Element is not (Element.Cold or Element.Fire or Element.Lightning));
             var ember = !blood && surface.Element == Element.Fire;
             var ice = !blood && surface.Element == Element.Cold;
+            if (ice && surface.Blade) continue;     // 얼음 검에 튀는 조각은 FrostBlade 가 입체로 그린다
             var vx = StableHash.ToSigned(StableHash.Of(hash, 1)) * 115f - surface.Direction.X * 46f;
             var vy = -StableHash.ToUnit(StableHash.Of(hash, 2)) * 120f - surface.Direction.Y * 32f;
             var gravity = ember ? -100f : 740f;

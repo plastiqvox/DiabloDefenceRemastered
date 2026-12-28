@@ -26,6 +26,14 @@ public readonly record struct Clearing(Vector2 Center, Vector2 Reach, float Amou
         new(foot - new Vector2(0f, height * .30f), new Vector2(height * .95f, height * .72f),
             age < 0f ? 0f : .92f * Smooth((age - FallStart) / (FallClear - FallStart)) * (1f - Smooth((age - FallKeep) / (FallEnd - FallKeep))));
 
+    /// <summary>보스가 무거운 한 방에 밀리는 동안 몸을 덮은 불을 반쯤 걷는다. 터지는 첫 순간은 그대로 둔다.</summary>
+    /// <param name="height">몸 높이(월드 px, 크기 배율 포함).</param>
+    /// <param name="age">맞은 뒤(초).</param>
+    public static Clearing Struck(Vector2 foot, float height, float age) =>
+        new(foot - new Vector2(0f, height * .55f), new Vector2(height * .78f, height * .74f),
+            age is < 0f or > StruckEnd ? 0f : .62f * Smooth((age - .04f) / .07f) * (1f - Smooth((age - .34f) / (StruckEnd - .34f))));
+    public const float StruckEnd = .62f;
+
     /// <summary>그 자리의 불과 연기를 남길 몫(1 = 그대로).</summary>
     public float Keep(Vector2 at)
     {

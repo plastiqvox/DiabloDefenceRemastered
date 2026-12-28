@@ -29,10 +29,18 @@ public readonly record struct DamageNumber(int Tick, EntityId Target, Vector2 Po
 
 public readonly record struct HitImpact(Vector2 Direction, float Height, float Radius, Element Element, bool Bleeds)
 {
+    /// <summary>얼음 검이나 검기에 직접 베였는지, 무거운 한 방인지(<see cref="DamageFlags"/>).</summary>
+    public bool Blade { get; init; }
+    public bool Heavy { get; init; }
+
     public static HitImpact Direct(in DamageRequest hit, Vector2 direction, float height, float radius, Element element, bool bleeds)
     {
         if ((hit.Flags & (DamageFlags.FromHazard | DamageFlags.Burn | DamageFlags.Poison)) != 0) return default;
-        return new(direction, height > 0f ? height : radius * 4f, radius, element, bleeds);
+        return new(direction, height > 0f ? height : radius * 4f, radius, element, bleeds)
+        {
+            Blade = (hit.Flags & DamageFlags.Blade) != 0,
+            Heavy = (hit.Flags & DamageFlags.Heavy) != 0
+        };
     }
 }
 

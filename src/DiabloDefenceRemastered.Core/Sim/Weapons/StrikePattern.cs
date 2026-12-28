@@ -384,7 +384,7 @@ public static class HeroStrike
             var dir = FirePatterns.Dir(hero.Pos, e.Pos, s.Dir);
             // 언 적을 치면 몸을 감싼 얼음이 터진다. 이 타격으로 새로 얼거나 느려지는 것은 다음 타부터다(피해는 이 뒤 단계에서 들어간다).
             var blast = Contact(world, hero, def, e, s.Step);
-            world.Damage.ToEnemy(e.Id, stats.Damage * w.DamageMul, stats.DamagePct, stats.CritChance, (sbyte)i, dir, stats.Knockback * w.DamageMul);
+            world.Damage.ToEnemy(e.Id, stats.Damage * w.DamageMul, stats.DamagePct, stats.CritChance, (sbyte)i, dir, stats.Knockback * w.DamageMul, Blow(s.Step));
             if (blast > 0f) Burst(world, hero, i, def, stats, e, w.DamageMul, blast);
         }
     }
@@ -413,11 +413,14 @@ public static class HeroStrike
             var slack = MathF.Asin(MathF.Min(1f, e.Radius / MathF.Max(1f, dist)));
             if (!Between(MathF.Atan2(d.Y * 2f, d.X) - front, -spread - slack, spread + slack) || !Clear(world, s.WaveFrom, e.Pos)) continue;
             var blast = Contact(world, hero, def, e, s.WaveStep);
-            world.Damage.ToEnemy(e.Id, stats.Damage * g.DamageMul, stats.DamagePct, stats.CritChance, (sbyte)i, s.WaveDir, stats.Knockback * g.DamageMul);
+            world.Damage.ToEnemy(e.Id, stats.Damage * g.DamageMul, stats.DamagePct, stats.CritChance, (sbyte)i, s.WaveDir, stats.Knockback * g.DamageMul, Blow(s.WaveStep));
             if (blast > 0f) Burst(world, hero, i, def, stats, e, g.DamageMul, blast);
         }
         if (s.WaveTime >= g.Life) s.WaveTime = -1f;
     }
+
+    // 세 번째 타는 무거운 한 방이다.
+    private static DamageFlags Blow(int step) => step == Swings ? DamageFlags.Blade | DamageFlags.Heavy : DamageFlags.Blade;
 
     // 칼과 검기를 합쳐 첫 접촉에만 타격음을 낸다. 얼음이 터지면 그 소리로 대신한다.
     private static float Contact(World world, Hero hero, WeaponDef def, Enemy e, int step)

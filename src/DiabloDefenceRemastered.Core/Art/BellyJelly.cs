@@ -109,6 +109,13 @@ public sealed class BellyJelly(BellyMap map)
         }
     }
 
+    /// <summary>맞아서 몸이 <paramref name="push"/>(월드 px) 밀렸다. 살은 뒤에 남았다가 출렁이며 따라온다.</summary>
+    public void Jolt(Vector2 push)
+    {
+        var lag = new Vector3(push.X, push.Y, 0f) * (Density * Omega);
+        for (int i = 0; i < _speed.Length; i++) _speed[i] -= lag;
+    }
+
     private void Solve(Vector3 pull, float dt)
     {
         for (int y = 0, i = 0; y < Grid; y++)

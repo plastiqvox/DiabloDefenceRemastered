@@ -105,6 +105,23 @@ public class StrikeTests
         Assert.Null(t.World.Presentation.Cues.AsSpan().ToArray().Single(c => c.Kind == CueKind.StrikeMelt).Pattern);
     }
 
+    /// <summary>마지막 타만 무거운 한 방이다. 얼지 않는 적은 세 번째에 더 깊게 밀린다(언 적은 밀리는 대신 터진다).</summary>
+    [Fact]
+    public void Only_the_third_cut_is_a_heavy_blow()
+    {
+        var t = Setup();
+        var e = Foe(t, 60f);
+        Press(t);
+        for (var step = 1; step <= 3; step++)
+        {
+            (e.FlinchTick, e.FlinchHeavy, e.FrozenTime) = (-100, false, 0f);
+            e.Pos = t.Hero.Pos + new Vector2(60f, 0f);
+            Press(t);
+            Assert.True(e.FlinchTick > 0, $"{step}타가 닿지 않았다");
+            Assert.Equal(step == 3, e.FlinchHeavy);
+        }
+    }
+
     [Fact]
     public void OneCut_OnlyOneContactEvenInACrowd()
     {

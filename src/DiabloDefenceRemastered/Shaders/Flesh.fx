@@ -14,6 +14,7 @@
 float4 Frame;     // 칸 안의 몸 원점(xy)과 칸 크기(zw), 월드 px
 float4 Texel;     // 읽는 그림의 화소 하나(xy), 월드 px 하나의 크기(zw)
 float Spread;     // Relief: 나올 화소 하나를 4×4 로 나눈 간격(읽는 그림의 화소)
+float3 Lean;      // 맞아서 밀린 몸: 머리 높이에서 밀린 거리(xy, 위가 +, 월드 px)와 눌린 몫. 발은 제자리다
 float Time;       // 물기가 흘러내리는 시계(초)
 
 texture Skin;
@@ -50,10 +51,18 @@ struct VSOut
     float Shade : TEXCOORD4;
 };
 
+// 높이 오를수록 더 밀린다
+float2 Leant(float2 at)
+{
+    float up = max(at.y, 0) / 100;
+    return at + Lean.xy * (up * (.45 + .55 * min(up, 1.2))) - float2(0, max(at.y, 0) * Lean.z);
+}
+
 VSOut BodyVS(VSIn i)
 {
     VSOut o;
-    float2 c = float2(Frame.x + i.At.x, Frame.y - i.At.y) / Frame.zw;
+    float2 at = Leant(i.At.xy);
+    float2 c = float2(Frame.x + at.x, Frame.y - at.y) / Frame.zw;
     o.Position = float4(c.x * 2 - 1, 1 - c.y * 2, .5 - i.At.z / 400, 1);
     o.UV = i.UV;
     o.Normal = i.Normal.xyz * 2 - 1;
@@ -125,7 +134,8 @@ struct PaintOut { float4 Position : SV_POSITION; float2 UV : TEXCOORD0; float3 M
 PaintOut PaintVS(PaintIn i)
 {
     PaintOut o;
-    float2 c = float2(Frame.x + i.At.x, Frame.y - i.At.y) / Frame.zw;
+    float2 at = Leant(i.At.xy);
+    float2 c = float2(Frame.x + at.x, Frame.y - at.y) / Frame.zw;
     o.Position = float4(c.x * 2 - 1, 1 - c.y * 2, .5 - i.At.z / 400, 1);
     o.UV = i.UV;
     o.Mark = float3(i.Mark, i.At.z);

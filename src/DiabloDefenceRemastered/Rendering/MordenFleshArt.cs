@@ -57,6 +57,8 @@ internal sealed class MordenFleshArt : IDisposable
         public float Per;                          // 칸의 월드 px 하나에 드는 판의 화소. 판의 화소는 화면의 화소와 1:1 이다
         public RectI Bounds;                       // 몸이 덮은 자리(판의 화소)
         public bool Seen, Drawn, Still;            // Still: 더 움직이지 않을 시체를 다 그렸다
+        public Vector3 Lean;                       // 맞아서 밀린 만큼(CryptCombatArt.Lean). 몸의 px
+        public int Struck = -1;                    // 살을 흔든 마지막 움찔의 틱
     }
 
     private readonly Effect _fx;
@@ -193,7 +195,7 @@ internal sealed class MordenFleshArt : IDisposable
         {
             if (e.Removed || e.Dead || e.Def.Id != Boss) continue;
             var pose = CryptCombatArt.Sample(e, e.Action.Active ? BossWarningArt.Current(e, includeRecovery: true) : null, f.World.Tick - 1);
-            if (pose.Sheet == CryptSheet.Morden) Show(e.Id.Key, pose.Index, pose.Direction, e.Pos, e.Def.Scale, MordenBody.Height(e), e.FrozenTime > 0f, done: false);
+            if (pose.Sheet == CryptSheet.Morden) Show(e.Id.Key, pose.Index, pose.Direction, e.Pos, e.Def.Scale, MordenBody.Height(e), e.FrozenTime > 0f, done: false, e);
         }
         for (var i = 0; i < fx.CorpseCount; i++)
         {
@@ -210,13 +212,19 @@ internal sealed class MordenFleshArt : IDisposable
                 _lives.RemoveAt(i);
             }
 
-        void Show(uint key, int frame, Vector2 facing, Vector2 at, float zoom, float height, bool still, bool done)
+        void Show(uint key, int frame, Vector2 facing, Vector2 at, float zoom, float height, bool still, bool done, Enemy? self = null)
         {
             int column = FacingMath.ToColumn(facing, FleshMesh.Directions);
             var life = _lives.Find(l => l.Key == key);
             if (life is null) _lives.Add(life = new Life(key, new FleshPose(_mesh), new BellyJelly(_map)));
             life.Seen = true;
             life.Jelly.Advance(f.StageTick, frame, column, at, height, still);
+            if (self is not null && self.FlinchTick > life.Struck)
+            {
+                life.Struck = self.FlinchTick;
+                if (f.World.Tick - self.FlinchTick <= 2) life.Jelly.Jolt(self.FlinchPush / zoom);
+            }
+            life.Lean = self is null ? default : CryptCombatArt.Lean(self, f.World.Tick - 1) * new Vector3(1f / zoom, 1f / zoom, 1f);
             if (!f.View.Inflate(Around).Contains(at)) return;
             life.Drawn = true;
             if (done && life.Still && life.Per == zoom * scale) return;
@@ -245,8 +253,9 @@ internal sealed class MordenFleshArt : IDisposable
                 build[i] = new Moving { At = place[p], Normal = (uint)v.X | (uint)v.Y << 8 | (uint)v.Z << 16 | (uint)Math.Clamp(glow[p] * (255f / FleshMesh.Bright), 0f, 255f) << 24 };
             }
         });
-        var (low, high) = (new Vector3(1e9f), new Vector3(-1e9f));
-        foreach (var p in pose.Place) (low, high) = (Vector3.Min(low, p), Vector3.Max(high, p));
+        var (least, most) = (new Vector3(1e9f), new Vector3(-1e9f));
+        foreach (var p in pose.Place) (least, most) = (Vector3.Min(least, p), Vector3.Max(most, p));
+        var (low, high) = CryptCombatArt.Reach(life.Lean, new(least.X, least.Y), new(most.X, most.Y));
         var (w, h) = Size(life.Per);
         life.Bounds = new RectI(Math.Max(0, (int)((RootX + low.X) * life.Per) - 2), Math.Max(0, (int)((RootY - high.Y) * life.Per) - 2),
             Math.Min(w, (int)((RootX + high.X) * life.Per) + 3), Math.Min(h, (int)((RootY - low.Y) * life.Per) + 3));
@@ -287,6 +296,7 @@ internal sealed class MordenFleshArt : IDisposable
         device.SetVertexBuffers(new VertexBufferBinding(_moving), new VertexBufferBinding(_still));
         device.Indices = _facets;
         _fx.Parameters["Frame"].SetValue(new XnaVector4(RootX, RootY, pw / life.Per, ph / life.Per));
+        _fx.Parameters["Lean"].SetValue(new XnaVector3(life.Lean.X, life.Lean.Y, life.Lean.Z));
         _fx.Parameters["Time"].SetValue(clock);
         _fx.Parameters["Noise"].SetValue(_noise);
         var corners = _mesh.Corners;

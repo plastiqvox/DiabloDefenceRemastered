@@ -49,6 +49,8 @@ internal sealed partial class FrostBlade : IDisposable
     private readonly List<Swipe> _swipes = [];
     private readonly Stack<Swipe> _spare = new();
     private readonly List<(Vector2 At, Vector2 Drift, float Born, uint Seed)> _breath = [];
+    // 베인 몸에서 튀는 조각: 닿은 자리, 칼이 지나간 쪽의 반대(등각 공간), 맞은 때
+    private readonly List<(Vector3 At, Vector3 Back, float Born, uint Seed, bool Heavy)> _bites = [];
     private Vector3[] _in = new Vector3[256], _out = new Vector3[256];
     private float[] _age = new float[256], _power = new float[256], _way = new float[256];
     private IsoMath? _iso;
@@ -89,6 +91,7 @@ internal sealed partial class FrostBlade : IDisposable
             foreach (var s in _swipes) _spare.Push(s);
             _swipes.Clear();
             _breath.Clear();
+            _bites.Clear();
             (_sword, _drawTick, _broken) = (null, -1, float.NegativeInfinity);
             (_beat, _onBeat) = (float.NegativeInfinity, false);
         }
@@ -197,9 +200,16 @@ internal sealed partial class FrostBlade : IDisposable
     // ── 짓기 ─────────────────────────────────────────────────
 
     /// <summary>검과 궤적, 거기서 흘러내리는 안개·부스러기·빛을 모은다. 바닥 안개를 그리기 전에 부른다.</summary>
-    public void Build(WorldFrame f, IceCrystalArt? crystals)
+    public void Build(WorldFrame f, IceCrystalArt? crystals, List<DamageNumber> cuts)
     {
-        if (_iso is not { } iso) return;
+        if (_iso is not { } iso)
+        {
+            cuts.Clear();
+            return;
+        }
+        foreach (var cut in cuts) Bite(iso, cut, f.HeroDraw);
+        cuts.Clear();
+        Splinters();
         for (var i = _swipes.Count - 1; i >= 0; i--)
         {
             var s = _swipes[i];
@@ -317,6 +327,73 @@ internal sealed partial class FrostBlade : IDisposable
             var axis = Vector3.Normalize(new Vector3(cos, sin * (R(9) - .5f), age < land ? sin : .05f) + new Vector3(.01f, 0f, 0f));
             var size = (.05f + .17f * R(10) * R(10)) * (s.Heavy ? 1.2f : 1f);
             _ice.AddChip(at, axis, size, size * (.22f + .20f * R(11)), key, R(12) * MathF.Tau, 1f - Smooth(.55f, 1f, age / life), white: .3f + .8f * R(13));
+        }
+    }
+
+    // 칼이 몸에 박힌 자리를 적는다. 칼이 지나던 쪽을 되짚어, 조각은 그 반대로 튄다. 헛친 자리에는 아무것도 없다
+    private void Bite(IsoMath iso, in DamageNumber cut, Vector2 hero)
+    {
+        var (body, born) = (cut.Impact, cut.Tick * World.Dt);
+        // 큰 몸은 주인공 쪽으로 숙이고 덤비므로 그만큼 앞에서 닿는다
+        var foot = cut.Pos - body.Direction * MathF.Max(body.Radius * .7f, MathF.Min(Vector2.Distance(cut.Pos, hero) * .4f, body.Height * .28f));
+        var at = IceShardMesh.ToIso(iso, foot, body.Height * (body.Heavy ? .46f : .42f));
+        var back = IceShardMesh.ToIso(iso, foot - body.Direction * Unit, 0f) - IceShardMesh.ToIso(iso, foot, 0f);
+        foreach (var s in _swipes)
+        {
+            var i = (int)((born - (s.Path.Count > 0 ? s.Path[0].Born : _clock)) * s.Rate * Beat);
+            if (i < 0 || i > s.Path.Count + 12 || s.Path.Count < 6) continue;
+            i = Math.Clamp(i, 4, s.Path.Count - 1);
+            var go = s.Path[i].Tip - s.Path[i - 4].Tip;
+            if (go.LengthSquared() > 1e-6f) back = back * .55f - Vector3.Normalize(go);
+        }
+        if (_bites.Count == 32) _bites.RemoveAt(0);
+        _bites.Add((at, Vector3.Normalize(back + new Vector3(0f, 0f, .001f)), born, StableHash.Of(cut.Target.Key, (uint)cut.Tick, 97u), body.Heavy));
+    }
+
+    private void Splinters()
+    {
+        const float gravity = 19f;
+        for (var n = _bites.Count - 1; n >= 0; n--)
+        {
+            var (from, back, born, seed, heavy) = _bites[n];
+            var age = _clock - born;
+            if (age > 1f)
+            {
+                _bites.RemoveAt(n);
+                continue;
+            }
+            if (age <= 0f) continue;
+            var side = Vector3.Normalize(Vector3.Cross(back, Vector3.UnitZ) + new Vector3(.001f, 0f, 0f));
+            for (uint j = 0; j < (heavy ? 32 : 17); j++)
+            {
+                var key = StableHash.Of(seed, j);
+                float R(uint salt) => StableHash.ToUnit(StableHash.Of(key, salt));
+                var life = (heavy ? .50f : .38f) + .40f * R(1);
+                if (age >= life) continue;
+                // 한 다발로 튀되 몇 개는 멀리 간다
+                var speed = back * (1.8f + (heavy ? 7.2f : 5.2f) * R(2) * R(2)) + side * ((heavy ? 5f : 3.4f) * (R(3) - .5f)) + Vector3.UnitZ * (1.4f + (heavy ? 5.6f : 4.2f) * R(4));
+                var start = from + side * (.30f * (R(5) - .5f)) + Vector3.UnitZ * (.50f * (R(6) - .5f));
+                var land = (speed.Z + MathF.Sqrt(speed.Z * speed.Z + 2f * gravity * MathF.Max(0f, start.Z))) / gravity;
+                var fly = MathF.Min(age, land);
+                var at = start + speed * fly - Vector3.UnitZ * (.5f * gravity * fly * fly);
+                at.Z = MathF.Max(.02f, at.Z);
+                var (sin, cos) = MathF.SinCos(R(7) * MathF.Tau + fly * (10f + 16f * R(8)));
+                var axis = Vector3.Normalize(new Vector3(cos, sin * (R(9) - .5f), age < land ? sin : .05f) + new Vector3(.01f, 0f, 0f));
+                var size = (.11f + .27f * R(10) * R(10)) * (heavy ? 1.35f : 1f);
+                _ice.AddChip(at, axis, size, size * (.26f + .20f * R(11)), key, R(12) * MathF.Tau, 1f - Smooth(.6f, 1f, age / life), white: .7f + .9f * R(13));
+            }
+            // 닿은 자리에서 잠깐 터지는 얼음가루
+            for (uint j = 0; j < (heavy ? 90 : 48); j++)
+            {
+                var key = StableHash.Of(seed, j, 5u);
+                float R(uint salt) => StableHash.ToUnit(StableHash.Of(key, salt));
+                var u = age / ((heavy ? .26f : .19f) + .18f * R(1));
+                if (u >= 1f) continue;
+                var go = back * (.35f + 1.9f * R(2)) + side * (1.8f * (R(3) - .5f)) + Vector3.UnitZ * (1.7f * (R(4) - .35f));
+                var at = from + go * ((heavy ? .95f : .70f) * (1f - MathF.Exp(-3.2f * u)));
+                var (way, across) = (Screen(go), 1f + 1.9f * R(5) * R(5));
+                _ice.AddGrain(at with { Z = MathF.Max(.05f, at.Z) }, Vector2.Normalize(way + new Vector2(.01f, 0f)) * across * (4.2f - 2.8f * u), across, u, R(6), 1f - u * u, R(7));
+            }
         }
     }
 
