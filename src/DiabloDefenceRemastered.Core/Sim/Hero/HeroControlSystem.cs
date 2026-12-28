@@ -116,7 +116,8 @@ public sealed class HeroControlSystem : ISimSystem
     /// <summary>클립 고르기·진행. 고른 직업의 그림 묶음이 없으면(시험 월드) 클립 이름만 바꾼다.</summary>
     private static void Animate(World world, Hero hero, ClipKind clip, bool loop, float fitSeconds = 0f)
     {
-        if (hero.Anim.Clip != clip || (hero.Anim.Done && loop))
+        // 서서 채널을 시작하면 쏘는 순간의 한 번짜리 재생이 남아 있다. 되풀이로 바꾸지 않으면 겨누는 자세가 나오지 않는다
+        if (hero.Anim.Clip != clip || loop && (hero.Anim.Done || !hero.Anim.Loop))
         {
             var (from, time) = (hero.Anim.Clip, hero.Anim.Time);
             hero.Anim.Play(clip, loop);

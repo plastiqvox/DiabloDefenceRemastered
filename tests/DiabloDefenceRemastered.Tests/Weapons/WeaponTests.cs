@@ -356,6 +356,7 @@ public class WeaponTests
         Assert.InRange(slot.Pattern.Counter, 19, 21);            // 0.05초마다 한 발
         Assert.Equal(100f - 10f - 20f, w.Hero.Mana, 0);          // 처음 10 + 초당 20
         Assert.Equal(0.5f, w.Hero.ChannelMoveMul);
+        Assert.True(w.Hero.Anim.Loop);                           // 서서 시작해도 겨누는 자세를 되풀이한다(그리기가 이것을 본다)
 
         for (var i = 0; i < 30; i++) Step(new Vector2(0, 1), true);   // 아래로 걸으며 0.5초 — 초당 90도 → 45도
         Assert.Equal(45f, w.Hero.Weapons[0].Pattern.Angle * 180f / MathF.PI, 0);
@@ -393,6 +394,7 @@ public class WeaponTests
 
         for (var i = 0; i < 10; i++) Step(Vector2.Zero, true);
         Assert.Equal(0, w.Hero.ChannelSlot);
+        Assert.True(w.Hero.Anim.Loop);
         for (var i = 0; i < 30; i++) Step(new Vector2(0, 1), true);   // 아래를 눌러도 0.5초 제자리(이동 의도 Hold), 줄기는 45도
         Assert.Equal(MoveKind.Hold, w.Hero.Intent.Kind);
         Assert.Equal(45f, w.Hero.Weapons[0].Pattern.Angle * 180f / MathF.PI, 0);
