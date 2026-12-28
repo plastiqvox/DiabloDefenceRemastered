@@ -8,6 +8,23 @@ public class HeroBlendTests
 {
     private static HeroMesh Mesh() => HeroMesh.Read(File.OpenRead(Path.Combine(RealData.RepoRoot(), "src", "DiabloDefenceRemastered", "OwnAssets", "heroes", "crow.mesh")));
 
+    [Fact]
+    public void StairPose_BendsEachLegWithoutChangingTheNextPose()
+    {
+        var mesh = Mesh();
+        var cell = mesh.Find("walk")!.First + 3;
+        mesh.Follow(cell, 1f);
+        var feet = mesh.LiveFeet;
+        var count = mesh.Pose(cell, 0, default, default, 0f, live: true).Points;
+        var level = mesh.Points[..count].ToArray();
+        mesh.Pose(cell, 0, default, default, 0f, live: true, right: new(0, 0, 5), left: new(0, 0, -2));
+        Assert.False(mesh.Points[..count].SequenceEqual(level));
+        foreach (var p in mesh.Points[..count]) Assert.True(float.IsFinite(p.LengthSquared()));
+        Assert.Equal(feet, mesh.LiveFeet);
+        mesh.Pose(cell, 0, default, default, 0f, live: true);
+        Assert.True(mesh.Points[..count].SequenceEqual(level));
+    }
+
     private static HeroBlend.Pick Choose(Hero h, float tick, int frame = 0) => HeroBlend.Choose(h, h.Anim.Clip, frame, h.Facing, tick, Vector2.UnitY);
 
     [Theory]

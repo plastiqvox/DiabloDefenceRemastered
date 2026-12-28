@@ -235,14 +235,17 @@ float4 ValleyDisplayPS(VSOut i):COLOR0
         // 제단에서 12~17칸 떨어진 외벽. 같은 거리의 덩굴과 돌 틈에는 같은 안개가 걸린다.
         float radius = length(float2(p.x,2*(p.y-deep))) / 45.2548;  // 등각 한 칸 = 32√2 px
         float shore = smoothstep(12,16.7,radius) * smoothstep(.42,.78,dot(raw,raw));
-        if (deep < 0 && shore == 0) return c;
+        // 회랑 안쪽은 난간이 끊긴 자리의 돌 윗날만 받는다. 안개는 바깥 절벽에 남긴다.
+        float rail = (1-smoothstep(.13,.61,abs(radius-10.92))) * smoothstep(44,84,-deep);
+        if (deep < 0 && shore + rail == 0) return c;
         // 바깥 돌의 윗날과 호수 쪽으로 돌아선 면만 밝힌다.
-        float edge = foot.b * shore;
+        float edge = foot.b * max(shore,rail);
         if (edge > 0)
         {
             float east = smoothstep(-.12,.76,raw.x);
             float lip = smoothstep(.08,.68,raw.z) * (1 - smoothstep(.82,1,raw.z));
             float crest = edge * smoothstep(4,54,-deep) * (lip*(.32+.68*east) + .22*east);
+            crest += foot.b * rail * (.43*lip + .16*smoothstep(.62,.96,raw.z));
             c.rgb += float3(.11,.175,.24) * crest;
         }
         if (deep < -184) return c;

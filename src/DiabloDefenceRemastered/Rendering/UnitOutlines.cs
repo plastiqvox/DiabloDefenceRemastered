@@ -190,9 +190,10 @@ public sealed class UnitOutlines : IDisposable
             }
             batch.End();
 
-            var color = k switch { Kind.Hero => HeroColor, Kind.Elite => EliteColor, _ => EnemyColor };
+            var shrine = k == Kind.Hero && room?.Mesh.Sky?.Valley is not null;
+            var color = k switch { Kind.Hero => shrine ? new Rgb(155, 199, 232) : HeroColor, Kind.Elite => EliteColor, _ => EnemyColor };
             batch.Begin(SpriteSortMode.Deferred, BlendState.AlphaBlend, SamplerState.PointClamp, PaintRing[(int)k - 1], null);
-            batch.Draw(prim.Pixel, new Rectangle(0, 0, targetW, targetH), color.ToXna(Alpha));
+            batch.Draw(prim.Pixel, new Rectangle(0, 0, targetW, targetH), color.ToXna(shrine ? .61f : Alpha));
             batch.End();
         }
 

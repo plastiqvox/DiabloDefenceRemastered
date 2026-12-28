@@ -268,9 +268,21 @@ public sealed class HeroMesh
     /// <param name="phase">깃과 자락이 일렁이는 위상(라디안).</param>
     /// <param name="live">장의 자세 그대로가 아니라 <see cref="Follow"/>로 이어 온 자세를 푼다. 보이는 부품은 이 장을 따른다.</param>
     /// <param name="turn">방향 열에서 더 돈 각(<see cref="Column"/>). 그림은 그 열의 것을 쓰고 모양만 돌린다.</param>
-    public (int Points, int Corners) Pose(int cell, int dir, ReadOnlySpan<Vector3> drift, Vector3 sway, float phase, bool live = false, float turn = 0f)
+    /// <param name="right">디딤돌에 맞출 오른발 이동량(몸 좌표). 지금 그리는 자세에만 쓴다.</param>
+    /// <param name="left">왼발 이동량.</param>
+    public (int Points, int Corners) Pose(int cell, int dir, ReadOnlySpan<Vector3> drift, Vector3 sway, float phase, bool live = false, float turn = 0f,
+                                           Vector3 right = default, Vector3 left = default)
     {
-        int at = Place(cell, dir, drift, sway, phase, out int corner, live, turn);
+        // 보정한 무릎을 다음 동작의 출발 자세로 붙들지 않는다.
+        var bones = _live.Bones;
+        if (live && bones.Length == Joints && (right != default || left != default))
+        {
+            Tread(bones, right, left);
+            _live.Bones = _trodden;
+        }
+        int at, corner;
+        try { at = Place(cell, dir, drift, sway, phase, out corner, live, turn); }
+        finally { _live.Bones = bones; }
         var (sin, cos) = MathF.SinCos(Yaw(dir) + turn);
         foreach (ref var v in _points.AsSpan(0, at)) v = ToScreen(v, sin, cos);
         return (at, corner);
@@ -327,7 +339,7 @@ public sealed class HeroMesh
         }
         if (jointed && next >= 0 && (right != default || left != default))
         {
-            Tread(to, right, left);
+            Tread(to, new Vector3(right, 0f), new Vector3(left, 0f));
             to = _trodden;
         }
         if (next >= 0) armed = 1f;      // 휘두르는 두 손은 이미 검을 쥐고 있다
@@ -389,13 +401,13 @@ public sealed class HeroMesh
     }
 
     /// <summary>두 발을 바닥에서 옮기고 무릎을 다시 푼다.</summary>
-    private void Tread(Bone[] from, Vector2 right, Vector2 left)
+    private void Tread(Bone[] from, Vector3 right, Vector3 left)
     {
         from.CopyTo(_trodden, 0);
         for (int side = 0; side < 2; side++)
         {
             var foot = from[Foot + side];
-            var moved = foot with { At = foot.At + new Vector3(side == 0 ? right : left, 0f) };
+            var moved = foot with { At = foot.At + (side == 0 ? right : left) };
             _trodden[Foot + side] = moved;
             Bend(from, from, 1f, _trodden, Hips, UpperLeg + side, LowerLeg + side, foot.At + foot.Z * Ankle, moved.At + moved.Z * Ankle);
         }

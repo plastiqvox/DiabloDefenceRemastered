@@ -118,7 +118,9 @@ internal sealed class LiveHero : IDisposable
     /// <param name="hit">움직이거나 쏘다 맞았을 때 상체에만 겹칠 <see cref="HeroResponse"/>의 장. 없으면 0.</param>
     /// <param name="hitShare">그 장을 겹치는 몫(<see cref="HeroBlend.HitShare"/>).</param>
     /// <param name="blade">프리징 스트라이크를 휘두르거나 얼음 검을 든 모습. 휘두르는 중이면 앞의 동작·방향·장 대신 이것을 따른다.</param>
-    public void Prepare(GraphicsDevice device, SpriteBatch batch, string? action, int dir, int frame, Vector2 at, double now, int scale, int hit = 0, float hitShare = 0f, HeroBlade.Look? blade = null)
+    /// <param name="stairs">제사장의 등각 좌표와 발밑 비탈 높이.</param>
+    public void Prepare(GraphicsDevice device, SpriteBatch batch, string? action, int dir, int frame, Vector2 at, double now, int scale, int hit = 0, float hitShare = 0f, HeroBlade.Look? blade = null,
+                        (IsoMath Iso, float Lift)? stairs = null)
     {
         Shown = false;
         var look = blade ?? HeroBlade.Look.None;
@@ -161,6 +163,14 @@ internal sealed class LiveHero : IDisposable
         _moving |= !still || _mesh.Iced != look.Form;
         _mesh.Iced = look.Form;
         _mesh.Follow(cell, 1f - Ease(_mix), _hit, _struck, cut ? cell + 1 : -1, _part, _wield, Ease(_armed), _wield + 1, _raise, look.Right / _mesh.Size, look.Left / _mesh.Size);
+        var previous = _stride;
+        _stride = default;
+        if (stairs is { } floor && motion.Name is "walk" or "run" or "idle")
+        {
+            var center = ShrineStairs.Floor(floor.Iso, at);
+            _stride = Step(center, floor.Lift, at, fresh || turned ? default : previous, motion.Name != "idle");
+        }
+        if (_stride.Hips != previous.Hips || _stride.Right.Move != previous.Right.Move || _stride.Left.Move != previous.Left.Move) _moving = true;
         if (_drawnCell != cell || _drawnDir != column || _drawnTurn != _turn || _scale != scale || fresh || _moving || now - _drawnAt is < 0d or >= Beat - .001f || _sheet is null)
         {
             Draw(device, batch, cell, column, scale);
@@ -200,6 +210,51 @@ internal sealed class LiveHero : IDisposable
     public (Vector3 Butt, Vector3 Axis, float Yaw) Haft => (_mesh.LiveHaft.Butt, _mesh.LiveHaft.Axis, _face);
 
     public HeroMesh Mesh => _mesh;
+
+    internal readonly record struct Footing(Vector2 Ground, float Weight, Vector3 Move, Vector2? Plant);
+    private (Footing Right, Footing Left, float Hips) _stride;
+    internal (Footing Right, Footing Left) Feet => (_stride.Right, _stride.Left);
+
+    // 뒤꿈치에서 앞꿈치로 체중이 옮겨간다. 비탈을 타는 카메라는 그대로 두고 디딘 쪽에 골반을 싣는다.
+    private (Footing Right, Footing Left, float Hips) Step(Vector2 center, float lift, Vector2 at,
+        (Footing Right, Footing Left, float Hips) previous, bool walking)
+    {
+        var grade = ShrineStairs.At(center).Uphill.Length();
+        var heels = _mesh.LiveFeet;
+        var balls = _mesh.LiveBalls;
+        var right = Foot(heels.Right, balls.Right, previous.Right);
+        var left = Foot(heels.Left, balls.Left, previous.Left);
+        var weight = right.Weight + left.Weight;
+        var hips = Math.Clamp((right.Move.Z * right.Weight + left.Move.Z * left.Weight) / MathF.Max(1f, weight), -3.6f, 1.5f);
+        float scale = _mesh.Size * _mesh.Tall * .8660254f;
+        Footing Bend(Footing foot) => foot with { Move = foot.Move with { Z = (foot.Move.Z - hips) / scale } };
+        return (Bend(right), Bend(left), hips);
+
+        Footing Foot(Vector3 heel, Vector3 ball, Footing last)
+        {
+            var sole = Vector3.Lerp(heel, ball, Math.Clamp(.5f + (heel.Z - ball.Z) * .24f, 0f, 1f));
+            var (offset, _) = _mesh.OnFloor(sole, _face);
+            float contact = Math.Clamp(1f - MathF.Min(heel.Z, ball.Z) / 2f, 0f, 1f);
+            Vector2 ground = at + offset;
+            Vector2? plant = null;
+            Vector2 shift = default;
+            if (walking && grade > 0f && contact > .3f)
+            {
+                // 한 장을 유지하는 동안 바닥이 밀려가지 않게 붙잡되 방향 전환과 긴 이동은 따라가지 않는다.
+                plant = last.Plant is { } mark && Vector2.DistanceSquared(mark, ground) < 64f ? mark : ground;
+                var slide = (plant.Value - ground) * (grade * contact);
+                ground += slide;
+                var (sin, cos) = MathF.SinCos(_face);
+                shift = new Vector2(slide.X * cos + 2f * slide.Y * sin, slide.X * sin - 2f * slide.Y * cos) / _mesh.Size;
+            }
+            var step = ShrineStairs.At(center + (ground - at) * new Vector2(1, 2) / 45.2548f);
+            float floor = step.Height * RoomHeightMap.ZPx;
+            float rise = step != default ? Math.Clamp(floor - lift, -5f, 7f) : 0f;
+            // 들어 올린 발끝은 다음 단의 모서리를 넘는다.
+            float bend = rise * MathF.Max(grade, step.Uphill.Length()) + (walking ? 2.6f * grade * (1f - contact) : 0f);
+            return new(ground - new Vector2(0, lift + rise), contact, new Vector3(shift, bend), plant);
+        }
+    }
 
     /// <summary>몸이 보인 화소마다 부품 번호(x, 빈 곳은 0)와 카메라 쪽 거리(y, 월드 px). 칸은 <see cref="Cover"/> 자리에 놓인다.</summary>
     public Texture2D? Depths => Shown ? _data : null;
@@ -352,7 +407,7 @@ internal sealed class LiveHero : IDisposable
         // 보이는 몸은 방향이 바뀌는 순간 돌아가지만 천이 걸린 몸은 늦게 따라간다. 그 차이만큼 끝단을 돌던 쪽에 남긴다
         float ahead = _trail * MathF.IEEERemainder(_face - _yaw, MathF.Tau);
         for (int i = 0; i < _drift.Length; i++) _drift[i] = _cape.Trailing(i, ahead) - _now.Carry(rest[i]);
-        var (count, corners) = _mesh.Pose(cell, dir, _drift, _sway, _phase, live: true, _turn);
+        var (count, corners) = _mesh.Pose(cell, dir, _drift, _sway, _phase, live: true, _turn, _stride.Right.Move, _stride.Left.Move);
         var place = _mesh.Points[..count];
         var uv = _mesh.Pictures;
         var kind = _mesh.Kinds;
@@ -372,7 +427,7 @@ internal sealed class LiveHero : IDisposable
             var n = normal[i] / (normal[i].Length() + 1e-9f) * 127.5f + new Vector3(127.5f);
             _build[i] = new Vertex
             {
-                At = new XnaVector3(place[i].X, place[i].Y, place[i].Z),
+                At = new XnaVector3(place[i].X, place[i].Y + _stride.Hips, place[i].Z),
                 Normal = (uint)n.X | (uint)n.Y << 8 | (uint)n.Z << 16 | 0xFF000000u,
                 Kind = kind[i],
                 UV = uv[i],

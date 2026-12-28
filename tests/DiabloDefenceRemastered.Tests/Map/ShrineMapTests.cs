@@ -17,6 +17,45 @@ public sealed class ShrineMapTests
         return new TestWorldBuilder().WithDefs(RealData.World(RealData.Map("isle")).World.Defs).WithModules(modules).Build();
     }
 
+    [Theory]
+    [InlineData(5f, .92f, 1.60f)]
+    [InlineData(53f, 1.60f, 2.72f)]
+    [InlineData(101f, 2.72f, 3.80f)]
+    [InlineData(150f, 3.80f, 4.92f)]
+    [InlineData(197f, 4.92f, 5.60f)]
+    public void Stairs_SlowOnlyAlongTheClimb(float angle, float low, float high)
+    {
+        float a = (angle - 212f) * MathF.PI / 180f;
+        var radial = new Vector2(MathF.Cos(a), MathF.Sin(a));
+        var step = ShrineStairs.At(radial * 12.55f);
+        Assert.InRange(step.Height, low, high);
+        var up = new Vector2(-radial.Y, .5f * radial.X);
+        Assert.Equal(.90f, step.Speed(up), 4);
+        Assert.Equal(.95f, step.Speed(-up), 4);
+        Assert.Equal(1f, step.Speed(radial * new Vector2(1f, .5f)), 4);
+    }
+
+    [Fact]
+    public void StairPace_UsesTheSameIntentAsWalking_AndEndsOnTheLanding()
+    {
+        var w = Build().World;
+        var iso = w.Arena!.Iso;
+        var hero = w.Hero;
+        var control = new DiabloDefenceRemastered.Core.Sim.Heroes.HeroControlSystem();
+        var center = new Vector2(32f * iso.N, iso.H + 16f * iso.N);
+        hero.Pos = center + new Vector2(4.65f * 32f * MathF.Sqrt(2f), 0f);
+        w.Command = new PlayerCommand(Vector2.UnitX, CommandButtons.None);
+        control.Tick(w);
+        Assert.Equal(.9f, hero.Intent.SpeedMul, 4);
+        Assert.Equal(.92f / 3f, ShrineStairs.At(ShrineStairs.Floor(iso, hero.Pos)).Height, 4);
+        hero.Pos = Anchor(w, "door");
+        control.Tick(w);
+        Assert.Equal(1f, hero.Intent.SpeedMul);
+        hero.Pos = Anchor(w, "altar");
+        control.Tick(w);
+        Assert.Equal(1f, hero.Intent.SpeedMul);
+    }
+
     private static Vector2 Anchor(World w, string name) => w.Arena!.Iso.ToWorld(w.Map!.AnchorsTile[name]);
 
     /// <summary>다리에서 나선 계단을 올라 탑의 문 앞까지, 벽에 부딪히며 실제로 걷는다. 지나는 길에 비석 열둘과 문이 모두 손 닿는 거리에 든다.</summary>

@@ -501,7 +501,8 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         _isella = Art.Isella(wake: IsellaFleshArt.Present(world));
         _isella?.Prepare(device, batch, f, Fx, _alphaInterp, s);
         if (_liveHero is { } body && HeroFrame(world) is { } posed)
-            body.Prepare(device, batch, posed.Sprite.Action, posed.Dir, posed.Frame, Vector2.Lerp(world.Hero.PrevPos, world.Hero.Pos, _alphaInterp), (f.StageTick + _alphaInterp) * World.Dt, s, posed.Hit, posed.HitShare, _emerge is null ? HeroBlade.Sample(world.Hero, _alphaInterp, (f.StageTick + _alphaInterp) * World.Dt) : null);
+            body.Prepare(device, batch, posed.Sprite.Action, posed.Dir, posed.Frame, Vector2.Lerp(world.Hero.PrevPos, world.Hero.Pos, _alphaInterp), (f.StageTick + _alphaInterp) * World.Dt, s, posed.Hit, posed.HitShare, _emerge is null ? HeroBlade.Sample(world.Hero, _alphaInterp, (f.StageTick + _alphaInterp) * World.Dt) : null,
+                _emerge is null && _room?.Sky?.Valley is not null && _arena is not null ? (_arena.Iso, f.HeroLift) : null);
         if (_liveHero is { Shown: true } armed) _frostBlade?.Follow(f, armed, ArtScale.RoundToTarget(f.HeroDraw - new Vector2(0f, f.HeroLift), _scale), _alphaInterp);
 
         // ── 0~5층 ───────────────────────────────────────────────
@@ -1197,10 +1198,22 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
             _shaderLight?.AddGround(tex, new Rectangle(src.X0, src.Y0, src.Width, src.Height), dest, f.HeroDraw.Y, normal: _liveHero?.Relief, unit: true, hero: true);
             if (_arena is not null)
                 _outlines.Add(tex, new Rectangle(src.X0, src.Y0, src.Width, src.Height), dest, DrawOrder.UnitSortY(_arena.Table, _arena.Iso, f.HeroDraw), f.HeroDraw.Y, f.View, UnitOutlines.Kind.Hero,
-                              hero.Dead ? 0f : UnitOutlines.HeroClear + f.HeroLift);
+                              hero.Dead ? 0f : (_room?.Sky?.Valley is not null ? 29f : UnitOutlines.HeroClear) + f.HeroLift);
         }
         var shape = new ShapeDraw(tex, new Rectangle(src.X0, src.Y0, src.Width, src.Height), dest, f.HeroDraw, alpha, Forced: true, MinLight: !FrontWallCovers(dest), FogShape: false, Caster: !hero.Dead) { Lift = f.HeroLift };
         f.Shapes.Add(shape);
+        if (!hero.Dead && _room?.Sky?.Valley is not null && _liveHero is { Shown: true } walker && _lightTex is { } blot && _shaderLight is { } shadows)
+        {
+            var (right, left) = walker.Feet;
+            void Contact(LiveHero.Footing foot)
+            {
+                if (foot.Weight <= 0f) return;
+                shadows.AddDrop(blot, foot.Ground, new Vector2(12f, 5f), .64f * foot.Weight * alpha);
+                shadows.AddDrop(blot, foot.Ground, new Vector2(7f, 2.7f), .62f * foot.Weight * alpha);
+            }
+            Contact(right);
+            Contact(left);
+        }
         if (_emerge is { Glow: > 0.01f } glowing)
         {
             // 포탈 빛을 두르고 나와 걸으며 식음

@@ -13,7 +13,7 @@ namespace DiabloDefenceRemastered.Rendering;
 internal sealed class OssuaryDetails
 {
     private const int Spans = 6;
-    private readonly record struct Web(Vector2 A, Vector2 B, int Start, int End)
+    private readonly record struct Web(Vector2 A, Vector2 B, int Start, int End, float Loft = 0f)
     {
         public Microsoft.Xna.Framework.Vector4[] Light { get; } = new Microsoft.Xna.Framework.Vector4[Spans + 1];
     }
@@ -73,10 +73,10 @@ internal sealed class OssuaryDetails
             if (side.X + side.Y < 0f) side = -side;
             var start = silk.Count;
             Weave(silk, rng, a, b, new Vector2(32f * (side.X - side.Y), 16f * (side.X + side.Y)), p.Z * RoomHeightMap.ZPx, (p.Z - q.Z) * RoomHeightMap.ZPx, size);
-            _webs.Add(new Web(a, b, start, silk.Count));
+            _webs.Add(new Web(a, b, start, silk.Count, grid.Map.Id == "isle" && size >= .9f ? p.Z * RoomHeightMap.ZPx : 0f));
         }
         _silk = silk.ToArray();
-        _bent = new Vertex[_silk.Length];
+        _bent = new Vertex[_silk.Length + _webs.Count * DustCount * 6];
     }
 
     // 매듭은 투영한 x·y, 바닥 y(깊이 판정), 흔들림의 크기를 함께 보관한다.
@@ -228,6 +228,30 @@ internal sealed class OssuaryDetails
         return 1f - t * t * (3f - 2f * t);
     }
 
+    // 위쪽 아치 아래에만 조용히 도는 먼지. 거미줄과 같은 깊이와 그리기 묶음을 쓴다.
+    private const int DustCount = 9;
+    private void Dust(Web web, float time, ref int count)
+    {
+        for (int j = 0; j < DustCount; j++)
+        {
+            var phase = 2.4f * j + web.A.X * .075f;
+            var t = time * (.21f + .017f * j) + phase;
+            var foot = Vector2.Lerp(web.A, web.B, (j + .5f) / DustCount);
+            float x = foot.X + 14f * MathF.Sin(t) + 5f * MathF.Cos(t * 1.7f);
+            float y = foot.Y - web.Loft + 45f + 34f * MathF.Cos(phase) + 10f * MathF.Sin(t * .87f);
+            var opacity = .10f + .15f * MathF.Sin(.73f * t);
+            if (opacity <= 0f) continue;
+            var color = new Color(179, 199, 213) * opacity;
+            float r = 1.55f + .42f * MathF.Sin(phase);
+            Vertex Corner(float u, float v) => new(new(x + r * u, y + r * v, (foot.Y + 6f) / 4096f), color, new(.5f + u * .5f, .5f + v * .5f));
+            var a = Corner(-1,-1);
+            var b = Corner(1,-1);
+            var c = Corner(-1,1);
+            _bent[count++] = a; _bent[count++] = b; _bent[count++] = c;
+            _bent[count++] = b; _bent[count++] = Corner(1,1); _bent[count++] = c;
+        }
+    }
+
     private int BendSilk(WorldFrame frame, ReadOnlySpan<PointLight> lights, RoomReactions reactions, float time)
     {
         var count = 0;
@@ -247,7 +271,10 @@ internal sealed class OssuaryDetails
                 colors[j] = new Color(web.Light[j]);
                 visible |= colors[j].A > 0;
             }
-            if (!visible || !frame.View.Inflate(110).Contains(mid - new Vector2(0f, 80f))) continue;
+            var center = mid - new Vector2(0f, web.Loft > 0f ? web.Loft - 36f : 80f);
+            if (!frame.View.Inflate(110).Contains(center)) continue;
+            if (web.Loft > 0f) Dust(web, time, ref count);
+            if (!visible) continue;
             var gust = reactions.Gust(mid, time);
             var phase = time * 1.47f + web.A.X * .13f;
             var wind = .51f * MathF.Sin(phase) + .24f * MathF.Sin(phase * 1.74f);
