@@ -233,6 +233,8 @@ public sealed class LevelUpOverlay(GameFlow flow, World world, bool reward) : IS
         if (flow.Canvas is not { } c) return;
         c.Begin(rc);
         Ui.Dim(c);
+        // 쓰러진 보스의 유언은 창이 떠도 끝까지 이어진다.
+        PlayScene.DrawSubtitle(c, flow.App.Audio?.Subtitle, Replacing ? 466f : 432f);
         if (Replacing)
         {
             DrawReplace(c);

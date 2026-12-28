@@ -30,6 +30,9 @@ public sealed class PlayScene : IScene
     private readonly RunSession _session;
     private readonly bool _continued;
     private readonly Hud _hud;
+    private string? _subtitleLine;
+    private float? _raisedSubtitleY;
+    private CombatFade _subtitleFade = new();
     private readonly ShopWindow _shop;
     private SceneStack? _stack;
     private WorldRenderer? _renderer;
@@ -136,7 +139,7 @@ public sealed class PlayScene : IScene
             if (_flow.Autoplay is { } bot) _policy = bot.BeginRun();
             else _keys = new KeyboardMouseSource(app) { Shop = _shop, MouseVirtual = _flow.MouseVirtual };
         }
-        if (app.Art is not null) _renderer = new WorldRenderer(app);
+        if (app.Art is not null) _renderer = new WorldRenderer(app) { Nameplates = _hud.Nameplates };
         if (!_continued && HasFilm(World)) _renderer!.Film = _film = new AwakeningFilm();
         _awake = _film is null;
         _hud.Minimap.Visible = app.Save.Settings.ShowMinimap;
@@ -422,6 +425,8 @@ public sealed class PlayScene : IScene
         if ((object?)_renderer is IWorldBound r) r.Attach(world);
         if ((object?)_renderer?.Fx is IWorldBound fx) fx.Attach(world);
         _hud.Attach(world);
+        _subtitleLine = null;
+        _raisedSubtitleY = null;
         _hud.Minimap.Attach(world);
         _flow.App.Audio?.Attach(world);
     }
@@ -713,13 +718,39 @@ public sealed class PlayScene : IScene
         Ui.Centered(c, message, 480, 100, 16, Theme.Focus, opacity);
     }
 
-    internal static void DrawSubtitle(UiCanvas c, string? line, float y)
+    internal static void DrawSubtitle(UiCanvas c, string? line, float y, float clear = 1f)
     {
         if (line is null) return;
         var size = c.MeasureText(line, 20f);
         var pos = new Vector2(Theme.Width / 2 - size.X / 2, y - size.Y / 2);
-        c.Fill(new RectF(pos.X - 12, pos.Y - 3, pos.X + size.X + 12, pos.Y + size.Y + 3), Theme.Black, 0.83f);
+        c.Fill(new RectF(pos.X - 12, pos.Y - 3, pos.X + size.X + 12, pos.Y + size.Y + 3), Theme.Black, .28f + .55f * clear);
+        if (clear < 1f)
+        {
+            c.Text(line, pos - Vector2.UnitX, 20f, Theme.Black, 1f - clear);
+            c.Text(line, pos + Vector2.UnitX, 20f, Theme.Black, 1f - clear);
+            c.Text(line, pos - Vector2.UnitY, 20f, Theme.Black, 1f - clear);
+            c.Text(line, pos + Vector2.UnitY, 20f, Theme.Black, 1f - clear);
+        }
         c.Text(line, pos, 20f, Theme.Focus);
+    }
+
+    private void DrawCombatSubtitle(UiCanvas c, string? line)
+    {
+        if (line != _subtitleLine)
+        {
+            _subtitleLine = line;
+            _raisedSubtitleY = null;
+            _subtitleFade = new();
+        }
+        if (line is null) return;
+        var half = c.MeasureText(line, 20f) / 2 + new Vector2(12, 3);
+        float Space(float y) => _hud.CombatClearance(new RectF(Theme.Width / 2 - half.X, y - half.Y, Theme.Width / 2 + half.X, y + half.Y));
+        // 대사 도중 한 번만 올린다. 그 자리까지 쫓아오면 글자 테두리를 남기고 바탕만 걷는다.
+        const float bottom = 429f;
+        var upper = _hud.TopHudBottom + half.Y + 10;
+        if (_raisedSubtitleY is null && Space(bottom) < .25f && Space(upper) == 1f) _raisedSubtitleY = upper;
+        var y = _raisedSubtitleY ?? bottom;
+        DrawSubtitle(c, line, y, _subtitleFade.Step(Space(y), World.Tick));
     }
 
     public void Draw(RenderContext rc, float alpha)
@@ -759,12 +790,14 @@ public sealed class PlayScene : IScene
         var shopOpen = world.Room?.Shop is { Open: true };
         _hud.Minimap.PlayerFacing = _renderer?.HeroDrawFacing ?? world.Hero.Facing;
         _hud.BossScreenBounds = _renderer?.BossScreenBounds;
+        _hud.HeroScreenBounds = _renderer?.HeroScreenBounds;
+        _hud.VisibleBodies = _renderer?.VisibleBodies;
         _hud.Draw(c, rc, _session.Run, tips: _stack?.Top == this && _transitionAge < 0 && !_finished && !shopOpen);
         if (world.Room?.Shop is { Open: true } shop)
             _shop.Draw(c, new ShopView(shop, world.Defs.Merchants.TryGet(shop.MerchantId, out var merchant) ? merchant : null, world.Hero, world.Defs));
         if (_stack?.Top == this && _transitionAge < 0 && !_finished && !shopOpen) DrawHints(c);
-        // 상인 인사와 보스 대사는 기술 칸 위에 표시한다. 상점을 닫아도 인사는 계속된다.
-        DrawSubtitle(c, _flow.App.Audio?.Subtitle, 429f);
+        // 상점을 닫아도 인사는 계속된다. 고르는 창이 뜨면 그 창이 어두운 바탕 위에 자막을 이어 그린다.
+        if (_stack?.Top is not (LevelUpOverlay or ChestOverlay)) DrawCombatSubtitle(c, _flow.App.Audio?.Subtitle);
         if (_transitionAge >= 0 && _transitionTicks > 0)
         {
             // 어두워짐: 가운데(Advance)에서 가장 어둡다

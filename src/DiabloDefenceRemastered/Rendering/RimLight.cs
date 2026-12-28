@@ -27,6 +27,11 @@ public sealed class RimLight : IDisposable
     public const float LanternFactor = 0.5f;
     /// <summary>몸 바로 위 빛을 줄이는 바닥 거리(월드 px).</summary>
     public const float NearFade = 20f;
+    /// <summary>주인공에게만 더하는 달빛 테. 둘레가 어두울수록 또렷하고, 밝은 불 옆에서는 <see cref="MoonLeast"/>까지 묻힌다. 스스로 빛나는 테두리로 보이지 않게 위쪽 두 방향에서만 온다.
+    /// 납골당은 바닥이 숲보다 밝아 같은 세기로는 묻히므로 <see cref="MoonIndoors"/> 배로 비춘다.</summary>
+    public const float MoonLeast = 0.7f, MoonIndoors = 1.8f;
+    private static readonly (Vector2 Dir, float Power)[] Moon = [(Vector2.Normalize(new(-.55f, -.84f)), .42f), (Vector2.Normalize(new(.80f, -.60f)), .24f)];
+    private static readonly Vector3 MoonColor = new(.60f, .74f, .95f);
     /// <summary>화상 불꽃이 몸 윤곽 위로 솟는 높이(잔불만 이는 보스, 활활 타는 적)와 옆으로 흔들리는 폭. 크기 1에서 월드 px.</summary>
     internal const float EmberReach = 12f, FlameReach = 26f, FlameSway = 8f;
 
@@ -34,7 +39,7 @@ public sealed class RimLight : IDisposable
     public readonly record struct Affliction(float Shock, float Burn, float Frost, float Seed, float Discharge = 0f,
         float GhoulGlow = 0f, Vector2? BurnAnchor = null, float BurnScale = 1f, float Soot = 0f, float Flare = 0f, Vector2? Bare = null);
     /// <summary>림라이트를 받을 그림 하나(그린 그림 그대로, 알파 = 안개 등 투명도).</summary>
-    public readonly record struct Target(Texture2D Texture, Rectangle Source, RectF Dest, Vector2 Foot, float Alpha, Affliction Status);
+    public readonly record struct Target(Texture2D Texture, Rectangle Source, RectF Dest, Vector2 Foot, float Alpha, Affliction Status, bool Hero);
 
     private readonly Effect _effect;
     private readonly List<Target> _targets = new(128);
@@ -69,16 +74,16 @@ public sealed class RimLight : IDisposable
 
     public void Clear() => _targets.Clear();
 
-    public void Add(Texture2D texture, Rectangle source, RectF dest, Vector2 foot, float alpha, Affliction status = default)
+    public void Add(Texture2D texture, Rectangle source, RectF dest, Vector2 foot, float alpha, Affliction status = default, bool hero = false)
     {
-        if (alpha > 0.05f) _targets.Add(new Target(texture, source, dest, foot, alpha, status));
+        if (alpha > 0.05f) _targets.Add(new Target(texture, source, dest, foot, alpha, status, hero));
     }
 
     /// <summary>
-    /// 지금 걸린 타깃(<c>WorldRT</c>)에 더한다. <paramref name="toTarget"/> = 월드 → 타깃 px, <paramref name="flatHeight"/> = 높이 0 인 빛을 볼 높이(월드 px).
+    /// 지금 걸린 타깃(<c>WorldRT</c>)에 더한다. <paramref name="toTarget"/> = 월드 → 타깃 px, <paramref name="flatHeight"/> = 높이 0 인 빛을 볼 높이(월드 px), <paramref name="indoors"/> = 벽으로 둘러싸인 방인가.
     /// </summary>
     public void Draw(SpriteBatch batch, Matrix toTarget, Int2 targetSize, ReadOnlySpan<PointLight> lights, Vector2 camera, Vector2 viewSize,
-                     RenderTarget2D ground, float flatHeight, float time)
+                     RenderTarget2D ground, float flatHeight, float time, bool indoors)
     {
         if (_targets.Count == 0) return;
         var p = _effect.Parameters;
@@ -98,6 +103,7 @@ public sealed class RimLight : IDisposable
         {
             var chest = (t.Foot.Y - t.Dest.Y0) * 0.5f;
             var n = 0;
+            var lit = 0f;
             for (var i = 0; i < lights.Length; i++)
             {
                 var (pos, radius, color, k, height, lantern) = lights[i];
@@ -105,6 +111,7 @@ public sealed class RimLight : IDisposable
                 var floor = new Vector2(pos.X - t.Foot.X, pos.Y - t.Foot.Y);
                 var v = 1f - new Vector3(floor.X, floor.Y, lh - chest).Length() / radius;
                 if (v <= 0f) continue;
+                if (!lantern) lit += v * v * k;
                 var dir = new Vector2(floor.X, floor.Y - lh + chest);
                 var len = dir.Length();
                 if (len < 1e-3f) continue;
@@ -121,7 +128,7 @@ public sealed class RimLight : IDisposable
                 }
                 best[slot] = (w, dir, new Vector3(color.R / 255f, color.G / 255f, color.B / 255f));
             }
-            if (n == 0 && t.Status == default) continue;
+            if (n == 0 && t.Status == default && !t.Hero) continue;
             var tex = t.Texture;
             p["SrcMin"]?.SetValue(new XnaVector2((t.Source.X + 0.5f) / tex.Width, (t.Source.Y + 0.5f) / tex.Height));
             p["SrcMax"]?.SetValue(new XnaVector2((t.Source.Right - 0.5f) / tex.Width, (t.Source.Bottom - 0.5f) / tex.Height));
@@ -158,6 +165,14 @@ public sealed class RimLight : IDisposable
             {
                 var (w, dir, rgb) = best[s];
                 var c = rgb * MathF.Min(1f, w * Strength) * t.Alpha;
+                p["LightDir"]?.SetValue(new XnaVector2(dir.X, dir.Y));
+                BatchX.Blit(batch, tex, t.Dest, t.Source, new Color(c.X, c.Y, c.Z, 1f));
+            }
+            if (!t.Hero) continue;
+            var dark = Math.Clamp(1f - lit, MoonLeast, 1f) * (indoors ? MoonIndoors : 1f) * t.Alpha;
+            foreach (var (dir, power) in Moon)
+            {
+                var c = MoonColor * (power * dark);
                 p["LightDir"]?.SetValue(new XnaVector2(dir.X, dir.Y));
                 BatchX.Blit(batch, tex, t.Dest, t.Source, new Color(c.X, c.Y, c.Z, 1f));
             }

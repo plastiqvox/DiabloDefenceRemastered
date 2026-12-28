@@ -9,7 +9,7 @@ namespace DiabloDefenceRemastered.Rendering;
 /// <summary>
 /// UI 그리기 (설계서 7.3 9~10층, 소유 WP5). 좌표는 가상 960×540 이고 <c>PresentRT</c> 의 레터박스 사각형 배율로 바꿔 그린다(<see cref="PresentMath"/>).
 /// 글꼴은 크기 × 배율로 요청해 늘 선명하다(FontStashSharp 가 크기별로 굽는다). HUD·메뉴·오버레이(WP6)가 쓴다. Begin/End 사이에서만 그린다.
-/// 색은 premultiplied(<c>Rgb.ToXna(alpha)</c>).
+/// 색은 premultiplied(<c>Rgb.ToXna(alpha * Opacity)</c>).
 /// </summary>
 public sealed class UiCanvas(AppServices app)
 {
@@ -20,6 +20,9 @@ public sealed class UiCanvas(AppServices app)
 
     /// <summary>가상 좌표 1 = 창 픽셀 몇 개.</summary>
     public float Scale => PresentMath.UiScale(Present);
+
+    /// <summary>묶음을 함께 흐리게 그릴 때 곱하는 불투명도. 프레임마다 1에서 시작한다.</summary>
+    internal float Opacity { get; set; } = 1f;
 
     private Int2 Present
     {
@@ -33,6 +36,7 @@ public sealed class UiCanvas(AppServices app)
     public void Begin(RenderContext rc)
     {
         _rc = rc;
+        Opacity = 1f;
         _pixel ??= rc is GameRenderContext g ? g.Primitives.Pixel : MakePixel(rc.Device);
         _circle ??= (rc as GameRenderContext)?.Primitives.Circle;
         rc.Batch.Begin(SpriteSortMode.Deferred, BlendState.AlphaBlend, SamplerState.LinearClamp);
@@ -62,7 +66,7 @@ public sealed class UiCanvas(AppServices app)
     {
         if (Font(size) is not { } font || string.IsNullOrEmpty(text) || alpha <= 0f) return;
         var p = ToScreen(pos);
-        font.DrawText(Batch, text, new XnaVector2(MathF.Round(p.X), MathF.Round(p.Y)), color.ToXna(alpha));
+        font.DrawText(Batch, text, new XnaVector2(MathF.Round(p.X), MathF.Round(p.Y)), color.ToXna(alpha * Opacity));
     }
 
     public Vector2 MeasureText(string text, float size)
@@ -79,14 +83,14 @@ public sealed class UiCanvas(AppServices app)
         if (string.IsNullOrEmpty(text) || alpha <= 0f) return;
         var font = fonts.GetFont(Math.Max(1f, size * Scale));
         var p = ToScreen(pos);
-        font.DrawText(Batch, text, new XnaVector2(MathF.Round(p.X), MathF.Round(p.Y)), color.ToXna(alpha),
+        font.DrawText(Batch, text, new XnaVector2(MathF.Round(p.X), MathF.Round(p.Y)), color.ToXna(alpha * Opacity),
                       characterSpacing: spacing * Scale);
     }
 
     public void Fill(RectF rect, Rgb color, float alpha = 1f)
     {
         if (alpha <= 0f || _pixel is null) return;
-        Batch.Draw(_pixel, ScreenRect(rect), color.ToXna(alpha));
+        Batch.Draw(_pixel, ScreenRect(rect), color.ToXna(alpha * Opacity));
     }
 
     /// <summary>
@@ -106,7 +110,7 @@ public sealed class UiCanvas(AppServices app)
         const int size = Primitives.CircleSize;
         var top = Math.Clamp((int)MathF.Round(size * (1f - fill)), 0, size - 1);
         var dest = new RectF(center.X - radius, bottom - 2f * radius * (size - top) / size, center.X + radius, bottom);
-        Batch.Draw(_circle, ScreenRect(dest), new Rectangle(0, top, size, size - top), color.ToXna(alpha));
+        Batch.Draw(_circle, ScreenRect(dest), new Rectangle(0, top, size, size - top), color.ToXna(alpha * Opacity));
     }
 
     /// <summary>
@@ -119,7 +123,7 @@ public sealed class UiCanvas(AppServices app)
         if (alpha <= 0f || _pixel is null || from >= 1f) return;
         var r = ScreenRect(box);
         if (r.Width <= 0 || r.Height <= 0) return;
-        var tint = color.ToXna(alpha);
+        var tint = color.ToXna(alpha * Opacity);
         if (from <= 0f)
         {
             Batch.Draw(_pixel, r, tint);
@@ -157,7 +161,7 @@ public sealed class UiCanvas(AppServices app)
         if (alpha <= 0f || app.Art is not ArtServices art) return;
         if (!app.Defs.Sprites.TryGet(spriteId, out var def)) return;
         if (!art.TryGetSprite(def, "", out var h)) return;
-        Batch.Draw(h.Texture, ScreenRect(dest), new Rectangle(source.X0, source.Y0, source.Width, source.Height), tint.ToXna(alpha));
+        Batch.Draw(h.Texture, ScreenRect(dest), new Rectangle(source.X0, source.Y0, source.Width, source.Height), tint.ToXna(alpha * Opacity));
     }
 
     /// <summary>
@@ -175,7 +179,7 @@ public sealed class UiCanvas(AppServices app)
     public void Texture(Texture2D tex, RectI source, RectF dest, Rgb tint, float alpha = 1f)
     {
         if (alpha <= 0f || source.Width <= 0 || source.Height <= 0) return;
-        Batch.Draw(tex, ScreenRect(dest), new Rectangle(source.X0, source.Y0, source.Width, source.Height), tint.ToXna(alpha));
+        Batch.Draw(tex, ScreenRect(dest), new Rectangle(source.X0, source.Y0, source.Width, source.Height), tint.ToXna(alpha * Opacity));
     }
 
     /// <summary>배경·추가 레이어를 합성하고 이전 텍스처·샘플러와 일반 UI 배치를 복구한다. 제목·메뉴에는 효과가 번지지 않는다.</summary>

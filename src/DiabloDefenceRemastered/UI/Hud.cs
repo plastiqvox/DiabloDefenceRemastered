@@ -14,6 +14,75 @@ public readonly record struct BossBarLine(string Name, float Ratio, bool Big, bo
 /// <summary>방 줄 칸 하나(8.2): 지난 방(보상 아이콘), 지금 방(밝은 테), 앞 방(종류 표시).</summary>
 public readonly record struct RoomStripCell(int Number, RoomKind Kind, bool Past, bool Current, string? RewardId);
 
+/// <summary>싸우는 몸과 겹치는 HUD 를 부드럽게 옅게 한다. 경계를 오갈 때는 어두운 판이 바로 돌아오지 않게 잠시 기다렸다가 천천히 복원한다.</summary>
+internal struct CombatFade()
+{
+    private float _shown = 1f;
+    private int _tick = -1, _holdUntil;
+
+    /// <param name="target">지금 겹친 정도(0 = 완전히 겹침, 1 = 떨어짐).</param>
+    public float Step(float target, int tick)
+    {
+        var elapsed = _tick < 0 ? 1 : tick - _tick;
+        if (target <= _shown)
+        {
+            _shown = Math.Max(target, _shown - elapsed / 7f);
+            _holdUntil = tick + 18;
+        }
+        else if (tick > _holdUntil)
+            _shown = Math.Min(target, _shown + Math.Min(elapsed, tick - _holdUntil) / 24f);
+        _tick = tick;
+        return _shown;
+    }
+}
+
+/// <summary>머리 위에 두 줄이 안 들어가면 같은 적의 발밑에 붙인다.</summary>
+internal readonly record struct EnemyPlate(Vector2 Foot, float Height, string Name, string? Affix, Rgb Ink, Rgb Detail, float Alpha)
+{
+    public void Draw(UiCanvas c, List<RectF>? occupied)
+    {
+        if (Foot.X < -24 || Foot.X > Theme.Width + 24 || Foot.Y < 0 || Foot.Y - Height > Theme.Height) return;
+        var title = c.MeasureText(Name, 12f);
+        var sub = Affix is null ? Vector2.Zero : c.MeasureText(Affix, 10f);
+        var half = Math.Max(title.X, sub.X) / 2 + 4;
+        var line = Math.Max(14f, title.Y);
+        var h = (Affix is null ? title.Y : line + sub.Y) + 4;
+        var x = Math.Clamp(Foot.X, half + 4, Theme.Width - half - 4);
+        var head = Foot.Y - Height;
+        var bottom = Theme.Height - h - 4;
+        var top = FreeY(Math.Min(head - h - 3, bottom), up: true);
+        var below = FreeY(Foot.Y + 9, up: false);
+        var lower = top < 4 || (head - top - h > 24 && below <= bottom);
+        var y = Math.Clamp(lower ? below : top, 4, bottom);
+        var plate = new RectF(x - half, y, x + half, y + h);
+        occupied?.Add(plate.Inflate(4));
+
+        // 다른 이름표를 피하다가 이미 지나온 HUD 자리에 들어가면 거기서 다시 찾는다.
+        float FreeY(float start, bool up)
+        {
+            if (occupied is null) return start;
+            for (var i = 0; i < occupied.Count; i++)
+            {
+                var box = occupied[i];
+                if (box.X1 <= x - half || box.X0 >= x + half || start >= box.Y1 || start + h <= box.Y0) continue;
+                start = up ? box.Y0 - h - 1 : box.Y1 + 1;
+                i = -1;
+            }
+            return start;
+        }
+        var pin = Math.Clamp(Foot.X, plate.X0 + 4, plate.X1 - 4);
+        var tip = lower ? plate.Y0 - 4 : plate.Y1 + 4;
+        Ui.Stud(c, pin, tip, Ink, Alpha);
+        var at = new Vector2(x - title.X / 2, y + 2);
+        c.Text(Name, at + Vector2.One, 12f, Theme.Black, Alpha);
+        c.Text(Name, at, 12f, Ink, Alpha);
+        if (Affix is null) return;
+        at = new Vector2(x - sub.X / 2, y + 2 + line);
+        c.Text(Affix, at + Vector2.One, 10f, Theme.Black, Alpha);
+        c.Text(Affix, at, 10f, Detail, Alpha);
+    }
+}
+
 /// <summary>
 /// HUD 가 그리는 값 (설계서 8.2, 기획 12.1). 그림과 나눈 순수 계산이라 그래픽 없이 시험한다.
 /// 알림 문구는 <c>World.Banner</c> 가 유일한 출처다(감독 WP4 가 씀).
@@ -179,6 +248,25 @@ public sealed class Hud(AppServices app) : IWorldBound
 
     public Minimap Minimap { get; } = new(app);
     internal RectF? BossScreenBounds { get; set; }
+    internal RectF? HeroScreenBounds { get; set; }
+    internal List<RectF>? VisibleBodies { get; set; }
+    internal List<EnemyPlate> Nameplates { get; } = [];
+    private readonly List<RectF> _occupied = [];
+    internal float TopHudBottom { get; private set; }
+    // 주문 칸과 패시브 칸은 한 덩어리로 옅어진다. 칸마다 따로 바뀌면 깜박이는 것처럼 보인다.
+    private CombatFade _slotFade = new();
+    private float _slotClear = 1f;
+
+    // 보스 막대와 같은 32px 여유 안에서 가까울수록 판과 장식부터 옅게 한다.
+    internal static float Clearance(RectF r, RectF body)
+    {
+        var gap = MathF.Max(MathF.Max(body.X0 - r.X1, r.X0 - body.X1), MathF.Max(body.Y0 - r.Y1, r.Y0 - body.Y1));
+        return Math.Clamp(gap / 32f, 0f, 1f);
+    }
+
+    internal float CombatClearance(RectF box) => Math.Min(
+        HeroScreenBounds is { } hero ? Clearance(box, hero) : 1f,
+        BossScreenBounds is { } boss ? Clearance(box, boss) : 1f);
 
     /// <summary>물약 칸·금화 번쩍임 길이(스테이지 틱, 0.3s).</summary>
     public const int BeltFlashTicks = 18;
@@ -286,6 +374,7 @@ public sealed class Hud(AppServices app) : IWorldBound
         _beltFlashTick = int.MinValue / 2;
         _goldFlashTick = int.MinValue / 2;
         _lastGold = world.Hero.Gold;
+        _slotFade = new();
         _passiveGainTick = int.MinValue / 2;
         _lastPassiveOpen = world.Hero.PassiveSlotsOpen;
         _healthSlosh.Reset();
@@ -331,6 +420,12 @@ public sealed class Hud(AppServices app) : IWorldBound
     {
         if (_world is null) return;
         var m = HudModel.From(_world, run);
+        _occupied.Clear();
+        if (_world.Road?.Altar is not null)
+        {
+            DrawCalm(c, rc, m);
+            return;
+        }
         // 스킬 설명(2026-11-18 사용자 결정 "마우스 커서 대면 스킬 설명"): 칸을 그리며 마우스가 든 칸을 찾고, 모두 그린 뒤 맨 위에 그린다
         var mouse = tips ? Mouse : null;
         SkillTip? tip = null;
@@ -347,11 +442,13 @@ public sealed class Hud(AppServices app) : IWorldBound
             var first = ActiveBox(0, activeCap);
             var last = ActiveBox(activeCap - 1, activeCap);
             var middle = first.Center.Y;
+            _slotClear = _slotFade.Step(CombatClearance(new RectF(first.X0, first.Y0, last.X1, PassiveTop + PassiveCell)), _world.Tick);
+            var trim = .12f + .88f * _slotClear;
             // 주문 칸 사이와 양끝으로 드러나는 황동 연결대.
-            c.Fill(new RectF(first.X0 - 10, middle - 2, last.X1 + 10, middle + 3), Theme.Black, 0.85f);
-            Ui.Rule(c, first.X0 - 16, last.X1 + 16, middle, Theme.Brass);
-            Ui.Stud(c, first.X0 - 8, middle, Theme.Brass);
-            Ui.Stud(c, last.X1 + 8, middle, Theme.Brass);
+            c.Fill(new RectF(first.X0 - 10, middle - 2, last.X1 + 10, middle + 3), Theme.Black, 0.85f * trim);
+            Ui.Rule(c, first.X0 - 16, last.X1 + 16, middle, Theme.Brass, trim);
+            Ui.Stud(c, first.X0 - 8, middle, Theme.Brass, trim);
+            Ui.Stud(c, last.X1 + 8, middle, Theme.Brass, trim);
         }
         var k = 0;
         for (var i = 0; i < WeaponSlots.SlotCount && k < activeCap; i++)
@@ -367,7 +464,7 @@ public sealed class Hud(AppServices app) : IWorldBound
         {
             var box = ActiveBox(k, activeCap);
             DrawSlot(c, box, null, 0, 0, false, levelTop: true);
-            c.Text(SpellKeys[k], new Vector2(box.X0 + 4, box.Y0 + 2), Theme.SmallText, Theme.TextDim);
+            c.Text(SpellKeys[k], new Vector2(box.X0 + 4, box.Y0 + 2), Theme.SmallText, Theme.TextDim, .25f + .75f * _slotClear);
         }
         var open = m.PassiveSlotsOpen;
         var p = 0;
@@ -422,7 +519,10 @@ public sealed class Hud(AppServices app) : IWorldBound
         {
             y = DrawBossBars(c, m.BossBars, y);
             if (m.Banner is { } message && !m.BossBars.Any(bar => message.StartsWith(bar.Name, StringComparison.Ordinal)))
+            {
                 Ui.Centered(c, message, Theme.Width / 2, y, Theme.BodyText, Theme.Gold);
+                y += c.MeasureText(message, Theme.BodyText).Y;
+            }
         }
         else if (m.RoomStatus == RunText.ChoosePortal)
         {
@@ -451,7 +551,9 @@ public sealed class Hud(AppServices app) : IWorldBound
         var goldWidth = c.MeasureText(goldText, Theme.BodyText).X;
         Ui.Right(c, goldText, Theme.Width - 8, 30, Theme.BodyText, GoldFlashing ? Theme.Gold : Theme.Text);
         ItemArt.Gold(c, app, new RectF(Theme.Width - 30 - goldWidth, 30, Theme.Width - 12 - goldWidth, 48));
-        if (!fightingBoss) Minimap.Draw(c, rc, new Vector2(Theme.Width - 8, 52));
+        TopHudBottom = y;
+        if (!fightingBoss && Minimap.Draw(c, rc, new Vector2(Theme.Width - 8, 52), VisibleBodies) is { } map)
+            _occupied.Add(map.Inflate(6));
 
         // 왼쪽 아래 체력·마나 구슬, 그 위 경험치 막대 + Lv, 오른쪽에 물약·회피 대시 칸
         var ratio = m.MaxHp > 0 ? Math.Clamp(m.Hp / m.MaxHp, 0f, 1f) : 0f;
@@ -481,6 +583,21 @@ public sealed class Hud(AppServices app) : IWorldBound
 
         // 체력 낮음 표시는 월드 출력 셰이더의 붉은 비네트(심장 박동 — WorldRenderer.UpdateScreenEffects). 2026-11-30 사용자 "가장자리 붉은 테두리는 빼자" — UI 위 18px 붉은 띠를 뺐다
 
+        if (Nameplates.Count > 0)
+        {
+            _occupied.Add(new RectF(0, 0, 190, 46));
+            _occupied.Add(new RectF(850, 0, Theme.Width, 55));
+            if (lampBuff is not null) _occupied.Add(LampBuffBox(lampBuff).Inflate(5));
+            var half = fightingBoss ? 250f : 0f;
+            if (!fightingBoss && m.RoomStrip.Count > 0) half = Theme.Width / 2f - RoomPathArt.Box(0, m.RoomStrip.Count, 0).X0 + 6;
+            if ((m.Banner ?? m.RoomLine) is { } text) half = Math.Max(half, c.MeasureText(text, 20f).X / 2 + 8);
+            if (m.RoomStatus is { } label) half = Math.Max(half, c.MeasureText(label, 20f).X / 2 + (label == RunText.ChoosePortal ? 70 : 8));
+            _occupied.Add(new RectF(Theme.Width / 2 - half, 0, Theme.Width / 2 + half, y + 6));
+            _occupied.Add(new RectF(0, TargetPromptKey.Y0 - 10, ManaOrbBox.X1 + 8, Theme.Height));
+            _occupied.Add(new RectF(ManaOrbBox.X1, StaminaBar.Y0 - 24, DashBox.X1 + 6, Theme.Height));
+            _occupied.Add(new RectF(Theme.Width / 2 - 110, ActiveTop - 6, Theme.Width / 2 + 110, Theme.Height));
+            foreach (var plate in Nameplates) plate.Draw(c, _occupied);
+        }
         if (tip is not null)
         {
             if (roomHover < 0) Ui.Outline(c, tipAnchor.Inflate(1), Theme.Brass);
@@ -632,10 +749,46 @@ public sealed class Hud(AppServices app) : IWorldBound
         Ui.Centered(c, text, r.Center.X, r.Y1 + 2, Theme.SmallText, count >= capacity ? Theme.Gold : count > 0 ? Theme.Text : Theme.TextDim);
     }
 
+    /// <summary>싸움이 없는 제사장. 장소 이름과 지도만 두고, 기력은 달리거나 굴러서 줄어든 동안에만 보인다.</summary>
+    private void DrawCalm(UiCanvas c, RenderContext rc, HudModel m)
+    {
+        if ((m.Banner ?? m.RoomLine) is { } line)
+        {
+            var (y, size, ink) = m.Banner is null ? (12f, Theme.BodyText, Theme.Text) : (6f, 20f, Theme.Gold);
+            Ui.Centered(c, line, Theme.Width / 2 + 1, y + 1, size, Theme.Black);
+            Ui.Centered(c, line, Theme.Width / 2, y, size, ink);
+        }
+        TopHudBottom = 32f;
+        Minimap.Draw(c, rc, new Vector2(Theme.Width - 8, 12), VisibleBodies);
+
+        var elapsed = Math.Clamp(_world!.Tick - _calmTick, 0, 30);
+        _calmTick = _world.Tick;
+        _breath = Math.Clamp(_breath + (m.Stamina < m.MaxStamina - .5f ? elapsed / 10f : -elapsed / 40f), 0f, 1f);
+        if (_breath <= 0f || m.MaxStamina <= 0f) return;
+        c.Opacity = _breath;
+        DrawStamina(c, app, m, CalmStamina);
+        c.Opacity = 1f;
+    }
+
+    private static readonly RectF CalmStamina = new(24, 503, 144, 510);
+    private float _breath;
+    private int _calmTick;
+
     private static void DrawMobility(UiCanvas c, AppServices app, HudModel m)
     {
+        var ready = DrawStamina(c, app, m, StaminaBar);
+        var r = DashBox;
+        UiRelief.Slot(c, r.Inflate(1), false, 1f);
+        ItemArt.FitSprite(c, app, "skill_icon_dodge", 1, Shrink(r, 2), Rgb.White, ready ? 1f : 0.4f);
+        if (m.Dashing) Ui.Outline(c, r, Theme.Focus);
+        if (m.BlinkDenied) Ui.Outline(c, r.Inflate(1), Theme.Red, 1f, 2f);
+        BeltLabels(c, r, "Space", ready ? 1 : 0, 0);
+    }
+
+    // 한 번 구를 만큼 남았는지 돌려준다.
+    private static bool DrawStamina(UiCanvas c, AppServices app, HudModel m, RectF bar)
+    {
         var ready = m.Stamina + HeroBlink.Eps >= m.DashCost;
-        var bar = StaminaBar;
         var sheet = (app.Art as ArtServices)?.Store.Load("own/ui/hud-focus.png");
         var color = m.BlinkDenied ? Theme.Red : ready ? StaminaGreen : new Rgb(186, 116, 62);
         c.Fill(bar.Inflate(1), OrbRimDark);
@@ -656,17 +809,12 @@ public sealed class Hud(AppServices app) : IWorldBound
             c.Texture(sheet, FocusSource(c, 0, 60, 168, 75), new RectF(bar.X0 - 8, bar.Y0 - 4, bar.X1 + 8, bar.Y1 + 4), Rgb.White);
         else Ui.Outline(c, bar.Inflate(1), Theme.Brass);
         var text = string.Create(Inv, $"{(int)(m.Stamina + HeroBlink.Eps)} / {m.MaxStamina:0}");
-        c.Text("Shift 달리기", new Vector2(bar.X0 + 1, 445), 10, Theme.Black);
-        c.Text("Shift 달리기", new Vector2(bar.X0, 444), 10, m.Sprinting ? Theme.Focus : Theme.TextDim);
-        Ui.Right(c, text, bar.X1 + 1, 445, 10, Theme.Black);
-        Ui.Right(c, text, bar.X1, 444, 10, ready ? Theme.Text : color);
-
-        var r = DashBox;
-        UiRelief.Slot(c, r.Inflate(1), false, 1f);
-        ItemArt.FitSprite(c, app, "skill_icon_dodge", 1, Shrink(r, 2), Rgb.White, ready ? 1f : 0.4f);
-        if (m.Dashing) Ui.Outline(c, r, Theme.Focus);
-        if (m.BlinkDenied) Ui.Outline(c, r.Inflate(1), Theme.Red, 1f, 2f);
-        BeltLabels(c, r, "Space", ready ? 1 : 0, 0);
+        var label = bar.Y0 - 16;
+        c.Text("Shift 달리기", new Vector2(bar.X0 + 1, label + 1), 10, Theme.Black);
+        c.Text("Shift 달리기", new Vector2(bar.X0, label), 10, m.Sprinting ? Theme.Focus : Theme.TextDim);
+        Ui.Right(c, text, bar.X1 + 1, label + 1, 10, Theme.Black);
+        Ui.Right(c, text, bar.X1, label, 10, ready ? Theme.Text : color);
+        return ready;
     }
 
     /// <summary>HUD와 결과 화면의 장비 줄. 그린 칸과 같은 위치로 마우스가 가리킨 장비를 찾는다.</summary>
@@ -858,10 +1006,7 @@ public sealed class Hud(AppServices app) : IWorldBound
         // 위쪽 입구에서 왕관과 공격 준비 자세가 막대에 가려질 때 유리와 테를 함께 옅게 한다.
         var opacity = 1f;
         if (frame is not null && BossScreenBounds is { } boss)
-        {
-            var gap = MathF.Max(MathF.Max(boss.X0 - r.X1, r.X0 - boss.X1), MathF.Max(boss.Y0 - r.Y1, r.Y0 - boss.Y1));
-            opacity = 0.32f + 0.68f * Math.Clamp(gap / 32f, 0f, 1f);
-        }
+            opacity = 0.32f + 0.68f * Clearance(r, boss);
         if (frame is null)
         {
             c.Fill(new RectF(r.X0 - 3, r.Y0 - 3, r.X1 + 3, r.Y1 + 3), Theme.Black, 0.55f);
@@ -1040,10 +1185,11 @@ public sealed class Hud(AppServices app) : IWorldBound
     /// <summary>칸 바탕·아이콘·레벨. <paramref name="levelTop"/> = 레벨을 오른쪽 위에(무기 칸 — 아래 줄은 마나 소모, 2026-12-07), 아니면 오른쪽 아래(패시브 칸).</summary>
     private void DrawSlot(UiCanvas c, RectF box, IconDef? icon, int level, int maxLevel, bool evolved, bool levelTop = false)
     {
-        UiRelief.Slot(c, box.Inflate(1), level <= 0, level > 0 || levelTop ? 1f : 0.67f);
+        var plate = .14f + .86f * _slotClear;
+        UiRelief.Slot(c, box.Inflate(1), level <= 0, (level > 0 || levelTop ? 1f : 0.67f) * plate);
         if (evolved) Ui.Outline(c, box, Theme.Gold);
         if (level <= 0) return;
-        Ui.Icon(c, app.Defs, icon, Shrink(box, 2));
+        Ui.Icon(c, app.Defs, icon, Shrink(box, 2), .65f + .35f * _slotClear);
         var max = maxLevel > 0 && level >= maxLevel;
         // 무기 칸은 최대 레벨도 숫자(금빛) — "MAX" 는 위 줄 왼쪽 키 글자에 붙어 "WMAX" 로 읽혔다(2026-12-07 캡처)
         var text = levelTop ? string.Create(Inv, $"Lv{level}") : max ? "MAX" : level.ToString(Inv);
@@ -1080,14 +1226,12 @@ public sealed class Hud(AppServices app) : IWorldBound
     {
         var sheet = (app.Art as ArtServices)?.Store.Load("own/ui/hud-focus.png");
         var key = TargetPromptKey;
-        if (sheet is not null)
-            c.Texture(sheet, FocusSource(c, 0, 0, 168, 60), new RectF(0, 368, 168, 428), Rgb.White);
+        if (sheet is not null) c.Texture(sheet, FocusSource(c, 0, 0, 168, 60), new RectF(0, 368, 168, 428), Rgb.White);
         if (HudInsignia.Sheet(app) is { } insignia)
             HudInsignia.Draw(c, insignia, locked ? Insignia.Normal : Insignia.Empty,
                 key.Center, key.Width, canTap || locked ? Rgb.White : Theme.TextDim);
         else UiRelief.Slot(c, key, false, 1f);
         Ui.Centered(c, TargetKey, key.Center.X, key.Center.Y - 9.5f, Theme.BodyText, locked ? Theme.Focus : Theme.Text);
-
         HintRow("짧게", locked ? "다음 대상" : "대상 고정", key.Center.Y - 9, canTap);
         HintRow("길게", "고정 해제", key.Center.Y + 9, locked);
         var label = string.Create(Inv, $"Lv {level}");

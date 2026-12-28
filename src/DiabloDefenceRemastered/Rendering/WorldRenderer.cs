@@ -362,12 +362,21 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
     /// <summary>입장 연출과 시전 자세를 반영한 이번 프레임의 화면 방향.</summary>
     internal Vector2 HeroDrawFacing { get; private set; }
     internal RectF? BossScreenBounds { get; private set; }
+    internal RectF? HeroScreenBounds { get; private set; }
+    internal List<RectF> VisibleBodies { get; } = [];
+    internal List<EnemyPlate>? Nameplates { get; init; }
+
+    private static RectF ScreenBounds(RectF dest, Vector2 camera) =>
+        new(dest.X0 - camera.X, dest.Y0 - camera.Y, dest.X1 - camera.X, dest.Y1 - camera.Y);
 
     public void Draw(World world, RenderContext rc, float alpha)
     {
         ForestTakeoff = null;
         HeroDrawFacing = world.Hero.Facing;
         BossScreenBounds = null;
+        HeroScreenBounds = null;
+        VisibleBodies.Clear();
+        Nameplates?.Clear();
         var g = rc as GameRenderContext ?? throw new InvalidOperationException("WorldRenderer 는 RenderServices.CreateContext 의 맥락에서만 그린다");
         if (!ReferenceEquals(world, _world)) Attach(world);
         var device = g.Device;
@@ -395,8 +404,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         // 층이 진 방에서는 발이 올라선 만큼 카메라도 따라 올라간다
         f.HeroLift = LiftAt(world, heroDraw);
         var stand = heroDraw - new Vector2(0f, f.HeroLift);
-        var focus = _app.Save.Settings.ScreenShake ? Fx.CameraFocus(stand, tick + _alphaInterp) : stand;
-        var view = CameraMath.ViewRect(focus, world.MapSize, world.ViewSize);
+        var view = _app.Save.Settings.ScreenShake ? Fx.CameraView(world, stand, tick + _alphaInterp) : CameraMath.ViewRect(stand, world.MapSize, world.ViewSize);
         var camBase = ArtScale.FloorToTarget(view.Min, s);
         var shake = _app.Save.Settings.ScreenShake ? ShakeMath.Offset(world.Seed, tick, Fx.ShakePx(tick)) : Int2.Zero;
         var cam = camBase + new Vector2(shake.X, shake.Y);
@@ -780,7 +788,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         // 림라이트(2026-11-29 — 주인공·적의 빛 쪽 가장자리, 빛 지도 곱한 뒤라 어둠에 묻히지 않고 블룸과 함께 번짐)
         if (_rim is not null && _shaderLight?.GroundRT is { } rimGround)
             _rim.Draw(batch, toTarget, new Int2(_worldRT!.Width, _worldRT.Height), _light.PickedLights, cam, world.ViewSize, rimGround,
-                      ShaderLight.FlatLightHeight, (f.StageTick + _alphaInterp) * World.Dt);
+                      ShaderLight.FlatLightHeight, (f.StageTick + _alphaInterp) * World.Dt, !Art.Outdoors(world.Map));
 
         // ── 6층 뒤: 벽 뒤 유닛 윤곽선(빛에 어두워지지 않게 곱한 뒤, 발광 앞) ─────
         // 3D 방이면 방 메시 깊이로 가림 판정(2026-11-27) — 셰이더가 없으면 벽 칸 상자 깊이
@@ -1145,6 +1153,14 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
             ArtScale.RoundToTarget(f.HeroDraw - new Vector2(0f, f.HeroLift), _scale), 1f)) return;
         var tex = h.Pages[page];
         _liveHero?.Apply(ArtScale.RoundToTarget(f.HeroDraw - new Vector2(0f, f.HeroLift), _scale), ref tex, ref src, ref dest);
+        if (alpha > 0.25f)
+        {
+            // 망토·지팡이 동작용 여백이 큰 그림 칸 대신 발과 몸 높이로 가림을 잰다.
+            var foot = f.HeroDraw - f.Camera - new Vector2(0, f.HeroLift);
+            var reach = set.BodyHeight * .6f;
+            HeroScreenBounds = new RectF(foot.X - reach, foot.Y - set.BodyHeight - 8, foot.X + reach, foot.Y + 10);
+            VisibleBodies.Add(HeroScreenBounds.Value);
+        }
         if (hero.DashTime > 0f && !hero.Dead)
         {
             var stride = hero.Pos - hero.PrevPos;
@@ -1160,7 +1176,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         if (alpha >= 1f)
         {
             // 나타나는 중(반투명)에는 테두리·가림 버퍼·윤곽을 빼 포탈 막이 몸 위에 덮인다 — "포탈 안에 있다"
-            _rim?.Add(tex, new Rectangle(src.X0, src.Y0, src.Width, src.Height), dest, f.HeroDraw, 1f);
+            _rim?.Add(tex, new Rectangle(src.X0, src.Y0, src.Width, src.Height), dest, f.HeroDraw, 1f, hero: !hero.Dead);
             _shaderLight?.AddGround(tex, new Rectangle(src.X0, src.Y0, src.Width, src.Height), dest, f.HeroDraw.Y, normal: _liveHero?.Relief, unit: true, hero: true);
             if (_arena is not null)
                 _outlines.Add(tex, new Rectangle(src.X0, src.Y0, src.Width, src.Height), dest, DrawOrder.UnitSortY(_arena.Table, _arena.Iso, f.HeroDraw), f.HeroDraw.Y, f.View, UnitOutlines.Kind.Hero);
@@ -1471,9 +1487,13 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         }
         if (e.Action.Stage == 1 && bossPattern is { Actions: [Tendril lash] })
             _graveSweep.AddLash(batch.GraphicsDevice, f, e, draw, a, e.Action.T + _alphaInterp * World.Dt, lash);
-        if (e.IsAlive && def.ShowBossBar && a > 0.25f && (BossScreenBounds is null || def.Rank == DefRank.Boss))
-            BossScreenBounds = new RectF(dest.X0 - f.Camera.X, dest.Y0 - f.Camera.Y,
-                dest.X1 - f.Camera.X, dest.Y1 - f.Camera.Y);
+        if (e.IsAlive && a > 0.25f)
+        {
+            var bounds = ScreenBounds(dest, f.Camera);
+            VisibleBodies.Add(bounds);
+            if (def.ShowBossBar && (BossScreenBounds is null || def.Rank == DefRank.Boss))
+                BossScreenBounds = bounds;
+        }
         if (bride) DrawBride(batch, f, e, tex, src, dest, bodyTint, a, draw);
         else DrawUnit(batch, tex, src, dest, bodyTint, a, draw.Y);
         if (e.IsAlive)
@@ -1959,7 +1979,14 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
                 var flesh = c.Enemy.Bleeds;
                 var k = Math.Clamp((elapsed - 1.5f) / (flesh ? 17f : 28f), 0f, 1f);
                 var aged = flesh ? new Rgb(153, 177, 172) : new Rgb(212, 193, 151);
-                tint = Mul(tint, Lerp(Rgb.White, aged, k * k * (3f - 2f * k)));
+                k = k * k * (3f - 2f * k);
+                // 바닥에 누운 뒤에는 천천히 가라앉아 산 적과 헷갈리지 않는다. 쓰러지는 동안에는 바뀌지 않는다.
+                if (c.Enemy.Rank == DefRank.Normal)
+                {
+                    var q = Math.Clamp((elapsed - fallTime) / CorpseSettleTime, 0f, 1f);
+                    tint = Mul(tint, Lerp(Lerp(Rgb.White, new Rgb(150, 163, 170), q * q * (3f - 2f * q)), Mul(aged, new Rgb(178, 184, 188)), k));
+                }
+                else tint = Mul(tint, Lerp(Rgb.White, aged, k));
             }
             var front = default(Microsoft.Xna.Framework.Vector4);
             if (c.Mark == DeathMark.Burnt)
@@ -2059,6 +2086,8 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
 
     /// <summary>시체에서 적의 최소 밝기를 빼는 시간(초).</summary>
     private const float CorpseDimTime = 1.2f;
+    /// <summary>다 쓰러진 몸이 주변 돌바닥만큼 가라앉기까지(초).</summary>
+    private const float CorpseSettleTime = 1.6f;
 
     /// <summary>타 죽은 시체 색(그을림)·그을는 시간·잔불과 연기가 오르는 시간(초).</summary>
     private static readonly Rgb CharredTint = new(62, 48, 40);
@@ -5113,15 +5142,12 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
             var (name, line2) = Core.Sim.Enemies.UniqueNames.Plate(w, e);
             if (string.IsNullOrEmpty(name)) continue;
             var color = e.Rank == EnemyRank.Unique ? new Rgb(230, 190, 80) : new Rgb(110, 150, 255);
-            var p = draw - f.Camera - new Vector2(0, e.BodyTop > 0 ? e.BodyTop + 8 : 84);
-            if (line2 is not null)
-            {
-                p.Y -= 12f;
-                var m2 = _ui.MeasureText(line2, 10f);
-                _ui.Text(line2, new Vector2(p.X - m2.X * 0.5f, p.Y + 14f), 10f, NamePlateAffixColor, a);
-            }
-            var m = _ui.MeasureText(name, 12f);
-            _ui.Text(name, new Vector2(p.X - m.X * 0.5f, p.Y), 12f, color, a);
+            // 전투에서는 이번 프레임의 HUD 자리가 정해진 뒤 그린다. 미리보기에는 HUD가 없다.
+            var foot = draw - f.Camera - new Vector2(0, LiftOffset(e) + GhoulChargeArt.Sample(e).Height * e.Def.Scale);
+            var height = e.CurrentSprites.BodyHeight * e.Def.Scale;
+            var plate = new EnemyPlate(foot, height > 0 ? height : 76, name, line2, color, NamePlateAffixColor, a);
+            if (Nameplates is not null) Nameplates.Add(plate);
+            else plate.Draw(_ui, null);
         }
         // 주인공 발밑 체력·마나 막대는 2026-11-29 뺐다(사용자 "캐릭터 하단에 체력, 마나바는 제거해도 될 듯" — 왼쪽 아래 구슬이 같은 값)
         // 골렘 발밑 체력 막대(2026-11-18 골렘 정식 아군 — 적 근접·탄이 깎는다). 32×4, 녹색

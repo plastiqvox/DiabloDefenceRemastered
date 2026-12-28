@@ -2042,7 +2042,7 @@ public struct EnemyVisual { public Rgb GlowColor; public float GlowAlpha; public
     예전처럼 정예 무리 안에 우두머리 하나가 섞이지 않는다. 이벤트 `count` 는 대장을 포함한 전체 수다. 문구는 우두머리 무리면 `pack.unique_banner`.
   - 접두사는 무리마다 한 번 고른다(`PickAffixes(world, def, rank, k, into)`) — 챔피언 무리는 모두 같은 형, 졸개는 접두사 없음.
     우두머리 k = 스테이지 `unique_affixes`(1~3, 뒤쪽 액트 3) → `rules.ranks.unique.affixes`. `Enemy.AffixIdx` 는 세 칸(`AffixSlots.MaxAffixes`), 부품 표 캐시 키도 세 접두사.
-  - 정예 이름판은 맞은 뒤 3초만(`Enemy.LastHurtTick` — DamageResolve 가 피해가 들어간 틱을 적음, `UniqueNames.PlateAlpha`), 우두머리는 늘.
+  - 정예 이름판은 맞은 뒤 3초만(`Enemy.LastHurtTick` — DamageResolve 가 피해가 들어간 틱을 적음, `UniqueNames.PlateAlpha`), 우두머리는 늘. `WorldRenderer`는 이름판을 모으기만 하고(`EnemyPlate`), `Hud`가 제 자리들을 정한 뒤 피해서 그린다. 머리 위에 자리가 없으면 발밑에 붙인다.
     후보 조건: 접두사 `ranks`(`elite`·`unique`, 비면 둘 다)에 그 등급이 있고, `exclude_tags`·`exclude_parts` 에 걸리지 않고, `require_parts` 가 있으면 그중 하나를 정의 `behaviors` 에 가짐.
     하나를 고르면 같은 `group`(`aura`·`enchant`)은 후보에서 뺀다 — 우두머리는 오라 하나·강화 하나까지.
   - 우두머리 고유 이름: `rules.ranks.unique_names` 의 `first`·`second`·`title` 을 `World.Rng.Rank` 로 굴려 `Enemy.NameRoll`(10 비트씩)에 담는다. 글자는 그리기만 만든다(`UniqueNames.Plate`).
@@ -3481,6 +3481,7 @@ public sealed class ShopState
 - 카메라 중심 = 보간된 주인공 위치, **외곽 상자**(4.1, 스테이지 1 2560×1408)에 맞춰 자름. **따라가기 지연 없음**: 시뮬레이션의 생성 띠(화면 사각형 바깥 40~200px)와
   보이는 화면이 정확히 같아야 하고, 지연이 있으면 화면 안에서 적이 생기는 일이 생긴다. 시뮬레이션(`World.ViewRect`)과 렌더 카메라가 **같은 함수** Core `CameraMath.ViewRect(heroPos, mapSize, viewSize)` 를 쓴다.
   보스 등장과 페이즈 전환 때는 그리기 중심만 `CameraMath.BossFocus`로 각각 2.1초, 1.25초 동안 옮긴다. 배율과 생성 띠는 고정한다. 화면 흔들림 설정을 끄면 이 이동도 생략한다.
+- 보스 막대가 떠 있는 동안에는 `FxSystem.CameraView`가 보스의 몸이 안쪽 여백(위 62, 아래 92, 옆 28px)을 넘은 만큼을 `CameraMath.BossSight`로 재고, `BossGaze`가 임계 감쇠로 따라간다(한도 가로 120·세로 125px, 초속 280px). 그리기 중심만 옮기므로 `World.ViewRect`를 쓰는 생성 띠와 시야 판정은 그대로다. 마우스는 `SetCamera`로 받은 그린 화면을 기준으로 바꾸므로 조준이 어긋나지 않는다. 숨은 보스(`HiddenUntilTick`)의 자리는 따라가지 않는다. 문지기 기사가 투구를 벗는 동안(`GateKnight.Unhelming`부터 `GateKnightArt.Revealed`까지)은 `CameraMath.BossTurn`으로 주인공과 기사 사이를 본다. 화면 흔들림 설정을 끄면 이 이동도 생략한다.
 - 납골당 원경은 `OssuaryVista`가 1~3번 방의 회랑, 4~6번 방의 석관, 7번 방 이후의 왕묘를 고른다. `HdrScene.fx`에서 법선과 발 위치가 모두 비어 있는 방 외곽에만 합성한다. 앞벽 아래는 바닥의 등각 좌표에 고정한 석벽으로 화면 끝까지 채운다. 앞벽 석재와 조명을 공유하고 모서리 양쪽의 돌층 높이를 맞춘다. 석벽 밖 원경에만 두 축에 같은 시차를 주고 방 시계에 맞춰 안개와 불빛이 변한다.
 - 그릴 때 카메라 위치를 정수 픽셀로 내린다(픽셀 그림 떨림 방지). 개체 위치도 그리기 직전에 반올림.
 - **흔들림**: 표시 이벤트 `ShakeEvent(Tick, Px, Duration)` 중 지금 남은 것 가운데 가장 센 것(기획 12.6) → ±px 정수 오프셋 = `StableHash(seed, stageTick)`(3.4, 프레임마다 뽑는 난수 아님). 설정에서 끄면 0.
@@ -4014,7 +4015,9 @@ public interface IAutoplayDriver { AppTick Now { get; } bool Ready(IScene scene)
 
 ### 8.2 HUD (기획 12.1)
 
-- 보스 체력 막대를 그리는 동안에는 방 표시와 미니맵을 접고 맨 위에 보스 이름과 체력 막대를 배치한다. 이때 Tab으로 미니맵 설정이 바뀌지 않는다. 보스가 막대와 겹칠 때는 화면에 그린 몸의 경계와 막대 사이의 거리에 따라 금속 테와 채움을 옅게 한다.
+- 보스 체력 막대를 그리는 동안에는 방 표시와 미니맵을 접고 맨 위에 보스 이름과 체력 막대를 배치한다. 이때 Tab으로 미니맵 설정이 바뀌지 않는다. 보스가 막대와 겹칠 때는 화면에 그린 몸의 경계와 막대 사이의 거리에 따라 금속 테와 채움을 옅게 한다. 미니맵·주문 칸·자막 바탕도 싸우는 몸과 겹치면 옅어진다. 셋은 `CombatFade` 하나로 빨리 옅어졌다 늦게 돌아와 깜박이지 않는다.
+- 제단이 있는 맵(`World.Road.Altar`, 제사장)에서는 `Hud.DrawCalm`이 장소 이름·미니맵·줄어든 기력만 그린다. 기력 막대는 `UiCanvas.Opacity`(그 뒤 그리는 모든 것에 곱하는 투명도, `Begin`마다 1)로 나타나고 사라진다.
+- 레벨업·상자 창이 맨 위에 있으면 `PlayScene`은 자막을 그리지 않고, 창이 배경을 어둡게 한 뒤 `PlayScene.DrawSubtitle`로 직접 그린다.
 
 - `Hud` 하나가 `World` 를 읽어 그린다: 경험치 막대, 시간, 보스 막대(최종 위·중간 아래), 무기·패시브 칸(v0.8: 열린 칸 수 `Hero.WeaponSlotsOpen`·`PassiveSlotsOpen` 만큼 — 계단 뒤 5), 처치·금화, 미니맵, 체력 구슬과 허리띠 칸 둘(v0.8 `Hero.Belt`, `CueKind.BeltPotion` 에 깜빡임), 지속 효과, 알림 문구.
 - **방 줄·방 상태**(v0.7, 기획 12.1 — v0.6 의 판 시간 `07:42` 대신): `Hud` 는 `World` 와 함께 `RunState` 를 받는다. 위 가운데 `대성당 4 / 9`(액트 이름·`RoomPlan.Number` / 그 액트 마지막 방 번호 — v0.7.1, `slice` 판은 `6 / 8`) + `rooms` 원소마다 작은 칸 —
@@ -4027,7 +4030,7 @@ public interface IAutoplayDriver { AppTick Now { get; } bool Ready(IScene scene)
   v0.7: 정예 방·보스 방이 따로라 한 방에 막대는 보통 하나다(소환으로 생긴 중간 보스가 없으면). 여러 줄 규칙은 그대로 둔다(같은 방에 둘이 생기는 데이터를 막지 않으므로).
 - 체력 구슬은 코드로: 원 마스크 텍스처(생성) + 붉은 채움 사각형을 비율만큼(원 안만 보이게 그리기 순서로) + 돌 테(코드로 만든 회색 고리 그라데이션).
   v0.2 의 "맵 질감으로 구운 테" 는 장애물 굽기와 함께 없앴다. 원작 UI 그림(`ctrlpan\*.cel`)으로 바꿀지는 기획 열린 질문 17.
-- 미니맵: 가져오기 도구가 구운 맵의 `minimap.png`(외곽 상자 1/16, 마름모, 막힌 곳 어둡게 — 7.6)를 알파 0.75 로. 점은 1px 텍스처 늘이기, 좌표는 월드 ÷ 16.
+- 미니맵: 가져오기 도구가 구운 맵의 `minimap.png`(외곽 상자 1/16, 마름모, 막힌 곳 어둡게 — 7.6)를 알파 0.75 로. 점은 1px 텍스처 늘이기, 좌표는 월드 ÷ 16. 창은 144×76을 넘지 않는다. 그보다 넓은 맵은 같은 축척으로 주인공 둘레만 보이고, 창 밖의 문·보스 같은 표식은 가장자리에 붙는다.
   - **가 본 곳만**(v0.5, 기획 12.1·10.7): 읽을 때 픽셀을 CPU 배열로 한 벌 둔다(160×88 안팎). `World.Visibility.ExploredVersion` 이 바뀐 프레임에 픽셀 (x, y) 마다
     월드 점 `(16x + 8, 16y + 8)` 의 칸(`IsoMath` 역변환)이 가 본 칸이면 원래 색, 아니면 투명(0)으로 표시용 배열을 채워 `SetData`(1.4만 픽셀, 1초에 몇 번).
     셰이더·렌더 타깃 가림을 쓰지 않는 이유: 그림이 작고 바뀌는 때가 드물어 CPU 가 가장 단순하고, 같은 가 본 칸이면 같은 픽셀이다. 칸 하나가 4×2px 라 경계 계단은 미니맵 크기에서 문제가 없다.

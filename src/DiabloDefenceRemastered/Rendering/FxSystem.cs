@@ -30,6 +30,8 @@ public sealed class FxSystem : IWorldBound
     internal CueEvent? RoyalPhase => _bossFocus is { Kind: CueKind.BossPhase, Subject.Id: "skeleton_king" } cue ? cue : null;
     internal Vector2 PhaseCenter { get; private set; }
     private Vector2 _previousPan;
+    private Vector2 _bossGoal;
+    private BossGaze _gaze;
     internal readonly record struct Echo(EntityId Id, Vector2 Pos, int Tick);
     internal Queue<Echo> BrideEchoes { get; } = new(48);
     /// <summary>모르덴이 독늪을 디딘 자리(<see cref="CueKind.SwampStep"/>). 멈춰 고꾸라지는 마지막 한 번은 더 크게 튄다.</summary>
@@ -288,7 +290,8 @@ public sealed class FxSystem : IWorldBound
         _corpseNext = 0;
         _shakes.Clear();
         _bossFocus = null;
-        _previousPan = Vector2.Zero;
+        _previousPan = _bossGoal = Vector2.Zero;
+        _gaze = default;
         BrideEchoes.Clear();
         Splashes.Clear();
         Splats.Clear();
@@ -326,6 +329,34 @@ public sealed class FxSystem : IWorldBound
         // 전환 중 순간이동을 따라 화면이 튀지 않도록 신호가 난 위치를 쓴다.
         return CameraMath.BossFocus(hero, cue.Pos, _world.ViewSize, (tick - cue.Tick) * World.Dt,
             cue.Kind == CueKind.BossPhase, _previousPan);
+    }
+
+    /// <summary>
+    /// 보스전의 화면. 보스의 몸이 화면 끝이나 HUD 뒤로 넘어가면 그만큼 시선을 옮긴다. 생성 띠와 시야 판정이 쓰는 <c>World.ViewRect</c> 는 그대로다.
+    /// 등장·전환 연출(<see cref="CameraFocus"/>)이 옮긴 화면에서 이어 재므로, 연출이 끝나며 돌아올 때 시선이 두 번 움직이지 않는다.
+    /// </summary>
+    internal RectF CameraView(World world, Vector2 hero, float tick)
+    {
+        var view = CameraMath.ViewRect(CameraFocus(hero, tick), world.MapSize, world.ViewSize);
+        if (FightingBoss(world) is not { } boss) _bossGoal = Vector2.Zero;
+        // 땅속이나 어둠에 숨은 동안에는 그 자리를 알려 주지 않는다. 마지막으로 보던 쪽에 머문다.
+        else if ((boss.HiddenUntilTick <= 0 || world.Tick >= boss.WakeTick) && boss.Visual.AlphaMul > .25f)
+        {
+            // 왕관과 촉수, 치켜든 무기는 몸 높이보다 위로 솟는다
+            float half = boss.Radius * 1.6f + 10f, tall = boss.BodyTop * 1.25f;
+            var body = new RectF(boss.Pos.X - half, boss.Pos.Y - tall, boss.Pos.X + half, boss.Pos.Y + 8f);
+            _bossGoal = GateKnight.Unhelming(boss) is >= 0f and < GateKnightArt.Revealed ? CameraMath.BossTurn(view, body) : CameraMath.BossSight(view, body);
+        }
+        var sight = _gaze.Step(_bossGoal, tick * World.Dt);
+        return sight == Vector2.Zero ? view : CameraMath.ViewRect(view.Center + sight, world.MapSize, world.ViewSize);
+    }
+
+    private static Enemy? FightingBoss(World world)
+    {
+        Enemy? best = null;
+        foreach (var bar in world.BossBars)
+            if (world.Enemies.Get(bar.Id) is { IsAlive: true } e && (best is null || e.Def.Rank > best.Def.Rank)) best = e;
+        return best;
     }
 
     private void AddEffect(in FxEvent e)
