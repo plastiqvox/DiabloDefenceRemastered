@@ -237,6 +237,13 @@ internal static class DataRules
             Check(s.Lighting.HeroLight.Radius, ".lighting.hero_light.radius");
             if (s.Lighting.HeroLight.DrawScale is < 0.5f or > 1f)
                 Err("stages", s.Id, ".lighting.hero_light.draw_scale", $"{s.Id}: 그리는 빛 배율 {s.Lighting.HeroLight.DrawScale} 가 0.5~1 밖이다");
+            // 색감이 이보다 치우치면 예고 바닥의 빨강과 주문 색을 알아보기 어렵다.
+            var grade = s.Lighting.Grade;
+            foreach (var (tint, sub) in new[] { (grade.Shadow, "shadow"), (grade.High, "high") })
+                if (MathF.Min(tint.X, MathF.Min(tint.Y, tint.Z)) < 0.5f || MathF.Max(tint.X, MathF.Max(tint.Y, tint.Z)) > 1.5f)
+                    Err("stages", s.Id, $".lighting.grade.{sub}", $"{s.Id}: 색 보정 곱 {tint} 가 0.5~1.5 밖이다");
+            if (grade.Saturation is < 0.5f or > 1.5f) Err("stages", s.Id, ".lighting.grade.saturation", $"{s.Id}: 채도 {grade.Saturation} 가 0.5~1.5 밖이다");
+            if (grade.Contrast is < 0f or > 0.5f) Err("stages", s.Id, ".lighting.grade.contrast", $"{s.Id}: 대비 {grade.Contrast} 가 0~0.5 밖이다");
             for (var i = 0; i < s.Events.Count; i++)
                 if (s.Events[i].Params is LightChangeParams lc)
                     for (var j = 0; j < lc.Set.Count; j++)

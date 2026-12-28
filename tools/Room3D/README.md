@@ -212,6 +212,7 @@ BLENDER=<blender 실행 파일> sh tools/Room3D/build_rooms.sh <질감 폴더> [
   - 초를 모아 세우는 `trio`는 가운데 하나만 둘레를 비춘다. `torches.json`의 `candles` 넷째 값이 비추는 정도이고 0이면 불꽃만 그린다. 한 프레임의 빛은 64개까지다.
   - 화로 불은 타이틀의 손불과 같은 `VolumeFire.fx`의 `Brazier`다. `sky.json`의 `fires`에 `haze`로 아지랑이의 세기를 준다(없으면 1, 제사장은 0.35).
   - `sky.json`의 `candle`은 촛불 불꽃 크기의 배율, `shafts`는 불빛이 공기에 번지는 정도의 배율이다(없으면 1).
+  - `sky.json`의 `wet`은 돌바닥에 고인 빗물의 양(0~1, 없으면 마른 바닥), `webs`는 거미줄을 칠 두 끝점과 크기다. 자리는 `island.py`의 `WEBS`가 정하고 `cobwebs()`가 칸 좌표로 옮긴다.
 - 자산 폴더에는 Poly Haven의 `tex/<이름>/diff.jpg`·`nor.jpg`와 `model/<이름>/<이름>.gltf`를 둔다. 쓰는 이름과 원본 주소는 `OwnAssets/r3d/texture-manifest.json`의 `wild/…` 항목에 있다.
 - `forest.py`에 `--water`를 붙이면 고인 물의 그림만 다시 뽑는다(약 7초). 이미 구운 `room.r3d`에서 비칠 나무를 읽으므로 방을 고쳤으면 방부터 굽는다. 물은 방 메시에 넣지 않고 게임이 `StillWater.fx`로 그린다.
   - `water.png`: 빨강은 깊이(128이 물가이고 한 단계가 `sky.json`의 `water.depth`칸), 초록은 물낯에 비치는 둘레의 밝기(하늘이 1), 파랑은 비치는 것까지의 거리(`water.afar`칸이 1)다. 한 점은 바닥에서 `water.texel`칸이다.

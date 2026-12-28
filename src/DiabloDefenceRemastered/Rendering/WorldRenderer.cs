@@ -8,6 +8,7 @@ using Microsoft.Xna.Framework.Graphics;
 using Color = Microsoft.Xna.Framework.Color;
 using Matrix = Microsoft.Xna.Framework.Matrix;
 using Rectangle = Microsoft.Xna.Framework.Rectangle;
+using XnaVector3 = Microsoft.Xna.Framework.Vector3;
 
 namespace DiabloDefenceRemastered.Rendering;
 
@@ -516,9 +517,9 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         }
         // 셰이더 그림자면 원작 구운 그림자 픽셀을 버리고 그린다(그림자는 빛 지도에서 빛 반대쪽으로 다시 — ShaderLight.DrawShadows)
         var noShadow = _shaderLight?.NoShadowEffect(toTarget, new Int2(_worldRT!.Width, _worldRT.Height));
-        if (_ambient is not null && !Outdoors && world.Arena is { } grid && world.Map is { } map)
+        if (_ambient is not null && world.Arena is { } grid && world.Map is { } map)
         {
-            if (_ambient.Setup(map, grid, _room?.Torches)) _app.Log.Info($"AMBIENT {_ambient.Summary} torches={_room?.Torches.Count ?? 0}");
+            if (_room?.Sky is { } sky ? _ambient.SetupOutdoors(map, grid, sky.Webs) : _ambient.Setup(map, grid, _room?.Torches)) _app.Log.Info($"AMBIENT {_ambient.Summary} torches={_room?.Torches.Count ?? 0}");
         }
         batch.Begin(SpriteSortMode.Deferred, BlendState.AlphaBlend, SamplerState.PointClamp, _room is not null ? DepthRead : null, null, noShadow, toTarget);
         if (_room is null)
@@ -671,7 +672,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         if (_room is not null && Outdoors && _arena is not null) DrawOutdoorLight(batch, prim.Pixel, _room, _arena.Iso, f, toTarget);
 
         // 공중에 걸린 실은 벽면의 그림자와 법선을 받지 않고, 기둥 가림과 시야를 따른다.
-        if (_room is not null && !Outdoors && _ambient is not null && _shaderLight is not null)
+        if (_room is not null && _ambient is not null && _shaderLight is not null)
             _ambient.Details.Draw(device, prim.Light, _shaderLight.NoShadowEffect(toTarget, new Int2(_worldRT!.Width, _worldRT.Height)),
                 DepthRead, f, _light.PickedLights, Fx.Reactions, (tick + _alphaInterp) * World.Dt);
 
@@ -878,7 +879,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         UpdateScreenEffects(world, tick);   // 그리기는 Present 의 출력 셰이더(색수차·붉은 비네트)
 
         // ── PresentRT 로: 정수 배율 점 확대 → 레터박스 선형 ──────────
-        Present(g, s);
+        Present(g, s, world.Stage?.Lighting.Grade ?? GradeDef.Default);
 
         // ── 9층 월드 UI(PresentRT 해상도) ──────────────────────────
         DrawWorldUi(rc, f, art);
@@ -912,7 +913,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         }
         _cinema.Draw(g.Batch, g.Primitives.Pixel, _worldRT!, time, _volumeFire);
         _aberration = _vignette = 0f;
-        Present(g, scale);
+        Present(g, scale, GradeDef.Default);   // 컷신은 원화 색 그대로라 장소의 색감을 입히지 않는다
         return true;
     }
 
@@ -4896,7 +4897,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
 
     // ── PresentRT 로 ──────────────────────────────────────────
 
-    private void Present(GameRenderContext g, int s)
+    private void Present(GameRenderContext g, int s, GradeDef tone)
     {
         var device = g.Device;
         var present = new Int2(g.PresentSize.X, g.PresentSize.Y);
@@ -4927,10 +4928,10 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
             var p = fx.Parameters;
             p["MatrixTransform"]?.SetValue(Matrix.CreateOrthographicOffCenter(0, vp.Width, vp.Height, 0, 0, -1));
             p["Gamma"]?.SetValue(MathF.Pow(BrightnessGammaStep, brightness));
-            p["ShadowTint"]?.SetValue(GradeShadow);
-            p["HighTint"]?.SetValue(GradeHigh);
-            p["Saturation"]?.SetValue(GradeSaturation);
-            p["Contrast"]?.SetValue(GradeContrast);
+            p["ShadowTint"]?.SetValue(new XnaVector3(tone.Shadow.X, tone.Shadow.Y, tone.Shadow.Z));
+            p["HighTint"]?.SetValue(new XnaVector3(tone.High.X, tone.High.Y, tone.High.Z));
+            p["Saturation"]?.SetValue(tone.Saturation);
+            p["Contrast"]?.SetValue(tone.Contrast);
             p["PixelSize"]?.SetValue(new XnaVector2(box.Width, box.Height));
             p["Seed"]?.SetValue((float)(_gradeFrame = (_gradeFrame + 1) % 997));
             p["Grain"]?.SetValue(_app.Save.Settings.FilmGrain ? FilmGrainStrength : 0f);
@@ -4951,12 +4952,6 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
     /// </summary>
     public const int BrightnessBase = -1;
 
-    /// <summary>
-    /// 색 보정(2026-11-30 사용자 "그래픽 좋게 — 추천대로", <c>Brightness.fx</c> ②): 그늘 곱은 푸르스름, 밝은 곳 곱은 따뜻하게(검정은 그대로) — 횃불 주황과 그늘 푸름이 갈려 보임.
-    /// 채도·대비는 조금만(어두운 게임이라 대비를 올리면 그늘이 뭉갠다).
-    /// </summary>
-    private static readonly Microsoft.Xna.Framework.Vector3 GradeShadow = new(0.84f, 0.99f, 1.18f), GradeHigh = new(1.07f, 1.035f, 0.90f);
-    private const float GradeSaturation = 1.11f, GradeContrast = 0.15f;
     /// <summary>필름 그레인 세기(밝기 0..1 기준 잡음 폭 — 중간 밝기에서 이것 × 약 1).</summary>
     private const float FilmGrainStrength = 0.035f;
     /// <summary>그레인·디더링 잡음 씨앗(프레임마다 — 멈춤 화면에서도 잡음이 흐른다).</summary>

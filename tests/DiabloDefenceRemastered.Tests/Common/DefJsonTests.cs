@@ -76,7 +76,19 @@ public class DefJsonTests
         Assert.Equal(420f, l.HeroLight.Radius);
         Assert.Equal(new TileCoord(10, 12), l.Lights[0].AtTile.Tile);
         Assert.Equal(2f, l.Lights[0].Pulse!.Period);
+        Assert.Equal(GradeDef.Default, l.Grade);
         Assert.Throws<JsonException>(() => JsonSerializer.Deserialize<LightingDef>("""{ "kind_lights": {} }""", DefJson.Options));   // v0.2 키는 없다
+    }
+
+    [Fact]
+    public void Lighting_Grade_KeepsDefaultsForMissingKeys()
+    {
+        var g = JsonSerializer.Deserialize<LightingDef>("""{ "grade": { "shadow": [0.8, 1, 1.2], "saturation": 0.9 } }""", DefJson.Options)!.Grade;
+        Assert.Equal(new System.Numerics.Vector3(0.8f, 1f, 1.2f), g.Shadow);
+        Assert.Equal(0.9f, g.Saturation);
+        Assert.Equal(GradeDef.Default.High, g.High);
+        Assert.Equal(GradeDef.Default.Contrast, g.Contrast);
+        Assert.Throws<JsonException>(() => JsonSerializer.Deserialize<GradeDef>("""{ "shadow": [0.8, 1] }""", DefJson.Options));
     }
 
     [Fact]

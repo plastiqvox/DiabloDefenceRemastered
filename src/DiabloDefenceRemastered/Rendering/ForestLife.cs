@@ -31,6 +31,8 @@ internal static class ForestWind
 /// <remarks>좌표는 방 메시와 같다(X = Tx, Y = −Ty, Z = 위, 단위 = 하위 칸).</remarks>
 internal sealed class ForestLife(string assetRoot) : IDisposable
 {
+    /// <summary>숲이 아닌 바깥 방(제사장)에서 날리는 잎과 꽃잎의 수. 셋에 하나가 꽃잎이다.</summary>
+    private const int MaxDrift = 66;
     private const int MaxLeaves = 170, MaxCrows = 26, MaxFeathers = 24, GnatsPerLamp = 5, MaxGnats = 60, FliesPerBody = 3, MaxFlies = 48;
     /// <summary>까마귀가 놀라는 거리(칸)와, 날아간 뒤 다시 앉기까지의 시간(초).</summary>
     private const float Startle = 3.3f, Return = 45f;
@@ -66,6 +68,7 @@ internal sealed class ForestLife(string assetRoot) : IDisposable
     private readonly CrowBody _body = new();
     private Texture2D? _plumage;
     private RoomMesh? _room;
+    private bool _drift;   // 낙엽 더미가 없는 방: 담쟁이 잎과 꽃잎이 바람에 날린다
     private RoomVertex[] _vertices = [];
     private int[] _indices = [];
     private int _nv, _ni;
@@ -87,6 +90,7 @@ internal sealed class ForestLife(string assetRoot) : IDisposable
         if (!ReferenceEquals(room, _room))
         {
             _room = room;
+            _drift = room.Walk is not null && !room.Parts.Any(p => p.Name == "wild_leaf");
             Array.Clear(_leaves);
             Array.Clear(_feathers);
             Perch(room, walk);
@@ -99,7 +103,13 @@ internal sealed class ForestLife(string assetRoot) : IDisposable
         _parts.Clear();
         var air = view.Inflate(70f);
         MoveLeaves(room, iso, air, time, dt, fresh);
-        Lay(room, "wild_leaf", null, () => { foreach (ref var l in _leaves.AsSpan()) DrawLeaf(l, time); });
+        if (_drift)
+        {
+            var ivy = room.Parts.FirstOrDefault(p => p.Name == "wild_ivy");
+            Lay(room, "wild_drift", new Coat(ivy?.Color ?? new XnaVector4(0.6f, 0.6f, 0.5f, 0.4f), 0.70f, ivy?.Diffuse), () => { for (var i = 0; i < MaxDrift; i++) if (i % 3 > 0) DrawLeaf(_leaves[i], time); });
+            Lay(room, "wild_petal", null, () => { for (var i = 0; i < MaxDrift; i += 3) DrawLeaf(_leaves[i], time); });
+        }
+        else Lay(room, "wild_leaf", null, () => { foreach (ref var l in _leaves.AsSpan()) DrawLeaf(l, time); });
         Takeoff = null;
         for (var i = 0; i < _crows.Length; i++)
         {
@@ -159,11 +169,21 @@ internal sealed class ForestLife(string assetRoot) : IDisposable
 
     // ── 낙엽 ─────────────────────────────────────────────────────
 
+    /// <summary>잎이 눕는 높이. 층이 진 방에서는 걷는 돌바닥 위이고, 절벽 밖은 끝없이 떨어지게 아주 낮다.</summary>
+    private static float FloorAt(RoomMesh room, float tx, float ty)
+    {
+        if (room.Walk is not { } walk) return (room.GroundAt(tx, ty) ?? 0f) + 0.012f;
+        return room.GroundAt(tx, ty) is { } z ? MathF.Max(z, walk.At(new TileCoord(tx, ty))) + 0.03f : Abyss;
+    }
+
+    private const float Abyss = -9f;
+
     private void MoveLeaves(RoomMesh room, IsoMath iso, RectF view, float time, float dt, bool fresh)
     {
         _iso = iso;
         var born = 0;
-        for (var i = 0; i < _leaves.Length; i++)
+        var count = _drift ? MaxDrift : _leaves.Length;
+        for (var i = 0; i < count; i++)
         {
             ref var l = ref _leaves[i];
             if (l.Is == Fall.Gone)
@@ -174,7 +194,8 @@ internal sealed class ForestLife(string assetRoot) : IDisposable
                 var ground = room.GroundAt(spot.Tx, spot.Ty);
                 if (ground is null) continue;
                 born++;
-                var rest = fresh && i < MaxLeaves * 3 / 5;
+                if (_drift) ground = FloorAt(room, spot.Tx, spot.Ty);
+                var rest = fresh && i < count * 3 / 5;
                 l = new Leaf
                 {
                     Is = rest ? Fall.Rest : Fall.Air,
@@ -182,6 +203,7 @@ internal sealed class ForestLife(string assetRoot) : IDisposable
                     Size = U(0.055f, 0.098f), Turn = U(0f, 6.28f), Spin = U(-2.2f, 2.2f), Phase = U(0f, 6.28f), Left = U(5f, 16f),
                     Uv = new XnaVector2(U(), U()),
                 };
+                if (_drift && i % 3 == 0) l.Size *= 0.62f;
                 if (fresh && !rest && i % 4 > 0) l.Is = Fall.Gone;
                 continue;
             }
@@ -189,7 +211,8 @@ internal sealed class ForestLife(string assetRoot) : IDisposable
             var (tx, ty) = (l.At.X, -l.At.Y);
             var gust = ForestWind.Gust(tx, ty, time);
             var wind = new Vector3(ForestWind.Way.X, -ForestWind.Way.Y, 0f);
-            var floor = (room.GroundAt(tx, ty) ?? 0f) + 0.012f;
+            var floor = FloorAt(room, tx, ty);
+            if (floor <= Abyss && (l.Is == Fall.Rest || l.At.Z < Abyss + 0.5f)) { l.Is = Fall.Gone; continue; }
             switch (l.Is)
             {
                 case Fall.Air:

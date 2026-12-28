@@ -56,6 +56,9 @@ public sealed class RoomSky
         public float DepthAt(int x, int y) => (_level[Math.Clamp(y, 0, Map.Height - 1) * Map.Width + Math.Clamp(x, 0, Map.Width - 1)] - 128) * Step;
     }
 
+    /// <summary>거미줄 한 장: 윗실을 맨 두 자리(Tx, Ty, 높이)와 늘어진 크기의 배율(납골당 기둥 사이 = 1).</summary>
+    internal readonly record struct WebMark(XnaVector3 A, XnaVector3 B, float Size);
+
     /// <summary>달이 있는 쪽(Tx, Ty, 위).</summary>
     public required XnaVector3 Moon { get; init; }
     public required XnaVector3 MoonColor { get; init; }
@@ -82,6 +85,10 @@ public sealed class RoomSky
     public float Shafts { get; init; } = 1f;
     /// <summary>촛불 불꽃 크기의 배율. 사람 키에 견줘 불꽃이 크면 방이 모형처럼 보인다.</summary>
     public float Candle { get; init; } = 1f;
+    /// <summary>비 온 뒤 포석에 고인 물의 양(0 = 마른 바닥). <c>RoomMesh.fx</c> 의 RainFilm 이 쓴다.</summary>
+    public float Wet { get; init; }
+    /// <summary>폐허의 홍예에 걸린 거미줄. <see cref="OssuaryDetails"/> 가 엮는다.</summary>
+    internal IReadOnlyList<WebMark> Webs { get; init; } = [];
     /// <summary>높이 지도가 담는 가장 높은 곳(하위 칸). 층이 진 배경은 납골당 벽보다 높다.</summary>
     public float Top { get; init; } = RoomHeightMap.MaxZ;
 
@@ -114,6 +121,13 @@ public sealed class RoomSky
                 fires.Add(new Fire(new(at[0].GetSingle(), at[1].GetSingle(), at[2].GetSingle()), h.GetProperty("size").GetSingle(),
                     h.TryGetProperty("haze", out var haze) ? haze.GetSingle() : 1f));
             }
+        var webs = new List<WebMark>();
+        if (r.TryGetProperty("webs", out var silk))
+            foreach (var w in silk.EnumerateArray())
+            {
+                var (a, b) = (w.GetProperty("a"), w.GetProperty("b"));
+                webs.Add(new WebMark(new(a[0].GetSingle(), a[1].GetSingle(), a[2].GetSingle()), new(b[0].GetSingle(), b[1].GetSingle(), b[2].GetSingle()), w.GetProperty("size").GetSingle()));
+            }
         return new RoomSky
         {
             Moon = XnaVector3.Normalize(Vec("moon")), MoonColor = Vec("moon_color"), Fill = Vec("fill"), Under = Vec("under"),
@@ -132,6 +146,8 @@ public sealed class RoomSky
             Water = r.TryGetProperty("water", out var water) && texture(water.GetProperty("map").GetString()!) is { } depth ? new WaterSheet(depth, water) : null,
             Shafts = r.TryGetProperty("shafts", out var shafts) ? shafts.GetSingle() : 1f,
             Candle = r.TryGetProperty("candle", out var candle) ? candle.GetSingle() : 1f,
+            Wet = Num("wet"),
+            Webs = webs,
             Lamps = ReadLamps(r),
             Fires = fires,
             Top = r.TryGetProperty("top", out var top) ? top.GetSingle() : RoomHeightMap.MaxZ,

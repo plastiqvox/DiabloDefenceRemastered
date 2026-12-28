@@ -147,6 +147,49 @@ float3 ChasmColor(float2 uv)
     return rim * (stone * (0.34 + ember*(0.16+0.04*flicker)) + float3(0.014,0.020,0.027)*mist);
 }
 
+// 젖은 바닥에 비치는 짧은 거울상과 물비늘(선형). raw = 법선 버퍼의 값이고 그 길이가 물의 깊이다.
+// foot = 그 자리 바닥의 y. 평평한 방에서는 화면 y 와 같고, 층이 진 바깥 바닥에서는 올라선 만큼 크다.
+float3 WetMirror(float3 scene, float2 at, float3 raw, float foot, bool raised)
+{
+    float len2 = dot(raw,raw);
+    if (len2 < 0.81 || len2 > 0.957 || raw.z < 0.62) return scene;
+    float depth = smoothstep(0.045,0.146,1-len2);
+    float lum = dot(scene,float3(0.299,0.587,0.114));
+    float visibility = smoothstep(0.0006,0.018,lum);
+    if (visibility<0.02) return scene;
+    float2 tilt = raw.xy;
+    float crest = smoothstep(0.016,0.096,tilt.y+0.47*tilt.x);
+    // 물비늘은 그 자리에 닿은 빛의 색을 띤다. 횃불 옆 웅덩이가 파랗게 뜨지 않는다.
+    float3 hue = scene/max(max(scene.r,max(scene.g,scene.b)),0.0001);
+    float3 sheen = lerp(float3(0.59,0.78,0.95),hue,0.6)*(0.006+0.026*crest+0.077*crest*crest*crest);
+    float3 water = scene + sheen;
+    // 등각 화면에서 발을 기준으로 위아래가 대칭이다. 넓게 찾은 뒤 발 위치로 표본을 보정한다.
+    float y = at.y*ViewSize.y;
+    float x = saturate(at.x+tilt.x*39/ViewSize.x);
+    for (int s=1; s<=12; s++)
+    {
+        float dy = s*10.0;
+        if (dy>y) break;
+        float4 g = tex2Dlod(GroundSampler,float4(x,(y-dy)/ViewSize.y,0,0));
+        float stand = (g.r*65280+g.g*255)/16-512;
+        float dist = 2*(foot-stand);
+        if (g.a<0.5 || dist<0 || dist>dy+5) continue;
+        // 층이 진 바닥은 돌바닥도 발 위치를 적는다. 물낯과 높이가 비슷한 돌은 비칠 것이 없다.
+        if (raised && stand-(y-dy) < foot-y+9) continue;
+        float2 uv = float2(x,(y-dist+tilt.y*36)/ViewSize.y);
+        if (uv.y<=0) break;
+        float4 hit = tex2Dlod(GroundSampler,float4(uv,0,0));
+        if (hit.a>0.5)
+        {
+            float3 refl = tex2Dlod(Source,float4(uv,0,0)).rgb;
+            float fade = 1-smoothstep(34,115,dist);
+            water = lerp(scene, min(refl,0.55)*float3(0.70,0.83,0.94),0.52*fade) + sheen;
+        }
+        break;
+    }
+    return lerp(scene,water,depth*visibility);
+}
+
 // 표시 색 변환 때 이미 읽는 조명 합성본을 그대로 쓴다. 깊은 물에서만 짧은 거울상을 찾는다.
 float4 WetDisplayPS(VSOut i):COLOR0
 {
@@ -158,50 +201,22 @@ float4 WetDisplayPS(VSOut i):COLOR0
         return float4(DisplayColor(scene).rgb + ChasmColor(i.UV),1);
     if (ground.b > 0 && RoomEdge.z > 0)
         return float4(DisplayColor(scene).rgb + ground.b*float3(.164,.168,.176),1);
-    float3 raw = surface.rgb*2-1;
-    float len2 = dot(raw,raw);
-    if (len2 < 0.81 || len2 > 0.957 || raw.z < 0.62) return DisplayColor(scene);
-    float depth = smoothstep(0.045,0.146,1-len2);
-    float lum = dot(scene.rgb,float3(0.299,0.587,0.114));
-    float visibility = smoothstep(0.0006,0.018,lum);
-    if (visibility<0.02) return DisplayColor(scene);
-    float2 tilt = raw.xy;
-    float crest = smoothstep(0.016,0.096,tilt.y+0.47*tilt.x);
-    // 물비늘은 그 자리에 닿은 빛의 색을 띤다. 횃불 옆 웅덩이가 파랗게 뜨지 않는다.
-    float3 hue = scene.rgb/max(max(scene.r,max(scene.g,scene.b)),0.0001);
-    float3 sheen = lerp(float3(0.59,0.78,0.95),hue,0.6)*(0.006+0.026*crest+0.077*crest*crest*crest);
-    float3 water = scene.rgb + sheen;
-    // 등각 화면에서 발을 기준으로 위아래가 대칭이다. 넓게 찾은 뒤 발 위치로 표본을 보정한다.
-    float y = i.UV.y*ViewSize.y;
-    float x = saturate(i.UV.x+tilt.x*39/ViewSize.x);
-    for (int s=1; s<=12; s++)
-    {
-        float dy = s*10.0;
-        if (dy>y) break;
-        float4 g = tex2Dlod(GroundSampler,float4(x,(y-dy)/ViewSize.y,0,0));
-        float dist = 2*(y-((g.r*65280+g.g*255)/16-512));
-        if (g.a<0.5 || dist<0 || dist>dy+5) continue;
-        float2 uv = float2(x,(y-dist+tilt.y*36)/ViewSize.y);
-        if (uv.y<=0) break;
-        float4 hit = tex2Dlod(GroundSampler,float4(uv,0,0));
-        if (hit.a>0.5)
-        {
-            float3 refl = tex2Dlod(Source,float4(uv,0,0)).rgb;
-            float fade = 1-smoothstep(34,115,dist);
-            water = lerp(scene.rgb, min(refl,0.55)*float3(0.70,0.83,0.94),0.52*fade) + sheen;
-        }
-        break;
-    }
-    scene.rgb = lerp(scene.rgb,water,depth*visibility);
+    scene.rgb = WetMirror(scene.rgb,i.UV,surface.rgb*2-1,i.UV.y*ViewSize.y,false);
     return DisplayColor(scene);
 }
+
 // 절벽 아래 멀리 있는 숲은 고정하고 밝은 수면의 반사광과 능선을 따라 흐르는 안개만 움직인다.
 // 절벽의 바위는 바닥에서 깊이 내려갈수록 같은 안개에 잠긴다.
 float4 ValleyDisplayPS(VSOut i):COLOR0
 {
-    float4 c = DisplayColor(tex2D(Source,i.UV));
-    float2 uv = VistaUV.xy+i.UV*VistaUV.zw;
+    float4 scene = tex2D(Source,i.UV);
     float4 foot = tex2D(GroundSampler,i.UV);
+    float4 surface = tex2D(FloorSampler,i.UV);
+    // 비에 젖은 포석(RoomMesh.fx 의 RainFilm)
+    if (surface.a != 0)
+        scene.rgb = WetMirror(scene.rgb,i.UV,surface.rgb*2-1,foot.a > 0.5 ? (foot.r*65280+foot.g*255)/16-512 : i.UV.y*ViewSize.y,true);
+    float4 c = DisplayColor(scene);
+    float2 uv = VistaUV.xy+i.UV*VistaUV.zw;
     if (foot.a != 0)
     {
         float deep = i.UV.y*ViewSize.y-((foot.r*65280+foot.g*255)/16-512);
@@ -212,7 +227,7 @@ float4 ValleyDisplayPS(VSOut i):COLOR0
         c.rgb = lerp(c.rgb,float3(.050,.092,.132)*(.62+.76*wisp),veil*.88);
         return c;
     }
-    if (tex2D(FloorSampler,i.UV).a != 0) return c;
+    if (surface.a != 0) return c;
     float3 lake = tex2Dlod(VistaSampler,float4(uv,0,0)).rgb;
     float reflection = smoothstep(.56,.83,lake.g)*smoothstep(.50,.73,uv.x);
     float haze = lake.b;

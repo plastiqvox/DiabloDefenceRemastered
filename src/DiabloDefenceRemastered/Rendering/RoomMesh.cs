@@ -125,6 +125,8 @@ public sealed class RoomMesh : IDisposable
     public Texture2D? Heights { get; private init; }
     /// <summary>바깥 방의 하늘(<c>sky.json</c>). 실내 방은 null.</summary>
     public RoomSky? Sky { get; private init; }
+    /// <summary>사이프러스가 선 방인가(제사장).</summary>
+    internal bool HasCypress => _parts.Exists(static p => p.Name == "wild_cypress");
     /// <summary>바깥 방 땅의 흙 질감. 실내 방은 null.</summary>
     internal Texture2D? Soil => _parts.Find(p => p.Name == "wild_ground")?.Diffuse2;
     /// <summary>높이 지도 값 1 의 높이(하위 칸).</summary>
@@ -192,6 +194,20 @@ public sealed class RoomMesh : IDisposable
         {
             ref var g = ref grass[i];
             g = new RoomVertex(g.Pos, g.Normal, new XnaVector4(MathF.Max(0f, g.Pos.Z - (earth.At(g.Pos.X, -g.Pos.Y) ?? g.Pos.Z)), 0f, 0f, g.Tangent.W), g.Uv);
+        }
+    }
+
+    /// <summary>비 온 뒤 물이 고일 수 있는 돌(제사장의 포석과 단).</summary>
+    internal static bool IsPaving(string part) => part is "wild_slab" or "wild_slab_old" or "wild_stone" or "wild_mossy";
+
+    /// <summary>걷는 바닥보다 높거나 낮은 면의 법선을 짧게 줄여 물이 고이지 않을 자리로 표시한다. 방향은 그대로라 빛에는 영향이 없다.</summary>
+    private static void DryLedges(RoomVertex[] stones, RoomWalk walk)
+    {
+        for (var i = 0; i < stones.Length; i++)
+        {
+            ref var s = ref stones[i];
+            if (MathF.Abs(s.Pos.Z - walk.At(new TileCoord(s.Pos.X, -s.Pos.Y))) < 0.20f) continue;
+            s = new RoomVertex(s.Pos, s.Normal * 0.8f, s.Tangent, s.Uv);
         }
     }
 
@@ -312,6 +328,7 @@ public sealed class RoomMesh : IDisposable
         }
         RoomVertex[]? earth = null;
         EarthMap? land = null;
+        var walk = RoomWalk.Read(Path.Combine(folder, "walk.bin"));
         var perches = new Dictionary<(int, int), Vector3>();
         var carrion = new Dictionary<(int, int), Vector3>();
         Action? layEarth = null;
@@ -348,6 +365,7 @@ public sealed class RoomMesh : IDisposable
             }
             gate?.Beyond(name, ref verts, ref idx);
             if (name == "wild_fern" && land is not null) Measure(verts, land);
+            if (sky is { Wet: > 0f } && walk is not null && IsPaving(name)) DryLedges(verts, walk);
             if (name is "wild_stump1" or "wild_stump2" or "wild_log" or "wild_oldwood") FindPerches(verts, perches);
             if (name is "wild_shroud" or "wild_rag") FindPerches(verts, carrion, 0.12f);
             if (lid?.Take(device, name, verts, ref idx) is { } loose)
@@ -385,7 +403,7 @@ public sealed class RoomMesh : IDisposable
             Sky = sky,
             Lid = lid,
             Door = gate,
-            Walk = RoomWalk.Read(Path.Combine(folder, "walk.bin")),
+            Walk = walk,
             _earth = land,
             Perches = [.. perches.Values],
             Carrion = [.. carrion.Values],
@@ -656,7 +674,12 @@ public sealed class RoomMeshRenderer : IDisposable
         p["WearTexture"]?.SetValue(_floorWear ??= FloorWear.Create(device));
         p["FlakeTexture"]?.SetValue(mesh.FlakedStone ?? _floorWear);
         p["NormalStrength"]?.SetValue(NormalStrength);
-        p["ParallaxRange"]?.SetValue(new Microsoft.Xna.Framework.Vector2(ParallaxLow, ParallaxHigh));
+        p["ParallaxRange"]?.SetValue(mesh.Sky is null ? new XnaVector2(ParallaxLow, ParallaxHigh) : new XnaVector2(PavedLow, PavedHigh));
+        _wet = mesh.Sky?.Wet ?? 0f;
+        _sway = mesh.HasCypress ? CypressSway : WindSway;
+        p["Rain"]?.SetValue(_wet);
+        // 불가의 돌은 말라 있다
+        p["Warmth"]?.SetValue(mesh.Sky?.Fires is [var fire, ..] ? new XnaVector3(fire.At.X, fire.At.Y, 1.9f * fire.Size) : new XnaVector3(0f, 0f, 0.001f));
         p["CutPos"]?.SetValue(_cutFoot is { } cf ? new XnaVector3(cf.X, cf.Y, 1f) : XnaVector3.Zero);
         p["CutLift"]?.SetValue(_cutLift);
         p["CutPx"]?.SetValue(_cutPx);
@@ -738,15 +761,18 @@ public sealed class RoomMeshRenderer : IDisposable
     {
         var p = _fx.Parameters;
         var ground = part.Name == "wild_ground";
+        var paved = _wet > 0f && RoomMesh.IsPaving(part.Name) && part is { Diffuse: not null, Normal: not null };
         _fx.CurrentTechnique = _fx.Techniques[pass switch
         {
-            Pass.Color => ground ? "WildGround" : "Wild",
+            Pass.Color => ground ? "WildGround" : paved ? "WildPaved" : "Wild",
             Pass.Ground => "WildDepth",
-            _ => ground ? "WildGroundNormals" : "WildNormals",
+            _ => ground ? "WildGroundNormals" : paved ? "WildPavedNormals" : "WildNormals",
         }];
+        p["ParallaxScale"]?.SetValue(paved ? PavedDepth : 0f);
         p["Swing"]?.SetValue(0f);
         p["Writhe"]?.SetValue(0f);
-        p["Sway"]?.SetValue(part.Name is "wild_bough" or "wild_trunk" ? WindSway : 0f);
+        p["Sway"]?.SetValue(part.Name is "wild_bough" or "wild_trunk" or "wild_cypress" ? _sway : 0f);
+        p["Flutter"]?.SetValue(part.Name switch { "wild_ivy" => 0.030f, "wild_cypress" => 0.022f, _ => 0f });
         // 고사리와 풀은 크게 눕고, 덤불과 가지는 끝만 조금 휜다
         p["Bend"]?.SetValue(part.Name switch { "wild_fern" => new XnaVector2(1f, rooted ? 1f : 0f), "wild_bough" => new XnaVector2(0.10f, 0f), _ => XnaVector2.Zero });
         p["Walkers"]?.SetValue(Walkers);
@@ -761,11 +787,17 @@ public sealed class RoomMeshRenderer : IDisposable
         if (part.Normal2 is not null) p["Normal2"]?.SetValue(part.Normal2);
         Submit(device, part);
         p["Sway"]?.SetValue(0f);
+        p["Flutter"]?.SetValue(0f);
         p["Bend"]?.SetValue(XnaVector2.Zero);
     }
 
     /// <summary>나무가 밤바람에 흔들리는 폭(높이 한 칸마다).</summary>
     private const float WindSway = 0.0045f;
+    /// <summary>제사장의 사이프러스는 숲의 나무보다 가늘고 절벽 바람을 바로 맞는다.</summary>
+    private const float CypressSway = 0.013f;
+    /// <summary>제사장 포석의 팬 자국: 색 질감 밝기의 바닥·윗면과 깊이(질감 UV 단위). 돌 사이의 틈은 메시에 이미 있어 얕게 둔다.</summary>
+    private const float PavedLow = 0.20f, PavedHigh = 0.36f, PavedDepth = 0.010f;
+    private float _wet, _sway = WindSway;
 
     private static readonly BlendState GlowAdd = new()
     {

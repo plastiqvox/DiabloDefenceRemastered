@@ -27,7 +27,9 @@
             "folk": [ { "enemy": "gate_knight", "at": "statue_2", "statue": true, "again": "boss" } ] } ] },
       "lighting": { "ambient": [200, 200, 215], "darkness": 0.87,
                     "hero_light": { "color": [255, 240, 220], "radius": 300, "draw_scale": 0.8 },
-                    "unit_min_light": 0.6, "enemy_min_light": 0.35 },
+                    "unit_min_light": 0.6, "enemy_min_light": 0.35,
+                    // 채도를 낮춘 청록 달빛
+                    "grade": { "shadow": [0.76, 1.05, 1.12], "high": [1.02, 1.03, 0.94], "saturation": 0.92, "contrast": 0.20 } },
       "scaling": { "hp": [1.0, 0], "damage": [1.0, 0] } }
   ]
 }

@@ -2269,12 +2269,40 @@ def descent():
 dig()
 descent()
 
+# ── 거미줄 ───────────────────────────────────────────────────────
+
+WEBS = []
+
+
+def cobweb(out, hw, spring, rise, low, high, size):
+    """홍예 안쪽 선에 거미줄의 윗실을 맨다. low, high 는 곧은 기둥 위로 올라간 왼쪽과 오른쪽 매듭의 높이. 실은 게임(OssuaryDetails.cs)이 엮는다."""
+    r = (hw * hw + rise * rise) / (2 * hw)
+    side = lambda z: math.sqrt(r * r - z * z) - r + hw
+    WEBS.append({'a': out(-side(low), 0.0, spring + low), 'b': out(side(high), 0.0, spring + high), 'size': size})
+
+
+def cobwebs():
+    """옹벽의 큰 홍예 셋과 묘지 문, 바깥 회랑의 빈 칸 둘."""
+    for key, low, high, size in (('west', 0.50, 0.72, 0.36), ('apse', 1.20, 1.62, 0.55), ('east', 0.86, 1.22, 0.60)):
+        s, hw, spring, rise, _ = ARCHES[key]
+        cobweb(bay(s)[2], hw, spring, rise, low, high, size)
+    turn = math.radians(45)
+    cobweb(lambda u, v, z: (CEMETERY[0] + math.cos(turn) * u - math.sin(turn) * v, CEMETERY[1] + math.sin(turn) * u + math.cos(turn) * v, LOW + z), 0.78, 1.95, 1.36, 0.70, 1.04, 0.36)
+    for s in (89.5, 125.5):
+        x, y = on(s, RUIN * math.cos(math.radians(6)) + 0.05)
+        turn = math.radians(FIRST - s - 90)
+        cobweb(lambda u, v, z: (x + math.cos(turn) * u - math.sin(turn) * v, y + math.sin(turn) * u + math.cos(turn) * v, tread(s) + z), OPEN[0] / 2, OPEN[1], OPEN[2], 0.72, 1.10, 0.90)
+
+
+cobwebs()
+
 # ── 쓰기 ─────────────────────────────────────────────────────────
 
 g = S.game
 moon = (g(*MOON[:2])[0] - S.c, g(*MOON[:2])[1] - S.c, MOON[2])
 sky = {'moon': [round(v, 4) for v in moon], 'moon_color': [3.75, 4.05, 4.65], 'fill': [0.335, 0.385, 0.480], 'under': [0.53, 0.65, 0.90],
-       'mask': f'own/r3d/{NAME}/moon.png', 'span': 23.5, 'air': 0, 'sink': 0.08, 'valley': f'own/r3d/{NAME}/moon_valley.png', 'top': 10.2, 'candle': 0.62, 'shafts': 0.6}
+       'mask': f'own/r3d/{NAME}/moon.png', 'span': 23.5, 'air': 0, 'sink': 0.08, 'valley': f'own/r3d/{NAME}/moon_valley.png', 'top': 10.2, 'candle': 0.62, 'shafts': 0.6,
+       'wet': 0.9, 'webs': [dict(w, a=[round(v, 3) for v in g(*w['a'])], b=[round(v, 3) for v in g(*w['b'])]) for w in WEBS]}
 for part in S.parts.values():
     for o in part:
         bpy.context.scene.collection.objects.link(o)

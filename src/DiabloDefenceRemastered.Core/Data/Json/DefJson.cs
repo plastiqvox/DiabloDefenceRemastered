@@ -48,6 +48,7 @@ public static class DefJson
     public static void AddCommonConverters(JsonSerializerOptions options)
     {
         options.Converters.Add(new Vector2JsonConverter());
+        options.Converters.Add(new Vector3JsonConverter());
         options.Converters.Add(new Int2JsonConverter());
         options.Converters.Add(new TileCoordJsonConverter());
         options.Converters.Add(new RgbJsonConverter());
@@ -166,6 +167,29 @@ public sealed class Vector2JsonConverter : JsonConverter<Vector2>
         writer.WriteStartArray();
         writer.WriteNumberValue(value.X);
         writer.WriteNumberValue(value.Y);
+        writer.WriteEndArray();
+    }
+}
+
+/// <summary><c>[x,y,z]</c> ↔ <see cref="Vector3"/>(빨강·초록·파랑 곱처럼 셋이 한 벌인 값).</summary>
+public sealed class Vector3JsonConverter : JsonConverter<Vector3>
+{
+    public override Vector3 Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options)
+    {
+        DefJson.BeginArray(ref reader, "x,y,z");
+        var x = DefJson.ReadFloat(ref reader, "x,y,z");
+        var y = DefJson.ReadFloat(ref reader, "x,y,z");
+        var z = DefJson.ReadFloat(ref reader, "x,y,z");
+        DefJson.EndArray(ref reader, "x,y,z");
+        return new Vector3(x, y, z);
+    }
+
+    public override void Write(Utf8JsonWriter writer, Vector3 value, JsonSerializerOptions options)
+    {
+        writer.WriteStartArray();
+        writer.WriteNumberValue(value.X);
+        writer.WriteNumberValue(value.Y);
+        writer.WriteNumberValue(value.Z);
         writer.WriteEndArray();
     }
 }

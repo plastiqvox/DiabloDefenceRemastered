@@ -9,7 +9,7 @@ using XnaVector3 = Microsoft.Xna.Framework.Vector3;
 
 namespace DiabloDefenceRemastered.Rendering;
 
-/// <summary>기둥 사이에 실을 건다. 폭발 때 같은 매듭을 공유하는 실은 함께 움직인다.</summary>
+/// <summary>납골당의 기둥 사이와 제사장의 홍예(<see cref="RoomSky.Webs"/>)에 실을 건다. 폭발 때 같은 매듭을 공유하는 실은 함께 움직인다.</summary>
 internal sealed class OssuaryDetails
 {
     private const int Spans = 6;
@@ -46,8 +46,33 @@ internal sealed class OssuaryDetails
             var a = Anchor(t + step * 0.16f);
             var b = Anchor(t + step * 2.84f);
             var start = silk.Count;
-            if (alongX == (step > 0)) Weave(silk, rng, b, a, alongX);
-            else Weave(silk, rng, a, b, alongX);
+            // 벽에서 방 안으로 한 칸 나올 때의 등각 투영
+            var outward = new Vector2(alongX ? -32 : 32, 16);
+            var lift = 108 + 8 * rng.NextSingle();
+            var slope = -6 + 12 * rng.NextSingle();
+            if (alongX == (step > 0)) Weave(silk, rng, b, a, outward, lift, slope);
+            else Weave(silk, rng, a, b, outward, lift, slope);
+            _webs.Add(new Web(a, b, start, silk.Count));
+        }
+        _silk = silk.ToArray();
+        _bent = new Vertex[_silk.Length];
+    }
+
+    /// <summary>바깥 방의 홍예에 건다. 매듭의 높이가 자리마다 다르다.</summary>
+    public void Hang(ArenaGrid grid, IReadOnlyList<RoomSky.WebMark> marks)
+    {
+        _webs.Clear();
+        _lastTime = -1f;
+        var rng = new Random(unchecked((int)StableHash.Of(grid.Map.Id)));
+        var silk = new List<StrandVertex>();
+        foreach (var (p, q, size) in marks)
+        {
+            var (a, b) = (grid.Iso.ToWorld(new(p.X, p.Y)), grid.Iso.ToWorld(new(q.X, q.Y)));
+            // 홍예가 놓인 선에서 화면 앞으로 한 칸 나온 자리
+            var side = Vector2.Normalize(new Vector2(p.Y - q.Y, q.X - p.X));
+            if (side.X + side.Y < 0f) side = -side;
+            var start = silk.Count;
+            Weave(silk, rng, a, b, new Vector2(32f * (side.X - side.Y), 16f * (side.X + side.Y)), p.Z * RoomHeightMap.ZPx, (p.Z - q.Z) * RoomHeightMap.ZPx, size);
             _webs.Add(new Web(a, b, start, silk.Count));
         }
         _silk = silk.ToArray();
@@ -60,17 +85,14 @@ internal sealed class OssuaryDetails
         public Knot At(float t) => Knot.Lerp(A, B, t) + Bow * (4f * t * (1f - t));
     }
 
-    private static void Weave(List<StrandVertex> silk, Random rng, Vector2 a, Vector2 b, bool alongX)
+    /// <summary>실타래마다 높이(<paramref name="lift"/>·<paramref name="slope"/>, 월드 px)와 벽에서의 거리가 다르다. <paramref name="size"/> = 아래로 늘어진 크기.</summary>
+    private static void Weave(List<StrandVertex> silk, Random rng, Vector2 a, Vector2 b, Vector2 outward, float lift, float slope, float size = 1f)
     {
         float Range(float min, float max) => min + (max - min) * rng.NextSingle();
-        var lift = Range(108, 116);
-        var slope = Range(-6, 6);
-        // 벽에서 방 안으로 한 칸 나올 때의 등각 투영. 실타래마다 높이와 벽에서의 거리가 다르다.
-        var outward = new Vector2(alongX ? -32 : 32, 16);
         Knot Tie(float t, float drop, float depth = 0f)
         {
-            var foot = Vector2.Lerp(a, b, t) + outward * depth;
-            return new(foot.X, foot.Y - lift + slope * t + drop, foot.Y, 4 * t * (1 - t));
+            var foot = Vector2.Lerp(a, b, t) + outward * (depth * size);
+            return new(foot.X, foot.Y - lift + slope * t + drop * size, foot.Y, 4 * t * (1 - t));
         }
 
         void Thread(Cord cord, float width, float opacity, bool frayed = false)
@@ -104,7 +126,7 @@ internal sealed class OssuaryDetails
 
         Cord Line(Knot p, Knot q, float sag, float width = .49f, float opacity = .48f)
         {
-            var cord = new Cord(p, q, new Knot(0, sag, 0, 0));
+            var cord = new Cord(p, q, new Knot(0, sag * size, 0, 0));
             Thread(cord, width, opacity);
             return cord;
         }
@@ -128,7 +150,7 @@ internal sealed class OssuaryDetails
             for (var i = 0; i < count; i++)
             {
                 var root = edge.At(Range(.04f, .96f));
-                var fall = length * Range(.23f, 1f);
+                var fall = length * size * Range(.23f, 1f);
                 var tip = root + new Knot(Range(-1.4f, 1.4f), fall, 0, fall * .037f);
                 Thread(new Cord(root, tip, new Knot(Range(-.45f, .45f), 0, 0, 0)), Range(.34f, .47f), Range(.44f, .72f), true);
             }
@@ -168,7 +190,7 @@ internal sealed class OssuaryDetails
         Fringe(left, 13, Range(16, 27));
         Fringe(right, 9, Range(15, 24));
         Fringe(top, 6, 12);
-        var tail = low + new Knot(Range(-2, 2), Range(19, 30), 0, .9f);
+        var tail = low + new Knot(Range(-2, 2), Range(19, 30) * size, 0, .9f);
         var strand = Line(low, tail, 0, .4f, .44f);
         Lace(strand, right, .46f, .33f, 3);
         Lace(strand, Reverse(left), .46f, .23f, 3);
