@@ -25,6 +25,22 @@ public class HeroBlendTests
         Assert.Equal(0, Choose(h, 40).Hit);
     }
 
+    /// <summary>구르기에서 일어서면 상체가 구르던 쪽으로 남았다가 돌아온다. 바로 주문을 쏘면 시전이 먼저다.</summary>
+    [Fact]
+    public void Landing_CarriesTheUpperBodyOnward()
+    {
+        var h = new Hero { Facing = Vector2.UnitX, LandingTick = 10, BlinkDir = Vector2.UnitX };
+        h.Anim.Play(ClipKind.Idle, true);
+        var pick = Choose(h, 11);
+        Assert.Null(pick.Extra);
+        Assert.True(pick.Hit >= HeroResponse.Recoil);
+        Assert.InRange(pick.Share, .4f, HeroBlend.CarryShare);
+        Assert.True(Choose(h, 18).Share < pick.Share);
+        Assert.Equal(0, Choose(h, 10 + HeroBlend.Carry).Hit);
+        h.SpellCast = .2f;
+        Assert.Equal(0, Choose(h, 11).Hit);
+    }
+
     /// <summary>크게 맞으면 두 배로 오래 젖히고, 주문을 모으거나 막 내보낸 때에도 상체는 젖힌다. 작은 피격은 시전에 가려진다.</summary>
     [Fact]
     public void HeavyHit_ShowsThroughACast()

@@ -28,6 +28,7 @@ internal sealed class LiveHero : IDisposable
     private const float Whirl = 24f, Slew = 26f, Raise = 13f;              // 휘두를 때 망토가 걸린 몸이 도는 빠르기, 휘두르기 앞뒤로 몸이 남은 각을 도는 빠르기, 검을 든 상체로 바뀌는 빠르기
     private const float Half = MathF.PI / 8f, Pivot = .03f, PivotStep = .01f;  // 돌아설 때 사이에 보이는 방향(이웃한 두 방향의 가운데), 돌아서는 시간(초)과 그 각 하나마다 더 드는 시간
     private const float AirDrag = .52f, TopWind = 240f;                    // 나아가는 빠르기 가운데 맞바람이 되는 몫. 더 크면 걷기만 해도 망토가 날개처럼 뜬다
+    private const float Carried = .4f, MostCarried = 60f;                 // 걸음이 빨라지거나 멎을 때 망토에 남는 빠르기의 몫과 그 끝
     private const float Spring = 5.5f, Damp = 2f * .45f * Spring;          // 허리에서 늘어진 자락이 돌아오는 빠르기와 가라앉는 빠르기
     private const float Trail = .08f, MostTrail = 8f, MostSway = 9f;       // 맞바람에 뒤로 밀리는 몫과 그 끝, 출렁임의 끝
     private static readonly Vector3 Waist = new(0f, -9f, 14f);             // 자락이 따라 흔들리는 자리
@@ -291,7 +292,10 @@ internal sealed class LiveHero : IDisposable
         // 순간 이동은 바람이 되지 않는다
         var way = new Vector2(moved.X, 2f * moved.Y);
         var speed = moved.Length() is > 60f or < 1e-4f ? default : way * (moved.Length() / (way.Length() * dt * _mesh.Size));
-        _speed += (speed - _speed) * (1f - MathF.Exp(-14f * dt));
+        var change = (speed - _speed) * (1f - MathF.Exp(-14f * dt));
+        _speed += change;
+        // 멈추면 발이 먼저 서고 긴 깃은 가던 쪽으로 더 나갔다가 늦게 가라앉는다
+        _cape.Nudge(Limit(new Vector3(-Carried * OnBody(change), 0f), MostCarried));
 
         _owed = MathF.Min(_owed + dt, .1f);
         while (_owed >= CapeCloth.Dt)
@@ -308,15 +312,20 @@ internal sealed class LiveHero : IDisposable
             float turn = MathF.IEEERemainder(yaw - _yaw, MathF.Tau) * (1f - MathF.Exp(-(_cut ? Whirl : Turn) * CapeCloth.Dt));
             _yaw += turn;
             _cape.Turn(turn);
-            var (sin, cos) = MathF.SinCos(_yaw);
-            // 화면 오른쪽과 아래쪽이 몸에서 보면 어느 쪽인가
-            var wind = -AirDrag * (_speed.X * new Vector2(cos, sin) + _speed.Y * new Vector2(sin, -cos));
+            var wind = -AirDrag * OnBody(_speed);
             if (wind.Length() > TopWind) wind *= TopWind / wind.Length();
             float gust = .5f * MathF.Sin(1.7f * clock) + .3f * MathF.Sin(3.1f * clock + 1.1f) + .2f * MathF.Sin(6.3f * clock), calm = 1f - .7f * Math.Clamp(_speed.Length() / 115f, 0f, 1f);
             _cape.Step(_was, _now, new Vector3(wind.X - 7f - 26f * calm * gust, wind.Y - 5f * calm - 9f * MathF.Sin(2.3f * clock + .7f), 7f * MathF.Sin(2.9f * clock)));
             _phase = (_phase + MathF.Tau * motion.Rate * CapeCloth.Dt) % MathF.Tau;
             Swing(turn, wind);
         }
+    }
+
+    // 화면 오른쪽과 아래쪽으로 잰 빠르기를 몸에서 본 쪽으로 바꾼다
+    private Vector2 OnBody(Vector2 speed)
+    {
+        var (sin, cos) = MathF.SinCos(_yaw);
+        return speed.X * new Vector2(cos, sin) + speed.Y * new Vector2(sin, -cos);
     }
 
     /// <summary>허리에서 늘어진 자락. 어깨에 매달린 용수철처럼 몸보다 늦게 따라온다.</summary>

@@ -21,9 +21,17 @@ public static class HeroBlend
     /// <summary>주문을 쏘는 동안 크게 맞았을 때 겹치는 몫의 배율. 지팡이 끝이 겨눈 쪽에서 벗어나지 않을 만큼만 젖힌다.</summary>
     public const float CastShare = .5f;
 
+    /// <summary>구르기에서 일어선 뒤 상체가 구르던 쪽으로 남아 있는 시간(틱)과 그 몫.</summary>
+    public const float Carry = 14f, CarryShare = .6f;
+
     public static Pick Choose(Hero hero, ClipKind clip, int frame, Vector2 facing, float tick, Vector2 castFacing)
     {
         var pick = Pose(hero, clip, frame, facing, tick, castFacing);
+        // 발은 이미 다음 동작을 딛고, 상체만 구르던 쪽으로 쏠렸다가 돌아온다. 주문을 쏘는 자세와 맞은 자세가 먼저다.
+        float landed = hero.LandingTick < 0 ? Carry : tick - hero.LandingTick;
+        if (pick.Hit == 0 && pick.Extra is null && clip is ClipKind.Idle or ClipKind.Walk or ClipKind.Run && !hero.Dead && landed is >= 0f and < Carry
+            && hero.SpellCast <= 0 && hero.ChannelSlot < 0 && hero.CastReleaseTick < hero.LandingTick)
+            pick = pick with { Hit = HeroResponse.Recoil + FacingMath.ToColumn(hero.BlinkDir, 4, 1) * HeroResponse.Steps + 1, Share = CarryShare * (1f - landed / Carry) };
         // 큰 한 방은 시전과 발사 자세에 가려지지 않는다. 쏘던 자세는 그대로 두고 상체만 젖힌다.
         if (pick.Hit != 0 || !hero.RecoilHeavy || clip == ClipKind.Dash || pick.Extra is not null && !pick.Action) return pick;
         int struck = HeroResponse.RecoilFrame(hero, tick);

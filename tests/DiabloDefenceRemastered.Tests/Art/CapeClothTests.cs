@@ -130,6 +130,50 @@ public class CapeClothTests
         Assert.True(cloth.Points.ToArray().Where(p => p.X > 8f).Max(p => p.X) > before + 1f, "팔을 들었는데 자락이 그대로다");
     }
 
+    /// <summary>뒤로 빠지며 들리는 뒤꿈치에는 그쪽 자락이 걸려 올라가고, 반대쪽은 그대로 드리운다. 뒤꿈치가 보여야 뒷모습에서도 걸음이 읽힌다.</summary>
+    [Fact]
+    public void RisingHeel_LiftsOnlyItsSideOfTheHem()
+    {
+        CapeBody Heel(float height)
+        {
+            var body = Body();
+            (body.A[1], body.B[1], body.Ra[1], body.Rb[1]) = (new(7f, 0f, 30f), new(7f, -9f, height), 2f, 2f);
+            return body;
+        }
+        var (still, raised) = (Hung(Heel(3f)), Hung(Heel(3f)));
+        var was = Heel(3f);
+        for (int i = 1; i <= 12; i++)
+        {
+            var now = Heel(3f + 1.1f * i);
+            raised.Step(was, now, default);
+            still.Step(Heel(3f), Heel(3f), default);
+            was = now;
+        }
+        float Side(CapeCloth cloth, float side) => cloth.Points[^Columns..].ToArray().Where((_, c) => (Rest()[(Rows - 1) * Columns + c].X * side) is > 3f and < 13f).Average(p => p.Z);
+        Assert.True(Side(raised, 1f) > Side(still, 1f) + 1f, $"{Side(still, 1f)} → {Side(raised, 1f)}");
+        Assert.InRange(Side(raised, -1f) - Side(still, -1f), -1f, .8f);
+    }
+
+    /// <summary>걷다 멈추면 천에 남은 빠르기로 끝단이 가던 쪽으로 쏠렸다가 돌아온다. 어깨에 붙은 줄은 움직이지 않는다.</summary>
+    [Fact]
+    public void Stopping_SwingsTheHemOnward()
+    {
+        var body = Body();
+        var cloth = Hung(body);
+        for (int i = 0; i < 60; i++) cloth.Step(body, body, default);
+        float before = Hem(cloth).X;
+        cloth.Nudge(new Vector3(40f, 0f, 0f));
+        float most = 0f;
+        for (int i = 0; i < 150; i++)
+        {
+            cloth.Step(body, body, default);
+            most = MathF.Max(most, Hem(cloth).X - before);
+            Whole(cloth, body);
+        }
+        Assert.True(most > .8f, $"{most:F2}px 만 쏠렸다");
+        Assert.InRange(Hem(cloth).X - before, -1f, 1f);
+    }
+
     [Fact]
     public void SameMotion_SameCloth_NoGarbage()
     {

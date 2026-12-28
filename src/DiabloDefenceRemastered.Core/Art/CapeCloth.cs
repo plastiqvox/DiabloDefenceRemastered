@@ -12,6 +12,8 @@ public sealed class CapeCloth
     private const float Gravity = 520f, Drag = 3.4f, Light = .84f;             // Light: 깃이라 가벼워 중력에서 덜어 내는 몫
     private const float Stretch = 2e-6f, Shear = 8e-5f, Bend = 4e-5f;          // 잡아당김·비틀림·접힘의 무름
     private const float Thick = .7f, Floor = .35f, TopSpeed = 300f;
+    private const float Loose = .6f, Rear = .9f;                               // 등 한가운데 긴 깃이 제 모양으로 돌아가려는 힘과 몸을 따라가는 몫에서 덜어 내는 몫
+    private const float Catch = 14f, Kick = 70f;                               // 들리는 뒤꿈치에 걸린 자락이 올라가는 세기와, 그 뒤꿈치 빠르기의 끝(px/초)
     private const int Sub = 8;
 
     private readonly record struct Link(int A, int B, float Length, float Soft);
@@ -38,6 +40,9 @@ public sealed class CapeCloth
                 // 깃대가 있어 접히지 않고 제 모양으로 돌아가려 한다. 위쪽은 어깨를 거의 따라가고 끝단은 늦게 온다
                 _hold[i] = 6f + 9f * Smooth(20f, 58f, rest[i].Z);
                 _ride[i] = .25f + .6f * Smooth(30f, 62f, rest[i].Z);
+                // 등 한가운데의 긴 깃은 양옆보다 헐거워 늦게 오르내린다
+                float mid = MathF.Cos(MathF.PI * Math.Clamp((c / (cols - 1f) - .5f) * 2.6f, -.5f, .5f)) * Smooth(58f, 22f, rest[i].Z);
+                (_hold[i], _ride[i]) = (_hold[i] * (1f - Loose * mid), _ride[i] * (1f - Rear * mid));
             }
         var links = new List<Link>();
         // 이웃한 이음을 잇따라 풀면 한쪽으로 쏠리므로 하나씩 걸러 두 번에 나눈다
@@ -85,6 +90,12 @@ public sealed class CapeCloth
         }
     }
 
+    /// <summary>몸이 갑자기 빨라지거나 멎었다. 천에 남은 빠르기를 몸에서 본 <paramref name="speed"/>(px/초)만큼 더한다. 몸에 붙은 줄은 그대로다.</summary>
+    public void Nudge(Vector3 speed)
+    {
+        for (int i = _pinned * _cols; i < _v.Length; i++) _v[i] += speed * Smooth(58f, 24f, _rest[i].Z);
+    }
+
     /// <summary>한 걸음(<see cref="Dt"/>). 몸은 <paramref name="from"/> 에서 <paramref name="to"/> 로 가고, <paramref name="wind"/> 는 몸에서 본 바람(px/초)이다.</summary>
     public void Step(CapeBody from, CapeBody to, Vector3 wind)
     {
@@ -96,6 +107,7 @@ public sealed class CapeCloth
         {
             var goal = to.Carry(_rest[i]);
             _pull[i] = wind + (goal - from.Carry(_rest[i])) * (_ride[i] / Dt) + (goal - _x[i]) * _hold[i];
+            if (_rest[i].Z < 34f) _pull[i].Z += Lifted(from, to, i);
         }
         for (int s = 0; s < Sub; s++)
         {
@@ -134,6 +146,19 @@ public sealed class CapeCloth
             }
             Collide(from, to, u, h, pins);
         }
+    }
+
+    // 뒤로 빠지며 들리는 발의 뒤꿈치에 그쪽 자락이 걸려 올라가 뒤꿈치가 드러난다. 발이 앞으로 가 버리면 놓여 늦게 내려온다
+    private float Lifted(CapeBody from, CapeBody to, int i)
+    {
+        float lift = 0f;
+        for (int k = 1; k <= 3; k += 2)
+        {
+            var heel = to.B[k];
+            float rise = (heel.Z - from.B[k].Z) / Dt;
+            if (rise > 0f && heel.Y < -4f && _x[i].Y < 0f) lift += MathF.Min(rise, Kick) * MathF.Max(0f, 1f - MathF.Abs(_x[i].X - heel.X) / 11f);
+        }
+        return Catch * lift * Smooth(34f, 14f, _rest[i].Z);
     }
 
     private void Collide(CapeBody from, CapeBody to, float u, float h, int pins)

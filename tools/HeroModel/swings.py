@@ -119,7 +119,8 @@ def second(one,rise):
         s.k(.10,pz=32.6,lean=7,tip=2,roll=-6).k(.19,pz=35.2,lean=5,tip=2,head=-4).k(.25,pz=33.4,lean=12,tip=6,roll=-3).k(.30,pz=30.4,lean=22,tip=11,roll=0).k(.36,pz=27.2,lean=30,tip=15,head=1,roll=4).k(.43,pz=26.4,lean=32,tip=16,roll=6).k(.54,pz=28.2,lean=27,tip=13,head=0)
         s.k(.075,ha=-62,he=16,hl=11,az=-184,el=10).k(.18,ha=-60,he=14,hl=12,az=-152,el=44).k(.25,ha=-44,he=2,hl=15.5,az=-108,el=45).k(.30,ha=-2,he=-14,hl=20,az=-32,el=21).k(.345,ha=32,he=-35,hl=20,az=46,el=-3).k(.39,ha=56,he=-49,hl=19,az=92,el=-13).k(.54,ha=80,he=-55,hl=19,az=135,el=-12)
     s.k(.74,hip=16,chest=39,pz=34,lean=12,tip=5,look=-16,roll=4)
-    s.k(.74,**(dict(ha=94,he=-26,hl=16,az=146,el=6) if rise else dict(ha=84,he=-55,hl=20,az=126,el=-9)))
+    # 손이 먼저 내려오고 손목은 젖힌 채 남아, 검 끝이 3타가 나올 뒤쪽에 조금 더 머문다
+    s.k(.74,**(dict(ha=94,he=-26,hl=16,az=151,el=9) if rise else dict(ha=84,he=-55,hl=20,az=136,el=-10))).k(.88,az=131 if rise else 129)
     return settle(s,LENGTH['strike2'])
 def third(two,rise):
     """3타. 오른발을 들어 땅을 구르며 깊이 가라앉고(여기서 한 박자 늦춘다), 그 발을 딛고 한 바퀴 돌아 크게 긋는다"""
@@ -130,14 +131,16 @@ def third(two,rise):
     s.k(.34,hip=20,chest=43,look=0,py=1.0).k(.41,hip=0,chest=12,look=16).k(.47,hip=-15,chest=-20,look=24,py=0).k(.525,hip=-16,chest=-35,look=22).k(.57,hip=-1,chest=-15,look=8,py=2).k(.61,hip=13,chest=9,look=-6).k(.655,hip=22,chest=30,look=-16,py=3.6).k(.74,hip=25,chest=45,look=-24,px=1.2).k(.84,hip=21,chest=41,look=-21,py=2.4)
     s.k(.12,**(dict(ha=94,he=-8,hl=13,az=162,el=10) if rise else dict(ha=92,he=-32,hl=16,az=162,el=12))).k(.27,ha=88,he=-46,hl=18.5,az=131,el=-10).k(.31,az=125,el=-11).k(.35,ha=66,az=92).k(.41,ha=28,he=-28,hl=18,az=36).k(.47,ha=-12,hl=18,az=-20).k(.525,ha=-36,hl=17,az=-46).k(.57,ha=-12,hl=19.5,az=-6).k(.61,ha=20,hl=21,az=44).k(.655,ha=46,hl=20,az=82).k(.73,ha=64,hl=17.5,az=112).k(.86,ha=74,hl=16,az=126)
     if rise:
-        s.k(.36,lean=16,tip=8,roll=2).k(.47,lean=20,tip=10,roll=-4).k(.54,pz=29.4,lean=27,tip=13,roll=-5).k(.585,pz=28.4,lean=24,tip=12,roll=0).k(.64,pz=31.8,lean=14,tip=6,roll=4,head=-4).k(.74,pz=34.2,lean=5,tip=2,roll=7,head=-5).k(.84,pz=33.6,lean=6,tip=3,roll=6)
+        s.k(.36,lean=16,tip=8,roll=2).k(.47,lean=20,tip=10,roll=-4).k(.54,pz=29.4,lean=27,tip=13,roll=-5).k(.585,pz=28.4,lean=24,tip=12,roll=0).k(.64,pz=31.8,lean=14,tip=6,roll=4,head=-4).k(.74,pz=34.2,lean=5,tip=2,roll=7,head=-5).k(.84,pz=33.4,lean=7,tip=3,roll=6)
         s.k(.41,el=-8).k(.47,he=-32,el=-12).k(.525,he=-46,el=-16).k(.57,he=-38,el=-7).k(.61,he=-20,el=13).k(.655,he=-4,el=35).k(.73,he=8,el=50).k(.86,he=6,el=50)
     else:
         s.k(.36,lean=12,tip=6,roll=2).k(.47,lean=5,tip=2,roll=-5).k(.54,pz=33.6,lean=8,tip=4,roll=-5).k(.585,pz=29.6,lean=20,tip=10,roll=0).k(.64,pz=26.0,lean=32,tip=16,roll=4,head=1).k(.74,pz=25.4,lean=33,tip=17,roll=7,head=1).k(.84,pz=27.2,lean=28,tip=14,roll=6,head=0)
         s.k(.36,el=4).k(.41,he=-6,el=22).k(.47,he=10,el=42).k(.525,he=12,el=48).k(.57,he=0,el=34).k(.61,he=-30,el=5).k(.655,he=-49,el=-13).k(.73,he=-56,el=-16).k(.86,he=-54,el=-11)
     # 얼음이 부서지면 두 발을 모으며 지팡이를 고쳐 쥔다
     s.fl.step(.86,1.02,-12,5.5,-30,high=4); s.fr.step(1.0,1.17,9.5,-6,52,high=4)
-    e=rest(); s.k(.97,ha=58,he=-24,hl=19,az=74,el=42,gr=28,gl=14,holdl=.75,hip=11,chest=17,lean=9,tip=4,roll=2,pz=34,py=.8,px=.8,look=-9,head=-4,lx=-8,ly=15,lz=44).k(1.08,ha=50,he=-14,hl=18.5,az=20,el=72,gr=48,gl=30,holdl=0,curl=.6,hip=6,chest=0,lean=4,tip=2,pz=36.8,look=0,lx=-14,ly=8,lz=43.5)
+    # 뿌린 힘이 다 빠지면 어깨가 한 번 더 내려앉았다가 일어선다
+    s.k(.91,pz=32.2 if rise else 27.4,lean=12 if rise else 29,head=2)
+    e=rest(); s.k(.97,ha=58,he=-24,hl=19,az=74,el=42,gr=28,gl=14,holdl=.75,hip=11,chest=17,lean=12 if rise else 19,tip=4 if rise else 8,roll=2,pz=32.8 if rise else 31.4,py=.8,px=.8,look=-9,head=-4,lx=-8,ly=15,lz=44).k(1.08,ha=50,he=-14,hl=18.5,az=20,el=72,gr=48,gl=30,holdl=0,curl=.6,hip=6,chest=0,lean=4,tip=2,pz=36.8,look=0,lx=-14,ly=8,lz=43.5)
     return s.k(LENGTH['strike3'],**e)
 def carry(two,rise):
     """늦게 이을 때: 오른쪽 뒤의 검을 세워 머리 위로 넘기고, 그 힘으로 왼쪽 뒤로 떨어뜨리며 2타의 첫 JOIN 초까지 잇는다.
