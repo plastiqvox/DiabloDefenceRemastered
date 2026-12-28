@@ -145,7 +145,7 @@ public sealed class SaveBookTests
     }
 
     [Fact]
-    public void Version5_ReadsWithoutDeaths_AndWritesVersion6()
+    public void Version5_ReadsWithoutDeaths_AndWritesTheCurrentVersion()
     {
         using var dir = new TempDir();
         var path = dir.Write("save.json", """
@@ -157,7 +157,7 @@ public sealed class SaveBookTests
         book.RecordRunEnd(3, null, null, Fallen(2));
         var again = SaveBook.Open(dir.Path, Acts);
         Assert.False(again.ReadOnly);
-        Assert.Equal((6, 1, 15, 40), (again.Data.Version, again.Data.Deaths, again.MetaShards, again.TotalGold));
+        Assert.Equal((SaveData.CurrentVersion, 1, 15, 40), (again.Data.Version, again.Data.Deaths, again.MetaShards, again.TotalGold));
         Assert.Equal(2, again.MetaRanks["growth_mana"]);
         Assert.Contains("ms_x", again.Milestones);
     }
@@ -207,14 +207,14 @@ public sealed class SaveBookTests
         Assert.Equal(new RunDepth(1, 2), book.BestRecord(RoomActs.Act1Id, "a")!.BestDepth);
     }
 
-    // ── 계단 저장 ──
+    // ── 멈춘 판 ──
 
     private static RunSnapshot Snapshot() =>
         new(RunSnapshot.CurrentFormat, 7ul, RoomActs.Act1Id, null, RoomActs.Act2Id, 2, RunSnapshot.RoomsHash(Acts.Stages[1]),
             null, new RunStats(), new FairnessCounters(), 1234, new RunDepth(1, 6), [], []);
 
     [Fact]
-    public void RunFile_RoundTrip_TakeDeletes()
+    public void RunFile_RoundTrip_StaysUntilDiscarded()
     {
         using var dir = new TempDir();
         var book = SaveBook.Open(dir.Path, Acts);
@@ -222,24 +222,24 @@ public sealed class SaveBookTests
         book.SaveRun(Snapshot());
         var peek = book.PeekRun();
         Assert.Equal(RoomActs.Act2Id, peek!.NextActId);
-        Assert.True(File.Exists(book.RunPath));   // 엿보기는 지우지 않음
-        var taken = book.TakeRun();
-        Assert.Equal(1234, taken!.ElapsedTicks);
-        Assert.False(File.Exists(book.RunPath));  // 읽는 순간 지움
-        Assert.Null(book.TakeRun());
-        book.SaveRun(Snapshot());
+        Assert.Equal(1234, peek.ElapsedTicks);
+        book.SaveRun(Snapshot() with { ElapsedTicks = 5678 });
+        Assert.Equal(5678, SaveBook.Open(dir.Path, Acts).PeekRun()!.ElapsedTicks);   // 읽어도 남아 있어 껐다 켜도 이어 한다
         book.DiscardRun();
         Assert.Null(book.PeekRun());
+        Assert.False(book.HasRun);
     }
 
     [Fact]
-    public void RunFile_Broken_MovesToBad()
+    public void RunFile_Broken_MovesToBad_WhenRejected()
     {
         using var dir = new TempDir();
         dir.Write("run.json", """{ "version": 1, "run": { "format": 1 } }""");   // required 빠짐
         var book = SaveBook.Open(dir.Path, Acts);
         Assert.Null(book.PeekRun());
-        Assert.Null(book.TakeRun());
+        Assert.True(book.HasRun);
+        book.RejectRun("깨진 파일");
+        Assert.False(book.HasRun);
         Assert.True(File.Exists(Path.Combine(dir.Path, "run.json.bad")));
         Assert.False(File.Exists(Path.Combine(dir.Path, "run.json")));
     }
@@ -250,8 +250,6 @@ public sealed class SaveBookTests
         using var dir = new TempDir();
         var book = SaveBook.Open(dir.Path, Acts);
         book.SaveRun(Snapshot() with { Format = RunSnapshot.CurrentFormat + 1 });
-        var taken = book.TakeRun();
-        Assert.Equal(RunSnapshot.CurrentFormat + 1, taken!.Format);   // 버림은 RunSession 생성자(불일치)
-        Assert.False(File.Exists(book.RunPath));
+        Assert.Equal(RunSnapshot.CurrentFormat + 1, book.PeekRun()!.Format);   // 버림은 RunSession 생성자(불일치)
     }
 }

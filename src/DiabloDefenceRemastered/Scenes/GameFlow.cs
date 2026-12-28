@@ -15,6 +15,7 @@ public sealed class GameFlow : IAppSignals
 {
     private static readonly ConditionalWeakTable<AppServices, GameFlow> Flows = new();
     private UiCanvas? _canvas;
+    private Journey? _journey;
 
     private GameFlow(AppServices app)
     {
@@ -28,6 +29,8 @@ public sealed class GameFlow : IAppSignals
 
     public AppServices App { get; }
     public GameDefs Defs => App.Defs;
+    /// <summary>이야기의 흐름과 저장 슬롯.</summary>
+    public Journey Journey => _journey ??= new Journey(this);
     public IAppLog Log => App.Log;
 
     /// <summary><c>--autoplay</c> 면 운전자, 아니면 null.</summary>
@@ -164,10 +167,11 @@ public sealed class GameFlow : IAppSignals
         var ranks = o.MetaPreset is { } preset ? Core.Sim.Progression.MetaProgress.Preset(Defs.Rules.Meta, preset) : App.Save.MetaRanks;   // --meta 는 측정용
         // 해금 이정표(2026-12-04 — gdd 74.5): 저장의 넘은 이정표. --meta 는 묶음대로(t2·max 면 모두)
         var milestones = o.MetaPreset is { } mp ? Core.Sim.Progression.MetaProgress.PresetMilestones(Defs.Rules.Meta, mp) : App.Save.Milestones;
-        // 첫 판(2026-11-22 — gdd 49.2): 끝난 판 기록이 없는 저장의 일반 실행만(개발 옵션 판은 측정이 흔들리지 않게 늘 아님)
-        var firstRun = !o.DevRun && !App.Save.AnyRunEnded;
-        return new RunStart(seed, act, hero, o.Run with { MetaRanks = ranks, Milestones = milestones, FirstRun = firstRun }, index);
+        return new RunStart(seed, act, hero, o.Run with { MetaRanks = ranks, Milestones = milestones, FirstRun = FirstRun }, index);
     }
+
+    /// <summary>첫 판(2026-11-22 — gdd 49.2)인가: 끝난 판 기록이 없는 저장의 일반 실행만(개발 옵션 판은 측정이 흔들리지 않게 늘 아님).</summary>
+    public bool FirstRun => !App.Options.DevRun && !App.Save.AnyRunEnded;
 
     /// <summary>다시 하기의 새 씨앗(결정적 — 같은 씨앗의 자동 실행이 같은 두 번째 판을 돈다).</summary>
     public static ulong Reseed(ulong seed) => unchecked(seed * 6364136223846793005UL + 1442695040888963407UL);

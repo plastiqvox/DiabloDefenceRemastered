@@ -40,6 +40,17 @@ public sealed class DevOptionsTests
 
     /// <summary>2026-12-04 동영상 녹화: --record 는 --record-to 가 있어야 하고, fps 는 60 의 약수(기본 30), 녹화만으로도 개발 실행(저장 보호).</summary>
     [Fact]
+    public void Press_IsSortedByTime_AndProtectsTheUserSave()
+    {
+        var o = Ok("--press", "3:confirm, 1.5:Down");
+        Assert.Equal([new PressSpec(1.5, "down"), new PressSpec(3, "confirm")], o.Presses);
+        Assert.True(o.ProtectUserSave);
+        Assert.Contains("--press", Err("--press", "3:jump"));
+        Assert.Contains("--press", Err("--press", "confirm"));
+        Assert.Contains("--autoplay", Err("--press", "1:up", "--autoplay"));
+    }
+
+    [Fact]
     public void Record_Options()
     {
         var o = Ok("--record", "v.mp4", "--record-from", "1", "--record-to", "3", "--record-fps", "20");

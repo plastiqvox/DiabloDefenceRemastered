@@ -338,13 +338,15 @@ public sealed class ProgressionService(World world) : IProgression
         if (tag is { } el && pool.FindAll(c => Tier(c, el) == 0) is { Count: > 0 } hit) pool = hit;
         if (pool.Count == 0) return null;
         var c = Build.Draw(world.Rng.LevelUp, pool, 1)[0];
-        if (c.Kind is CardKind.NewWeapon or CardKind.WeaponUpgrade)
-        {
-            var w = world.Defs.Weapons.Get(c.Id);
-            return new CardPreview(c.Kind, w.Id, w.Name, w.Icon, $"{Build.ElementName(w.Element)} {(w.Guard ? "방패" : "주문")}");
-        }
-        var p = world.Defs.Passives.Get(c.Id);
-        return new CardPreview(c.Kind, p.Id, p.Name, p.Icon, "패시브");
+        return Preview(world.Defs, c.Kind, c.Id);
+    }
+
+    /// <summary>카드 하나의 문 위 모습. 데이터에 없는 카드면 null(방 입구 저장을 이을 때).</summary>
+    internal static CardPreview? Preview(GameDefs defs, CardKind kind, string id)
+    {
+        if (kind is CardKind.NewWeapon or CardKind.WeaponUpgrade)
+            return defs.Weapons.TryGet(id, out var w) ? new CardPreview(kind, w.Id, w.Name, w.Icon, $"{Build.ElementName(w.Element)} {(w.Guard ? "방패" : "주문")}") : null;
+        return defs.Passives.TryGet(id, out var p) ? new CardPreview(kind, p.Id, p.Name, p.Icon, "패시브") : null;
     }
 
     /// <summary>다음 방 <paramref name="next"/> 의 새 주문 서클 상한(<c>circle_from</c> 이 없으면 끝없음).</summary>

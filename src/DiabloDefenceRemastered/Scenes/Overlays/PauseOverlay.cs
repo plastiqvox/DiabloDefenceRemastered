@@ -7,25 +7,22 @@ using DiabloDefenceRemastered.UI;
 namespace DiabloDefenceRemastered.Scenes.Overlays;
 
 /// <summary>
-/// 일시정지 (설계서 8.1, 기획 12.3). Esc/P 로 열고 닫는다. 메뉴: <c>이어하기</c> / <c>스킬 트리</c> / <c>설정</c> / (계단 저장을 할 수 있을 때만) <c>저장하고 끝내기</c> / <c>포기</c>.
+/// 일시정지 (설계서 8.1, 기획 12.3). Esc/P 로 열고 닫는다. 납골당에서만 포기를 보이고 한 번 더 확인한다.
 /// 가운데에 지금 빌드(무기·패시브·축복과 레벨, 능력치 요약), 오른쪽에 장비 여섯 칸(이름 등급 색 + 효과 한 줄 — v0.9, 단계 2 wp6). 들어오면 <c>Audio.SetPaused(true)</c>, 나가면 false(7.9).
-/// <c>저장하고 끝내기</c> 가 <c>Suspend</c> 예외로 실패하면 <c>저장 못 함</c> 한 줄을 보이고 판을 이어 간다(v0.8.2).
+/// 저장은 방에 들어설 때와 길에서 일이 있을 때마다 저절로 되므로(<see cref="PlayScene.Leave"/>) 나가기만 하면 된다.
 /// </summary>
 public sealed class PauseOverlay(GameFlow flow, PlayScene play) : IScene
 {
     private readonly MenuList _menu = new(MenuCenter, 200, 34f, 260f);
     private readonly List<Item> _items = [];
+    private ConfirmDialog? _confirm;
     private SceneStack? _stack;
-    private string? _notice;
 
-    private enum Item { Resume, SpellTree, Settings, SaveQuit, Forfeit }
+    private enum Item { Resume, SpellTree, Settings, Leave, Forfeit }
 
     public bool PausesBelow => true;
     public bool DrawsBelow => true;
     public MenuList Menu => _menu;
-    /// <summary>메뉴에 <c>저장하고 끝내기</c> 가 있나.</summary>
-    public bool CanSaveQuit => _items.Contains(Item.SaveQuit);
-    public string? Notice => _notice;
 
     public void Enter(SceneStack stack)
     {
@@ -43,14 +40,14 @@ public sealed class PauseOverlay(GameFlow flow, PlayScene play) : IScene
         _items.Add(Item.Resume);
         _items.Add(Item.SpellTree);
         _items.Add(Item.Settings);
-        if (play.Session.CanSuspend) _items.Add(Item.SaveQuit);
-        _items.Add(Item.Forfeit);
+        _items.Add(Item.Leave);
+        if (!play.OnRoad) _items.Add(Item.Forfeit);
         _menu.SetItems(_items.Select(i => new MenuItem(i switch
         {
             Item.Resume => "계속하기",
             Item.SpellTree => "스킬 트리  [K]",
             Item.Settings => "설정",
-            Item.SaveQuit => "저장하고 끝내기",
+            Item.Leave => "타이틀로 나가기",
             _ => "포기",
         })));
     }
@@ -58,6 +55,18 @@ public sealed class PauseOverlay(GameFlow flow, PlayScene play) : IScene
     public void FixedTick(in AppTick t, InputFrame input)
     {
         flow.Now = t;
+        if (_confirm is { } dialog)
+        {
+            if (dialog.Update(input, flow.MouseVirtual(input), flow.App.Audio) is not { } accepted) return;
+            _confirm = null;
+            _menu.ResetMouse();
+            if (accepted)
+            {
+                play.Forfeit();
+                _stack?.Pop();
+            }
+            return;
+        }
         if (input.IsPressed(UiButtons.SpellTree))
         {
             _stack?.Push(new SpellTreeOverlay(flow, play.World, alreadyPaused: true));
@@ -70,7 +79,11 @@ public sealed class PauseOverlay(GameFlow flow, PlayScene play) : IScene
         }
         var pick = _menu.Update(input, flow.MouseVirtual(input), out var moved);
         if (moved) flow.App.Audio?.PlayUi("menu_move");
-        if (pick >= 0) Choose(pick);
+        if (pick >= 0)
+        {
+            _menu.SetFocus(pick);
+            Choose(pick);
+        }
     }
 
     /// <summary>메뉴 줄 고르기(시험·자동 확인용으로 공개).</summary>
@@ -88,16 +101,13 @@ public sealed class PauseOverlay(GameFlow flow, PlayScene play) : IScene
             case Item.Settings:
                 _stack?.Push(new SettingsOverlay(flow));
                 break;
-            case Item.SaveQuit:
-                if (!play.SuspendRun())
-                {
-                    _notice = "저장하지 못했다";
-                    BuildMenu();
-                }
+            case Item.Leave:
+                _stack?.Pop();
+                play.Leave();
                 break;
             case Item.Forfeit:
-                play.Forfeit();
-                _stack?.Pop();
+                _confirm = new ConfirmDialog("이번 판을 포기할까요?", "이번 판을 끝내고 결과 화면으로 이동합니다.",
+                    "포기하면 되돌릴 수 없습니다.", "포기");
                 break;
         }
     }
@@ -108,13 +118,30 @@ public sealed class PauseOverlay(GameFlow flow, PlayScene play) : IScene
         c.Begin(rc);
         // 바탕 판: 왼쪽 메뉴(알림 줄 포함)·가운데 빌드 목록·오른쪽 장비 여섯 칸을 한 판에 — 아래는 셋 중 긴 쪽
         var world = play.World;
-        var menuBottom = 200f + (_items.Count + 1) * _menu.Spacing + 10f;
+        var menuBottom = _menu.Top + _items.Count * _menu.Spacing + (play.OnRoad ? 37 : 59);
         Ui.Backdrop(c, new RectF(MenuLeft, 110, PanelRight, MathF.Max(BuildHeight(world), menuBottom) + 16f));
         Ui.Centered(c, "일시정지", MenuCenter, 130, Theme.TitleText, Theme.Gold);
         _menu.Draw(c);
-        if (_notice is { } n) Ui.Centered(c, n, MenuCenter, 200 + _items.Count * _menu.Spacing + 10, Theme.BodyText, Theme.Red);
+        DrawExitHelp(c);
         DrawBuild(c, flow.App, world);
+        _confirm?.Draw(c);
         c.End();
+    }
+
+    private void DrawExitHelp(UiCanvas c)
+    {
+        var y = _menu.Top + _items.Count * _menu.Spacing + 5;
+        Ui.Rule(c, 82, 338, y, Theme.Brass);
+        Row(Item.Leave, "나가기", play.OnRoad ? "저장됨  ·  이 근처부터 이어 합니다." : "저장됨  ·  이 방 처음부터 이어 합니다.", y + 10);
+        if (!play.OnRoad) Row(Item.Forfeit, "포기", "이번 판을 끝내고 결과 화면으로 갑니다.", y + 32);
+
+        void Row(Item item, string label, string text, float top)
+        {
+            var focus = _items[_menu.Focus] == item;
+            c.Text(label, new Vector2(87, top), 14, item == Item.Leave ? Theme.Gold : new Rgb(235, 151, 122));
+            var line = Ui.FitLine(c, text, 200, 14);
+            c.Text(line.Text, new Vector2(134, top), line.Size, focus ? Theme.Focus : Theme.TextDim);
+        }
     }
 
     // 배치(가상 px, v0.9 단계 2 wp6 — 장비 칸이 들어갈 셋째 열을 위해 판을 넓힘)
@@ -194,8 +221,10 @@ public sealed class PauseOverlay(GameFlow flow, PlayScene play) : IScene
                 ey += EquipRow;
                 continue;
             }
-            ShopWindow.FitText(c, ItemText.Name(item, defs), new Vector2(ex + 26, ey), width, 15f, item.Magic ? ShopWindow.MagicText : Theme.White);
-            ShopWindow.FitText(c, ItemText.OneLine(item, defs, rules), new Vector2(ex + 26, ey + 18), width, 11f, Theme.TextDim);
+            var name = Ui.FitLine(c, ItemText.Name(item, defs), width, 15);
+            var effect = Ui.FitLine(c, ItemText.OneLine(item, defs, rules), width, Theme.SmallText);
+            c.Text(name.Text, new Vector2(ex + 26, ey), name.Size, item.Magic ? ShopWindow.MagicText : Theme.White);
+            c.Text(effect.Text, new Vector2(ex + 26, ey + 18), effect.Size, Theme.TextDim);
             ey += EquipRow;
         }
     }

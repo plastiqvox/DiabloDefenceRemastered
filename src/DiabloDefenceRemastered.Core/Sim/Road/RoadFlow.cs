@@ -192,5 +192,5 @@ public static class RoadFlow
     }
 
     /// <summary>화면의 세로를 땅 기준으로 편다.</summary>
-    private static Vector2 Ground(Vector2 v) => new(v.X, v.Y * FacingMath.IsoYScale);
+    internal static Vector2 Ground(Vector2 v) => new(v.X, v.Y * FacingMath.IsoYScale);
 }

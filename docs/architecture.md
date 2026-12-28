@@ -907,8 +907,12 @@ public static class RunSlots { public static (int Weapons, int Passives) OpenAt(
   **모양 지문**(v0.8.1 — R41): `RunSnapshot` 에서 닿는 형 전부(짐·`CarriedSlot`·`RunStats`·`FairnessCounters`·`RoomRecord`·`RunDepth`)의 공개 멤버 (이름, 형) 목록과 거기서 닿는 열거형의 값 JSON 이름 목록(v0.8.2 — `StatKey` 값을 없애거나 바꿔도 깨지게)을 서수로 이은 해시를 시험이 계산해 `RunSnapshot.CurrentFormat` 옆 기대 값과 견준다 — WP3·WP4 가 `RunStats` 조각에 멤버를 더하면 시험이 깨지고, 고치는 사람이 `CurrentFormat` 과 기대 값을 함께 올린다. 다른 `Format` 의 저장은 버린다(아래).
   **정의가 안 맞으면**(이어 하기 생성자, `Restore` 전에 모두 확인 → `RunSnapshotMismatchException`): `Format` ≠ `CurrentFormat`(18에서 17은 예외로 읽는다), 시작·다음 액트·직업이 없음, `rooms_hash` 다름, 다음 액트 번호 다름(v0.8.2 — 시작 액트의 번호 + 시작 액트에서 `next_act` 를 따라간 걸음 수, 사슬에 없으면 불일치. 13.22), 짐의 정의 ID 가 없음(v0.8.1 — `Weapons`·`Passives`·`Blessings` 의 `Id` = 무기·패시브 정의, `Shrines` = 성소 보상 정의),
   `DamageByWeapon` 길이 ≠ 8, `IHeroCarry` 등록 여부와 `Carry` null 여부가 다름(`Carry` 는 `IHeroCarry` 가 없는 판 — WP3 없는 시험 — 에서만 null), `IHeroCarry.Validate` 가 이유를 돌려줌(시간 효과 ID·진화 짝 등 WP3 만 아는 것).
-  앱은 저장을 버리고 로그 한 줄(8.3) — `TakeRun` 이 이미 지웠으므로 예외가 `Restore` 안에서 터져 앱이 죽거나 짐 일부가 조용히 빠진 판으로 이어지는 길을 막는다. `Suspend` 는 `CanSuspend` 일 때만(아니면 예외).
+  앱은 그 판을 `run.json.bad` 로 치우고 로그 한 줄(8.3) — 예외가 `Restore` 안에서 터져 앱이 죽거나 짐 일부가 조용히 빠진 판으로 이어지는 길을 막는다. `Suspend` 는 `CanSuspend` 일 때만(아니면 예외).
   자동 조작 정책(WP4)은 방마다의 판단 상태를 월드가 바뀔 때 비운다 — 판단이 (`World`, 그 방 상태)의 함수여야 끊었다 이은 판이 같다. 로그용 목록(`DoorSkips` 등)은 판단에 쓰지 않는다.
+- **방 입구 저장**(2026-12-28): 게임은 계단 저장 대신 `Checkpoint`를 쓴다. `Enter`가 방을 열기 직전에 판을 떠 둔 `RunSnapshot`이고, 이때 `Room`(`RoomEntry`)이 있으며 `NextActId`는 그 방의 액트다. 길 스테이지에서는 null이다.
+  - `RoomEntry`: 액트 `rooms`의 자리, 고른 문의 보상·카드(종류와 ID만)·위험·원소, 이 액트에서 들른 상인 방 수와 상인 문이 보였는지. 그 밖의 것은 방 씨앗과 짐에서 다시 나온다.
+  - 이어 하기 생성자는 `Room`이 있으면 그 방부터, 없으면(계단 저장) 다음 액트의 첫 방부터 연다. **같은 방을 다시 연 판의 해시 = 끊지 않은 판**(시험 `CheckpointTests` — 아홉 방 모두).
+  - 형식 21. 20 이하의 저장은 `Room`이 없는 것과 같은 모양이라 읽는다. `Suspend`는 시험과 자동 조작의 비교 기준으로 남겨 두었고 게임 메뉴에서는 부르지 않는다.
 - **`Conclude()`**(v0.7.1): 판이 끝난 방(마지막 방의 승리, 어느 방이든 패배·포기)은 `Exit` 에 닿지 않아 `Advance` 가 불리지 않는다 — 그 방을 같은 `CloseRoom` 으로 닫는다(`RoomRecord.Door = null`).
   `PlayScene` 이 `StageStep.Finished` 를 처음 받은 앱 틱에 한 번 부르고(3.3), 결과 화면·`RESULT`·`RecordResult`(`RunTime` = `ElapsedTicks`)·시나리오 시험은 그 뒤의 `RunState` 만 읽는다. 빠뜨리면 걸린 시간이 마지막 방만큼 짧아 기록 비교(8.3)가 틀린 값으로 고른다.
 - **넓이 배율**(기획 10.8): `RunSession` 이 판 시작 때 쓰일 수 있는 맵(지금 액트 사슬의 모든 풀)을 한 번씩 펼쳐 `MapArea.WalkableCells`(6.11)를 세고 `AreaScale = clamp(칸 수 / 기준 맵 칸 수, min, max)`(`rules.rooms.area_scale`, 기준 `cathedral_arena`)를 `RoomStart` 에 넣는다. 감독이 동시 최대에 곱한다(반올림).
@@ -3407,7 +3411,7 @@ public sealed class ShopState
 
 ### 6.21 길 스테이지 `stages[].road` (2026-12-26, `docs/story.md` 4절의 숲길)
 
-방을 정리하며 나아가는 액트가 아니라, 긴 맵 하나를 걸어 지나며 구간마다 싸우는 스테이지다. 지금은 둘이다. `stage_forest`는 타이틀의 `숲길`로 들어가고, 그 끝의 성문을 지나면 `stage_shrine`(절벽 위 제사장)이다. 제사장은 `legs`가 빈 길이라 싸움이 없다. 서쪽 묘지 철문 안의 계단을 내려가면 납골당 판이 시작되고, 일시정지 메뉴의 포기로 타이틀에 나간다.
+방을 정리하며 나아가는 액트가 아니라, 긴 맵 하나를 걸어 지나며 구간마다 싸우는 스테이지다. 지금은 둘이다. `stage_forest`는 새 게임이 시작되는 곳이고, 그 끝의 성문을 지나면 `stage_shrine`(절벽 위 제사장)이다. 제사장은 `legs`가 빈 길이라 싸움이 없다. 서쪽 묘지 철문 안의 계단을 내려가면 납골당 판이 시작되고, 그 판이 끝나면 제사장의 관 곁에서 깨어난다. 멈춘 자리는 슬롯에 저절로 남는다(8.3).
 
 | 칸 | 뜻 |
 |---|---|
@@ -3416,6 +3420,7 @@ public sealed class ShopState
 | `road.end` | 숲길에서는 문지기가 깨어나는 기준점. 마지막 전투가 없는 길에서는 도착 지점 |
 | `road.start` | 주인공이 서는 앵커(없으면 맵의 시작 자리). 제사장은 끊긴 다리 `bridge` |
 | `road.door` | 다른 스테이지로 가는 문. `at`(마지막 구간이 끝날 때까지 막는 선. 늘 열려 있는 문은 비운다), `sill`(넘으면 지나간 것으로 보는 선), `to`(건너갈 스테이지) |
+| `road.altar` | 어둠 파편을 바치는 제단의 앵커. 그 앞 118px(땅 기준) 안에서 `F`로 영구 강화 창을 연다. 납골당에서 한 번이라도 돌아왔거나 파편이 있어야 열린다 |
 | `road.gifts[]` | 놓여 있는 물건(`pickup`, `at`) |
 | `road.legs[]` | 싸우는 구간. `in`·`out`(들어오고 나가는 길목), `wake`(이 구간에서 쓰러지면 깨어나는 자리), `folk[]`(`enemy`, `at`, `prays`, `statue` 석상으로 서 있다가 깨어남, `again` 한 번 깨어난 뒤에 기다리는 자리), `statues[]`(깨어나지 않는 석상). `out`이 없는 마지막 구간에서는 무리를 모두 쓰러뜨리면 `road.door`가 열린다. 문이 없는 길이면 거기서 끝난다 |
 
@@ -3431,7 +3436,7 @@ public sealed class ShopState
   - 규칙(`RoadFlow`): 문지기가 쓰러지고 `Settle`(4.5초 = 쓰러지는 동작 3.3초 + 1.2초) 뒤에 `RoadState.DoorTick`이 선다. `Swing`(100틱) 뒤 문의 선을 `World.Barriers`에서 치우고, 주인공이 `sill`을 넘으면 `RoomPhase.Exit`이다. `RunSession.Advance`가 `to` 스테이지로 건너간다(`Cross`). 규칙은 컷신을 모르므로 컷신 없는 자동 조작도 같은 길을 지난다.
   - 장면(`PlayScene`): `DoorTick`이 서면 1.6초 어두워지고 `RoadFlow.StandAtDoor`가 주인공을 문 앞에 세운 뒤 `FilmCut.Unlock`(0~31.7초)을 튼다. 문이 다 열리기 전에 화면이 어두워지며 끝나고, 게임 속 문이 그때의 각(`WorldRenderer.DoorAjar`)에서 이어 열린다. `sill`을 넘으면 `FilmCut.Through`(32.3~40초)를 틀고, 끝나면 제사장에서 1초 동안 밝아진다. 두 컷은 저마다 건너뛸 수 있다. 자동 조작은 `--cutscene`을 줄 때만 컷신을 튼다.
   - 문짝(`SwingGate`): 방 메시에 구워진 문짝을 읽을 때 떼어 안쪽으로 돌린다. 문 뒤의 숲 바닥은 걷어 내고 문 앞 포석을 두 번 옮겨 돌길을 잇는다. 이 길은 열린 문틈으로만 보인다. 자리·너비·문턱 높이·문 너머 달빛은 `sky.json`의 `door`가 준다.
-- **묘지 철문**(2026-12-28 사용자: 컷신 원화처럼 철문으로 납골당에 간다): 제사장의 `road.door`에는 `at`이 없어 처음부터 열려 있다. 주인공이 문턱 `crypt`를 넘어 45px(땅 기준) 안에 있으면 `RoomPhase.Exit`이다. 문턱을 끝없는 직선으로 보면 나선 계단을 걷다가도 넘게 되므로 거리를 함께 본다. `to`가 길이 아니라 액트면 `RunSession.Advance`로 건너가지 않는다. `PlayScene.Descend`가 타이틀의 새 게임과 같은 `TitleScene.StartRun`으로 새 판을 연다. 그래서 납골당의 방 순서·시작 마법서·영구 강화·기록은 새 게임과 같다.
+- **묘지 철문**(2026-12-28 사용자: 컷신 원화처럼 철문으로 납골당에 간다): 제사장의 `road.door`에는 `at`이 없어 처음부터 열려 있다. 주인공이 문턱 `crypt`를 넘어 45px(땅 기준) 안에 있으면 `RoomPhase.Exit`이다. 문턱을 끝없는 직선으로 보면 나선 계단을 걷다가도 넘게 되므로 거리를 함께 본다. `to`가 길이 아니라 액트면 `RunSession.Advance`로 건너가지 않는다. `PlayScene.Descend`가 `Journey.Descend`로 새 판을 연다. 방 순서·시작 마법서·영구 강화·기록은 납골당 판의 규칙 그대로다.
 - **성문 컷신**: `Cinema.Gate.cs`와 `Cinema.fx`는 전신과 흉갑 그림의 황동 잠금쇠를 맞춰 확대한다. 흉갑이 열린 뒤 배율을 고정한 채 손과 열쇠를 옮긴다. 돌길의 보폭에 시선과 손, 발소리를 맞춘다. 열쇠를 넣고 뺄 때는 옆모습을 쓴다. 돌릴 때는 정면 원화의 손잡이와 잠금통을 같은 축에 맞춘다. 문을 밀 때는 등 뒤에서 손목을 각 문짝과 함께 회전시키고 어깨와 손목을 기준으로 팔꿈치 위치를 구한다. 손을 놓으면 아래팔이 윗팔과 망토 뒤로 내려간다. 카메라가 오른쪽 어깨 위로 지나가면 제사장 전경이 보인다.
 - **순례자**(`Parts/Pilgrim`, 부품 이름 `pilgrim`): 깨어나기 전에는 비석을 보거나 빌기만 한다. 깨어나면 땅 기준 거리로 168px 안에서 지팡이를 휘두르고(`swing_cooldown`마다), 88px 안에서 촉수로 후려치고, 124~360px에서 `spell` 볼트를 쏜다(`bolt_cooldown`마다). 셋 중 하나만 휘두르거나 쏘고, 넷이 깨어 있으면 하나가 휘두르는 동안 다른 하나가 쏠 수 있다. 190px보다 멀면 최대 2.3배까지 서두른다. 공격을 시작하고 0.4초 안에 맞으면 멈추지만, 다음 공격까지 한 번뿐이다.
 - **문지기 기사**(`Parts/GateKnight`, 부품 이름 `gate_knight`, 2026-12-27): 마지막 구간의 보스다.
@@ -3986,14 +3991,16 @@ public interface IAutoplayDriver { AppTick Now { get; } bool Ready(IScene scene)
 | 씬 | 종류 | 들어가는 곳 → 나가는 곳 |
 |---|---|---|
 | `DataErrorScene` | 씬 | 시작 때 데이터 오류 또는 **자원 없음·낡음**(1.4 끝: 무엇이 없는지 + 가져오기 명령 한 줄) → 종료만 |
-| `TitleScene` | 씬 | 시작 → 새 게임(v0.7: 바로 Play — 액트 1 의 1번 방, 직업 단계부터 HeroSelect) / 설정(오버레이) / 종료. 메뉴 아래 고른 직업의 최고 기록 한 줄(`최고: 지하묘지 6 / 11`, v0.7 — 8.3). v0.6: 꺼진 스테이지·직업이 있으면 메뉴 아래 한 줄(`ContentAvailability.Disabled(defs).Any` — v0.6.1: 음악만 대체되면 없음, 기획 12.5) |
+| `TitleScene` | 씬 | 시작 → 이어하기(가장 최근 슬롯 → Play) / 새 게임·불러오기(`SaveSlotsOverlay`) / 로어 / 설정 / 종료. 이어 할 슬롯이 없으면 `이어하기`가, 빈 슬롯뿐이면 `불러오기`도 나오지 않는다. 이어하기 위에 슬롯 번호와 이어질 곳을 한 줄로 보인다. v0.6: 꺼진 스테이지·직업이 있으면 메뉴 아래 한 줄(`ContentAvailability.Disabled(defs).Any` — v0.6.1: 음악만 대체되면 없음, 기획 12.5) |
+| `SaveSlotsOverlay` | 오버레이 | (2026-12-28) 새 게임과 불러오기가 함께 쓰는 슬롯 세 칸. 새 게임에서 찬 칸을 고르거나 불러오기에서 지울 때는 `ConfirmDialog`로 한 번 묻는다(처음 고른 쪽은 취소) → `Journey.Begin`·`Resume` |
 | `HeroSelectScene` (직업 단계, WP9) | 씬 | 카드 4장(서기 그림·이름·설명·특성, 꺼진 직업은 어둡게 + MPQ 이름) → Play. 고른 직업은 저장의 `last_hero` |
 | ~~`StageSelectScene`~~ | — | **v0.7 에서 없앰**(기획 12.5 — 액트는 판 안에서 이어지고 해금이 없다). 헬파이어 액트의 갈래(기획 열린 질문 38)가 생기면 다시 본다 |
 | `PlayScene` | 씬 | 월드 + HUD. v0.7: **`RunSession` 소유**(3.6) — 지금 방 `World` 를 돌리고 `StageStep.RoomExit` 면 0.5s 어두워짐 가운데 `Advance()`(앞뒤로 표시 이벤트 소비·`IWorldBound.Attach` — 7.11, v0.7.1), 액트가 바뀌면 미리 읽기·음악(7.9). 판 끝(`StageStep.Finished`) → `RunSession.Conclude()` 한 번(v0.7.1) → Result |
 | `LevelUpOverlay` | 오버레이(멈춤) | `World.AwaitingChoice == LevelUp` 이면 Play 가 **같은 앱 틱 안에서** 올림(3.3). v0.7: `== Reward` 면 같은 오버레이를 `IProgression.RewardOffer()` 로 연다 — 제목 `마법서`·`피의 서약`(`OfferSource` — v0.8: 성소 창은 무기 고르기, 축복 띠 색은 E), 띠 색(무기 주황, 피의 서약 빨강), 건너뛰기 문구는 그 보상의 `skip`(체력 — v0.8), 빛 기둥 없음(기획 12.2). 고르기는 `ChooseReward`/`RerollReward`/`SkipReward` |
 | `ChestOverlay` | 오버레이(멈춤) | 상자 열기 1.2s 연출 |
-| `PauseOverlay` → `SettingsOverlay` | 오버레이(멈춤) | Esc/P, 포기 → 패배 처리 |
-| `ResultScene` | 씬 | 승리 3s / 패배 2s 뒤 → 다시 하기(같은 시작 액트·직업, 새 씨앗) / 타이틀. v0.7: 도달한 곳(`RunState.Depth` — `지하묘지 6 / 11`, 승리면 `도살자 처치`)·걸린 시간(`ElapsedTicks`)·방 줄(방마다 받은 보상 아이콘)·무기별 피해(기획 12.4) |
+| `PauseOverlay` → `SettingsOverlay` | 오버레이(멈춤) | Esc/P. 계속하기 / 설정 / 타이틀로 나가기(`PlayScene.Leave` — 저장되어 있어 이어 할 수 있음) / 포기(납골당에서만, 패배 처리) |
+| `TownOverlay` | 오버레이(멈춤) | 영구 강화. 제사장의 제단 앞에서 `F`(6.21 `road.altar`). 타이틀의 `마을` 메뉴는 없앴다 |
+| `ResultScene` | 씬 | 승리 3s / 패배 2s 뒤 → 제사장에서 깨어나기(`Journey.WakeAtShrine`) / 바로 다시 내려가기(같은 액트·직업, 새 씨앗. 자동 조작이 고르는 줄) / 타이틀로 나가기. v0.7: 도달한 곳(`RunState.Depth` — `지하묘지 6 / 11`, 승리면 `도살자 처치`)·걸린 시간(`ElapsedTicks`)·방 줄(방마다 받은 보상 아이콘)·무기별 피해(기획 12.4) |
 | `PreviewScene` | 씬(개발) | `--preview` |
 
 - 씬 스택은 상태 패턴이다: 위 씬이 입력을 먼저 받고, `PausesBelow` 가 참이면 아래로 내려가지 않는다.
@@ -4032,7 +4039,7 @@ public interface IAutoplayDriver { AppTick Now { get; } bool Ready(IScene scene)
 
 ### 8.3 저장 (기획 열린 질문 3)
 
-- 위치: `%LOCALAPPDATA%\DiabloDefenceRemastered\save.json`(기록·누적 금화·설정 한 파일, `version` 필드 — v0.7: 해금 없음). 쓰기는 임시 파일 → 바꿔치기.
+- 위치: `%LOCALAPPDATA%\DiabloDefenceRemastered\`. 설정은 `save.json`, 진행은 슬롯마다 따로 둔다(아래 "저장 슬롯"). 파일마다 `version` 필드가 있고, 쓰기는 임시 파일 → 바꿔치기다.
 - **죽은 판 기록**(2026-12-26, 판 6 — story.md 7절의 시체): `deaths`(전체 죽은 횟수), `fallen`(최근 24판, 오래된 것부터 — `nth`·`look`(`HeroLook` 키)·`spells`(ID·레벨)·`killer`(적 ID, 모르면 없음)·`act`·`room`·`level`), `tutorial_done`. 결과 화면이 파편·이정표와 함께 `RecordRunEnd` 한 번에 쓴다. 이긴 판·포기한 판·개발 옵션 실행(자동 조작 포함)은 남기지 않는다. 깨진 줄은 그 줄만 버리고, 끝난 판 기록이 있는 저장은 튜토리얼을 마친 것으로 읽는다.
 - **기록은 시작 액트 × 직업**(v0.6 의 스테이지 × 직업 모양 그대로, 기획 2.5·4.5): `"records": { "<시작 액트 ID>": { "<직업 ID>": { "best_depth": { … }, "victory", "best_time", "level", "kills" } } }`, `"last_hero": "<직업 ID>"`.
   **깊이 모양**(v0.7.1): `"best_depth": { "act": "<액트 ID>", "act_number": 2, "room": 11, "kind": "boss", "rooms_hash": "<그 액트 rooms 표의 StableHash>" }` — 숫자 둘(`[액트, 순번]`)만 두면 방 수 바꾸기(기획 2.5 — 액트 2 일반 방 7 → 6)·순번 흔들기(열린 질문 37)·헬파이어 액트 잇기(38) 뒤에
@@ -4061,16 +4068,27 @@ public interface ISaveService
 ```
 
   쓰는 곳: WP6(판 시작 때 고른 직업으로 `SetLastHero`, 결과에 `HeroClassId`·`Reached`·`RunTime` 을 채워 `RecordResult`, 타이틀이 `BestRecord`), WP7(`SaveStore` 구현).
-- **계단 저장**(v0.8, 기획 v0.8.1 2.5 — MVP 단계 3. 계약 WP1f, 파일 WP7, 화면 WP6): 저장 칸 **하나**, 파일 `%LOCALAPPDATA%\DiabloDefenceRemastered\run.json`(`save.json` 과 따로 — 깨져도 기록·설정과 무관), 내용 = `RunSnapshot`(3.6 결정 4) 그대로 + `version`.
-  - 쓰기: 액트 보스 방의 문 단계(`RunSession.CanSuspend`)에서 일시정지 메뉴 `저장하고 끝내기` → `Suspend()` → `SaveRun` → 타이틀. 임시 파일 → 바꿔치기(save.json 과 같음).
-  - 읽기: 타이틀이 `PeekRun()` 으로 `이어 하기 (지하묘지)`(다음 액트 이름) 한 줄을 보이고, 고르면 `TakeRun()` — **읽는 순간 파일을 지운다**(다시 끄면 그 판은 끝, 판 중간 저장으로 죽음을 되돌리지 못하게). 그 값으로 `RunSession` 이어 하기 생성자.
-    생성자가 `RunSnapshotMismatchException`(정의가 바뀜 — 3.6)이면 저장은 이미 지워졌고 로그 한 줄 + 타이틀 한 줄 `이어 할 판을 읽지 못했다`. JSON 이 깨졌으면 `run.json.bad` 로 옮긴다(save.json 과 같은 규칙).
-    v0.8.1: 불일치에는 짐의 정의 ID(무기·패시브·축복·성소)가 지금 데이터에 없는 것, `Format` 이 지금 `RunSnapshot.CurrentFormat` 과 다른 것(짐·`RunStats` 모양이 바뀜 — 3.6 "모양 지문")이 든다 — `Restore` 안에서 예외가 터지거나 짐 일부가 조용히 빠진 판으로 잇지 않는다.
-    `required` 멤버가 빠진 JSON 은 STJ 예외라 깨진 파일과 같이 `.bad` 다. 저장 파일 모양에는 "없는 값 = 기본" 규칙을 두지 않는다(R41 — 모양이 바뀌면 `Format` 을 올려 버림).
-  - 쓰는 틱(v0.8.1): 메뉴의 `저장하고 끝내기` 는 `Suspend()` 하나다 — `Suspend` 가 시뮬레이션을 한 틱 계단 문 `Exit` 명령으로 돌린 뒤 정산한다(3.6 "계단 저장" ⓐ). 앱은 그 틱을 따로 돌리지 않는다(멈춤 중이어도 이 한 틱은 Core 가 돈다 — 렌더·소리 신호는 버림).
-  - 새 게임: 저장이 있으면 "이어 할 판이 지워진다" 를 한 번 묻고 `DiscardRun()`. 버린 판은 기록하지 않는다(첫 값 — 기획 열린 질문, 13.20).
-  - 기록: 이어 한 판도 한 판이다 — `RunState` 를 되살리므로 결과의 깊이·시간·처치가 판 전체 값이고 `RecordResult` 는 지금처럼 판 끝에 한 번.
-  - 개발 옵션 실행은 `run.json` 도 **읽지도 쓰지도 않는다**(`--save-dir` 이면 그 폴더만 — 아래). `ISaveService` 에 더함: `RunSnapshotInfo? PeekRun()`(`NextActId`·`HeroClassId`·`NextActNumber`), `RunSnapshot? TakeRun()`, `void SaveRun(RunSnapshot)`, `void DiscardRun()`.
+- **저장 슬롯**(2026-12-28, 사용자 "저장 슬롯을 만들고, 이어하기도 만들자"): 세 칸. 본문은 Core `Save/SaveShelf`이고 앱의 `SaveStore`가 감싼다.
+
+| 파일 | 내용 |
+|---|---|
+| `save.json` | 모든 슬롯이 함께 쓰는 설정 |
+| `slots/<1~3>/save.json` | 그 슬롯의 진행: 기록·파편·강화·이정표·죽은 판, 멈춘 자리(`place`), 플레이 시간(`play_seconds`), 마지막으로 한 때(`last_played`) |
+| `slots/<1~3>/run.json` | 납골당 안에서 멈춘 판(`RunSnapshot`). 없으면 멈춘 자리에서 잇는다 |
+
+  - **옛 저장**: `slots` 폴더가 없고 `save.json`에 진행이 있으면 1번 슬롯으로 복사한다. 원래 파일은 설정으로 계속 쓰므로 남는다. 슬롯을 지워도 옛 진행이 되살아나지 않게, `slots` 폴더가 한 번 생기면 다시 하지 않는다. 설정만 있는 저장은 옮기지 않는다. 루트의 옛 `run.json`(계단 저장)은 옮기지 않는다.
+  - **멈춘 자리** `PlaceData`(저장 판 7): 길 스테이지 ID, 여는 컷신을 보았는가, 지금 구간, 쓰러뜨린 적과 깨어난 석상, 관 곁에서 깨어났는가(`Returned`). `RoadMemory`와 서로 바꾼다. 자리가 없는 저장은 끝난 판이나 파편이 있으면 제사장, 아니면 숲길이다.
+  - **납골당은 방에 들어설 때마다** `RunSession.Checkpoint`를 `run.json`에 덮어쓴다(3.6). 이어 하면 그 방의 처음부터다. 길은 구간·쓰러뜨린 적이 달라질 때마다 쓴다. 저장하는 버튼은 없다. 플레이 시간은 1분마다도 더한다.
+  - **죽음은 되돌릴 수 없다**: 주인공이 쓰러지는 틱에 `run.json`을 지운다. 결과 화면을 기다리지 않으므로 그 사이에 꺼도 살아나지 않는다. 포기와 승리도 판이 끝나는 자리에서 지운다. v0.8의 "읽는 순간 지운다"는 없앴다. 방 중간에 꺼도 그 방을 다시 할 수 있어야 하기 때문이다.
+  - **이을 수 없는 판**: 형식이나 정의가 달라졌거나(`RunSnapshotMismatchException`) 파일이 깨졌으면 `run.json.bad`로 치우고 제사장에서 시작한다. 슬롯의 진행은 그대로다. `PlayScene.LostRun`이 서고 화면이 한 번 알린다.
+  - **슬롯의 상태** `SlotState`: 빈 칸, 이어 할 수 있음, 깨짐(지우거나 덮어쓸 수만 있음), 더 새로운 게임이 쓴 저장(건드리지 않음). 슬롯을 지울 때는 저장이 쓰는 파일만 지우고, 다른 파일이 있으면 폴더를 남긴다.
+  - 고른 슬롯이 없으면 메모리에만 있는 빈 저장이다. 자동 조작과 `--stage`·`--room`으로 바로 여는 판은 가장 최근 슬롯을 고르고, 없으면 1번을 만든다.
+  - 기록: 이어 한 판도 한 판이다. `RunState`를 되살리므로 결과의 깊이·시간·처치가 판 전체 값이고 `RecordResult`는 판 끝에 한 번 부른다.
+- **이야기의 흐름**(`Scenes/Journey`, 2026-12-28): 장면을 만드는 곳이 하나다.
+  - `Begin(slot)`: 슬롯을 비우고 숲길의 여는 컷신부터.
+  - `Resume(slot)`: `run.json`이 있으면 그 방의 입구, 없으면 멈춘 자리.
+  - `WakeAtShrine`: 납골당의 판이 끝난 뒤 제사장의 관 곁(맵의 시작 자리). 처음 건너온 날만 끊긴 다리에서 시작한다.
+  - `Descend`: 납골당 1번 방부터 새 판. 묘지 철문과 결과 화면의 `바로 다시 내려가기`가 부른다.
 - 설정(`GameSettings`, 계약 변경 WP1b): 전체 화면, 화면 흔들림, 미니맵, 피해 숫자, **음량 넷**(전체·효과음·대사·음악, 0~100% 10% 단위 — 기획 12.3). 저장 파일에 없으면 음량은 `rules.audio.defaults`(80·80·80·60%)이고, 대사 값만 없는 옛 저장은 효과음 값을 쓴다 — `GameSettings` 의 음량은 `float?`(null = 없음)이고 기본값은 rules 한 곳에만 둔다.
 - `--save-dir <폴더>` 로 위치를 바꾼다. 개발 옵션 실행(9절 목록)인데 `--save-dir` 가 없으면 사용자 저장 파일을 **읽지도 쓰지도 않는다** — 기본값(창 모드, 기록 없음)으로 시작하고 메모리에만 저장한다.
   읽기까지 막는 이유: 사용자가 켜 둔 전체 화면이 검증 실행에서 화면을 덮고, 사용자의 마지막 직업에 따라 자동 조작의 판이 달라지기 때문이다(brief 7절 — v0.6 까지는 해금 상태도 이유였다).
@@ -4123,7 +4141,8 @@ public interface ISaveService
 | `--log <파일>` | 로그 파일. 기본: 개발 옵션 실행이면 **현재 폴더** `logs\`, 아니면 저장 폴더 `logs\`. 저장소 뿌리에서 돌리면 `logs\` 가 생기므로 `.gitignore` 에 `logs/` 를 둔다(WP1b) |
 | `--log-ticks <csv>` | 틱 시간 기록(10.3) |
 | `--log-hash <csv>` | 스테이지 틱 60마다 `act, room, stage_tick, room_hash, run_hash`(3.4 `StateHasher.Room`·`Run` — v0.7.1: 방마다 스테이지 틱이 0 부터라 `act`·`room` 이 있어야 행이 겹치지 않고, 앱 틱은 `--time-scale` 비교를 흐리므로 넣지 않음) |
-| `--save-dir <폴더>` | 8.3 |
+| `--save-dir <폴더>` | 8.3. 자동 조작·`--stage`·`--room` 없이 이것만 주면 타이틀부터 시작한다 |
+| `--press "초:버튼,…"` | (2026-12-28) 그 앱 시각에 버튼을 누른 것으로 친다. 버튼은 `up`·`down`·`left`·`right`·`confirm`·`cancel`·`pause`·`skip`·`reroll`·`minimap`·`targetnext`·`blink`·`choice1`~`choice3`. 사람 없이 메뉴를 확인할 때 쓴다. 로그에 `PRESS`가 남는다. `--autoplay`와 함께 쓸 수 없다 |
 | `--meta none\|half\|max` | (2026-11-15 영구 성장 밸런스 측정) 영구 해금 단계를 저장 대신 묶음으로 — half = 해금마다 최대의 절반(올림). 개발 옵션 실행. `tools/balance-sweep.sh` 가 씀 |
 
 - **사용자 데이터 보호**(brief 7절): 개발 옵션(`--autoplay`·`--stage`·`--room`·`--map`·`--capture*`·`--preview`·`--validate-data`·`--stress`·`--reveal`·`--god`·`--level`·`--weapons`·`--passives`·`--hero` 중 하나라도 — v0.5.1 에 다섯, v0.6 에 `--hero`, v0.7 에 `--room`·`--map` 을 더함)이 있고 `--save-dir` 가 없으면
@@ -4245,7 +4264,7 @@ $p.ExitCode
 | 실제 스피커 | `--sound-device default …`(**사용자 동의를 받고만**) | 판정 못 함(귀로 들은 확인은 사용자 몫) |
 | 거울판 (v0.8, WP5·WP6) | `--preview tiles --map cathedral_room_a` 와 `--map cathedral_room_a@m`(단계 2), `--autoplay --god --seed 3 --log <로그>` | 거울판 그림이 원판의 좌우 뒤집힌 배치로 맞물림(벽·벽 끝·창살·닫힌 문 짝 조각), 성질 겹침이 그림과 맞음. `ROOM` 줄에 `mirror=1` 이 나오고 바로 앞 방과 같은 (맵, 방향) 이 없음 |
 | AI 확대 (v0.8, WP0·WP5) | 도구 `import --upscale realesrgan-x4plus --out <저장소 밖 임시 폴더>` 로 만든 자원으로(위 "헬파이어 없음" 과 같은 방법), `--preview tiles --map cathedral_arena`·`--preview enemies`·`--room 1:9 --autoplay --god --capture-at 5,20` + 같은 씨앗 원본 자원 실행 | 종료 코드 0(또는 되돌아가면 6 과 경고 줄), `ASSETS … upscale=done art_scale=2`, 기획 19.6 확인 항목 ①~⑦ 판정(못 하면 "판정 못 함"): ① 바닥·벽 질감·색, ② 바닥 조각·벽 기둥 이음매, ③ 투명 가장자리(계단·검은 테·후광), ④ 그림자가 몸과 붙고 확대 안 한 그림과 진하기가 같음, **⑤ 걷기 프레임 떨림**(`--preview enemies` 의 반복 재생 캡처 여러 장 — 정지 칸에서 몸 윤곽이 프레임마다 흔들리는지), ⑥ 확대 배경 위 원본 캐릭터가 떠 보이는지, ⑦ 빛·안개·벽 가림과 겹친 모습. 두 실행의 `--log-hash` CSV 같음(시뮬레이션은 그림 배율을 모름). ⑧ 되돌아감은 WP0 완료 기준 |
-| 계단 저장 (v0.8, WP6·WP7·단계 3) | `--save-dir <임시 폴더> --room 1:9 --autoplay --god --seed 3 --capture-on doors`, 캡처 뒤 일시정지 화면 캡처 | 보스 방 문 단계의 일시정지 메뉴에만 `저장하고 끝내기` 가 있음(다른 방 문 단계·생존 단계에는 없음). 저장·이어 하기 왕복과 "끊지 않은 판과 판 해시 같음" 은 자원 없는 시험(10.1 `Run`·`Save`)이 보고, 사람이 메뉴로 끊고 잇는 확인은 "동작 확인 못 함" 으로 따로 적는다 |
+| 저장 슬롯 (2026-12-28) | 같은 `--save-dir <임시 폴더>`로 여러 번 켠다. `--press "2:confirm,…"`로 메뉴를 누르고 `--cheat`로 자리를 옮긴다 | `slots/1/`에 `save.json`이 생기고 방에 들어설 때 `run.json`이 생김. 방 중간에 끄고 켜서 이어하기를 고르면 같은 방의 처음(로그의 방 씨앗이 같음). 포기하거나 죽으면 `run.json`이 없음. 방마다 이은 판의 해시가 같은지는 `CheckpointTests`가 본다 |
 | 단계 끝 | `--autoplay --god --seed 1..5 --exit-on-result`(v0.7 — `--stage` 없이 판 처음부터) | 단계 1: 다섯 번 모두 `RESULT outcome=victory depth=1:8`(v0.7.1 — 방 번호가 기획 번호라 기획 14.1 "8번 방 정리 = 결과" 와 같은 값. 일반 방 여섯 — `slice` 판의 마지막 방 정리), `ROOM` 여섯 줄(`room=1,2,3,4,6,8`)·`DOOR_SKIP`·`REWARD_STALL` 0·`collapsed=1` 은 적어 둠. 단계 2: `outcome=victory depth=1:9`, `run_time ≤ 20:00`(기획 2.5 약 15분). 단계 3: `depth=2:11`, `run_time ≤ 45:00`(약 35분), 계단 앞뒤 `ROOM` 줄의 `level=` 이 이어짐(빌드 넘기기) |
 
 ### 10.3 성능 측정

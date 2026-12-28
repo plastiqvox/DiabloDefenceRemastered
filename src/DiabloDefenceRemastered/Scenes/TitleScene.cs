@@ -1,55 +1,49 @@
 using DiabloDefenceRemastered.Core.Assets;
+using DiabloDefenceRemastered.Core.Save;
 using DiabloDefenceRemastered.Scenes.Overlays;
 using DiabloDefenceRemastered.UI;
 
 namespace DiabloDefenceRemastered.Scenes;
 
 /// <summary>
-/// 타이틀 (설계서 8.1, 기획 12.5). 메뉴: (계단 저장이 있으면 맨 위) <c>이어 하기 (지하묘지)</c> / <c>새 게임</c> / <c>숲길</c> / <c>마을</c> / <c>로어</c> / (임시) <c>사운드 표</c> / <c>설정</c> / <c>종료</c>.
-/// 메뉴 아래: 고른 직업의 최고 기록 한 줄(<c>최고: 지하묘지 6 / 11</c>), 꺼진 내용이 있으면 그 한 줄(6.17), 이어 하기를 못 읽었으면 그 한 줄.
-/// <list type="bullet">
-/// <item>새 게임 — 저장이 있으면 "이어 할 판이 지워진다" 를 한 번 묻고 <c>DiscardRun()</c>(8.3). 직업 단계면 HeroSelect → Play, 아니면 바로 Play.</item>
-/// <item>이어 하기 — <c>TakeRun()</c>(읽는 순간 파일이 지워짐) → <c>RunSession</c> 이어 하기 생성자. 없거나 <see cref="RunSnapshotMismatchException"/> 이면 로그 한 줄 + <c>이어 할 판을 읽지 못했다</c>.</item>
-/// </list>
-/// 자동 조작은 메뉴 대기 뒤 새 게임(9절 — 이어 하기는 고르지 않음, 개발 옵션 실행은 저장을 읽지 않는다).
+/// 타이틀. 이어하기는 가장 최근에 플레이한 슬롯의 저장 지점으로 돌아간다.
+/// 새 게임과 불러오기는 슬롯 목록을 연다. 모두 비어 있으면 불러오기를 숨긴다.
+/// 자동 조작은 슬롯을 고르지 않고 바로 납골당에 들어간다.
 /// </summary>
 public sealed class TitleScene(GameFlow flow) : IScene
 {
     private readonly MenuList _menu = new(190, 274, spacing: 34, width: 250) { TextSize = 20 };
     private readonly TitleArt _art = new();
     private SceneStack? _stack;
-    private RunSnapshotInfo? _saved;
-    private bool _confirming;
-    private string? _notice;
+    private SlotInfo? _latest;
+    private bool _resumeFailed;
     private long _enterTick;
 
-    private enum Item { Continue, NewGame, Road, Meta, Lore, SoundCatalog, Settings, Quit, ConfirmNew, ConfirmBack }
+    private enum Item { Continue, NewGame, LoadGame, Lore, SoundCatalog, Settings, Quit }
     private readonly List<Item> _items = [];
 
     public bool PausesBelow => false;
     public bool DrawsBelow => false;
     public MenuList Menu => _menu;
-    /// <summary>계단 저장 한 줄(없으면 null).</summary>
-    public RunSnapshotInfo? Saved => _saved;
-    public bool Confirming => _confirming;
-    /// <summary>메뉴 아래 안내 한 줄(이어 하기 실패).</summary>
-    public string? Notice => _notice;
 
     public void Enter(SceneStack stack)
     {
         flow.App.Audio?.StopDialogue();
         _stack = stack;
         _enterTick = flow.Now.Value;
-        _saved = flow.App.Save.PeekRun();
-        BuildMenu();
+        BuildMenu(flow.App.Save.Slots);
         flow.LogScene("Title");
         flow.App.Audio?.PlayMusic("title");
     }
 
     public void Exit() => _art.Dispose();
 
-    private void BuildMenu()
+    private void BuildMenu(IReadOnlyList<SlotInfo> slots)
     {
+        // LatestSlot도 파일을 읽으므로 같은 목록에서 최근 슬롯과 표시할 내용을 함께 고른다.
+        _latest = slots.Where(s => s.State == SlotState.Ready).MaxBy(s => s.LastPlayed ?? DateTimeOffset.MinValue);
+        _resumeFailed = false;
+        var previous = _items.Count > 0 ? _items[_menu.Focus] : Item.Continue;
         _items.Clear();
         var labels = new List<MenuItem>();
         void Add(Item item, string label)
@@ -57,52 +51,33 @@ public sealed class TitleScene(GameFlow flow) : IScene
             _items.Add(item);
             labels.Add(new MenuItem(label));
         }
-        if (_confirming)
-        {
-            Add(Item.ConfirmNew, "새 게임 시작");
-            Add(Item.ConfirmBack, "돌아가기");
-        }
-        else
-        {
-            if (_saved is { } s) Add(Item.Continue, $"이어 하기 ({ActName(s.NextActId)})");
-            Add(Item.NewGame, "새 게임");
-            if (Road is { } road) Add(Item.Road, RunText.ActName(road));
-            // 영구 성장 — 메뉴형 마을(2026-11-20 육성 2단계). 2026-11-22 첫 판 개념 순서(gdd 49.2): 판이 한 번 끝난 뒤(파편이 생긴 뒤)에 보인다
-            if (flow.App.Defs.Rules.Meta is not null && (flow.App.Save.AnyRunEnded || flow.App.Save.MetaShards > 0)) Add(Item.Meta, "마을");
-            Add(Item.Lore, "로어");
+        if (_latest is not null) Add(Item.Continue, "이어하기");
+        Add(Item.NewGame, "새 게임");
+        if (slots.Any(s => s.State != SlotState.Empty)) Add(Item.LoadGame, "불러오기");
+        Add(Item.Lore, "로어");
 #if TEMP_SOUND_CATALOG
-            Add(Item.SoundCatalog, "사운드 표");
+        Add(Item.SoundCatalog, "사운드 표");
 #endif
-            Add(Item.Settings, "설정");
-            Add(Item.Quit, "종료");
-        }
+        Add(Item.Settings, "설정");
+        Add(Item.Quit, "종료");
         _menu.SetItems(labels);
-        _menu.SetFocus(0);
-        _menu.Top = _confirming ? 300f : _items.Count switch { 8 => 226f, 7 => 240f, 6 => 254f, 5 => 268f, _ => 274f };
+        _menu.SetFocus(Math.Max(0, _items.IndexOf(previous)));
+        _menu.ResetMouse();
+        _menu.Top = _latest is not null ? 258 : _items.Count >= 6 ? 254 : 268;
     }
-
-    /// <summary>싸우며 걸어 지나는 길 스테이지(숲길). 절벽 위 제사장은 숲길의 성문으로만 들어간다.</summary>
-    private StageDef? Road => flow.Defs.Stages.All.FirstOrDefault(s => s.Road is { Legs.Count: > 0 });
-
-    private string ActName(string actId) => flow.Defs.Stages.TryGet(actId, out var a) ? RunText.ActName(a) : actId;
 
     public void FixedTick(in AppTick t, InputFrame input)
     {
         flow.Now = t;
-        if (_confirming && input.IsPressed(UiButtons.Cancel))
-        {
-            _confirming = false;
-            BuildMenu();
-            return;
-        }
         var pick = _menu.Update(input, flow.MouseVirtual(input), out var moved);
         if (moved) flow.App.Audio?.PlayUi("menu_move");
         if (pick >= 0) Choose(_items[pick]);
     }
 
+    /// <summary>자동 조작은 숲길과 제사장을 거치지 않고 바로 납골당에 들어간다.</summary>
     public void AutoStep(IAutoplayDriver bot)
     {
-        if (bot.Ready(this)) Choose(_confirming ? Item.ConfirmNew : Item.NewGame);
+        if (bot.Ready(this)) _stack?.Replace(flow.Journey.Descend(flow.ResolveHero()));
     }
 
     private void Choose(Item item)
@@ -111,30 +86,12 @@ public sealed class TitleScene(GameFlow flow) : IScene
         switch (item)
         {
             case Item.Continue:
-                Continue();
-                break;
-            case Item.NewGame when _saved is not null:
-                _confirming = true;
-                BuildMenu();
+                if (_latest is { } slot && flow.Journey.Resume(slot.Slot) is { } scene) _stack?.Reset(scene);
+                else _resumeFailed = true;
                 break;
             case Item.NewGame:
-                NewGame();
-                break;
-            case Item.ConfirmNew:
-                flow.App.Save.DiscardRun();
-                _saved = null;
-                _confirming = false;
-                NewGame();
-                break;
-            case Item.ConfirmBack:
-                _confirming = false;
-                BuildMenu();
-                break;
-            case Item.Road:
-                _stack?.Replace(StartRun(flow, flow.ResolveHero(), Road));
-                break;
-            case Item.Meta:
-                _stack?.Push(new TownOverlay(flow));
+            case Item.LoadGame:
+                _stack?.Push(new SaveSlotsOverlay(flow, item == Item.NewGame, BuildMenu));
                 break;
             case Item.Lore:
                 _stack?.Push(new LoreOverlay(flow));
@@ -149,48 +106,6 @@ public sealed class TitleScene(GameFlow flow) : IScene
                 flow.Quit();
                 break;
         }
-    }
-
-    /// <summary>새 게임: 직업 단계면 HeroSelect, 아니면 고른 직업으로 바로 판.</summary>
-    public void NewGame()
-    {
-        if (flow.NeedsHeroSelect()) _stack?.Replace(new HeroSelectScene(flow));
-        else _stack?.Replace(StartRun(flow, flow.ResolveHero()));
-    }
-
-    /// <summary>판 하나 열기(새 게임·직업 고르기·다시 하기가 같이 씀): 씨앗 = <see cref="GameFlow.NextSeed"/>, 다음 판은 새 씨앗.</summary>
-    public static PlayScene StartRun(GameFlow flow, HeroClassDef? hero, StageDef? stage = null)
-    {
-        var seed = flow.NextSeed;
-        flow.NextSeed = GameFlow.Reseed(seed);
-        var session = new RunSession(flow.Defs, flow.App.Modules, flow.CreateRunStart(hero, seed, stage));
-        return new PlayScene(flow, session);
-    }
-
-    private void Continue()
-    {
-        _saved = null;
-        var snapshot = flow.App.Save.TakeRun();
-        if (snapshot is null)
-        {
-            Fail("계단 저장을 읽지 못했다(없거나 깨진 파일)");
-            return;
-        }
-        RunSession session;
-        try { session = new RunSession(flow.Defs, flow.App.Modules, snapshot, flow.App.Options.Run); }
-        catch (RunSnapshotMismatchException e)
-        {
-            Fail(e.Message);
-            return;
-        }
-        _stack?.Replace(new PlayScene(flow, session, continued: true));
-    }
-
-    private void Fail(string why)
-    {
-        flow.Log.Warn($"이어 하기 못 함: {why}");
-        _notice = "저장한 게임을 불러올 수 없습니다.";
-        BuildMenu();
     }
 
     /// <summary>
@@ -217,24 +132,19 @@ public sealed class TitleScene(GameFlow flow) : IScene
         if (flow.Canvas is not { } c) return;
         c.Begin(rc);
         _art.Draw(c, flow.App, _menu, (flow.Now.Value - _enterTick) / (double)World.TicksPerSecond);
-        if (_confirming)
-        {
-            Ui.Centered(c, "진행 중인 게임이 삭제됩니다.", _menu.CenterX, 244, 14, Theme.Brass);
-            Ui.Centered(c, "새 게임을 시작하시겠습니까?", _menu.CenterX, 264, 16, Theme.Text);
-        }
 
-        var y = _menu.Top + _menu.Items.Count * _menu.Spacing + 8;
-        if (RunText.BestLine(flow.Defs, flow.ResolveHero() is { } hero && RunPlanner.Root(flow.Defs) is { } root ? flow.App.Save.BestRecord(root.Id, hero.Id) : null) is { } best)
+        if (_latest is { } slot)
         {
-            Ui.Centered(c, best, _menu.CenterX, y, 13, Theme.Brass);
-            y += 17;
+            var label = _resumeFailed ? "저장을 읽을 수 없습니다. 불러오기에서 확인하세요."
+                                      : $"슬롯 {slot.Slot}   ·   {RunText.SlotPlace(flow.Defs, slot)}";
+            var line = Ui.FitLine(c, label, 320, 15);
+            Ui.Centered(c, line.Text, _menu.CenterX, _menu.Top - 25, line.Size, _menu.Focus == 0 ? Theme.Gold : Theme.TextDim);
         }
         if (DisabledLine(flow.Content, flow.Defs) is { } off)
         {
-            c.Text(off, new Vector2(64, y), 10f, Theme.TextDim);
-            y += 15;
+            var line = Ui.FitLine(c, off, 680, Theme.SmallText);
+            c.Text(line.Text, new Vector2(64, 506), line.Size, Theme.TextDim);
         }
-        if (_notice is { } n) Ui.Centered(c, n, _menu.CenterX, y, 13, new Rgb(235, 138, 110));
         c.End();
     }
 }

@@ -81,9 +81,9 @@ public sealed record ResultSummary(RunResult Result, ulong Seed, StageDef StartA
 
 /// <summary>
 /// 결과 (설계서 8.1, 기획 12.4). 들어올 때 <c>RESULT</c> 로그 한 줄 → <c>RecordResult</c> → 음악 <c>title</c> → 화면 신호 <c>result</c>(<c>--capture-on result</c>·<c>--exit-on-result</c>).
-/// 메뉴 <c>다시 도전</c>(같은 시작 액트·직업, 새 씨앗) / <c>메인 메뉴로</c>. 자동 조작은 메뉴 대기 뒤 다시 도전.
+/// 메뉴 <c>제사장에서 깨어나기</c> / <c>바로 다시 내려가기</c>(같은 시작 액트·직업, 새 씨앗) / <c>타이틀로 나가기</c>. 자동 조작은 메뉴 대기 뒤 바로 다시 내려간다.
 /// 보스 묶음 B: 열린 뒤 <c>rules.level_up.input_lock</c>(0.4s) 동안 메뉴 입력을 버린다 — 판 중 대시 키 <c>Space</c> 가 <c>Confirm</c> 도 겸해서,
-/// 연타하다 죽으면 결과 화면이 열리자마자 <c>다시 도전</c>으로 넘어가 결과를 못 본다(레벨업 창과 같은 잠금).
+/// 연타하다 죽으면 결과 화면이 열리자마자 다음으로 넘어가 결과를 못 본다(레벨업 창과 같은 잠금).
 /// </summary>
 public sealed partial class ResultScene(GameFlow flow, ResultSummary summary) : IScene
 {
@@ -95,10 +95,17 @@ public sealed partial class ResultScene(GameFlow flow, ResultSummary summary) : 
     // 미리 보기에서도 저장이나 판 종료 처리 없이 실제 선택지를 그린다.
     private static MenuList CreateMenu()
     {
-        var menu = new MenuList(Theme.Width / 2, 444, spacing: 37, width: 238) { TextSize = 19 };
-        menu.SetItems([new MenuItem("다시 도전"), new MenuItem("메인 메뉴로")]);
+        // 위쪽은 보상과 이정표에 445까지 내주고, 두 번째 줄 아래는 대사 자리로 남긴다.
+        var menu = new MenuList(480, 449, spacing: 34, width: 260) { TextSize = 16 };
+        menu.SetItems([
+            new MenuItem("제사장에서 깨어나기") { TextSize = 20 },
+            new MenuItem("바로 다시 내려가기") { Bounds = new RectF(267, 483, 473, 507) },
+            new MenuItem("타이틀로 나가기") { Bounds = new RectF(487, 483, 693, 507) },
+        ]);
         return menu;
     }
+
+    private const int Wake = 0, Again = 1;
 
     private static RoomStripCell[] ResultPath(ResultSummary run)
     {
@@ -180,14 +187,18 @@ public sealed partial class ResultScene(GameFlow flow, ResultSummary summary) : 
 
     public void AutoStep(IAutoplayDriver bot)
     {
-        if (!InputLocked && bot.Ready(this)) Choose(0);
+        if (!InputLocked && bot.Ready(this)) Choose(Again);
     }
 
     public void Choose(int index)
     {
         flow.App.Audio?.PlayUi("menu_select");
-        if (index == 0) _stack?.Replace(TitleScene.StartRun(flow, summary.Hero));
-        else _stack?.Replace(new TitleScene(flow));
+        _stack?.Replace(index switch
+        {
+            Wake => flow.Journey.WakeAtShrine(summary.Hero),
+            Again => flow.Journey.Descend(summary.Hero),
+            _ => new TitleScene(flow),
+        });
     }
 
     public void Draw(RenderContext rc, float alpha)
@@ -204,6 +215,7 @@ public sealed partial class ResultScene(GameFlow flow, ResultSummary summary) : 
         c.Text("착용 장비", new Vector2(463, 329), 15, Theme.TextDim);
         DrawRewards(c);
         var gear = Hud.DrawEquipmentRow(c, flow.App, _equipment, 537, 324, 30, 35, _mouse);
+        Ui.Stud(c, 480, 495, Theme.Brass);
         _menu.Draw(c);
         DrawStatTip(c);
 
@@ -223,7 +235,7 @@ public sealed partial class ResultScene(GameFlow flow, ResultSummary summary) : 
                     [ItemText.OneLine(item, flow.Defs, flow.Defs.Rules.Equipment)], []), hit.Box);
         }
         _choice.Draw(c);
-        PlayScene.DrawSubtitle(c, flow.App.Audio?.Subtitle, 522f);
+        PlayScene.DrawSubtitle(c, flow.App.Audio?.Subtitle, 524f);
         c.End();
     }
 
@@ -277,8 +289,8 @@ public sealed partial class ResultScene(GameFlow flow, ResultSummary summary) : 
         {
             if (meta.Milestones.FirstOrDefault(m => m.Id == id) is not { } ms) continue;
             var line = $"{ms.Name}   ·   {MetaProgress.Opens(flow.Defs, ms)} 해금";
-            var size = 13 * MathF.Min(1, 550 / MathF.Max(1, c.MeasureText(line, 13).X));
-            Ui.Centered(c, line, 480, y, size, Theme.Text);
+            var label = Ui.FitLine(c, line, 550, 13);
+            Ui.Centered(c, label.Text, 480, y, label.Size, Theme.Text);
             y += 17;
         }
     }

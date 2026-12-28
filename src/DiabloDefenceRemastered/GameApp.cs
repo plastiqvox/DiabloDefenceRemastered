@@ -32,6 +32,8 @@ public sealed class GameApp : Game
     private PerfLog? _perf;
     private readonly ContentAvailability? _content;
     private readonly InputMap _input = new();
+    /// <summary>--press 에서 이미 누른 수.</summary>
+    private int _pressed;
 
     public GameApp(AppServices app, DevOptions options, StartScreen screen, ContentAvailability? content = null)
     {
@@ -120,6 +122,12 @@ public sealed class GameApp : Game
             : f =>
             {
                 _input.Sample(f, new Point(Window.ClientBounds.Width, Window.ClientBounds.Height), IsActive);
+                while (_pressed < _app.Options.Presses.Count && _app.Options.Presses[_pressed] is var (at, button) && at * World.TicksPerSecond <= _loop.Now.Value)
+                {
+                    f.Pressed |= button;
+                    _pressed++;
+                    _app.Log.Info($"PRESS {button} app_tick={_loop.Now.Value}");
+                }
                 fullscreenHit = f.IsPressed(UiButtons.Fullscreen);
             };
         var frame = _loop.RunFrame(gameTime.ElapsedGameTime, read);

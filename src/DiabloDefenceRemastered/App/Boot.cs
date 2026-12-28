@@ -69,7 +69,7 @@ public static class Boot
         var save = SaveStore.Create(o.SaveDir, o.ProtectUserSave, defs, pending);
 
         var start = o.Stage ?? (o.Room is { } room ? RunPlanner.ActAt(defs, room.Act)?.Id : null) ?? RunPlanner.Root(defs)?.Id ?? "-";
-        var hero = o.Hero ?? KnownHero(defs, save.LastHero) ?? (defs.Rules.Hero?.Class is { IsBound: true } rc ? rc.Def.Id : "-");
+        var hero = o.Hero ?? KnownHero(defs, save.Slots.FirstOrDefault(s => s.Slot == save.LatestSlot)?.HeroId) ?? (defs.Rules.Hero?.Class is { IsBound: true } rc ? rc.Def.Id : "-");
         log.Info(RunHeader.Format(seed, Config, Commit, RunHeader.DataHash(DataDir), hero, start, o.Room, args));
         pending.FlushTo(log);
         log.Info(o.NullAudioDevice ? "AUDIO device=\"No Output\"" : $"AUDIO device=\"{o.SoundDevice ?? "default"}\" muted={(o.Muted ? 1 : 0)}");
@@ -142,6 +142,7 @@ public static class Boot
         MetaPreset = o.Meta,
         ExitOnResult = o.ExitOnResult,
         Cheats = o.Cheats,
+        Presses = [.. o.Presses.Select(p => (p.Seconds, Enum.Parse<UiButtons>(p.Button, ignoreCase: true)))],
         DebugNav = o.DebugNav,
         Reveal = o.Reveal,
         TimeScale = o.TimeScale,

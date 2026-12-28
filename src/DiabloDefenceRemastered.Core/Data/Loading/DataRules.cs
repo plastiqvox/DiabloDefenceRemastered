@@ -271,6 +271,7 @@ internal static class DataRules
                 if (string.IsNullOrEmpty(name) || !map.Def.AnchorsTile.ContainsKey(name)) Err("stages", s.Id, ".road" + at, $"맵 {map.Id} 에 자리 '{name}' 이 없다");
             }
             if (road.Start is not null) Anchor(road.Start, ".start");
+            if (road.Altar is not null) Anchor(road.Altar, ".altar");
             if (road.Legs.Count > 0) Anchor(road.End, ".end");
             if (road.Door is { } door)
             {

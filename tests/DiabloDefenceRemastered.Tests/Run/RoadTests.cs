@@ -1,5 +1,7 @@
+using System.Text.Json;
 using DiabloDefenceRemastered.Core.Art;
 using DiabloDefenceRemastered.Core.Modules;
+using DiabloDefenceRemastered.Core.Save;
 using DiabloDefenceRemastered.Core.Sim.Autoplay;
 using DiabloDefenceRemastered.Core.Sim.Enemies;
 using DiabloDefenceRemastered.Core.Sim.Enemies.Parts;
@@ -112,6 +114,53 @@ public sealed class RoadTests
         var below = new RunSession(defs, GameModules.CreateContext(), new RunStart(7, act, w.HeroClass, RunOptions.Default, 0)).World;
         Assert.Null(below.Road);
         Assert.Equal(1, below.Room!.Plan.Number);
+    }
+
+    /// <summary>납골당에서 돌아오면 다리가 아니라 관 곁에서 깨어나고, 거기서 제단까지 걸어가 손이 닿는다.</summary>
+    [Fact]
+    public void Shrine_AfterTheOssuary_WakesByTheCoffin_AndCanReachTheAltar()
+    {
+        var defs = RealArtDefs.Defs;
+        var w = new RunSession(defs, GameModules.CreateContext(), new RunStart(7, defs.Stages.Get("stage_shrine"), defs.HeroClasses.Get("sorcerer"), RunOptions.Default,
+            Road: new RoadMemory { Returned = true })).World;
+        Assert.True(Vector2.Distance(w.Hero.Pos, w.Arena!.Iso.ToWorld(w.Map!.HeroStart.Tile)) < 4f);
+        Assert.True(Vector2.Distance(w.Hero.Pos, Anchor(w, "bridge")) > 150f);
+        var road = w.Road!;
+        Assert.False(road.AtAltar(w.Hero.Pos));
+        for (var i = 0; i < 60 * 20 && !road.AtAltar(w.Hero.Pos); i++)
+            Step(w, new PlayerCommand(w.Nav!.TryPathStep(w.Hero.Pos, road.Altar!.Value, w.Hero.Radius, out var next) ? MathX.NormalizeOr(next - w.Hero.Pos, Vector2.Zero) : Vector2.Zero));
+        Assert.True(road.AtAltar(w.Hero.Pos));
+        Assert.Equal(RoomPhase.Survive, w.Room!.Phase);
+    }
+
+    /// <summary>저장했다가 이어 걸으면 쓰러뜨린 적은 누워 있고, 그 구간에 가까운 관에서 물약 하나를 쥐고 깨어난다.</summary>
+    [Fact]
+    public void Forest_ResumesFromTheSavedPlace()
+    {
+        var session = Start(options: new RunOptions { God = true });
+        var w = session.World;
+        var leg = Shut(w, 1);
+        var first = Folk(w, leg)[0];
+        (first.Hp, first.Dead, first.KillCause) = (0f, true, KillCause.Damage);
+        Step(w);
+        var before = session.Run.Road;
+        Assert.Equal(1, before.Leg);
+        Assert.NotEmpty(before.Fallen);
+
+        var place = PlaceData.Of("stage_forest", before, awake: true);
+        var json = JsonSerializer.Serialize(place, SaveData.WriteOptions);
+        var after = JsonSerializer.Deserialize<PlaceData>(json, SaveData.ReadOptions)!.ToMemory();
+        Assert.Equal(before.Fallen.Order(), after.Fallen.Order());
+        Assert.Equal(before.Woken.Order(), after.Woken.Order());
+        Assert.Equal((before.Leg, before.Falls, before.Slowed), (after.Leg, after.Falls, after.Slowed));
+
+        var defs = RealArtDefs.Defs;
+        var again = new RunSession(defs, GameModules.CreateContext(), new RunStart(8, defs.Stages.Get("stage_forest"), defs.HeroClasses.Get("sorcerer"), RunOptions.Default, Road: after));
+        Assert.True(Vector2.Distance(again.World.Hero.Pos, again.World.Road!.Start) < 4f);
+        Assert.NotEqual(w.Road!.Start, again.World.Road.Start);
+        Assert.Equal(1, again.World.Hero.Potions);
+        Assert.Equal(leg.Folk.Count(f => f.Fallen), again.World.Road.Legs[1].Folk.Count(f => f.Fallen));
+        Assert.Null(again.Checkpoint);
     }
 
     [Fact]

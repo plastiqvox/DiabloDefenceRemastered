@@ -13,7 +13,7 @@ public sealed class RoadGuide
     private readonly record struct Hint(string Key, string Action, bool Hold = false);
 
     /// <summary>나타나고 사라지는 시간(틱).</summary>
-    private const int FadeTicks = 14;
+    internal const int FadeTicks = 14;
     /// <summary>걷기를 익혔다고 보는 거리(px), 달리기 시간(틱), 주문 횟수.</summary>
     private const float Walked = 90f;
     private const int Ran = 24, Casts = 3;
@@ -87,15 +87,23 @@ public sealed class RoadGuide
     public void Draw(UiCanvas c, AppServices app)
     {
         if (_step == Step.None || _shown == 0) return;
+        DrawHint(c, app, _hint, _shown, _step, _age);
+    }
+
+    internal static void DrawAltar(UiCanvas c, AppServices app, float shown) =>
+        DrawHint(c, app, new Hint("F", "어둠 파편을 바쳐 영구히 강해지기"), shown, Step.None, 0);
+
+    private static void DrawHint(UiCanvas c, AppServices app, Hint hint, float shown, Step step, int age)
+    {
         const float Center = Theme.Width / 2, Y = 402, KeyHeight = 31, Gap = 11, HoldSize = 13;
         const string Hold = "길게 누르기";
-        var t = _shown / (float)FadeTicks;
+        var t = shown / FadeTicks;
         var alpha = t * t * (3f - 2f * t);
-        var urgent = _step == Step.Evade;
-        var keyWidth = Width(_hint.Key);
-        var direction = _step == Step.Dash ? Width("방향키") + 22 : 0;
-        var hold = _hint.Hold ? c.MeasureText(Hold, HoldSize).X + Gap : 0;
-        var actionWidth = c.MeasureText(_hint.Action, 18).X;
+        var urgent = step == Step.Evade;
+        var keyWidth = Width(hint.Key);
+        var direction = step == Step.Dash ? Width("방향키") + 22 : 0;
+        var hold = hint.Hold ? c.MeasureText(Hold, HoldSize).X + Gap : 0;
+        var actionWidth = c.MeasureText(hint.Action, 18).X;
         var half = (direction + keyWidth + Gap + hold + actionWidth) / 2;
         var x = Center - half;
 
@@ -111,7 +119,7 @@ public sealed class RoadGuide
             }
             if (urgent)
             {
-                var glow = .30f + .32f * MathF.Exp(-_age * .12f);
+                var glow = .30f + .32f * MathF.Exp(-age * .12f);
                 c.Texture(light, src, new RectF(x - 28, Y - 35, x + keyWidth + 28, Y + 35), Theme.WeaponBand, glow * alpha);
             }
         }
@@ -122,10 +130,10 @@ public sealed class RoadGuide
             Ink("+", x + direction - 11, 16, Theme.Brass);
             x += direction;
         }
-        Key(_hint.Key, keyWidth);
+        Key(hint.Key, keyWidth);
         x += keyWidth + Gap;
-        if (_hint.Hold) Ink(Hold, x + (hold - Gap) / 2, HoldSize, Theme.Brass);
-        Ink(_hint.Action, x + hold + actionWidth / 2, 18, urgent ? Theme.Focus : Theme.Text);
+        if (hint.Hold) Ink(Hold, x + (hold - Gap) / 2, HoldSize, Theme.Brass);
+        Ink(hint.Action, x + hold + actionWidth / 2, 18, urgent ? Theme.Focus : Theme.Text);
 
         float Width(string key) => MathF.Max(KeyHeight, c.MeasureText(key, 15).X + 19);
 

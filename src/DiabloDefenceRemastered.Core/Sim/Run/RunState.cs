@@ -26,7 +26,8 @@ public readonly record struct RunDepth(int Act, int Room) : IComparable<RunDepth
 /// 판 시작 입력(v0.7, 3.6). <c>--room a:n</c> → 앱(WP7)이 <c>RunPlanner.ActAt(defs, a)</c> 로 액트를 찾고 <paramref name="StartRoomIndex"/> = <c>Number == n</c> 인 rooms 원소의 배열 자리.
 /// 없는 번호는 옵션 오류(64).
 /// </summary>
-public sealed record RunStart(ulong Seed, StageDef StartAct, HeroClassDef? HeroClass, RunOptions Options, int StartRoomIndex = 0);
+/// <param name="Road">걷던 길을 이어 걸으면 그 길에서 있었던 일. 처음 걷는 길이면 null.</param>
+public sealed record RunStart(ulong Seed, StageDef StartAct, HeroClassDef? HeroClass, RunOptions Options, int StartRoomIndex = 0, Road.RoadMemory? Road = null);
 
 /// <summary>
 /// 방 사이 빌드 짐(v0.7 → v0.8 WP1f, 3.6 결정 1 표 — WP3 <see cref="IHeroCarry"/> 가 채움). 칸 목록은 <b>칸 번호 순서 그대로</b>이고 <c>Restore</c> 는 같은 번호 칸에 놓는다

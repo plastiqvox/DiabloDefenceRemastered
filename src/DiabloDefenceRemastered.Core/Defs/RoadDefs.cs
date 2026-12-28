@@ -16,6 +16,8 @@ public sealed record RoadDef
     public string? Start { get; init; }
     /// <summary>이 길에서 주인공이 지닌 하나뿐인 주문. 비우면 직업의 시작 주문을 쓴다.</summary>
     public DefRef<WeaponDef>? Spell { get; init; }
+    /// <summary>어둠 파편을 바쳐 영구 강화를 하는 제단의 앵커. 비우면 없다.</summary>
+    public string? Altar { get; init; }
     /// <summary>길에 놓여 있는 물건.</summary>
     public IReadOnlyList<RoadGiftDef> Gifts { get; init; } = [];
 }

@@ -8,7 +8,7 @@ public sealed class RoadState
     internal RoadState(RoadDef def, ResolvedMap map, RoadMemory memory)
     {
         Memory = memory;
-        var start = def.Start is { } first ? map.Anchor(first) : map.HeroStart;
+        var start = def.Start is { } first && !memory.Returned ? map.Anchor(first) : map.HeroStart;
         End = def.End.Length > 0 ? map.Anchor(def.End) : start;
         Legs = [.. def.Legs.Select((leg, i) => new RoadLeg(leg, i, map, memory, End))];
         foreach (var leg in Legs)
@@ -18,6 +18,7 @@ public sealed class RoadState
             foreach (var (at, _) in leg.Statues) Stones.Add(at);
         }
         Gifts = [.. def.Gifts.Select(g => (g.Pickup.Def, map.Anchor(g.At)))];
+        if (def.Altar is { } altar) Altar = map.Anchor(altar);
         Start = Legs.Count > memory.Leg && Legs[memory.Leg].Def.Wake is { } wake ? map.Anchor(wake) : start;
         if (def.Door is not { } door) return;
         Next = door.To.Def;
@@ -29,6 +30,12 @@ public sealed class RoadState
     public Vector2 Start { get; }
     /// <summary>길 끝의 문 앞. 문이 없는 곳에서는 <see cref="Start"/> 와 같다.</summary>
     public Vector2 End { get; }
+    /// <summary>어둠 파편을 바치는 제단. 없는 길도 있다.</summary>
+    public Vector2? Altar { get; }
+    /// <summary>제단에 손이 닿는 거리(땅 기준 px).</summary>
+    public const float AltarReach = 118f;
+    /// <summary><paramref name="hero"/> 가 제단 앞에 서 있는가.</summary>
+    public bool AtAltar(Vector2 hero) => Altar is { } at && RoadFlow.Ground(hero - at).Length() < AltarReach;
     /// <summary>닫힌 문이 막는 선. 열려서 지나갈 수 있게 되면 <c>World.Barriers</c> 에서 빠진다. 늘 열려 있는 문에는 없다.</summary>
     public Barrier? Door { get; }
     /// <summary>넘어서면 문을 지난 것으로 보는 선.</summary>
@@ -141,7 +148,7 @@ public sealed class RoadFolk
     public bool Fallen { get; internal set; }
 }
 
-/// <summary>쓰러진 주인공이 다시 깨어날 때 이어지는 것(판 수명 — <c>RunState.Road</c>).</summary>
+/// <summary>쓰러진 주인공이 다시 깨어나거나 저장한 길을 이어 걸을 때 이어지는 것(판 수명 — <c>RunState.Road</c>, 저장은 <c>PlaceData</c>).</summary>
 public sealed class RoadMemory
 {
     /// <summary>쓰러진 횟수. 다시 깨어날 때마다 적의 움직임이 달라지게 월드의 씨앗에 섞는다.</summary>
@@ -154,4 +161,6 @@ public sealed class RoadMemory
     public HashSet<(int Leg, int Folk)> Woken { get; } = [];
     /// <summary>첫 근접 공격의 전조를 느리게 보여 주었다.</summary>
     public bool Slowed { get; internal set; }
+    /// <summary>납골당에서 죽거나 이기고 돌아왔다. 처음 들어서는 자리(<c>road.start</c>)가 아니라 맵의 시작 자리, 관 곁에서 깨어난다.</summary>
+    public bool Returned { get; init; }
 }

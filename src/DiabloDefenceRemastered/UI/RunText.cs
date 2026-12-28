@@ -34,6 +34,13 @@ public static class RunText
     /// <summary>액트 이름(없으면 ID).</summary>
     public static string ActName(StageDef act) => act.Name.Length > 0 ? act.Name : act.Id;
 
+    /// <summary>타이틀과 슬롯 목록에 같은 이어 하기 지점을 표시한다.</summary>
+    public static string SlotPlace(GameDefs defs, Core.Save.SlotInfo slot)
+    {
+        var place = defs.Stages.TryGet(slot.StageId, out var act) ? ActName(act) : "위치 미상";
+        return slot.Room > 0 ? $"{place} {slot.Room}번째 방   ·   Lv {slot.Level}" : place;
+    }
+
     /// <summary><c>대성당 4 / 9</c>(방 줄·결과·타이틀 기록, 8.2).</summary>
     public static string RoomLine(StageDef act, int roomNumber) =>
         string.Create(Inv, $"{ActName(act)} {roomNumber} / {LastRoomNumber(act)}");
@@ -56,14 +63,6 @@ public static class RunText
             return $"{RoomLine(act, depth.Room)} 정리";
         }
         return RoomLine(act, depth.Room);
-    }
-
-    /// <summary>타이틀 한 줄 <c>최고: 지하묘지 6 / 11</c>(8.1). 깊이가 비워진 기록(<c>BestDepth</c> null)은 줄을 띄우지 않는다.</summary>
-    public static string? BestLine(GameDefs defs, RunRecord? record)
-    {
-        if (record?.BestDepth is not { } depth) return null;
-        var act = RunPlanner.ActAt(defs, depth.Act);
-        return $"최고: {Reached(act, depth, record.Victory)}";
     }
 
     /// <summary>

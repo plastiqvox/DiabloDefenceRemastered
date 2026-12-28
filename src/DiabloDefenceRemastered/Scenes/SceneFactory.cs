@@ -28,8 +28,10 @@ public static class SceneFactory
         if (app.HasDataErrors) return CreateDataError(app);
         if (app.Options.Preview is "ui") return new UiPreviewScene(app);   // 단계 2 wp6 — HUD·상인 창·일시정지 장비·결과 금화 견본
         if (app.Options.Preview is { } target) return new PreviewScene(app, target);
-        if (app.Options.StageId is not null || app.Options.StartRoom is not null)
-            return TitleScene.StartRun(flow, flow.ResolveHero());
+        var direct = app.Options.StageId is not null || app.Options.StartRoom is not null;
+        // 슬롯을 고르는 화면을 거치지 않는 실행은 있던 슬롯에 이어 쓰고, 없으면 1번을 만든다(--save-dir 가 없으면 메모리에만)
+        if ((direct || app.Options.Autoplay) && !(app.Save.LatestSlot is { } last && app.Save.Select(last))) app.Save.Create(1);
+        if (direct) return flow.Journey.Descend(flow.ResolveHero());
         return new TitleScene(flow);
     }
 
