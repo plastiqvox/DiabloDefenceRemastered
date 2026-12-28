@@ -2765,7 +2765,7 @@ public static class StageReach
     { "id": "snd_wallloop",    "files": ["d1/sound/sfx/misc/wallloop.wav"], "category": "ambient", "loop": true }
   ],
   "music": [
-    { "id": "mus_title",     "file": "own/sound/ossuary_title.wav" },
+    { "id": "mus_title",     "file": "own/sound/ossuary_title.wav", "volume": 1.8 },
     { "id": "mus_cathedral", "file": "own/sound/ossuary_cathedral.wav", "fade_in": 0.5 },
     { "id": "mus_morden",    "file": "own/sound/ossuary_morden.wav" },
     { "id": "mus_isella",    "file": "own/sound/ossuary_isella.wav" },
@@ -2828,7 +2828,7 @@ public static class StageReach
   ③ 새 적은 그림 묶음이 같으면 소리도 저절로 따라온다(연결 키 = 그림 묶음). 새 그림 묶음에 소리 연결이 없으면 경고(6.14)가 잡는다.
 - `sounds[]`: `files`(여럿이면 무작위 — 게임 쪽 난수, 시뮬레이션 난수와 따로), `category`(`rules.audio.categories` 의 ID — 우선순위는 목록 순서, 앞이 높음 = 기획 12.7 순서),
   `volume`(분류 배율에 곱함), `max_instances`(기본 `same_sound`), `min_interval`(기본 `rules.audio.min_interval`), `pitch_jitter`(± 비율), `offscreen`(분류 값 덮어쓰기), `loop`, `hear_radius`(들리는 거리), `hazard_fade_out`(장판 종료 전 음량을 줄이는 시간, 초), `soften_clicks`(녹음에 박힌 짧은 '딱' 소리를 읽을 때 누름 — 7.9 `ClickSoftener`).
-- `music[]`: `file`, `loop`(기본 true). 기획 12.7 의 곡 목록. v0.6: `requires`(6.17)·`fallback`(음악 ID — `requires` 묶음이 없으면 대신 트는 곡, 기획 19.4: 지하실 → `dlvla`, 둥지 → `dlvlc`).
+- `music[]`: `file`, `loop`(기본 true), `volume`(기본 1, 0 초과 4 이하 — 설정 음량에 곱하고 1 에서 자른다). 기획 12.7 의 곡 목록. v0.6: `requires`(6.17)·`fallback`(음악 ID — `requires` 묶음이 없으면 대신 트는 곡, 기획 19.4: 지하실 → `dlvla`, 둥지 → `dlvlc`).
   음악은 그림과 달리 묶음이 없어도 그 스테이지를 끄지 않는다 — 스테이지의 `requires` 에 `hfmusic` 을 넣지 않고 음악 정의에만 둔다. 고르기는 게임 쪽(WP8 `MusicPlayer`)이라 시뮬레이션과 무관하다.
 - **주인공 소리**(v0.6, 기획 4.5·12.7): `hero` 의 키는 **직업 ID** 다(v0.5 는 객체 하나). `AudioSystem` 이 `World.HeroClass.Id` 로 고른다. 소리 정의는 직업 단계에 `snd_<직업>_hurt`·`_death`
   (전사 파일 철자 `warior69`·`wario69b`·`warior71` 섞임, 수도사 `monk69`·`69b`·`71` — `72` 없음, 기획 4.5. 번호는 들어 보고 확정 — 기획 열린 질문 29).

@@ -962,6 +962,7 @@ public class RealAudioDataTests
     [InlineData(CueKind.VeilVanish, "snd_bride_veil")]
     [InlineData(CueKind.VeilReturn, "snd_bride_step")]
     [InlineData(CueKind.JudgmentDraw, "snd_judgment_draw")]
+    [InlineData(CueKind.ArkenLaunch, "snd_arken_launch")]
     public void Combat_cues_keep_the_event_position_and_time(CueKind kind, string id)
     {
         var router = new SoundRouter(RealAudioDefs());
@@ -969,6 +970,19 @@ public class RealAudioDataTests
         Assert.Equal(id, sound.Def.Id);
         Assert.Equal(Vector2.UnitX, sound.Pos);
         Assert.Equal(15, sound.Tick);
+    }
+
+    /// <summary>아르켄이 몸을 던지는 공격은 겨누는 동안의 소리가 따로 있어, 보지 않아도 돌진이 온다는 것을 안다.</summary>
+    [Theory]
+    [InlineData("charge")]
+    [InlineData("cross_charge")]
+    [InlineData("lunge")]
+    public void Arken_warns_of_a_charge_with_its_own_sound(string pattern)
+    {
+        var cue = new CueEvent(9, CueKind.EnemyAttack, Vector2.UnitY, Sim.Wp4Data.Defs.Enemies.Get("skeleton_king"), Pattern: pattern);
+        Assert.True(new SoundRouter(RealAudioDefs()).TryCue(cue, null, out var sound));
+        Assert.Equal("snd_arken_charge", sound.Def.Id);
+        Assert.Equal(Vector2.UnitY, sound.Pos);
     }
 
     [Fact]

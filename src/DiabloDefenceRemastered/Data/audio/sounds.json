@@ -484,6 +484,9 @@
     { "id": "snd_arken_snap", "files": ["own/sound/arken_snap.wav"], "category": "boss", "volume": 0.78, "min_interval": 0.25, "max_instances": 1 },
     { "id": "snd_bride_veil", "files": ["own/sound/bride_veil.wav"], "category": "monster", "volume": 0.61, "min_interval": 0.1, "max_instances": 2 },
     { "id": "snd_bride_step", "files": ["own/sound/bride_step.wav"], "category": "monster", "volume": 0.5, "min_interval": 0.1, "max_instances": 2 },
+    // 아르켄의 돌진: 심판보다 높고 짧게 차오르는 예고, 바닥을 박차는 출발
+    { "id": "snd_arken_charge", "alert": true, "files": ["own/sound/judgment_draw.wav"], "category": "boss", "volume": 0.72, "pitch": 1.3, "min_interval": 0.3, "max_instances": 1 },
+    { "id": "snd_arken_launch", "files": ["own/sound/arken_snap.wav"], "category": "boss", "volume": 0.7, "pitch": 0.8, "min_interval": 0.2, "max_instances": 1 },
     { "id": "snd_judgment_draw", "alert": true, "files": ["own/sound/judgment_draw.wav"], "category": "boss", "volume": 0.49, "min_interval": 0.55, "max_instances": 1 },
     { "id": "snd_arken_judgment", "files": ["own/sound/arken_judgment.wav"], "category": "boss", "volume": 1.19, "min_interval": 0.55, "max_instances": 1 },
     // 성문을 지나는 동안 절벽 바람이 숲 바람을 이어받는다. 화로와 철문은 가까이에서만 들린다.
@@ -599,7 +602,7 @@
   ],
   "music": [
     // 일반 방 사이에서는 이어 틀고 정예 방에서는 중간 보스가 살아 있는 동안만 전용곡을 튼다.
-    { "id": "mus_title",     "file": "own/sound/ossuary_title.wav" },
+    { "id": "mus_title",     "file": "own/sound/ossuary_title.wav", "volume": 1.8 },   // 여린 기타로 시작하고 다른 소리가 없어 같은 음량이면 혼자 작게 들린다
     { "id": "mus_cathedral", "file": "own/sound/ossuary_cathedral.wav", "fade_in": 0.5 },   // 반복점이 파형 중간이라 바로 켜면 톡 튄다
     { "id": "mus_morden",    "file": "own/sound/ossuary_morden.wav" },
     { "id": "mus_isella",    "file": "own/sound/ossuary_isella.wav" },

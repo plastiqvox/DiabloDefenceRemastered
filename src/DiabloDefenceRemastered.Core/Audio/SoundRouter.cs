@@ -128,6 +128,7 @@ public sealed class SoundRouter(GameDefs defs)
             case CueKind.SwampStep: sound = Ui(UiKeys.SwampStep); break;
             case CueKind.RallyArmor: sound = Ui(UiKeys.RallyArmor); break;
             case CueKind.MordenCharge: sound = Ui(UiKeys.MordenCharge); break;
+            case CueKind.ArkenLaunch: sound = Ui(UiKeys.ArkenLaunch); break;
             case CueKind.MordenDive: sound = Ui(UiKeys.MordenDive); break;
             case CueKind.MordenRise: sound = Ui(UiKeys.MordenRise); break;
             case CueKind.MordenBreach: sound = Ui(UiKeys.MordenBreach); break;
@@ -199,6 +200,8 @@ public sealed class SoundRouter(GameDefs defs)
                         ("rotfeast", CueKind.EnemyAttack, "belly_spray") => Ui(UiKeys.MordenGather),
                         ("rotfeast", CueKind.EnemySpecial, "rupture") => Ui(UiKeys.MordenRoar),
                         ("rotfeast", CueKind.EnemySpecial, "submerge") => null,
+                        // 아르켄의 돌진은 다른 공격과 같은 소리로 시작해 귀로 구별할 수 없었다. 숨을 들이켜듯 차오르는 소리로 따로 알린다.
+                        ("skeleton_king", CueKind.EnemyAttack, "charge" or "cross_charge" or "lunge") => Ui(UiKeys.ArkenCharge),
                         _ => EnemySound(e, role),
                     };
                     if (e.Rank != DefRank.Normal) category = BossCategory;
@@ -562,6 +565,8 @@ public static class UiKeys
     public const string DevourHeal = "devour_heal";
     public const string DeathDefiance = "death_defiance";
     public const string ArkenShift = "arken_shift";
+    /// <summary>아르켄의 돌진 예고와 출발.</summary>
+    public const string ArkenCharge = "arken_charge", ArkenLaunch = "arken_launch";
     public const string TendrilPulse = "tendril_pulse";
     public const string ArkenEye = "arken_eye";
     public const string VenomSlosh = "venom_slosh";
@@ -700,7 +705,7 @@ public static class UiKeys
         KnifeDraw, WallCrash, RallyCry, BellyRupture, TendrilSever, TendrilHit,
         BurningStep, BurningFuse, GuardBlock, ZombieGrab, GraveFlight, LancePass, DevourHeal, DeathDefiance,
         LavaIgnition, WallArc, MorgDoor, SwampRise, SwampStep,
-        ArkenShift, TendrilPulse, ArkenEye, VenomSlosh, LarvaSpawn, LarvaCrawl, EggLand, EggHatch, EggHit, EggBurst, GraveChain, BrideWeep, RallyArmor,
+        ArkenShift, ArkenCharge, ArkenLaunch, TendrilPulse, ArkenEye, VenomSlosh, LarvaSpawn, LarvaCrawl, EggLand, EggHatch, EggHit, EggBurst, GraveChain, BrideWeep, RallyArmor,
         MordenSweep, MordenJump, MordenBrace, MordenRoar, MordenSpit, MordenGather, MordenCharge, MordenDive, MordenRise, MordenBreach, MordenPour,
         IsellaFan, IsellaRedraw, IsellaIncoming, IsellaVanish, IsellaFall, IsellaCut, IsellaLand, IsellaBurst, IsellaPhase,
         IsellaDraw, IsellaLock, GhoulPounce, GhoulStep, GhoulLeap, GuardBreak, TendrilSweep, TendrilSnap, StaffArc, VeilVanish, VeilReturn, JudgmentDraw,

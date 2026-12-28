@@ -310,6 +310,7 @@
       "devour_heal": "snd_devour_heal",
       "death_defiance": "snd_death_defiance",
       "arken_shift": "snd_arken_shift",
+      "arken_charge": "snd_arken_charge", "arken_launch": "snd_arken_launch",
       "tendril_pulse": "snd_tendril_pulse",
       "arken_eye": "snd_arken_eye",
       "venom_slosh": "snd_venom_slosh",

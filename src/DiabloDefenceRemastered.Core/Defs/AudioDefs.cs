@@ -66,6 +66,8 @@ public sealed record MusicDef : IDef
     public bool Loop { get; init; } = true;
     /// <summary>켤 때 이만큼(초)에 걸쳐 커진다. 0 이면 처음부터 제 음량. 반복점을 맞추느라 파형 중간에서 시작하는 곡은 바로 켜면 톡 튄다.</summary>
     public float FadeIn { get; init; }
+    /// <summary>설정 음량에 곱하는 이 곡만의 배율. 효과음 없이 홀로 들리는 곡을 싸우는 장면만큼 들리게 키운다. 곱한 값은 1을 넘지 않는다.</summary>
+    public float Volume { get; init; } = 1f;
     /// <summary>이 곡이 쓰는 자원 묶음(v0.6, 6.15·6.17 — 헬파이어 음악은 <c>hfmusic</c>). 음악은 꺼지지 않고 <see cref="Fallback"/> 으로 바뀐다.</summary>
     public IReadOnlyList<ContentBundle> Requires { get; init; } = [];
     /// <summary>

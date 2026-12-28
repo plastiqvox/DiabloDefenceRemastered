@@ -149,6 +149,8 @@ public enum CueKind : byte
     IsellaRedraw, IsellaIncoming, IsellaVanish, IsellaFall, IsellaCut, IsellaLand, IsellaBurst, IsellaPhase,
     /// <summary>모르덴의 돌진 시작, 잠수, 표적 밑에서 독늪이 차오르는 순간, 수면 돌파, 토사물 분출.</summary>
     MordenCharge, MordenDive, MordenRise, MordenBreach, MordenPour,
+    /// <summary>아르켄이 돌진을 박차고 나가는 순간.</summary>
+    ArkenLaunch,
     /// <summary>적이 새로 얼어붙음. 둔화와 이미 걸린 빙결의 연장은 제외한다.</summary>
     EnemyFrozen,
     /// <summary>프리징 스트라이크의 베기(두 번째 return, 세 번째 heavy) / 폭발(둔화만 걸렸으면 chilled) / 검이 부서짐(이른 입력은 hasty).</summary>

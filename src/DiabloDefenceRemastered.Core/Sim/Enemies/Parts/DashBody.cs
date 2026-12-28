@@ -215,8 +215,8 @@ public sealed class Dash(DashParams p) : IEnemyAction, IDamageInfo
     private void StartRun(in EnemyCtx ctx, ref ActionState action)
     {
         DashBody.Start(ctx, ref action, p.EndSlam is null ? p.TurnDegrees : 0f);
-        if (ctx.Self.Def.Id == "rotfeast")
-            ctx.World.Presentation.Cue(new CueEvent(ctx.Tick, CueKind.MordenCharge, ctx.Self.Pos, ctx.Self.Def, ctx.Self.Id));
+        if (ctx.Self.Def.Id is "rotfeast" or "skeleton_king")
+            ctx.World.Presentation.Cue(new CueEvent(ctx.Tick, ctx.Self.Def.Id == "rotfeast" ? CueKind.MordenCharge : CueKind.ArkenLaunch, ctx.Self.Pos, ctx.Self.Def, ctx.Self.Id));
     }
 
     public ActionStatus Tick(in EnemyCtx ctx, ref ActionState action)
