@@ -245,6 +245,7 @@ public class RealAudioDataTests
                 "snd_grave_skull" or "snd_burning_step" or "snd_flippot" => .04f,
                 "snd_step_light" or "snd_step_medium" or "snd_step_heavy" => .04f,
                 "snd_pilgrim_effort" or "snd_pilgrim_swing" or "snd_pilgrim_fire" or "snd_pilgrim_ice" or "snd_pilgrim_death" => .04f,
+                "snd_knight_swing" => .035f,
                 "snd_knight_slam" => .04f,
                 "snd_knight_spike" => .05f,
                 "snd_knight_step" => .045f,
@@ -313,16 +314,19 @@ public class RealAudioDataTests
     }
 
     [Fact]
-    public void ClassicSpells_KeepFourDedicatedCastsAndSeparateMonsterSounds()
+    public void ClassicSpells_KeepDedicatedCastsAndSeparateMonsterSounds()
     {
         var defs = RealAudioDefs();
         var b = defs.SoundBindings;
         foreach (var (spell, weapon) in b.Weapons)
         {
-            var dedicated = spell is "ice_blast" or "glacial_spike" or "blizzard" or "meteor" or "frost_shield" or "freezing_strike";
+            var dedicated = spell is "ice_blast" or "frost_nova" or "glacial_spike" or "blizzard" or "meteor" or "frost_shield" or "freezing_strike";
             Assert.All(defs.Sounds.Get(weapon.Fire!.Id).Files,
                 f => Assert.StartsWith(dedicated ? "own/sound/" : "d2/sound/", f));
         }
+        Assert.Equal("own/sound/ossuary/frost_nova_ring.wav", Assert.Single(defs.Sounds.Get(b.Weapons["frost_nova"].Fire!.Id).Files));
+        Assert.Null(b.Projectiles["pj_frost_nova"].Fire);
+        Assert.Equal("snd_d2_nova", b.Weapons["nova"].Fire!.Id);
         Assert.Equal("snd_fbolt", b.Weapons["firebolt"].Fire!.Id);
         Assert.Equal("snd_fireball", b.Weapons["fireball"].Fire!.Id);
         Assert.Equal("snd_boss_fireball", b.Projectiles["pj_boss_fireball"].Fire!.Id);
@@ -565,11 +569,11 @@ public class RealAudioDataTests
         Assert.Empty(index.Validate());
         var sounds = AudioReach.Sounds(defs, null)
             .Where(s => s.Files.Any(f => f.StartsWith("own/sound/ossuary/", StringComparison.Ordinal))).ToArray();
-        Assert.Equal(46, sounds.Length);
+        Assert.Equal(47, sounds.Length);
         var knock = defs.Sounds.Get(defs.SoundBindings.Ui[UiKeys.LidKnock].Id);
         Assert.Contains(Assert.Single(knock.Files), defs.Sounds.Get(defs.SoundBindings.Ui[UiKeys.CoffinKnock].Id).Files);
         Assert.Equal(.425f, knock.Start);
-        Assert.Equal(83, index.Files.Count);
+        Assert.Equal(84, index.Files.Count);
         Assert.All(sounds.SelectMany(s => s.Files), path => Assert.True(index.TryGet(path, out _), path));
         foreach (var f in index.Files)
         {
@@ -582,6 +586,45 @@ public class RealAudioDataTests
 
     private static SoundIndex BossIndex() => SoundIndex.Read(Path.Combine(RealData.RepoRoot(), "src",
         "DiabloDefenceRemastered", "OwnAssets", "sound", "boss_voices.json"));
+
+    [Theory]
+    [InlineData("phase")]
+    [InlineData("death")]
+    [InlineData("leave")]
+    public void Morden_PhaseWaitsForWholeSentence_UnlessFightEnds(string ending)
+    {
+        var defs = RealAudioDefs();
+        var audio = new SoundPipeline(defs, defs.Rules.Audio!, new SoundIndexDurations(BossIndex()), 1, true, null);
+        var w = new TestWorldBuilder().WithPresentation().Build().World;
+        var boss = Sim.Wp4Data.Defs.Enemies.Get("rotfeast");
+        void AdvanceTo(int tick)
+        {
+            while (w.Tick < tick)
+            {
+                w.Tick++;
+                audio.TickSubtitle();
+                audio.Consume(w.Presentation, w, w.Tick);
+                w.Presentation.Clear();
+            }
+        }
+
+        w.Presentation.Cue(new CueEvent(0, CueKind.BossArrived, Vector2.Zero, boss));
+        AdvanceTo(240);
+        Assert.StartsWith("저 문 너머", audio.Subtitle);
+        w.Presentation.Cue(new CueEvent(w.Tick, CueKind.BossPhase, Vector2.Zero, boss));
+        AdvanceTo(361);
+        Assert.StartsWith("또 밥을", audio.Subtitle);
+        if (ending == "death")
+            w.Presentation.Corpse(new CorpseSpawned(w.Tick, boss, boss.Sprites.Def, "", Vector2.Zero, Vector2.UnitY,
+                Rgb.White, 1, 1, Rgb.White, 0, DeathStyle.Anim));
+        if (ending == "leave") audio.Attach();
+        AdvanceTo(522);
+        if (ending == "phase") Assert.StartsWith("또 밥을", audio.Subtitle);
+        AdvanceTo(523);
+        if (ending == "phase") Assert.Equal("배가 고파…", audio.Subtitle);
+        else if (ending == "death") Assert.StartsWith("열쇠는", audio.Subtitle);
+        else Assert.Null(audio.Subtitle);
+    }
 
     [Fact]
     public void BossVoice_CaptionsFitAllRecordings()
@@ -596,6 +639,7 @@ public class RealAudioDataTests
         {
             Assert.True(index.TryGet(line.Files[0], out var info));
             Assert.True(line.Captions[^1].At < info.Seconds);
+            Assert.All(line.Captions, c => Assert.True(c.PhaseAfter is null || c.PhaseAfter < info.Seconds));
         }
     }
 
@@ -879,7 +923,7 @@ public class RealAudioDataTests
         }
         var shrine = Steps(ShrineAmbience.Stage);
         Assert.InRange(shrine.Second / shrine.First, .75f, .9f);
-        Assert.True(shrine.First < Steps(ForestAmbience.Stage).First);
+        Assert.Equal(.595f, shrine.First / Steps(ForestAmbience.Stage).First, 3);
     }
 
     /// <summary>구울의 돌진은 소리만으로 알아챌 수 있어야 한다: 으르렁 → 맨발로 달리는 소리 → 뛰어오르며 포효 → 접촉.</summary>

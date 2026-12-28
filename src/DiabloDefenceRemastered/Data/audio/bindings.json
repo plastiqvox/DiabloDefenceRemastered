@@ -46,7 +46,7 @@
       // 냉기 주문과 히드라.
       "ice_bolt":         { "fire": "snd_d2_icebolt" },
       "ice_blast":        { "fire": "snd_cold_blast_throw" },
-      "frost_nova":       { "fire": "snd_d2_frostnova" },
+      "frost_nova":       { "fire": "snd_frost_nova_ring" },
       "glacial_spike":    { "fire": "snd_cold_spike_lance" },
       "freezing_strike":  { "fire": "snd_strike_form" },   // 2026-12-27 얼음 검이 맺힘. 휘두르기·폭발·부서짐은 ui.strike_*
       "blizzard":         { "fire": "snd_blizzard_cast" },

@@ -320,6 +320,12 @@
       "channels": 1
     },
     {
+      "path": "own/sound/ossuary/frost_nova_ring.wav",
+      "samples": 46746,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
       "path": "own/sound/ossuary/ice_blade_break.wav",
       "samples": 22932,
       "rate": 44100,
@@ -351,7 +357,7 @@
     },
     {
       "path": "own/sound/ossuary/ice_blade_gale.wav",
-      "samples": 30429,
+      "samples": 52038,
       "rate": 44100,
       "channels": 1
     },

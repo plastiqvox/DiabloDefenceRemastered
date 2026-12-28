@@ -9,12 +9,14 @@ internal sealed class BossDialogue(SoundRouter router)
     private bool _challenge, _wounded;
     private int _rest;
     private string? _last;
+    private SoundRequest? _phase;
 
     public void Reset()
     {
         _boss = null;
         _lines = null;
         _last = null;
+        _phase = null;
         _rest = 0;
     }
 
@@ -23,7 +25,7 @@ internal sealed class BossDialogue(SoundRouter router)
         if (_rest > 0) _rest--;
     }
 
-    public SoundRequest? Select(PresentationBuffer buffer, World world)
+    public SoundRequest? Select(PresentationBuffer buffer, World world, bool holdPhase)
     {
         SoundRequest? story = null;
         bool heroDied = false;
@@ -42,7 +44,11 @@ internal sealed class BossDialogue(SoundRouter router)
                     _wounded = true;
                 }
                 _challenge = cue.Kind == CueKind.BossArrived;
-                if (router.TryCue(cue, world, out var request)) story = request;
+                if (router.TryCue(cue, world, out var request))
+                {
+                    if (cue.Kind == CueKind.BossPhase && holdPhase) _phase = request;
+                    else story = request;
+                }
             }
             else if (cue.Kind == CueKind.HeroDied) heroDied = true;
             else if (cue.Source == _source && cue.Pattern is not null) attack = cue.Pattern;
@@ -53,6 +59,12 @@ internal sealed class BossDialogue(SoundRouter router)
             if (!corpse.Vanish && corpse.Enemy.Id == _boss)
                 return Finish("death", world.Tick);
         if (heroDied) return Finish("victory", world.Tick);
+        if (_phase is { } phase)
+        {
+            if (holdPhase) return null;
+            _phase = null;
+            return phase with { Tick = world.Tick };
+        }
         if (story is not null || _rest > 0) return story;
 
         if (_wounded && _lines.Dialogue.ContainsKey("wounded") &&

@@ -41,7 +41,9 @@ public sealed class ForestAmbienceTests
         Assert.Equal(35, forest.Length);
         Assert.DoesNotContain(AudioReach.Files(forest), path => path.StartsWith("own/sound/forest/dig", StringComparison.Ordinal));
         Assert.Equal("snd_forest_wind", Assert.Single(forest, s => s.Loop).Id);
-        Assert.Equal(6, Assert.Single(forest, s => s.Id == "snd_forest_step").Files.Count);
+        var footsteps = Assert.Single(forest, s => s.Id == "snd_forest_step");
+        Assert.Equal(10, footsteps.Files.Count);
+        Assert.True(footsteps.AvoidRepeat);
         Assert.Equal(index.Files.Select(f => f.Path), AudioReach.Files(forest));
         Assert.DoesNotContain(AudioReach.Sounds(Defs, Defs.Stages.Get("stage_cathedral")), forest.Contains);
         foreach (var item in index.Files)

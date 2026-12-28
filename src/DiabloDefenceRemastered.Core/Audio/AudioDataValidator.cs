@@ -93,6 +93,8 @@ public sealed class AudioDataValidator : IDataValidator
                 if (s.Files.Count != 1 || string.IsNullOrWhiteSpace(line.Text) ||
                     (j == 0 ? line.At != 0 : line.At <= s.Captions[j - 1].At))
                     ctx.Add(SoundsFile, $"{at}.captions[{j}]", "대사 파일 하나에 0초부터 시간순으로 자막을 지정한다");
+                if (line.PhaseAfter is { } after && (!float.IsFinite(after) || after <= line.At))
+                    ctx.Add(SoundsFile, $"{at}.captions[{j}].phase_after", "문장이 끝나는 시각은 자막이 시작된 뒤여야 한다");
             }
             if (s.Subtitles is { } subtitles)
                 foreach (var (file, text) in subtitles)

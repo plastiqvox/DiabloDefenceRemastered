@@ -326,7 +326,7 @@ public class SpellBalanceTests
     [Theory]
     [InlineData("ice_bolt", "snd_d2_icebolt", "snd_cold_bolt_hit", "snd_cold_bolt_release")]
     [InlineData("ice_blast", "snd_cold_blast_throw", "snd_cold_blast_break", "snd_cold_blast_bounce")]
-    [InlineData("frost_nova", "snd_d2_frostnova", "snd_cold_nova_hit", null)]
+    [InlineData("frost_nova", "snd_frost_nova_ring", "snd_cold_nova_hit", null)]
     [InlineData("glacial_spike", "snd_cold_spike_lance", "snd_cold_spike_rise", null)]
     [InlineData("frozen_orb", "snd_d2_frozen_orb", "snd_cold_orb_burst", "snd_cold_orb_swirl")]
     public void ColdSpell_SoundsFollowOneCast(string spell, string cast, string hit, string? middle)
