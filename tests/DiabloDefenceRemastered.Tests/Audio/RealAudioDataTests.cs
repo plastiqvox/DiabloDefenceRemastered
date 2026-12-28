@@ -234,6 +234,7 @@ public class RealAudioDataTests
                 "snd_forest_drop" => .09f,
                 "snd_forest_crow" => .05f,
                 "snd_forest_step" => .045f,
+                "snd_forest_pilgrim_gear" => .05f,
                 "snd_swamp_step" or "snd_venom_spray" or "snd_sentry_bolt" or "snd_pilgrim_lash" or "snd_skelaxe_attack" => .05f,
                 "snd_grave_swing" or "snd_potion_land" or "snd_lid_knock" => .035f,
                 "snd_potion_fall" => .025f,
@@ -536,7 +537,7 @@ public class RealAudioDataTests
 
     [Theory]
     [InlineData("menu_move", "cursor_pass.wav", 1f)]
-    [InlineData("menu_select", "cursor_button.wav", 1.5f)]
+    [InlineData("menu_select", "cursor_button.wav", 1.25f)]
     [InlineData("level_up", "cursor_levelup.wav", 1f)]
     public void MenuAndLevelUp_UseClassicSoundsAndVolumes(string cue, string file, float volume)
     {
@@ -831,7 +832,7 @@ public class RealAudioDataTests
     public void SpeechAndShortWarnings_MakeRoomThenRecover()
     {
         var defs = RealArtDefs.Defs;
-        (float Monsters, float Effects, float Dialogue)[] After(CueKind kind, string enemy, int ticks)
+        (float Monsters, float Effects)[] After(CueKind kind, string enemy, int ticks)
         {
             var t = Wp4Defs.World(defs, presentation: true);
             var w = t.World;
@@ -855,7 +856,7 @@ public class RealAudioDataTests
         var fuse = After(CueKind.BurningFuse, "burning_dead", 90);
         Assert.InRange(fuse[12].Effects, .65f, .75f);
         Assert.InRange(fuse[12].Monsters, .55f, .65f);
-        Assert.Equal((1f, 1f, 1f), fuse[^1]);
+        Assert.Equal((1f, 1f), fuse[^1]);
     }
 
     /// <summary>두 발의 세기가 달라 같은 간격으로 걸어도 똑같이 반복되지 않는다. 제사장에서는 조금 낮춘다.</summary>

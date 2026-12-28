@@ -6,7 +6,7 @@ public interface ISoundSink
     void Play(in SoundPlay play);
     void StopOneShot(int id) { }
     void StopFuse(EntityId source) { }
-    void SetCombatMix(float monsters, float effects, float dialogue) { }
+    void SetCombatMix(float monsters, float effects) { }
     void StopDialogue() { }
     void StartLoop(SoundDef sound);
     void StopLoop(SoundDef sound);
@@ -68,8 +68,8 @@ public sealed class SoundPipeline
     private long _subtitleTicks;
     private IReadOnlyList<DialogueCaption> _captions = [];
     private int _elapsed, _next;
-    private long _warningUntil, _lockUntil, _noticeUntil, _struckUntil;
-    private float _monsters = 1f, _effects = 1f, _speech = 1f;
+    private long _warningUntil, _noticeUntil, _struckUntil;
+    private float _monsters = 1f, _effects = 1f;
     public bool Speaking => _captions.Count > 0;
 
     /// <summary>상점에서도 흐르는 앱 틱으로 센다. 효과음을 일시정지한 동안은 호출하지 않는다.</summary>
@@ -109,9 +109,9 @@ public sealed class SoundPipeline
             foreach (var s in _stopped) _sink!.StopLoop(s);
         _mixer.StopInactiveFuses(null, Muted ? null : _sink);
         _mixer.StopFieldSounds(Muted ? null : _sink);
-        _warningUntil = _lockUntil = _noticeUntil = _struckUntil = 0;
-        _monsters = _effects = _speech = 1f;
-        if (!Muted) _sink!.SetCombatMix(1f, 1f, 1f);
+        _warningUntil = _noticeUntil = _struckUntil = 0;
+        _monsters = _effects = 1f;
+        if (!Muted) _sink!.SetCombatMix(1f, 1f);
         _creatures.Reset();
         _heroSounds.Reset();
         _forest.Reset();
@@ -203,15 +203,14 @@ public sealed class SoundPipeline
     private void UpdateCombatMix(long now)
     {
         if (Muted) return;
-        // 예고 직후 빠르게 비우고 서서히 복귀. 조준 고정 순간에만 대사도 잠깐 낮춘다. 대사 중에는 주문도 자리를 내준다. 보스의 공격음은 낮추지 않는다.
+        // 예고 직후 빠르게 비우고 서서히 복귀. 대사 중에는 주문도 자리를 내준다. 보스의 공격음은 말이 실제로 나는 순간에만 재생 쪽에서 낮춘다(SpeechDuck).
         static float Follow(float gain, float target) =>
             MathF.Abs(target - gain) < .001f ? target : gain + (target - gain) * (target < gain ? .6f : .11f);
         // 주인공이 맞은 순간도 짧게 비운다. 난전에서는 피격음을 키우는 것보다 둘레를 낮추는 쪽이 맞았다는 것을 알기 쉽다.
         bool warning = now < _warningUntil, notice = now < _noticeUntil, struck = now < _struckUntil;
         _monsters = Follow(_monsters, warning || Speaking ? .50f : notice || struck ? .60f : 1f);
         _effects = Follow(_effects, Speaking ? .45f : warning ? .65f : notice || struck ? .70f : 1f);
-        _speech = Follow(_speech, now < _lockUntil ? .63f : 1f);
-        _sink!.SetCombatMix(_monsters, _effects, _speech);
+        _sink!.SetCombatMix(_monsters, _effects);
     }
 
     private void Flush(long now, RectF view, World? world = null)
@@ -220,10 +219,7 @@ public sealed class SoundPipeline
         foreach (var p in _mixer.Mix(now, view, world))
         {
             if (p.Def.Alert && p.Category == SoundRouter.BossCategory)
-            {
                 _warningUntil = Math.Max(_warningUntil, Math.Min(now + 32, p.EndTick));
-                if (p.Def.Id == "snd_isella_lock") _lockUntil = p.EndTick;
-            }
             else if (p.Def.Id == "snd_body_hit") _struckUntil = now + 8;
             else if (Notice(p.Def)) _noticeUntil = Math.Max(_noticeUntil, Math.Min(now + 18, p.EndTick));
             if (string.Equals(p.Category, SoundRouter.BossVoiceCategory, StringComparison.Ordinal)) BossVoicePlayed = true;

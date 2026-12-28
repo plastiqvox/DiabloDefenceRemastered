@@ -60,17 +60,18 @@ public sealed class SoundBank : ISoundSink, IDisposable
             foreach (var f in s.Files) Load(s, f);
     }
 
-    private float _monsters = 1f, _effectsGain = 1f, _dialogue = 1f;
+    private float _monsters = 1f, _effectsGain = 1f;
+    private readonly SpeechDuck _duck = new();
 
     private float Volume(in Voice voice)
     {
         float gain = voice.Alert ? 1f : voice.Category switch
         {
-            SoundRouter.BossVoiceCategory => _dialogue,
             "monster" or "monster_hit" => _monsters,
             "weapon_hit" or "weapon_fire" => _effectsGain,
             _ => 1f,
         };
+        gain *= _duck.Gain(voice.Category, voice.Alert);
         return Math.Clamp(voice.Volume * gain * _master * (voice.Spoken ? _speech : _sfx), 0f, 1f) * voice.Fade;
     }
 
@@ -81,10 +82,10 @@ public sealed class SoundBank : ISoundSink, IDisposable
         _reverb?.SetDecay(decay);
     }
 
-    public void SetCombatMix(float monsters, float effects, float dialogue)
+    public void SetCombatMix(float monsters, float effects)
     {
-        if ((_monsters, _effectsGain, _dialogue) == (monsters, effects, dialogue)) return;
-        (_monsters, _effectsGain, _dialogue) = (monsters, effects, dialogue);
+        if ((_monsters, _effectsGain) == (monsters, effects)) return;
+        (_monsters, _effectsGain) = (monsters, effects);
         ApplyVolumes();
     }
 
@@ -311,6 +312,10 @@ public sealed class SoundBank : ISoundSink, IDisposable
             _voices[i] = default;
         }
         if (_paused) return;
+        var speech = 0f;
+        foreach (var v in _voices)
+            if (v.Instance is not null && v.Category == SoundRouter.BossVoiceCategory) speech = MathF.Max(speech, v.Volume * v.Levels.Level * v.Fade);
+        _duck.Tick(speech, ticks);
         foreach (var l in _loops.Values)
         {
             l.Levels.Advance(ticks);

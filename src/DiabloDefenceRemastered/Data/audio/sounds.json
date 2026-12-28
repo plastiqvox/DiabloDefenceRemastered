@@ -366,7 +366,7 @@
 
     // 메뉴와 전투 알림.
     { "id": "snd_titlemov",  "files": ["d2/sound/cursor_pass.wav"], "category": "ui" },
-    { "id": "snd_titlslct",  "files": ["d2/sound/cursor_button.wav"], "category": "ui", "volume": 1.5 },
+    { "id": "snd_titlslct",  "files": ["d2/sound/cursor_button.wav"], "category": "ui", "volume": 1.25 },
     { "id": "snd_magic",     "files": ["d2/sound/cursor_levelup.wav"],    "category": "ui" },
     { "id": "snd_magic1",    "files": ["own/sound/effects/cursor_hostile.wav"],   "category": "ui", "volume": 0.3 },
     { "id": "snd_chest",     "files": ["own/sound/effects/chestbig.wav"],    "category": "ui" },
@@ -514,7 +514,7 @@
     {"id": "snd_forest_feathers", "files": ["own/sound/forest/feathers.wav"], "category": "ambient", "volume": 1.19, "min_interval": 0.6, "max_instances": 1},
     {"id": "snd_forest_wings", "files": ["own/sound/forest/wings.wav"], "category": "ambient", "volume": 0.68, "min_interval": 1.65, "max_instances": 1, "hear_radius": 540},
     {"id": "snd_forest_pile", "files": ["own/sound/forest/pile.wav"], "category": "ambient", "volume": 0.93, "min_interval": 8, "max_instances": 1, "hear_radius": 690},
-    {"id": "snd_forest_pilgrim_gear", "files": ["own/sound/forest/pilgrim_gear.wav"], "category": "monster", "volume": 1, "min_interval": 1.05, "max_instances": 1, "hear_radius": 330},
+    {"id": "snd_forest_pilgrim_gear", "files": ["own/sound/forest/pilgrim_gear.wav"], "category": "monster", "volume": 0.75, "pitch_jitter": 0.05, "min_interval": 1.6, "max_instances": 1, "hear_radius": 330},
     {"id": "snd_forest_slow", "files": ["own/sound/forest/slow.wav"], "category": "ambient", "volume": 0.85, "min_interval": 1, "max_instances": 1},
     {"id": "snd_dash_land", "files": ["own/sound/effects/dash_land.wav"], "category": "hero", "volume": 0.49, "min_interval": 0.24, "max_instances": 1},
     {"id": "snd_dash_tired", "files": ["own/sound/effects/dash_tired.wav"], "category": "hero", "volume": 0.45, "min_interval": 1.15, "max_instances": 1},
@@ -542,7 +542,7 @@
     { "id": "snd_forest_leaves", "files": ["own/sound/forest/leaves.wav"], "category": "ambient", "volume": 0.49, "hear_radius": 670, "pitch_jitter": 0.08, "min_interval": 8 },
     { "id": "snd_forest_brush", "files": ["own/sound/forest/brush.wav"], "category": "ambient", "volume": 0.56, "hear_radius": 750, "pitch_jitter": 0.07, "min_interval": 14 },
     { "id": "snd_forest_crow", "files": ["own/sound/forest/crow.wav"], "category": "ambient", "volume": 0.43, "hear_radius": 1100, "pitch_jitter": 0.05, "min_interval": 30 },
-    { "id": "snd_forest_drop", "files": ["own/sound/forest/drop.wav"], "category": "ambient", "volume": 0.27, "hear_radius": 365, "pitch": 0.89, "pitch_jitter": 0.09, "min_interval": 2.8 },
+    { "id": "snd_forest_drop", "files": ["own/sound/forest/drop.wav"], "category": "ambient", "volume": 0.21, "hear_radius": 365, "pitch": 0.89, "pitch_jitter": 0.09, "min_interval": 2.8 },
     { "id": "snd_forest_step", "category": "ambient", "volume": 0.55, "max_instances": 2, "pitch_jitter": 0.045,
       "files": ["own/sound/forest/step1.wav", "own/sound/forest/step2.wav", "own/sound/forest/step3.wav", "own/sound/forest/step4.wav", "own/sound/forest/step5.wav", "own/sound/forest/step6.wav"] },
     { "id": "snd_forest_summon", "files": ["own/sound/forest/staff_summon.wav"], "category": "ambient", "volume": 0.94 },

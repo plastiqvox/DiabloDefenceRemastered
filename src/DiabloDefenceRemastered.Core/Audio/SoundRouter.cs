@@ -22,6 +22,8 @@ public sealed class SoundRouter(GameDefs defs)
 {
     /// <summary>보스·중간 보스가 낸 몬스터 소리의 분류.</summary>
     public const string BossCategory = "boss";
+    /// <summary>문지기 석상이 깨어나는 틱에 닫히는 길목 소리의 세기.</summary>
+    public const float KnightShut = .74f;
 
     /// <summary>보스 대사 분류 — 고르면 음악을 줄인다(<c>voice_duck</c>).</summary>
     public const string BossVoiceCategory = "boss_voice";
@@ -76,6 +78,7 @@ public sealed class SoundRouter(GameDefs defs)
         string? category = null;
         var limit = SoundLimit.None;
         Vector2? pos = cue.Pos;
+        var level = 1f;
 
         switch (cue.Kind)
         {
@@ -151,7 +154,11 @@ public sealed class SoundRouter(GameDefs defs)
             case CueKind.VeilVanish: sound = Ui(UiKeys.VeilVanish); break;
             case CueKind.VeilReturn: sound = Ui(UiKeys.VeilReturn); break;
             case CueKind.JudgmentDraw: sound = Ui(UiKeys.JudgmentDraw); break;
-            case CueKind.RoadShut: sound = Ui(UiKeys.RoadShut); break;
+            case CueKind.RoadShut:
+                sound = Ui(UiKeys.RoadShut);
+                // 마지막 길목이 닫히는 틱에 문지기 석상도 깨어난다. 두 소리가 겹쳐 조용하던 길이 갑자기 커지지 않게 문 소리만 물러선다.
+                if (world?.Road?.Legs is [.., { Out: null } gate] && gate.ShutTick == cue.Tick) level = KnightShut;
+                break;
             case CueKind.RoadOpened: sound = Ui(UiKeys.RoadOpened); break;
             case CueKind.PilgrimWake: sound = Ui(UiKeys.PilgrimWake); break;
             case CueKind.PilgrimEffort: sound = Ui(UiKeys.PilgrimEffort); break;
@@ -327,7 +334,7 @@ public sealed class SoundRouter(GameDefs defs)
             _ => cue.Source.IsHero ? default : cue.Source,
         };
         request = new SoundRequest(sound, cue.Tick, pos, category, limit,
-            Fuse: cue.Kind == CueKind.BurningFuse ? cue.Source : default, Source: source);
+            Fuse: cue.Kind == CueKind.BurningFuse ? cue.Source : default, Source: source) { Level = level };
         return true;
     }
 

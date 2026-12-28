@@ -49,6 +49,26 @@ public sealed class GateKnightAudioTests
         Assert.InRange(Math.Abs(sounds[2].Tick - sounds[0].Tick - GateKnightBody.DrawAt * World.TicksPerSecond), 0f, 2f);
     }
 
+    /// <summary>기사가 깨어나는 틱에 닫히는 길목은 다른 길목보다 작게 울린다. 기사의 소리는 그대로다.</summary>
+    [Fact]
+    public void LastGate_ShutsSofterThanTheOthers()
+    {
+        var world = AtGate();
+        var router = new SoundRouter(world.Defs);
+        var legs = world.Road!.Legs;
+        float Level(int leg)
+        {
+            foreach (var l in legs) l.ShutTick = -1;
+            legs[leg].ShutTick = world.Tick;
+            Assert.True(router.TryCue(new CueEvent(world.Tick, CueKind.RoadShut, world.Hero.Pos, null), world, out var request));
+            Assert.Equal("snd_road_shut", request.Def.Id);
+            return request.Level;
+        }
+        Assert.Null(legs[^1].Out);
+        Assert.Equal(SoundRouter.KnightShut, Level(legs.Count - 1));
+        Assert.Equal(1f, Level(0));
+    }
+
     [Theory]
     [InlineData(KnightMove.Rush, 1f, "drag swing")]
     [InlineData(KnightMove.Thrust, 1f, "thrust")]
