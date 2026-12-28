@@ -236,7 +236,7 @@ float4 ScorchPS(VSOut i) : COLOR0
     float hot = saturate(heat * (1.02 - 0.46 * r / max(open, 0.05)) + 0.50 * fine.b * heat);
     float3 c = Ember(hot * 0.97) * crack * smoothstep(0.03, 0.22, heat) + Ember(saturate(heat * 0.80 + 0.8 * fine.r)) * pool * heat * 0.8;
     c += float3(1.05, 0.17, 0.018) * heat * heat * (0.30 * bleed + 0.22 * live * exp(-r * 2.6));
-    // 터진 뒤에는 돌이 검게 탄다. 가장자리는 튄 재로 흐트러진다.
+    // 떨어질 자리는 터지기 전부터 그을고, 터진 뒤에는 검게 탄다. 가장자리는 튄 재로 흐트러진다.
     float soot = (1.0 - smoothstep(0.30, 1.0, r + 0.85 * broad.g + 0.45 * fine.g)) * after;
     float a = saturate(0.80 * crack + 0.60 * pool * live + 0.44 * soot);
     return float4(c + float3(0.020, 0.015, 0.012) * soot, a) * i.B.y;

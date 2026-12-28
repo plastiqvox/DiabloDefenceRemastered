@@ -109,8 +109,14 @@ internal sealed class CinderArt : IDisposable
     private const float BurstLife = .42f, ScarLife = 2.4f, Keep = 2.6f, Ripple = .021f;   // Ripple = 여섯 자국이 차례로 터지는 간격
     private const float Outside = 46f, Inside = 66f;                                      // 자국 둘레로 그리는 폭
     private const int Along = 28, Across = 9;
-    private const float BlastLife = .66f, ScorchLife = 2.8f;
+    private const float BlastLife = .66f, ScorchLife = 2.8f, OmenTime = .28f;   // OmenTime = 떨어질 자리가 그을리는 시간
     private const string WakeEffect = "fx_ember_wake";
+
+    /// <summary>화살이 떨어질 자리와 예고가 무르익은 정도(0~1). 그 자리에 남은 다른 불을 일찍 끄는 데 쓴다.</summary>
+    internal IEnumerable<(Vector2 At, float Radius, float Level)> Omens
+    {
+        get { foreach (var p in _pits) if (p.Live && p.Planted >= 0f) yield return (p.At, p.Radius, Smooth((p.Duration - (p.Burst - _time)) / OmenTime)); }
+    }
 
     /// <summary>폭발과 자국을 이 그림이 맡는 효과인지.</summary>
     public static bool Owns(EffectDef? def) => def is not null && (def.Procedural == AshRainArt.Burst || def.Id == WakeEffect);
@@ -586,7 +592,7 @@ internal sealed class CinderArt : IDisposable
     {
         float t = MathF.Min(_time - p.Burst, p.Popped ? 100f : -.0005f), ebb = p.Live || p.Popped ? 1f : Math.Clamp(1f - (_time - p.Seen) / .25f, 0f, 1f);
         if (p.Popped) t = MathF.Max(0f, t);
-        float floorY = p.At.Y + 14f, open, heat, fade = ebb;
+        float floorY = p.At.Y + 14f, open, heat, fade = ebb, soot;
         bool arrow = p.Planted >= 0f;
         if (t < 0f)
         {
@@ -594,28 +600,49 @@ internal sealed class CinderArt : IDisposable
             if (arrow) Descend(p, t + p.Planted, u, ebb, floorY, f);
             // 꽂힌 자리에서 금이 달려 나가고, 터지기 직전에 끝까지 벌어지며 희게 달아오른다.
             open = u <= 0f ? 0f : arrow ? .62f * (1f - MathF.Exp(-(t + p.Planted) * 16f)) + .38f * u * u : Smooth(u);
-            heat = u <= 0f ? 0f : .42f + .58f * u * u;
+            // 내 주문의 불은 처음에 가장 밝고 식어 간다. 여기는 거꾸로 붉게 죽어 있다가 터지기 직전에 치솟는다.
+            heat = u <= 0f ? 0f : arrow ? .34f + .30f * u + .56f * MathF.Pow(u, 4f) : .42f + .58f * u * u;
             float omen = Smooth((p.Duration + t) / .18f) * ebb;
+            if (arrow) Draw(p, 1f + t / p.Duration, omen, f);
             // 바닥의 가장자리를 따라 재가 피어오른다.
-            for (int i = 0; i < 16; i++)
+            for (int i = 0; i < (arrow ? 7 : 16); i++)
             {
                 float phase = _time * (1.1f + .7f * Unit(p.Seed, i, 0)) + Unit(p.Seed, i, 1), x = phase - MathF.Floor(phase);
                 float turn = MathF.Tau * Unit(p.Seed, i, 2 + 40 * (int)MathF.Floor(phase)), far = p.Radius * (.80f + .18f * Unit(p.Seed, i, 3));
                 var at = p.At + new Vector2(MathF.Cos(turn + .35f * x), MathF.Sin(turn + .35f * x)) * far - new Vector2(0f, 24f * x);
                 Spark(at, new Vector2(-MathF.Sin(turn) * 22f, MathF.Cos(turn) * 22f - 24f), .7f + .7f * Unit(p.Seed, i, 4), .78f - .45f * x, omen * MathF.Sin(MathF.PI * x), at.Y + 30f);
             }
-            if (heat > 0f) f.ShortLights.Add(new PointLight(p.At, p.Radius * 1.7f, new Rgb(255, 112, 36), (arrow ? .85f : .45f) * heat * heat * ebb, 12f));
+            if (heat > 0f) f.ShortLights.Add(new PointLight(p.At, p.Radius * 1.7f, new Rgb(255, 112, 36), (arrow ? 1.05f : .45f) * heat * heat * ebb, 12f));
+            soot = arrow ? .85f * Smooth((p.Duration + t) / OmenTime) : 0f;
         }
         else
         {
-            (open, heat) = (1.15f, MathF.Exp(-t * 2.5f));
+            (open, heat, soot) = (1.15f, MathF.Exp(-t * 2.5f), p.Planted >= 0f ? 1f : Smooth(t / .05f));
             fade = Smooth((ScorchLife - t) / 1.2f);
             Erupt(p, t, floorY, f);
         }
-        if (open <= .01f || fade <= .01f) return;
-        XnaVector4 b = new(heat, fade, t < 0f ? 0f : Smooth(t / .05f), p.Radius);
+        if (MathF.Max(open, soot) <= .01f || fade <= .01f) return;
+        XnaVector4 b = new(heat, fade, soot, p.Radius);
         int Corner(float u, float v) => _scorch.Add(new Vertex(p.At + new Vector2(u, v) * p.Radius * 1.25f, new(u * 1.25f, v * 1.25f, open, p.Seed), b, default));
         _scorch.Quad(Corner(-1f, -1f), Corner(-1f, 1f), Corner(1f, -1f), Corner(1f, 1f));
+    }
+
+    // 둘레의 불티가 바닥을 훑으며 화살이 떨어질 한가운데로 빨려 든다. 때가 가까울수록 잦고 빠르다.
+    private void Draw(Pit p, float k, float omen, WorldFrame f)
+    {
+        k = Math.Clamp(k, 0f, 1f);
+        float run = 1.5f * k + 1.9f * k * k;
+        for (int i = 0; i < 18; i++)
+        {
+            float phase = run * (.8f + .5f * Unit(p.Seed, i, 70)) + Unit(p.Seed, i, 71), x = phase - MathF.Floor(phase);
+            int turnKey = 72 + 40 * (int)MathF.Floor(phase);
+            // 가운데로 갈수록 빨라지고, 조금 휘어 든다.
+            float far = p.Radius * (.96f - .90f * x * x), turn = MathF.Tau * Unit(p.Seed, i, turnKey) + .55f * x;
+            Vector2 dir = new(MathF.Cos(turn), MathF.Sin(turn));
+            var at = p.At + dir * far - new Vector2(0f, 7f * MathF.Sin(MathF.PI * x));
+            var vel = (-dir * (1.8f * x) + new Vector2(-dir.Y, dir.X) * .30f) * (p.Radius * (.8f + 1.0f * k));
+            Spark(at, vel, .6f + .5f * Unit(p.Seed, i, 73), .46f + .22f * x * k, omen * Smooth(x / .15f) * Smooth((1f - x) / .08f), at.Y + 30f);
+        }
     }
 
     // 불꼬리를 끌고 내리꽂혀, 박힌 채로 타오른다.

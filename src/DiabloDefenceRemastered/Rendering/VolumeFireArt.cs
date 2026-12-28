@@ -32,7 +32,7 @@ public sealed class VolumeFireArt : IDisposable
     /// 진행 중인 터짐(처음 본 순간부터 <see cref="BurstLife"/> 동안 — 폭발 효과 자체 수명(빛 0.44초)이 짧아 효과 목록에서 빠져도 떨어지는 용암까지 그린다).
     /// 키 = 효과 틱·자리, 값 = 터진 스테이지 초.
     /// </summary>
-    private readonly Dictionary<(int Tick, float X, float Y), (Burst Burst, float Start)> _active = [];
+    private readonly Dictionary<(int Tick, float X, float Y), (Burst Burst, float Start, float Quench)> _active = [];
     private readonly List<(int Tick, float X, float Y)> _expired = new(8);
     private readonly List<Burst> _bursts = new(8);
     /// <summary>날아가는 불덩이: 바닥 자리·띠 방향(라디안, 꼬리 쪽)·머리 반지름(px)·세기·씨앗.</summary>
@@ -143,9 +143,19 @@ public sealed class VolumeFireArt : IDisposable
         {
             var radius = (fx.Event.Radius > 0f ? fx.Event.Radius : 50f * fx.Scale) * BurstScale;
             _active[key] = (new Burst(fx.Event.Pos, radius, 0f,
-                StableHash.ToUnit(StableHash.Of((uint)fx.Event.Tick, BitConverter.SingleToUInt32Bits(fx.Event.Pos.X), BitConverter.SingleToUInt32Bits(fx.Event.Pos.Y)))), fx.Event.Tick * World.Dt);
+                StableHash.ToUnit(StableHash.Of((uint)fx.Event.Tick, BitConverter.SingleToUInt32Bits(fx.Event.Pos.X), BitConverter.SingleToUInt32Bits(fx.Event.Pos.Y)))), fx.Event.Tick * World.Dt, 0f);
         }
         return true;
+    }
+
+    /// <summary>적의 폭발 예고가 깔린 자리에 남은 파이어볼의 용암과 연기를 일찍 끈다. 한 번 꺼진 것은 다시 살아나지 않는다.</summary>
+    internal void Quench(Vector2 at, float radius, float level)
+    {
+        foreach (var key in _active.Keys)
+        {
+            ref var it = ref System.Runtime.InteropServices.CollectionsMarshal.GetValueRefOrNullRef(_active, key);
+            if (level > it.Quench && Vector2.DistanceSquared(it.Burst.Foot, at) < MathF.Pow(radius + it.Burst.Radius, 2f)) it.Quench = level;
+        }
     }
 
     public void AddCandle(Vector2 wick, Vector2 size, float lean, float seed, float groundY, float depthY, float alpha) =>
@@ -321,7 +331,7 @@ public sealed class VolumeFireArt : IDisposable
     private void DrawLava(SpriteBatch batch, Texture2D pixel, Matrix world, Int2 size, Texture2D? ground, Vector2 camera, Vector2 viewSize, float time)
     {
         EffectParameterCollection? p = null;
-        foreach (var (_, (burst, start)) in _active)
+        foreach (var (_, (burst, start, quench)) in _active)
         {
             var a = (time - start - LavaDelay) / LavaLife;
             if (a <= 0f || a >= 1f) continue;
@@ -334,7 +344,7 @@ public sealed class VolumeFireArt : IDisposable
             var ext = burst.Radius * LavaExtent;
             // 꼭짓점 색: r = 씨앗, g = 나이(상수 Age 는 이 기법에서 갱신되지 않았다)
             batch.Draw(pixel, new XnaVector2(burst.Foot.X - ext, burst.Foot.Y - ext * 0.5f), null,
-                new Color((byte)(burst.Seed * 255f), (byte)(a * 255f), (byte)0, (byte)255), 0f, XnaVector2.Zero,
+                new Color((byte)(burst.Seed * 255f), (byte)(a * 255f), (byte)0, (byte)(255f * (1f - quench))), 0f, XnaVector2.Zero,
                 new XnaVector2(ext * 2f / pixel.Width, ext / pixel.Height), SpriteEffects.None, 0f);
         }
         if (p is not null) batch.End();
@@ -346,7 +356,7 @@ public sealed class VolumeFireArt : IDisposable
         if (_active.Count == 0 && _balls.Count == 0 && _falls.Count == 0 && _meteorSparks.Count == 0) return;
         var origin = new XnaVector2(dot.Width * 0.5f, dot.Height * 0.5f);
         batch.Begin(SpriteSortMode.Deferred, BlendState.Additive, SamplerState.LinearClamp, DepthStencilState.None, RasterizerState.CullNone, null, world);
-        foreach (var (_, (burst, start)) in _active) DrawSparks(burst, time - start);
+        foreach (var (_, (burst, start, _)) in _active) DrawSparks(burst, time - start);
         foreach (var burst in _meteorSparks) DrawSparks(burst, burst.Age);
 
         void DrawSparks(Burst burst, float age)
@@ -436,7 +446,7 @@ public sealed class VolumeFireArt : IDisposable
         batch.End();
         // 연기: 가라앉을 무렵 어두운 덩이가 피어올라 퍼지며 옅어짐
         batch.Begin(SpriteSortMode.Deferred, BlendState.AlphaBlend, SamplerState.LinearClamp, DepthStencilState.None, RasterizerState.CullNone, null, world);
-        foreach (var (_, (burst, start)) in _active)
+        foreach (var (_, (burst, start, quench)) in _active)
         {
             var age = time - start;
             var scale = burst.Radius / 30f;
@@ -450,7 +460,7 @@ public sealed class VolumeFireArt : IDisposable
                 var k = t / SmokeLife;
                 var pos = burst.Foot + new Vector2((R(2) - 0.5f) * 40f * scale + (R(3) - 0.5f) * 30f * t, -(20f + 55f * t) * scale);
                 var s = (12f + 26f * k) * scale;
-                var a = 0.38f * MathF.Sin(MathF.PI * k) * (0.7f + 0.3f * R(4));
+                var a = 0.38f * MathF.Sin(MathF.PI * k) * (0.7f + 0.3f * R(4)) * (1f - quench);
                 batch.Draw(dot, pos.ToXna(), null, SmokeColor.ToXna(a), R(5) * MathF.Tau, origin,
                     new XnaVector2(s * 2f / dot.Width, s * 2f / dot.Height), SpriteEffects.None, 0f);
             }
@@ -475,7 +485,7 @@ public sealed class VolumeFireArt : IDisposable
 
     public void AddLights(WorldFrame frame, float time)
     {
-        foreach (var (_, (burst, start)) in _active)
+        foreach (var (_, (burst, start, quench)) in _active)
         {
             var age = time - start;
             var cool = (age - LavaDelay) / LavaLife;
@@ -483,7 +493,7 @@ public sealed class VolumeFireArt : IDisposable
             {
                 var heat = Math.Clamp(cool / 0.09f, 0f, 1f) * MathF.Pow(1f - cool / 0.8f, 1.7f);
                 frame.ShortLights.Add(new PointLight(burst.Foot, burst.Radius * 2.65f,
-                    Lerp(LavaLight, LavaPoolLight, cool * 2f), 0.39f * heat, 6f));
+                    Lerp(LavaLight, LavaPoolLight, cool * 2f), 0.39f * heat * (1f - quench), 6f));
             }
             var a = age / BurstLife;
             if (a <= 0f || a >= 1f) continue;
@@ -557,7 +567,7 @@ public sealed class VolumeFireArt : IDisposable
     {
         // 진행 중인 터짐: 연기까지 끝났거나 시간이 거꾸로 가면(방 이동·새 판) 버림. 불길(셰이더)은 BurstLife 동안만
         _expired.Clear();
-        foreach (var (key, (burst, start)) in _active)
+        foreach (var (key, (burst, start, _)) in _active)
         {
             var age = time - start;
             if (age >= ActiveLife || age < -1f) _expired.Add(key);
@@ -567,7 +577,7 @@ public sealed class VolumeFireArt : IDisposable
         DrawParticles(batch, dot, world, time);
         _haze.Clear();
         if (scene is not null)
-            foreach (var (_, (burst, start)) in _active)
+            foreach (var (_, (burst, start, _)) in _active)
             {
                 var t = time - start;
                 if (t <= 0f || t >= HazeBurstLife) continue;

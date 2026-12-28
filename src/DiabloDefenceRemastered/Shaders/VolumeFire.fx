@@ -790,6 +790,7 @@ float4 LavaPS(VSOut i) : COLOR0
     float glow = smoothstep(-0.08, 0.1, rim) * (1.0 - smoothstep(0.50, 0.95, a));
     float charred = smoothstep(-0.42, 0.14, rim) * 0.67;
     float alpha = max(charred, glow) * smoothstep(0.0, 0.055, a) * (1.0 - smoothstep(0.46, 1.0, a));
+    alpha *= i.Color.a;
     return float4(lerp(float3(0.039,0.026,0.021), col, glow) * alpha, alpha);
 }
 

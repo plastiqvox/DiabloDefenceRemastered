@@ -478,6 +478,8 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         _meteors?.AddSlams(Fx.Effects, Fx.Knocks, (f.StageTick + _alphaInterp) * World.Dt, world.Arena, _shaderLight is not null && _arena is not null);
         _bladeWaves?.Update(f, _alphaInterp, _meteors);
         _cinders?.Update(f, _alphaInterp);
+        if (_volumeFire is not null)
+            foreach (var omen in _cinders?.Omens ?? []) _volumeFire.Quench(omen.At, omen.Radius, omen.Level);
         _ringTex = prim.Ring;
         _larva?.Prepare(device, batch, f, Fx, _alphaInterp, s);
         _knight?.Prepare(device, f, Fx, _alphaInterp, s);
