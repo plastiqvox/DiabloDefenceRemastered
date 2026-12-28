@@ -111,7 +111,7 @@ internal sealed class EnemyMagic : IDisposable
 
     // 지금 그려지는 장의 활 자리. 뛰어올랐으면 그만큼 높다.
     private static Vector2 Bow(Enemy archer, PatternAbility? pattern, int tick, IsellaBody.Spot spot) =>
-        IsellaBody.Offset(archer, IsellaBody.Frame(archer, pattern, tick), spot) - new Vector2(0f, IsellaBody.Height(archer, pattern?.Def.Telegraph?.Time ?? 0f));
+        IsellaBody.Offset(archer, IsellaBody.Frame(archer, pattern, tick), spot, IsellaBody.Kick(archer, pattern, tick)) - new Vector2(0f, IsellaBody.Height(archer, pattern?.Def.Telegraph?.Time ?? 0f));
 
     // 처음 본 순간의 자세로 정한다. 쏜 뒤에 돌아서거나 착지해도 날아가는 화살은 흔들리지 않는다.
     private Release ReleaseOf(WorldFrame f, Projectile p, Vector2 dir, Vector2 start, float lift, bool lance)

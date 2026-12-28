@@ -1,5 +1,6 @@
 // 모르덴의 실시간 3D 몸(MordenFleshArt.cs, 2026-12-27). 판 하나에 그려 스프라이트처럼 쓴다.
 //  Body·Trim: 원화에서 옮긴 살결에 자세마다의 밝기를 곱하고, 젖은 살의 반사를 얹는다. 둘째 타깃에는 부품 번호와 젖은 정도, 카메라 쪽 거리, 면이 보는 쪽(화면 오른쪽, 위)을 적는다.
+//  Paint: 이셀라의 몸(IsellaFleshArt.cs, 2026-12-28). 원화의 명암을 그대로 쓰므로 빛을 새로 얹지 않는다. 먹선도 겹친 자리의 옅은 그늘만 남긴다(PaintInk).
 //  Ink: 앞의 것이 뒤에 드리우는 그늘과 먹선. Down: 두 곱으로 그린 것을 판 크기로 줄인다. Relief: 면이 보는 쪽과 젖은 정도(NormalWrite.fx 의 Body 가 읽는다).
 #if OPENGL
     #define SV_POSITION POSITION
@@ -118,8 +119,31 @@ Both TrimPS(VSOut i)
     return Shaded(i, skin, i.Rest.w > 3.5 ? .16 : .34, .8);
 }
 
+struct PaintIn { float3 At : POSITION0; float2 UV : TEXCOORD0; float2 Mark : TEXCOORD1; };   // Mark: 밝기, 부품 번호
+struct PaintOut { float4 Position : SV_POSITION; float2 UV : TEXCOORD0; float3 Mark : TEXCOORD1; };
+
+PaintOut PaintVS(PaintIn i)
+{
+    PaintOut o;
+    float2 c = float2(Frame.x + i.At.x, Frame.y - i.At.y) / Frame.zw;
+    o.Position = float4(c.x * 2 - 1, 1 - c.y * 2, .5 - i.At.z / 400, 1);
+    o.UV = i.UV;
+    o.Mark = float3(i.Mark, i.At.z);
+    return o;
+}
+
+Both PaintPS(PaintOut i)
+{
+    Both o;
+    float4 skin = tex2D(SkinSampler, i.UV);
+    clip(skin.a - .5);
+    o.Color = float4(saturate(skin.rgb * i.Mark.x), 1);
+    o.Data = float4(i.Mark.y * 2, i.Mark.z, 0, 0);
+    return o;
+}
+
 static const float2 Ring[8] = { float2(1, 0), float2(-1, 0), float2(0, 1), float2(0, -1), float2(1, 1), float2(-1, 1), float2(1, -1), float2(-1, -1) };
-float4 InkPS(float4 tint : COLOR0, float2 uv : TEXCOORD0) : COLOR0
+float4 Inked(float2 uv, float press)   // press: 그늘과 먹선의 세기
 {
     float4 color = tex2Dlod(ColorSampler, float4(uv, 0, 0));
     float2 own = tex2Dlod(DataSampler, float4(uv, 0, 0)).xy;
@@ -140,9 +164,11 @@ float4 InkPS(float4 tint : COLOR0, float2 uv : TEXCOORD0) : COLOR0
         float up = tex2Dlod(DataSampler, float4(uv + float2(SunAt.x, -SunAt.y) * t * Texel.zw, 0, 0)).y - own.y - SunAt.z * t * .35;
         shade = max(shade, smoothstep(1, 3.4, up) * (1 - smoothstep(12, 20, up)) * (1 - .07 * s));
     }
-    float3 c = color.rgb * (1 - .30 * closed / 8 - .20 * shade) * (1 - .5 * ink);
+    float3 c = color.rgb * (1 - (.30 * closed / 8 + .20 * shade) * press) * (1 - .5 * ink * press);
     return color.a > 0 ? float4(ToLinear(c), 1) : 0;
 }
+float4 InkPS(float4 tint : COLOR0, float2 uv : TEXCOORD0) : COLOR0 { return Inked(uv, 1); }
+float4 PaintInkPS(float4 tint : COLOR0, float2 uv : TEXCOORD0) : COLOR0 { return Inked(uv, .45); }
 
 float4 Pixel(float2 uv)
 {
@@ -169,6 +195,8 @@ float4 ReliefPS(float4 tint : COLOR0, float2 uv : TEXCOORD0) : COLOR0
 
 technique Body { pass P0 { VertexShader = compile VS_SHADERMODEL BodyVS(); PixelShader = compile PS_SHADERMODEL BodyPS(); } }
 technique Trim { pass P0 { VertexShader = compile VS_SHADERMODEL BodyVS(); PixelShader = compile PS_SHADERMODEL TrimPS(); } }
+technique Paint { pass P0 { VertexShader = compile VS_SHADERMODEL PaintVS(); PixelShader = compile PS_SHADERMODEL PaintPS(); } }
+technique PaintInk { pass P0 { PixelShader = compile PS_SHADERMODEL PaintInkPS(); } }
 technique Ink { pass P0 { PixelShader = compile PS_SHADERMODEL InkPS(); } }
 technique Down { pass P0 { PixelShader = compile PS_SHADERMODEL DownPS(); } }
 technique Relief { pass P0 { PixelShader = compile PS_SHADERMODEL ReliefPS(); } }

@@ -2660,7 +2660,7 @@ v0.7(사용자 결정 R, 기획 2.5·13.1): 스테이지 정의 하나가 **액�
 | `fire_clan` | `set_goatmace` · `red` + 발광 | `charge`, `spawn_group [5,7]` | — |
 | `corpse_spawn` | `set_zombie` · `grey`, ×0.65 | `chase_melee`(분열로만) | — |
 | `rotfeast` / `steelmace` | `set_rotfeast_remaster` ×1.6 + `MordenFleshArt` 3D 몸 / `set_goatmace` · `bhsm` ×1.4 + 붉은 발광 | 중간 보스 패턴(기획 v0.3 의 썩은 거인·타락한 기사 대장 그대로). 모르덴은 2026-12-25에 온몸 그림과 패턴을 새로 만들었다(아래 "모르덴의 몸") | — |
-| `blackash` | `set_blackash_remaster` ×1.5 + `IsellaBody` 온몸 시트 + 발광 | `kite` + 1페이즈 패턴 8, 2페이즈 7(기획 9.4). 2026-12-25에 온몸 그림과 패턴을 새로 만들었다(아래 "이셀라의 몸") | `CinderDrop`·`CinderSnipe`, `points.line`·`stagger` |
+| `blackash` | `set_blackash_remaster` ×1.5 + `IsellaFleshArt` 3D 몸 + 발광 | `kite` + 1페이즈 패턴 8, 2페이즈 7(기획 9.4). 2026-12-25에 온몸 그림과 패턴을 새로 만들었다(아래 "이셀라의 몸") | `CinderDrop`·`CinderSnipe`, `points.line`·`stagger` |
 | `deathspit` (v0.5.3) | `set_acid` · `bfds` ×1.5 | `ground_hazard(trigger: cooldown)` + 패턴 `projectile_spread(pj_acid)` 둘(사방 / 부채 `clear_sight`) | — |
 | `baron_sludge` (v0.5.3) | `set_fat` · `bsm` ×1.5 | 패턴 `summon(mud_man)`·`melee_slam` + 예고, `split_on_death(mud_man)` | — |
 | `skeleton_king` / `butcher` | `set_sking` · `genrl` / `set_fatc` · `genrl` ×1.3 | 보스 패턴·페이즈(6.5) | — |
@@ -3262,9 +3262,14 @@ public sealed class ShopState
 - **거리 좁히기**(2026-12-26, 기획 9.4): `hurry`(`EnemyDef.Hurry` — `speed_mul`·`from`·`full`)는 추격하는 걸음을 `from` 부터 `full` 까지 서서히 빠르게 한다. 벽이 가로막으면 거리와 상관없이 가장 빠른 값이다.
   `pounce` 의 `chain` 은 이어 뛰는 횟수다. 박힌 주먹을 뽑는 순간 주인공이 `chain_from` 보다 멀면 다시 웅크려 뛰고, `follow_range` 안이면 자세를 다 되찾기 전에 끝내 주먹을 잇는다.
   `fist_blow` 의 `lunge` 는 겨누기를 멈춘 뒤 내딛는 거리다. `FistBlow.StartRange` 가 그만큼 먼 곳에서 시작하게 하고, `Footing` 이 판정과 그림에 같은 발자리를 준다.
-- **이셀라의 몸**(2026-12-25): `CryptSheet.Isella`(`own/bosses/isella_body.bc3`) 한 시트에 대기부터 죽음까지 1/15초 간격으로 349장 × 8방향 들어 있다. 활은 늘 오른손, 뼈팔은 왼쪽이라 좌우 반전 없이 여덟 방향을 모두 그렸다. `IsellaBody.Frame`이 행동 시계로 장을 고른다. 시각 0은 화살이 나가는 순간이고, 내려찍기는 베인 자리가 터지는 순간이다. 활·시위·촉·칼끝·눈의 자리는 동작 모형에서 뽑은 `IsellaBodyTable`에서 읽어 화살의 출발점과 이펙트(`EnemyMagic`·`CinderArt`)가 같은 표를 쓴다. 데이터의 예고·간격·회복 시간은 모두 1/15초의 배수로 맞췄다. 연사가 다섯 발보다 많으면 `Paced`가 가운데의 당김을 되풀이한다. 뛰어오른 높이는 그림에만 더하고 그림자·깊이·판정은 바닥에 남는다.
+- **이셀라의 몸**(2026-12-25, 3D는 2026-12-28): 대기부터 죽음까지 1/15초 간격으로 349장이고, 게임은 `IsellaFleshArt`의 실시간 3D 몸을 그린다. 활은 늘 오른손, 뼈팔은 왼쪽이라 좌우 반전은 하지 않는다. `IsellaBody.Frame`이 행동 시계로 장을 고른다. 시각 0은 화살이 나가는 순간이고, 내려찍기는 베인 자리가 터지는 순간이다. 활·시위·촉·칼끝·눈의 자리는 동작 모형에서 뽑은 `IsellaBodyTable`에서 읽어 화살의 출발점과 이펙트(`EnemyMagic`·`CinderArt`)가 같은 표를 쓴다. 데이터의 예고·간격·회복 시간은 모두 1/15초의 배수로 맞췄다. 연사가 다섯 발보다 많으면 `Paced`가 가운데의 당김을 되풀이한다. 뛰어오른 높이는 그림에만 더하고 그림자·깊이·판정은 바닥에 남는다.
   - `CinderArt`(`CinderCut.fx`)가 베인 자리와 폭발, 저격의 길, 꽂힌 화살, 활에 모이는 불, 광란 뒤의 잔상을 그린다. 셰이더를 못 읽으면 입자와 바닥 표시로 돌아간다. 검기와 고리는 `BladeWaveArt`·`ShockRingArt`에 `wave.ember`를 켜서 불빛으로 그린다.
-  - 원화·동작 모형·프롬프트·최종 장은 `G:/Workspace/art-previews/DiabloDefenceRemastered/isella-moves-1225/`에 있다. 포장은 `tools/UnitScalePack/README.md`의 "이셀라"를 본다.
+  - 원화·동작 모형·프롬프트·최종 장은 `G:/Workspace/art-previews/DiabloDefenceRemastered/isella-moves-1225/`에 있다. 포장은 `tools/UnitScalePack/README.md`의 "이셀라의 3D 몸"을 본다.
+  - **3D 몸**(2026-12-28): 모르덴처럼 여덟 방향으로 끊고 장마다 자세 하나만 보인다. 2D 시트와 같은 장면을 나란히 견줘 확정하고 시트는 지웠다.
+    `own/bosses/isella.flesh`(`IsellaMesh`, 7MB)에 자세 349개가 점의 자리로 들어 있다. 몸통·다리·살이 있는 팔·활·화살통은 입체(9,983점)다. 망토·치마·머리채·얼굴·뼈팔은 대기 원화에서 오린 그림을 뼈대와 천 가닥에 묶은 격자(2,998점)다. 오린 그림은 방향마다 따로 있고, 장마다 어느 방향의 그림을 쓸지도 파일에 있다. 머리채가 크게 휘날리는 장에서는 따로 둔 띠로 바꿔 그린다.
+    그림은 `own/bosses/isella.skins`(`FleshSkin`)에 열일곱 장이고 그래픽 메모리 13.4MB다.
+    `IsellaPose.Solve`가 장이나 방향이 바뀔 때만 자세를 풀고, `Flesh.fx`의 `Paint`가 화면 화소와 1:1인 판에 두 곱으로 그린다. 원화의 명암을 그대로 쓰므로 빛을 새로 얹지 않고, 먹선과 그늘은 모르덴의 절반보다 옅다(`PaintInk`). 면의 방향을 넘기지 않아 방의 빛은 2D 유닛과 같은 방식으로 받는다. 시체도 같은 판을 쓴다. 연사는 시위를 놓을 때마다 허리 위를 뒤로 튕긴다. 얼마나 튕길지는 `IsellaBody.Kick`이 장 박자로 정하고, 몸과 오린 그림, 활의 빛과 화살이 떠나는 자리가 `IsellaBody.Recoil` 하나로 같이 밀린다.
+    읽고 내리는 때는 모르덴과 같다. 못 읽으면 `ISELLA mesh=off`를 남기고 `set_blackash_remaster`의 기본 그림으로 그린다.
   - 예전 이셀라의 `isella_bow` 원화, `boss_moves`의 도약 사격, `ossuary_motion`의 이셀라 6자세(26~31번째)는 게임이 더는 쓰지 않는다. `boss_moves.png`는 올리지도 않는다.
 - **도끼 해골의 3연타**(2026-12-25): `chase_melee`의 `combo`(`light`·`heavy` 피해 배율, `impact` 이펙트)가 있으면 한 번 휘두르는 대신 `AxeCombo`가 돈다. 이때 `cooldown`은 연타가 끝난 뒤 쉬는 시간이다. 몸은 `CryptSheet.BoneCombo`(`own/monsters/bone_combo.bc3`, 2페이지) 78장 × 5방향을 1/30초마다 넘기고 나머지 세 방향은 반전한다. 시각은 `BoneAxe` 하나이며 몸 그림, 내딛는 걸음, 소리, 날의 빛, 궤적, 충돌이 모두 여기서 나온다.
   - `BoneAxeTable`에는 1/60초마다 쥔 손과 날의 두 귀가 화면 어디에 있고 바닥에서 얼마나 들렸는지가 있다. `BoneAxe.Touches`는 두 틱 사이를 여섯으로 나눠 손에서 날 끝까지의 일곱 점을 바닥으로 내려 주인공의 원과 견준다. 세로는 눌린 바닥이라 1.4배로 편다. 막타는 찍은 뒤 끝점만 16px로 넓다.
@@ -3278,7 +3283,7 @@ public sealed class ShopState
   - 기는 몸의 그림은 시간이 아니라 실제로 나아간 거리(`Enemy.Haul`, 팔 한 바퀴에 40px)로 넘긴다. 팔을 당길 때만 나아가므로 짚은 손이 미끄러지지 않는다. 기던 몸이 숨지면 `CorpseSpawned`의 `PoseFrom`·`PoseTo`가 엎드린 시체의 장을 넘기고, 얼어 깨지거나 숯이 되는 연출도 그 장을 쓴다. 끌린 핏자국은 다른 바닥 자국을 밀어내지 않게 `FloorMarks.Drags`에 따로 둔다.
   - 죽은 척하는 몸(`ZombieMaul.Feigning`)은 공포에 달아나지 않고, 포위 순서와 궁수의 퇴로 견제에서 전열로 치지 않는다.
   - 조각·동작 모형·최종 장은 `G:/Workspace/art-previews/DiabloDefenceRemastered/zombie-maul-1225/`에 있다. 포장은 `tools/UnitScalePack/README.md`의 "좀비의 공격"을 본다.
-- **압축 그림 `.bc3`**(`BlockImage`): 그래픽 카드가 압축된 채로 읽는 DXT5 블록(알파를 미리 곱함)을 바이트 자리별로 모아 Brotli로 묶은 파일이다. 시트 정의의 파일 이름이 `.bc3`이면 `TextureStore`가 풀어서 `SurfaceFormat.Dxt5`로 올린다. 처음 쓴 모르덴 시트는 그래픽 메모리가 617MB에서 157MB로 줄었다(2026-12-27에 3D 몸으로 바꾸며 시트를 지웠다). 이셀라 시트는 아홉 쪽에 45MB다. 폭과 높이가 4의 배수여야 하고, 어두운 영역의 색 단계가 조금 거칠어지므로 새 시트에 쓸 때는 게임 화면에서 PNG 판과 견준다.
+- **압축 그림 `.bc3`**(`BlockImage`): 그래픽 카드가 압축된 채로 읽는 DXT5 블록(알파를 미리 곱함)을 바이트 자리별로 모아 Brotli로 묶은 파일이다. 시트 정의의 파일 이름이 `.bc3`이면 `TextureStore`가 풀어서 `SurfaceFormat.Dxt5`로 올린다. 처음 쓴 모르덴 시트는 그래픽 메모리가 617MB에서 157MB로 줄었다(2026-12-27에 3D 몸으로 바꾸며 시트를 지웠다). 지금은 해골의 3연타와 좀비, 순례자의 시트가 쓴다. 폭과 높이가 4의 배수여야 하고, 어두운 영역의 색 단계가 조금 거칠어지므로 새 시트에 쓸 때는 게임 화면에서 PNG 판과 견준다.
   - 스프라이트 정의(`Data/sprites`)의 시트도 `.bc3`일 수 있다. 메타(`SpriteMeta`)의 배율은 반드시 3(`AssetScale.Block`)이고, `LoadScale` 설정으로 줄이지 않는다. `ArtAssetValidator`가 배율과 쪽 크기를 검사한다.
 - **순례자의 몸**(2026-12-26, 규칙은 6.21): `own/monsters/pilgrim_<차림>.bc3`(지팡이 노인 `staff`, 짐꾼 `bearer`, 앞장 `lantern`)에 열한 동작 188장 × 8방향이 반전 없이 들어 있다. 3D 모형을 굽고 게임 원화의 붓질을 입혀 만들며(`tools/PilgrimSprites`), `tools/UnitScalePack --pilgrim`이 묶는다. 최종 칸과 천 풀이는 `G:/Workspace/art-previews/DiabloDefenceRemastered/pilgrims-1227/`에 있다. 차림마다 다섯에서 일곱 쪽이고, 셋을 합쳐 파일 65MB, 그래픽 메모리 257MB다. 칸은 160×192에 발 (80, 136)이고, 지팡이나 촉수가 멀리 나가는 `swing`·`attack`·`die`만 240×208에 발 (120, 136)이다.
   - 서기·걷기·후려치기·쓰러짐은 클립이고, 나머지 몸짓은 그림 묶음의 `poses`(`SpriteSetDef.Poses`)에 적는다. 어느 장을 그릴지는 `PilgrimBody.Pose`가 `ActionState`에서 고른다. `poses`에 적은 그림은 클립과 함께 미리 읽는다(`ActPreload`).

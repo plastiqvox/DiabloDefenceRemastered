@@ -434,11 +434,12 @@ internal sealed class CinderArt : IDisposable
         float rage = Rage(e, pattern), pull = Pull(w, e, pattern, lag), seed = StableHash.ToUnit(e.Id.Key), s = e.Def.Scale;
         float level = MathF.Min(1f, .52f * rage + (.62f + .1f * rage) * pull * pull) * seen;
         int frame = IsellaBody.Frame(e, pattern, w.Tick - 1);
+        float kick = IsellaBody.Kick(e, pattern, w.Tick - 1);
         var body = foot - new Vector2(0f, IsellaBody.Height(e, warning));
         // 몸 뒤로 넘어간 쪽은 옅어진다.
         Vector2 At(IsellaBody.Spot spot, out float front)
         {
-            var at = body + IsellaBody.Offset(e, frame, spot, out float ahead);
+            var at = body + IsellaBody.Offset(e, frame, spot, out float ahead, kick);
             front = Math.Clamp(1f + (ahead + 1f) / 11f, .12f, 1f);
             return at;
         }

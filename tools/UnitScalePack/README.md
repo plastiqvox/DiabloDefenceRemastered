@@ -84,13 +84,21 @@ dotnet run --project tools/UnitScalePack -c Release -- --morden-skins G:/Workspa
 
 ## 이셀라 (2026-12-25)
 
+이셀라도 시트로 묶지 않는다. 처음에는 여덟 방향 그림을 한 시트(`isella_body`)로 묶어 썼지만 2026-12-28에 아래 "이셀라의 3D 몸"으로 바꾸고 시트와 포장 명령을 지웠다. 3D 몸의 겉면은 이 그림에서 옮긴 것이므로 그림은 원본으로 남긴다.
+
+그림은 `G:/Workspace/art-previews/DiabloDefenceRemastered/isella-moves-1225`의 `frames/<구간>/d<방향>_<장>.png`이고 등록을 마친 칸(504×480, 발 (252, 384), 논리 크기의 3배)이다. 여덟 방향을 반전 없이 쓴다. `seg.json`은 구간의 순서와 장 수다. 순서나 장 수를 바꾸면 `IsellaBody`의 구간 표도 함께 고친다.
+
+동작은 `model`의 Blender 스크립트로 먼저 정하고, `scripts`의 자리 뽑기가 활·시위·촉·칼끝·눈의 자리를 `IsellaBodyTable.cs`로 쓴다. 그림은 방향별 안내 그림을 따라 그린 다음 `paint`의 스크립트로 배경을 빼고 발 기준점과 색을 맞췄다. 동작의 시각을 바꾸면 표와 3D 몸을 함께 다시 만든다.
+
+## 이셀라의 3D 몸 (2026-12-28)
+
+게임이 읽는 파일은 `bosses/isella.flesh`(자세)와 `bosses/isella.skins`(그림)이다. 도구와 원본은 `G:/Workspace/art-previews/DiabloDefenceRemastered/isella-moves-1225/mesh3d`에 있고, 굽는 순서는 그곳의 `README.md`를 본다. 거기서 `out`에 나온 PNG 열일곱 장(방향별 살결 여덟, 방향별 오린 그림 여덟, 함께 쓰는 그림 하나)은 이 명령으로 묶는다.
+
 ```sh
-dotnet run --project tools/UnitScalePack -c Release -- --isella-body G:/Workspace/art-previews/DiabloDefenceRemastered/isella-moves-1225/frames G:/Workspace/art-previews/DiabloDefenceRemastered/isella-moves-1225/frames/seg.json src/DiabloDefenceRemastered/OwnAssets
+dotnet run --project tools/UnitScalePack -c Release -- --isella-skins G:/Workspace/art-previews/DiabloDefenceRemastered/isella-moves-1225/mesh3d/out src/DiabloDefenceRemastered/OwnAssets/bosses/isella.skins
 ```
 
-`frames/<구간>/d<방향>_<장>.png`가 등록을 마친 칸(504×480, 발 (252, 384), 논리 크기의 3배)이고 여덟 방향을 반전 없이 쓴다. `seg.json`은 구간의 순서와 장 수다. 순서나 장 수를 바꾸면 `IsellaBody`의 구간 표도 함께 고친다. 출력은 `bosses/isella_body.json`과 압축 그림 `isella_body.bc3`부터 `_p9.bc3`까지다. 압축은 `BlockEncoder.cs`가 하고, 쪽마다 원본과의 차이(PSNR)를 적는다. 35.1~35.3dB가 정상이다. 같은 입력이면 같은 파일이 나온다.
-
-동작은 `model`의 Blender 스크립트로 먼저 정하고, `scripts`의 자리 뽑기가 활·시위·촉·칼끝·눈의 자리를 `IsellaBodyTable.cs`로 쓴다. 그림은 방향별 안내 그림을 따라 그린 다음 `paint`의 스크립트로 배경을 빼고 발 기준점과 색을 맞췄다. 동작의 시각을 바꾸면 표와 그림을 함께 다시 만든다.
+압축과 오차 표시는 모르덴과 같다. 동작의 장 수를 바꾸면 `.flesh`도 다시 만든다. 어긋나면 `IsellaMeshTests`가 잡는다.
 
 ## 도끼 해골의 3연타 (2026-12-25)
 

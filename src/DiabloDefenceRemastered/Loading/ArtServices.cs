@@ -32,6 +32,7 @@ public sealed class ArtServices : IArtServices, IDisposable
         HasFont = hasFont;
         FontScale = fontScale;
         _morden = LazyMorden(null);
+        _isella = LazyIsella(null);
         Cursor = CursorLoader.Load(device, Path.Combine(Store.AssetRoot, CursorLoader.FileName), app.Log);
     }
 
@@ -159,7 +160,7 @@ public sealed class ArtServices : IArtServices, IDisposable
             files.Add((rel, null));
             steps.Add(() => { _keep.Add(rel); Store.Load(rel); });
         }
-        bool morden = false;
+        bool morden = false, isella = false;
         if (mode != Mode.Menu)
         {
             bool Has(string id) => floor == 0 || stage!.Rooms.Any(r => r.Floor == floor && (r.Boss?.Id == id || r.Miniboss?.Id == id));
@@ -178,8 +179,8 @@ public sealed class ArtServices : IArtServices, IDisposable
                 AddCombat(CryptSheet.King);
                 AddCombat(CryptSheet.Combo);
             }
-            if (Has("blackash")) AddCombat(CryptSheet.Isella);
             morden = Has(Rendering.MordenFleshArt.Boss);
+            isella = Has(Rendering.IsellaFleshArt.Boss);
             foreach (var rel in RendererFiles)
             {
                 if (rel == Rendering.OssuaryPose.ArkenSlam && !Has("skeleton_king")) continue;
@@ -201,13 +202,19 @@ public sealed class ArtServices : IArtServices, IDisposable
                 }
             });
         }
-        // 모르덴의 몸은 다른 그림을 푸는 동안 뒤에서 읽고 마지막에 올린다. 나오지 않는 층에서는 내린다.
+        // 모르덴과 이셀라의 몸은 다른 그림을 푸는 동안 뒤에서 읽고 마지막에 올린다. 나오지 않는 층에서는 내린다.
         if (morden && !_morden.IsValueCreated)
         {
             var body = _morden = LazyMorden(Task.Run(() => Rendering.MordenFleshArt.Read(Store.AssetRoot)));
             steps.Add(() => _ = body.Value);
         }
         else if (!morden) DropMorden();
+        if (isella && !_isella.IsValueCreated)
+        {
+            var body = _isella = LazyIsella(Task.Run(() => Rendering.IsellaFleshArt.Read(Store.AssetRoot)));
+            steps.Add(() => _ = body.Value);
+        }
+        else if (!isella) DropIsella();
         if (Rendering.OssuaryVista.FileFor(floor) is { } vista) AddFile(vista);
         // 층 밖의 파일은 새 층을 풀기 전에 내린다. UI가 직접 읽어 보관한 그림과 공유 아틀라스는 보존한다.
         if (previous is not null)
@@ -381,6 +388,20 @@ public sealed class ArtServices : IArtServices, IDisposable
     /// <summary>모르덴의 3D 몸. 그가 나오는 층에서는 로딩 화면에서 읽어 둔다. 콘솔로 다른 층에 불렀으면 <paramref name="wake"/> 일 때 그 자리에서 읽는다.</summary>
     internal Rendering.MordenFleshArt? Morden(bool wake) => wake || _morden.IsValueCreated ? _morden.Value : null;
 
+    private Lazy<Rendering.IsellaFleshArt?> _isella;
+
+    private Lazy<Rendering.IsellaFleshArt?> LazyIsella(Task<Rendering.IsellaFleshArt.Raw>? reading) =>
+        new(() => Rendering.IsellaFleshArt.TryCreate(Store.Device, reading ?? Task.Run(() => Rendering.IsellaFleshArt.Read(Store.AssetRoot)), _app.Log));
+
+    private void DropIsella()
+    {
+        if (_isella.IsValueCreated) _isella.Value?.Dispose();
+        _isella = LazyIsella(null);
+    }
+
+    /// <summary>이셀라의 3D 몸. 읽고 내리는 때는 <see cref="Morden"/> 과 같다.</summary>
+    internal Rendering.IsellaFleshArt? Isella(bool wake) => wake || _isella.IsValueCreated ? _isella.Value : null;
+
     // 다른 층의 보스를 콘솔에서 소환한 경우에도 전용 동작을 읽고 다음 층에서 함께 내린다.
     internal Texture2D? FloorSheet(string rel)
     {
@@ -455,6 +476,7 @@ public sealed class ArtServices : IArtServices, IDisposable
     public void Dispose()
     {
         DropMorden();
+        DropIsella();
         _room?.Dispose();
         _carvings.Clear();
         foreach (var t in _roomTextures.Values) t?.Dispose();

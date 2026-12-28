@@ -34,12 +34,15 @@ public sealed class CryptCombatTests
         var shots = Wp4Defs.Spawner(t).Projectiles;
         int waves = 0;
         var released = new List<int>();
+        var kicks = new List<float>();
         for (int i = 0; i < 400 && e.Action.Active; i++)
         {
             int before = shots.Count;
             int shotTick = t.World.Tick;
             t.Step();
             var pose = CryptCombatArt.Sample(e, BossWarningArt.Current(e, true), shotTick);
+            float kick = id == "blackash" ? IsellaBody.Kick(e, BossWarningArt.Current(e, true), shotTick) : 0f;
+            if (waves == 0 && !shots.Skip(before).Any(s => s.Owner == e.Id)) Assert.Equal(0f, kick);
             if (!shots.Skip(before).Any(s => s.Owner == e.Id)) continue;
             waves++;
             if (id == "rotfeast")
@@ -54,10 +57,14 @@ public sealed class CryptCombatTests
             {
                 Assert.Same(CryptSheet.Isella, pose.Sheet);
                 released.Add(pose.Index);
+                kicks.Add(kick);
             }
         }
         Assert.Equal(count, waves);
         if (id != "blackash") return;
+        // 시위를 놓는 틱마다 뒤로 튕기고, 발이 이어질수록 커지다 마지막 발이 가장 크다. 한 발만 쏘는 저격은 제 그림이 있다.
+        if (pattern == "piercing_shot") Assert.All(kicks, k => Assert.Equal(0f, k));
+        else Assert.All(kicks.Zip(kicks.Skip(1)), pair => Assert.True(pair.First >= 1f && pair.Second > pair.First));
         // 연사 그림은 다섯 발이다. 더 쏘면 가운데 발을 되풀이하고 마지막 발부터 활을 내린다. 그림이 바뀌는 장은 늘 화살을 놓는 장이다.
         Assert.Equal(pattern switch
         {

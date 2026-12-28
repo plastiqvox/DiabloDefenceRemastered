@@ -127,7 +127,7 @@ internal sealed class MordenFleshArt : IDisposable
         _facets.SetData(_mesh.Facets);
     }
 
-    private static Texture2D Picture(GraphicsDevice device, FleshSkin skin)
+    internal static Texture2D Picture(GraphicsDevice device, FleshSkin skin)
     {
         var made = new Texture2D(device, skin.Width, skin.Height, true, SurfaceFormat.Dxt5);
         for (int level = 0; level < made.LevelCount; level++) made.SetData(level, null, skin.Levels[level], 0, skin.Levels[level].Length);

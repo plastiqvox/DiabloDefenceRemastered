@@ -112,7 +112,7 @@
                                     "splash": { "projectile": "pj_rot_spatter", "count": 9, "speed": 210, "damage": 5, "range": [90, 190] },
                                     "impact": "fx_venom_crush", "shake": { "px": 5, "duration": 0.25 } } ] } ] } ] },
 
-    // 왕의 마지막 화살 이셀라(기획 9.4): 온몸 시트(IsellaBody) + 발광 ×1.5, 반경 18, HP 3400. 1페이즈는 원거리 — kite 220~320(다가갈 때 A*),
+    // 왕의 마지막 화살 이셀라(기획 9.4): 3D 몸(IsellaBody 의 장) + 발광 ×1.5, 반경 18, HP 3400. 1페이즈는 원거리 — kite 220~320(다가갈 때 A*),
     // 2페이즈는 72~150 까지 붙는다(later_band). HP 75%·50% 에 불타는 해골 4 씩. 몸이 닿아도 피해 없음(damage 0)
     // 붙으면 도약 사격, 멀리 있으면 사라졌다가 머리 위에서 내려찍는다. 부채와 연사는 준비하거나 쏘는 도중에도 최소 사거리까지 물러난다.
     { "id": "blackash", "bleeds": false, "name": "왕의 마지막 화살 이셀라", "resist": { "fire": 0.38, "cold": -0.25 }, "tags": ["undead", "fire"], "rank": "miniboss",

@@ -4,13 +4,15 @@ using DiabloDefenceRemastered.Core.Art;
 // 모르덴의 3D 몸에 입히는 그림 열 장(여덟 방향의 살결, 수염, 허리천)을 줄인 그림까지 만들어 BC3 한 파일로 묶는다.
 internal static class MordenSkinPack
 {
-    public static int Build(string dir, string file)
+    public static int Build(string dir, string file) => Build(dir, file, "morden", [.. Enumerable.Range(0, FleshMesh.Directions).Select(d => ($"{d}", 1f)), ("beard", 1.32f), ("cloth", 1.08f)]);
+
+    /// <param name="pictures">그림 이름과, 가는 털과 천 끝이 줄일수록 투명해지지 않게 덮는 몫을 되살리는 배수.</param>
+    public static int Build(string dir, string file, string who, (string Name, float Keep)[] pictures)
     {
         var skins = new List<FleshSkin>();
-        // 가는 털과 천 끝은 줄일수록 투명해지므로 덮는 몫을 되살린다.
-        foreach (var (name, keep) in Enumerable.Range(0, FleshMesh.Directions).Select(d => ($"{d}", 1f)).Append(("beard", 1.32f)).Append(("cloth", 1.08f)))
+        foreach (var (name, keep) in pictures)
         {
-            var image = Png.Decode(File.ReadAllBytes(Path.Combine(dir, $"morden_{name}.png")));
+            var image = Png.Decode(File.ReadAllBytes(Path.Combine(dir, $"{who}_{name}.png")));
             var levels = new byte[FleshSkin.LevelCount(image.Width, image.Height)][];
             var (width, height) = (image.Width, image.Height);
             double error = 0;

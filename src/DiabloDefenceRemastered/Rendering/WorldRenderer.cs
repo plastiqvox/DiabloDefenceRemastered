@@ -61,6 +61,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
     private LarvaArt? _larva;
     private GateKnightArt? _knight;
     private MordenFleshArt? _morden;   // 주인은 ArtServices 다
+    private IsellaFleshArt? _isella;
     private LiveHero? _liveHero;
     private readonly EnemyMagic _enemyMagic = new();
     private readonly LanternAura _lanternAura = new();
@@ -474,6 +475,8 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         _knight?.Prepare(device, f, Fx, _alphaInterp, s);
         _morden = Art.Morden(wake: MordenFleshArt.Present(world));
         _morden?.Prepare(device, batch, f, Fx, _alphaInterp, s);
+        _isella = Art.Isella(wake: IsellaFleshArt.Present(world));
+        _isella?.Prepare(device, batch, f, Fx, _alphaInterp, s);
         if (_liveHero is { } body && HeroFrame(world) is { } posed)
             body.Prepare(device, batch, posed.Sprite.Action, posed.Dir, posed.Frame, Vector2.Lerp(world.Hero.PrevPos, world.Hero.Pos, _alphaInterp), (f.StageTick + _alphaInterp) * World.Dt, s, posed.Hit, _emerge is null ? HeroBlade.Sample(world.Hero, _alphaInterp, (f.StageTick + _alphaInterp) * World.Dt) : null);
         if (_liveHero is { Shown: true } armed) _frostBlade?.Follow(f, armed, ArtScale.RoundToTarget(f.HeroDraw - new Vector2(0f, f.HeroLift), _scale), _alphaInterp);
@@ -1341,7 +1344,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
             else
                 _graveSweep.Add(batch.GraphicsDevice, f, e, draw, a, _alphaInterp);
         }
-        var isella = def.Id == "blackash";
+        var isella = def.Id == IsellaFleshArt.Boss;
         var warned = bossPattern?.Def.Telegraph?.Time ?? 0f;
         var aloft = def.Id == "rotfeast" ? MordenBody.Height(e) : isella ? IsellaBody.Height(e, warned) : 0f;
         if (isella) a *= IsellaBody.Solid(e, warned);
@@ -1393,6 +1396,11 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
             marks += OssuaryPose.MarkOffset(combat) * def.Scale;
             // 엎드리거나 짚은 손은 발보다 앞에 놓인다. 바닥의 독물이 그 위를 덮지 않게 한다.
             floorY = MathF.Max(floorY, dest.Y1 - 2f);
+        }
+        else if (combat.Sheet == CryptSheet.Isella)
+        {
+            _isella?.Apply(e.Id.Key, anchor, def.Scale, ref tex, ref src, ref dest);
+            marks += OssuaryPose.MarkOffset(combat) * def.Scale;
         }
         else if (combat.Sheet is { } layout && Art.Store.Meta(layout.MetaFile) is { } meta &&
             meta.Actions["combat"].Rect(FacingMath.ToColumn(combat.Direction, 8), combat.Index + 1) is var rect &&
@@ -1898,14 +1906,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
             var corpseTex = h.Pages[page];
             Texture2D? relief = null;
             if (c.Enemy.Id == MordenFleshArt.Boss) _morden?.Apply(c.Id.Key, foot, c.Scale, ref corpseTex, ref src, ref dest, ref relief);
-            else if (c.Enemy.Id == "blackash")
-            {
-                var body = CryptSheet.Isella;
-                if (Art.Store.Meta(body.MetaFile) is { } meta &&
-                    meta.Actions["combat"].Rect(FacingMath.ToColumn(c.Facing, 8), IsellaBody.Die.At(elapsed) + 1) is var rect &&
-                    Art.FloorSheet(body.Page(rect.Page)) is { } sheet)
-                    OssuaryPose.ApplyCombat(sheet, body, rect, c.Pos, c.Scale, ref corpseTex, ref src, ref dest);
-            }
+            else if (c.Enemy.Id == IsellaFleshArt.Boss) _isella?.Apply(c.Id.Key, foot, c.Scale, ref corpseTex, ref src, ref dest);
             var fallTime = clip.Sprite.Def.Frames * (clip.FrameTime ?? set.FrameTime);
             if (LieDown(c, elapsed, ref corpseTex, ref src, ref dest)) fallTime = (c.PoseTo - c.PoseFrom + 1) * ZombieBody.FrameTime;
             var larva = false;

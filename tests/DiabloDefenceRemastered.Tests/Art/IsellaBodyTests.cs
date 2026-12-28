@@ -1,5 +1,4 @@
 using DiabloDefenceRemastered.Core.Art;
-using DiabloDefenceRemastered.Core.Assets;
 using DiabloDefenceRemastered.Core.Sim;
 using DiabloDefenceRemastered.Core.Sim.Enemies;
 using DiabloDefenceRemastered.Core.Sim.Enemies.Parts;
@@ -9,11 +8,9 @@ using Clip = DiabloDefenceRemastered.Core.Art.MordenBody.Clip;
 
 namespace DiabloDefenceRemastered.Tests.Art;
 
-/// <summary>이셀라의 몸 그림(한 시트 349장 × 여덟 방향)이 시뮬레이션 시계와 맞물려 빠짐없이 나오고, 활과 단검의 자리표가 그림과 맞는지.</summary>
+/// <summary>이셀라의 몸(349장 × 여덟 방향)이 시뮬레이션 시계와 맞물려 빠짐없이 나오고, 활과 단검의 자리표가 그림과 맞는지.</summary>
 public sealed class IsellaBodyTests
 {
-    private static readonly string Own = Path.Combine(RealData.RepoRoot(), "src", "DiabloDefenceRemastered", "OwnAssets");
-    private static string Disk(string file) => Path.Combine(Own, file["own/".Length..]);
     private static readonly Clip[] Clips =
     [
         IsellaBody.Idle, IsellaBody.Walk, IsellaBody.Back, IsellaBody.Fan, IsellaBody.Volley, IsellaBody.Snipe, IsellaBody.Leap, IsellaBody.Rain,
@@ -33,21 +30,6 @@ public sealed class IsellaBodyTests
         }
         Assert.Equal(IsellaBody.Frames, at);
         Assert.Equal(IsellaBody.Frames, CryptSheet.Isella.Frames);
-    }
-
-    /// <summary>압축은 4×4 픽셀 단위다. 칸이 그 경계에 놓여야 옆 그림이 묻어나지 않는다.</summary>
-    [Fact]
-    public void Every_frame_is_drawn_in_all_eight_directions_on_block_boundaries()
-    {
-        var sheet = CryptSheet.Isella;
-        var meta = SpriteMeta.Read(Disk(sheet.MetaFile));
-        Assert.Empty(meta.Validate());
-        var body = meta.Actions["combat"];
-        Assert.Equal((8, sheet.Frames, new Int2(sheet.Width, sheet.Height)), (body.Directions, body.Frames, body.Cell));
-        Assert.All(body.Rects, r => Assert.True(!r.IsEmpty && (r.X | r.Y | r.W | r.H) % 4 == 0, $"{r}"));
-        for (int i = 0; i < meta.Pages.Count; i++) Assert.True(File.Exists(Disk(sheet.Page(i))), sheet.Page(i));
-        var (_, width, height) = BlockImage.Unpack(File.ReadAllBytes(Disk(sheet.Page(meta.Pages.Count - 1))));
-        Assert.Equal(meta.Pages[^1], new Int2(width, height));
     }
 
     private static Enemy Archer(TestWorld t, float distance = 200f, Vector2? side = null) =>

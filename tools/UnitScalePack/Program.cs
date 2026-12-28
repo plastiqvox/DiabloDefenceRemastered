@@ -16,8 +16,8 @@ if (args is ["--arken-combo", var comboWork, var comboDir, var comboTable])
 if (args is ["--morden-skins", var skinDir, var skinFile])
     return MordenSkinPack.Build(skinDir, skinFile);
 
-if (args is ["--isella-body", var isellaWork, var isellaOrder, var isellaDir])
-    return IsellaBodyPack.Build(isellaWork, isellaOrder, isellaDir);
+if (args is ["--isella-skins", var bowDir, var bowFile])
+    return MordenSkinPack.Build(bowDir, bowFile, "isella", [.. Enumerable.Range(0, 8).Select(d => ($"{d}", 1f)), .. Enumerable.Range(0, 8).Select(d => ($"cut{d}", 1.1f)), ("common", 1.1f)]);
 
 if (args is ["--bone-combo", var boneFrames, var boneTables, var boneDir, var boneTable])
     return BoneComboPack.Build(boneFrames, boneTables, boneDir, boneTable);
