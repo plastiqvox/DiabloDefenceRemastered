@@ -79,6 +79,7 @@ public sealed class EnemyDataValidator : IDataValidator
         void Warn(string msg) => ctx.Add("", path, $"적 '{def.Id}': {msg}", DataSeverity.Warning);
 
         if (def.FrontGuard is < 0 or > 1) Err("front_guard는 0~1이어야 한다");
+        if (def.HeavyHit is <= 0 or > 1) Err("heavy_hit은 0보다 크고 1 이하여야 한다");
         if (def.Hurry is { } hurry && (hurry.SpeedMul < 1f || hurry.From < 0f || hurry.Full <= hurry.From))
             Err("hurry는 speed_mul이 1 이상, 0 ≤ from < full이어야 한다");
         // 13.5-14 크기

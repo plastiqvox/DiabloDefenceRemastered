@@ -98,6 +98,18 @@ public static class CryptCombatArt
         return -e.Beat.Direction * move;
     }
 
+    /// <summary>직격에 움찔한 만큼. 두 장 만에 밀렸다가 천천히 제자리로 돌아온다. 다 돌아온 뒤에는 남은 비틀거림(<see cref="Recoil"/>)이 이어받는다.</summary>
+    public static Vector2 Flinch(Enemy e, int tick)
+    {
+        int age = tick - e.FlinchTick;
+        if (age is < 0 or >= Enemy.FlinchTicks || e.FrozenTime > 0 || !e.IsAlive || e.InEgg) return default;
+        float back = (age - 1) / (Enemy.FlinchTicks - 1f);
+        return e.FlinchPush * (age == 0 ? .6f : (1f - back) * (1f - back));
+    }
+
+    /// <summary>움찔한 만큼 몸이 발 쪽으로 눌리는 몫. 그림 한 장짜리 몸은 기울일 수 없어 잠깐 움츠러드는 것으로 대신한다.</summary>
+    public static float Crouch(Vector2 flinch) => MathF.Min(.05f, .01f * flinch.Length());
+
     public static int Transformation(float u) => u switch
     {
         < .17f => CryptSheet.King.Between(8, 9, u / .17f),

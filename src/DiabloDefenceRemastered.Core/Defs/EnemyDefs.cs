@@ -55,6 +55,8 @@ public sealed record EnemyDef : IDef
     public DeathStyle Death { get; init; } = DeathStyle.Anim;
     /// <summary>큰 타격에 바닥 피 자국을 남기나(2026-11-29 그을음·피 자국 — 표시 전용). 해골·불타는 시체는 거짓.</summary>
     public bool Bleeds { get; init; } = true;
+    /// <summary>직격 하나가 최대 체력의 이만큼을 깎으면 큰 한 방으로 보고 화면을 아주 짧게 멈춘다. 없으면 보스 4%, 정예와 우두머리 15%, 나머지는 멈추지 않는다.</summary>
+    public float? HeavyHit { get; init; }
     /// <summary>방패를 들고 있을 때 정면 직격 피해의 감소 비율.</summary>
     public float FrontGuard { get; init; }
     /// <summary>방패 파괴 후 사용할 그림. 없으면 기존의 영구 방어를 유지한다.</summary>

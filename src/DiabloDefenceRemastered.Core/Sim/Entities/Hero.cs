@@ -183,6 +183,8 @@ public sealed partial class Hero
     // 그리기 전용. 피격 순간의 몸 방향과 힘의 방향은 이후 입력이 바뀌어도 유지한다.
     public int RecoilTick = -1, LandingTick = -1;
     public Vector2 RecoilDir, RecoilFacing;
+    /// <summary>마지막으로 맞은 것이 큰 한 방인가. 젖힌 상체가 더 크고 오래 남는다(<see cref="Art.HeroResponse"/>).</summary>
+    public bool RecoilHeavy;
     public MoveIntent Intent;
     public float MoveSpeed;
     /// <summary>받은 넉백(WP3 DamageResolve 가 쓰고 WP2 Locomotion 이 적분).</summary>
@@ -282,6 +284,7 @@ public sealed partial class Hero
         CastReleaseTick = -1;
         RecoilTick = LandingTick = -1;
         RecoilDir = RecoilFacing = Vector2.Zero;
+        RecoilHeavy = false;
         SpellCastSlot = -1;
         ChannelSlot = -1;
         ChannelMoveMul = 1f;

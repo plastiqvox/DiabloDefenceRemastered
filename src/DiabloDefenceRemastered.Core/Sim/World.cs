@@ -204,6 +204,8 @@ public sealed partial class World
 
     /// <summary>히트 스톱 남은 앱 틱. 그동안 스테이지 시계가 멈춘다.</summary>
     public int FreezeTicks { get; set; }
+    /// <summary>마지막 앱 틱을 히트 스톱으로 보냈다. 그동안 그림은 멈춘 틱의 끝에 붙들린다(<see cref="StageStepper.Alpha"/>).</summary>
+    public bool FreezeHeld { get; internal set; }
     /// <summary>슬로모션 배율·남은 앱 틱·늘임 누적값(0..1, 보간 alpha). <see cref="StageStepper"/> 가 센다.</summary>
     public float SlowMoScale { get; set; } = 1f;
     public int SlowMoAppTicks { get; set; }

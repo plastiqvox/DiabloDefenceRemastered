@@ -14,25 +14,45 @@ public static class HeroBlend
 
     /// <param name="Extra">동작 대신 보일 자세. 없으면 동작의 시계대로 보인다.</param>
     /// <param name="Action"><paramref name="Extra"/>가 <see cref="HeroAction"/>의 자세인가. 아니면 <see cref="HeroResponse"/>의 자세다.</param>
-    /// <param name="Hit">움직이다 맞았을 때 상체에만 겹칠 <see cref="HeroResponse"/>의 장. 없으면 0.</param>
-    public readonly record struct Pick(HeroResponse? Extra, bool Action, Vector2 Facing, int Hit);
+    /// <param name="Hit">움직이거나 주문을 쏘다 맞았을 때 상체에만 겹칠 <see cref="HeroResponse"/>의 장. 없으면 0.</param>
+    /// <param name="Share">그 장을 겹치는 몫.</param>
+    public readonly record struct Pick(HeroResponse? Extra, bool Action, Vector2 Facing, int Hit, float Share = 0f);
+
+    /// <summary>주문을 쏘는 동안 크게 맞았을 때 겹치는 몫의 배율. 지팡이 끝이 겨눈 쪽에서 벗어나지 않을 만큼만 젖힌다.</summary>
+    public const float CastShare = .5f;
 
     public static Pick Choose(Hero hero, ClipKind clip, int frame, Vector2 facing, float tick, Vector2 castFacing)
+    {
+        var pick = Pose(hero, clip, frame, facing, tick, castFacing);
+        // 큰 한 방은 시전과 발사 자세에 가려지지 않는다. 쏘던 자세는 그대로 두고 상체만 젖힌다.
+        if (pick.Hit != 0 || !hero.RecoilHeavy || clip == ClipKind.Dash || pick.Extra is not null && !pick.Action) return pick;
+        int struck = HeroResponse.RecoilFrame(hero, tick);
+        return struck == 0 ? pick : pick with { Hit = struck, Share = CastShare * HitShare(struck, true) };
+    }
+
+    private static Pick Pose(Hero hero, ClipKind clip, int frame, Vector2 facing, float tick, Vector2 castFacing)
     {
         if (HeroResponse.Sample(hero, tick, castFacing) is { } response)
             return response.Frame switch
             {
                 HeroResponse.Touchdown => new(response, false, response.Facing, 0),
-                >= HeroResponse.Recoil when clip is ClipKind.Walk or ClipKind.Run => new(null, false, facing, response.Frame),
-                >= HeroResponse.Recoil => new(response, false, response.Facing, 0),
+                >= HeroResponse.Recoil when clip is ClipKind.Walk or ClipKind.Run => new(null, false, facing, response.Frame, HitShare(response.Frame, hero.RecoilHeavy)),
+                // 서서 크게 맞으면 상체에도 겹친다. 화면이 멈춘 첫 순간부터 이미 젖혀져 있다.
+                >= HeroResponse.Recoil => new(response, false, response.Facing, hero.RecoilHeavy ? response.Frame : 0, hero.RecoilHeavy ? 1f : 0f),
                 _ => new(null, false, response.Facing, 0),
             };
         if (HeroAction.Sample(hero, clip, frame, facing, tick, null, Lead) is not { } action) return new(null, false, facing, 0);
         return action.Frame == HeroAction.Launch ? new(null, false, action.Facing, 0) : new(action, true, action.Facing, 0);
     }
 
-    /// <summary>맞은 자세를 상체에 겹치는 몫. 다리는 가던 걸음을 그대로 걷는다.</summary>
-    public static float HitShare(int frame) => ((frame - HeroResponse.Recoil) % HeroResponse.Steps) switch { 0 => .7f, 1 => .95f, 2 => .6f, _ => .25f };
+    /// <summary>맞은 자세를 상체에 겹치는 몫. 다리는 가던 걸음을 그대로 걷는다. 큰 한 방은 그린 자세보다 조금 더 젖힌다(1 을 넘는다).</summary>
+    public static float HitShare(int frame, bool heavy) => ((frame - HeroResponse.Recoil) % HeroResponse.Steps) switch
+    {
+        0 => heavy ? 1.1f : .7f,
+        1 => heavy ? 1.25f : .95f,
+        2 => heavy ? .9f : .6f,
+        _ => heavy ? .4f : .25f,
+    };
 
     /// <summary>다음 자세로 이어 가는 시간(초). 치고 맞는 순간은 짧게, 발을 옮겨 딛는 자세는 길게.</summary>
     /// <param name="motion">옮겨 갈 동작의 이름과 장(1부터).</param>

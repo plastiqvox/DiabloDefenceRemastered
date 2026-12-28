@@ -73,7 +73,7 @@ internal sealed class GateKnightArt : IDisposable
         public bool Off;
     }
 
-    private readonly record struct Goal(Vector2 At, float Yaw, KnightMove Move, float T, float Stretch, bool Unhelmed);
+    private readonly record struct Goal(Vector2 At, float Yaw, KnightMove Move, float T, float Stretch, bool Unhelmed, Vector2 Flinch = default);
 
     private sealed class Life(KnightCloth[] cloths, uint key)
     {
@@ -295,7 +295,7 @@ internal sealed class GateKnightArt : IDisposable
             var move = action.Active ? (KnightMove)action.Stage : KnightMove.None;
             // 깨어나기 전의 한두 틱은 아직 석상이다.
             if (move == KnightMove.None && folk is { Woken: false } && _life.Now.Move is KnightMove.None or KnightMove.Statue && !_life.Set) move = KnightMove.Statue;
-            Advance(_life, new(self.Pos, GateKnightBody.Yaw(action.Active ? action.Dir : self.Facing), move, action.T, action.DashLength, GateKnight.Unhelmed(self)), f.StageTick);
+            Advance(_life, new(self.Pos, GateKnightBody.Yaw(action.Active ? action.Dir : self.Facing), move, action.T, action.DashLength, GateKnight.Unhelmed(self), CryptCombatArt.Flinch(self, f.StageTick - 1)), f.StageTick);
             return;
         }
         for (var i = fx.CorpseCount - 1; i >= 0; i--)
@@ -357,6 +357,8 @@ internal sealed class GateKnightArt : IDisposable
             life.Mix = MathF.Max(0f, life.Mix - dt / life.Over);
             now.Stance = Blend(now.Stance, life.Held, life.Mix, acting);
         }
+        if (goal.Flinch != default && goal.Move is not (KnightMove.Statue or KnightMove.Wake or KnightMove.Unhelm or KnightMove.Die))
+            GateKnightBody.Jolt(ref now.Stance, goal.Flinch, goal.Yaw, acting);
         now.Neck = GateKnightBody.Neck(goal.Move, goal.T, goal.Stretch);
         now.Off = goal.Move == KnightMove.Unhelm ? goal.T >= GateKnightBody.BurstAt : goal.Unhelmed;
         life.Unhelmed = now.Off;

@@ -62,14 +62,14 @@ public class HeroResponseTests
         var t = World();
         var h = t.Hero;
         var dir = FacingMath.FromColumn(side, 4);
-        t.World.Damage.ToHero(EntityId.None, 10f, dir, 0);
+        t.World.Damage.ToHero(EntityId.None, 5f, dir, 0);
         t.AppTick();
         int tick = h.RecoilTick;
         Assert.True(tick >= 0);
         Assert.Equal(first, HeroResponse.Sample(h, tick, default)?.Frame);
         Assert.Equal(first + 3, HeroResponse.Sample(h, tick + 7, default)?.Frame);
         Assert.Null(HeroResponse.Sample(h, tick + 8, default));
-        t.World.Damage.ToHero(EntityId.None, 10f, -dir, 0);
+        t.World.Damage.ToHero(EntityId.None, 5f, -dir, 0);
         t.AppTick();
         Assert.Equal(tick, h.RecoilTick);
         h.Dead = true;

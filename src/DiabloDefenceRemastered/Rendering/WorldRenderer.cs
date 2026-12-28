@@ -478,7 +478,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         _isella = Art.Isella(wake: IsellaFleshArt.Present(world));
         _isella?.Prepare(device, batch, f, Fx, _alphaInterp, s);
         if (_liveHero is { } body && HeroFrame(world) is { } posed)
-            body.Prepare(device, batch, posed.Sprite.Action, posed.Dir, posed.Frame, Vector2.Lerp(world.Hero.PrevPos, world.Hero.Pos, _alphaInterp), (f.StageTick + _alphaInterp) * World.Dt, s, posed.Hit, _emerge is null ? HeroBlade.Sample(world.Hero, _alphaInterp, (f.StageTick + _alphaInterp) * World.Dt) : null);
+            body.Prepare(device, batch, posed.Sprite.Action, posed.Dir, posed.Frame, Vector2.Lerp(world.Hero.PrevPos, world.Hero.Pos, _alphaInterp), (f.StageTick + _alphaInterp) * World.Dt, s, posed.Hit, posed.HitShare, _emerge is null ? HeroBlade.Sample(world.Hero, _alphaInterp, (f.StageTick + _alphaInterp) * World.Dt) : null);
         if (_liveHero is { Shown: true } armed) _frostBlade?.Follow(f, armed, ArtScale.RoundToTarget(f.HeroDraw - new Vector2(0f, f.HeroLift), _scale), _alphaInterp);
 
         // ── 0~5층 ───────────────────────────────────────────────
@@ -1082,10 +1082,11 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
     private Vector2 _castFacing = new(0f, 1f);
 
     // 광원과 본체가 같은 칸을 읽어야 지팡이 보석과 주문 시작점이 분리되지 않는다.
-    private (SpriteDef Sprite, SpriteHandle Handle, int Dir, int Frame, Vector2 Facing, float Alpha, int Hit)? HeroFrame(World w)
+    private (SpriteDef Sprite, SpriteHandle Handle, int Dir, int Frame, Vector2 Facing, float Alpha, int Hit, float HitShare)? HeroFrame(World w)
     {
         if (_heroSet is not { } set || HeroPose(w, set) is not { } pose) return null;
         int hit = 0;
+        float hitShare = 0f;
         if (_emerge is null && set.Clips.Dash?.Sprite.Id == "staff_dash")
         {
             float tick = w.Tick + _alphaInterp;
@@ -1096,7 +1097,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
                 var chosen = HeroBlend.Choose(w.Hero, pose.Clip, pose.Frame, pose.Facing, tick, _castFacing);
                 response = chosen.Action ? null : chosen.Extra;
                 action = chosen.Action ? chosen.Extra : null;
-                (pose.Facing, hit) = (chosen.Facing, chosen.Hit);
+                (pose.Facing, hit, hitShare) = (chosen.Facing, chosen.Hit, chosen.Share);
             }
             else
             {
@@ -1106,7 +1107,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
             if ((action ?? response) is { } pick
                 && w.Defs.Sprites.TryGet(action.HasValue ? HeroAction.Sprite : HeroResponse.Sprite, out var extra)
                 && Art.TryGetSprite(extra, "", out var sheet))
-                return (extra, sheet, FacingMath.ToColumn(pick.Facing, extra.Directions), pick.Frame, pick.Facing, pose.Alpha, hit);
+                return (extra, sheet, FacingMath.ToColumn(pick.Facing, extra.Directions), pick.Frame, pick.Facing, pose.Alpha, hit, hitShare);
         }
 
         var c = set.Clips.Get(pose.Clip) ?? set.Clips.Idle ?? set.Clips.Walk;
@@ -1114,7 +1115,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         var sprite = c.Sprite.Def;
         var frame = pose.Frame >= 1 ? Math.Min(pose.Frame, sprite.Frames) : pose.Anim.Frame(c.FrameTime ?? set.FrameTime, sprite.Frames) + 1;
         var dir = sprite.Directions > 1 ? FacingMath.ToColumn(pose.Facing, sprite.Directions) : 0;
-        return (sprite, handle, dir, frame, pose.Facing, pose.Alpha, hit);
+        return (sprite, handle, dir, frame, pose.Facing, pose.Alpha, hit, hitShare);
     }
 
     private Vector2? HeroTip(World w, Vector2 heroDraw)
@@ -1376,8 +1377,11 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         int phaseTick = Fx.RoyalPhase is { } phase && phase.Source == e.Id ? phase.Tick : -1;
         // EndTickSystem이 시계를 옮겼으므로 방금 처리한 발사·피격의 틱을 읽는다.
         var combat = CryptCombatArt.Sample(e, bossPattern, w.Tick - 1, phaseTick);
-        if (combat.Sheet == null && e.Beat.Kind is BodyCue.Stagger or BodyCue.Thaw)
+        var flinch = CryptCombatArt.Flinch(e, w.Tick - 1);
+        // 비틀거린 기록은 다 지난 뒤에도 남아 있으므로, 새로 움찔하면 늘 그쪽을 먼저 그린다.
+        if (flinch == default && combat.Sheet == null && e.Beat.Kind is BodyCue.Stagger or BodyCue.Thaw)
             lifted += CryptCombatArt.Recoil(e, w.Tick - 1);
+        else lifted += flinch;
         if (e.IsAlive && e.Beat.Kind == BodyCue.Thaw && e.FrozenTime <= 0)
             _iceCrystals?.Thaw(draw, (w.Tick - 1 - e.Beat.Tick + _alphaInterp) * World.Dt, def.Scale, a, e.Id.Key);
         if (!UnitFrame(e.CurrentSprites, clip, e.Anim, facing, def.Variant, def.Scale, lifted, out var h, out var page, out var src, out var dest, frame, stance?.Sprite)) return;
@@ -1435,6 +1439,12 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         {
             _knight?.Apply(e, anchor, ref tex, ref src, ref dest, out relief);
             _knight?.AddSparks(e, _graveSweep.Slash, a, _alphaInterp);
+        }
+        if (flinch != default && def.Rank == DefRank.Normal)
+        {
+            // 몸을 쓰는 모든 층이 이 자리를 함께 읽으므로 테두리 빛과 그림자도 같이 움츠러든다.
+            float crouch = CryptCombatArt.Crouch(flinch), wide = 1f + .5f * crouch;
+            dest = new RectF(anchor.X + (dest.X0 - anchor.X) * wide, anchor.Y + (dest.Y0 - anchor.Y) * (1f - crouch), anchor.X + (dest.X1 - anchor.X) * wide, dest.Y1);
         }
         _enemiesDrawn++;
         // 냉기 몸 물들이기(2026-11-19 — 가산 덧칠만으로는 하얀 해골이 하얗게 날아가 얼어 보이지 않았다): 언 적은 몸 색 × 짙은 푸름, 둔화는 비율만큼 옅은 푸름

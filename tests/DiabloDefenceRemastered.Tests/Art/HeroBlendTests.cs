@@ -25,6 +25,31 @@ public class HeroBlendTests
         Assert.Equal(0, Choose(h, 40).Hit);
     }
 
+    /// <summary>크게 맞으면 두 배로 오래 젖히고, 주문을 모으거나 막 내보낸 때에도 상체는 젖힌다. 작은 피격은 시전에 가려진다.</summary>
+    [Fact]
+    public void HeavyHit_ShowsThroughACast()
+    {
+        var h = new Hero { Facing = Vector2.UnitX, RecoilTick = 10, RecoilDir = -Vector2.UnitX, RecoilFacing = Vector2.UnitX, RecoilHeavy = true };
+        h.Anim.Play(ClipKind.Walk, true);
+        float walking = Choose(h, 14).Share;
+        Assert.Equal(HeroResponse.Recoil + HeroResponse.Steps + 1, Choose(h, 14).Hit);       // 서쪽으로 밀리는 둘째 장
+        Assert.True(Choose(h, 25).Hit > 0);
+        Assert.Equal(0, Choose(h, 26).Hit);
+
+        var spell = RealArtDefs.Defs.Weapons.Get("firebolt");
+        (h.CastAnimSpell, h.SpellCastTotal, h.SpellCast) = (spell, .3f, .2f);
+        h.Anim.Play(spell.CastClip, false);
+        var casting = Choose(h, 14, 9);
+        Assert.True(casting.Action && casting.Extra is not null);
+        Assert.True(casting.Hit > 0);
+        Assert.InRange(casting.Share, .1f, walking - .1f);
+        h.RecoilHeavy = false;
+        Assert.Equal(0, Choose(h, 11, 9).Hit);
+        (h.RecoilHeavy, h.DashTime) = (true, .3f);
+        h.Anim.Play(ClipKind.Dash, false);
+        Assert.Equal(0, Choose(h, 14).Hit);
+    }
+
     /// <summary>쏘고 나서 걸을 때 거두는 사이 그림 대신 걸음의 시계가 바로 보인다. 그래야 이어진 뒤에 발이 바뀌지 않는다.</summary>
     [Fact]
     public void WalkingAfterACast_ShowsTheStride()

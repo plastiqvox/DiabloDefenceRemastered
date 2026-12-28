@@ -42,7 +42,8 @@ public static class StageStepper
         if (Shops.ShopInput.AppTick(world, command)) return StageStep.AwaitingChoice;   // v0.9 상인 창(WP3 이음새)
         if (world.Room?.Phase == RoomPhase.Exit && world.Outcome == RunOutcome.Running) return StageStep.RoomExit;
 
-        if (world.FreezeTicks > 0)
+        world.FreezeHeld = world.FreezeTicks > 0;
+        if (world.FreezeHeld)
         {
             world.FreezeTicks--;
             return StageStep.Frozen;
@@ -64,8 +65,9 @@ public static class StageStepper
 
     /// <summary>
     /// 보간 alpha (설계서 3.2). 슬로모션 중에는 늘임 누적값(앱 누적기 값을 쓰면 위치가 몇 프레임 멈췄다 뛴다), 아니면 누적기 값.
+    /// 히트 스톱 동안은 1 — 틱은 그대로인데 누적기 값만 0 → 1 을 되풀이하면 움직이던 것이 한 틱 거리를 오가며 떨린다.
     /// 일시정지 중 마지막 값 고정·캡처 alpha = 1 은 부르는 쪽이 정한다.
     /// </summary>
     public static float Alpha(World world, float accumulatorAlpha) =>
-        world.SlowMoAppTicks > 0 ? Math.Clamp(world.SlowMoStretch, 0f, 1f) : accumulatorAlpha;
+        world.SlowMoAppTicks > 0 ? Math.Clamp(world.SlowMoStretch, 0f, 1f) : world.FreezeHeld ? 1f : accumulatorAlpha;
 }

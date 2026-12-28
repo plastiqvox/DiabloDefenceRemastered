@@ -248,6 +248,24 @@ public static class GateKnightBody
         return s;
     }
 
+    /// <summary>맞은 쪽으로 상체가 젖혀진다. 공격하는 동안에는 고개만 젖힌다. 가슴까지 젖히면 칼이 판정과 궤적에서 벗어난다.</summary>
+    /// <param name="push">화면에서 밀린 만큼(px, <see cref="CryptCombatArt.Flinch"/>).</param>
+    public static void Jolt(ref KnightStance s, Vector2 push, float yaw, bool acting)
+    {
+        var (sin, cos) = MathF.SinCos(yaw);
+        var ground = new Vector2(push.X, -push.Y * FacingMath.IsoYScale);
+        ground *= push.Length() / ground.Length();
+        float left = ground.X * cos + ground.Y * sin, back = ground.Y * cos - ground.X * sin;
+        if (!acting)
+        {
+            s[KnightStance.Cp] -= back * JoltChest;
+            s[KnightStance.Cr] += left * JoltChest;
+        }
+        s[KnightStance.Kp] -= back * JoltHead;
+        s[KnightStance.Kr] += left * JoltHead;
+    }
+    private const float JoltChest = 1.5f, JoltHead = 2.4f;      // 1px 밀릴 때 젖히는 각(도)
+
     /// <summary>깨어나는 동안 칼집을 짚고 칼을 뽑는 손.</summary>
     public static GateKnightRig.Draw? Drawing(KnightMove move, float t)
     {
