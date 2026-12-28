@@ -46,8 +46,9 @@ internal sealed class KnightTrail(GraveSweep sweep, KnightSlash slash)
     private const float Keen = GateKnightBody.Keen / GateKnightBody.Edge;
     // 띠가 날 끝에서 안쪽과 바깥쪽으로 벌어지는 폭(날 길이에 견준 비)과, 그 폭에서 밝은 끝줄의 자리
     private const float Inside = .96f, Rim = Keen + .15f, Core = (Inside + Keen) / (Inside + Rim);
-    // 칼이 도는 면을 옆에서 보아도 남는 바람의 두께와 찌르기의 반폭(px)
-    private const float Least = 30f, Lance = 32f;
+    // 칼이 도는 면을 비스듬히 볼 때와 똑바로 옆에서 볼 때 남는 바람의 두께, 찌르기의 반폭(px).
+    // 정면으로 내려찍는 칼은 폭이 모두 눌리므로 더 두껍게 남긴다.
+    private const float Least = 30f, Edgewise = 64f, Lance = 32f;
     // 모형 높이 하나가 화면에서 올라가는 px
     private const float Rise = GateKnightRig.Unit * .8660254f;
     private static readonly Rgb SteelLight = new(186, 208, 250), BloodLight = new(236, 112, 100);
@@ -230,6 +231,9 @@ internal sealed class KnightTrail(GraveSweep sweep, KnightSlash slash)
         var (inside, rim) = lash ? (.60f, .17f) : (Inside, Rim);
         float life = s.Life, seed = StableHash.ToUnit(s.Seed) * 60f;
         int count = 0;
+        // 지금 잇는 띠의 마지막 칸이 적힌 때, 그 띠가 막힌 자리 뒤에서 다시 시작했는가
+        float newest = 0f;
+        bool torn = false;
         for (var i = 0; i <= s.Path.Count; i++)
         {
             var p = At(i);
@@ -237,6 +241,7 @@ internal sealed class KnightTrail(GraveSweep sweep, KnightSlash slash)
             if (!p.Open)
             {
                 Flush();
+                torn = true;
                 continue;
             }
             // 한 칸에 멀리 간 빠른 칼은 사이를 둥글게 채운다. 곧게 이으면 테두리가 각져 보인다.
@@ -286,19 +291,25 @@ internal sealed class KnightTrail(GraveSweep sweep, KnightSlash slash)
             if (!lash)
             {
                 // 칼이 도는 면을 옆에서 보면 훑은 폭이 선으로 눌린다. 바람에는 두께가 있으므로 칼이 간 쪽의 옆으로 벌려 둔다.
-                float flat = Vector2.Dot(fan, side), lean = flat + .4f * Least * s.Side;
-                fan += side * (lean / MathF.Sqrt(lean * lean + Least * Least * .1f) * MathF.Sqrt(lean * lean + Least * Least) - flat);
-                _faces[count] = Ease(6f, 52f, MathF.Abs(flat));
+                float flat = Vector2.Dot(fan, side), thick = float.Lerp(Edgewise, Least, Ease(12f, 60f, MathF.Abs(flat))), lean = flat + .4f * thick * s.Side;
+                fan += side * (lean / MathF.Sqrt(lean * lean + thick * thick * .1f) * MathF.Sqrt(lean * lean + thick * thick) - flat);
+                _faces[count] = float.Lerp(.5f, 1f, Ease(6f, 52f, MathF.Abs(flat)));
             }
             (_inner[count], _outer[count]) = (at - fan * ((inside + edge) * width), at + fan * ((rim - edge) * width));
             _u[count] = 1f - Math.Clamp(age, 0f, 1f);
             _powers[count] = Ease(0f, .10f, p.Q);
             _lifts[count++] = p.Lift;
+            newest = p.T;
         }
 
         void Flush()
         {
-            if (count >= 2 && !lash) Point();
+            if (count >= 2 && !lash)
+            {
+                Point();
+                // 베기 시작한 끝은 길게 뾰족해진다. 짧게 오므리면 넓은 띠가 비스듬히 잘린 것처럼 보인다.
+                Taper(torn ? 110f : 150f, false, torn ? 1f : 3f);
+            }
             if (count >= 2)
             {
                 if (lash) sweep.Bend(_inner.AsSpan(0, count), _outer.AsSpan(0, count), _u.AsSpan(0, count), s.Alpha * 1.6f);
@@ -307,20 +318,30 @@ internal sealed class KnightTrail(GraveSweep sweep, KnightSlash slash)
             count = 0;
         }
 
-        // 날이 떠난 뒤에는 자국의 끝을 뾰족하게 오므린다.
+        // 날이 떠난 뒤에는 자국의 끝을 뾰족하게 오므린다. 나무나 벽에 막힌 자리는 날이 이미 지나갔으므로
+        // 휘두르는 동안에도 바로, 더 길게 흐려지며 오므라든다. 그러지 않으면 반듯하게 잘린 단면이 남는다.
         void Point()
         {
-            float tip = 64f * Ease(0f, .10f, clock - s.Now.T + (s.Now.Open ? 0f : .04f)), far = 0f;
+            float gone = clock - newest;
+            if (newest >= s.Now.T) Taper(64f * Ease(0f, .10f, gone), true, 5f);
+            else Taper(84f * Ease(-.03f, .07f, gone), true, 1f);
+        }
+
+        // 띠의 한쪽 끝을 밝은 끝줄로 모은다. fade 가 클수록 끝까지 밝다.
+        void Taper(float tip, bool end, float fade)
+        {
             if (tip < 1f) return;
+            float far = 0f;
             Vector2 last = default;
-            for (var i = count - 1; i >= 0 && far < tip; i--)
+            for (var k = 0; k < count && far < tip; k++)
             {
+                int i = end ? count - 1 - k : k;
                 var edge = Vector2.Lerp(_inner[i], _outer[i], Core);
-                if (i < count - 1) far += Vector2.Distance(edge, last);
+                if (k > 0) far += Vector2.Distance(edge, last);
                 last = edge;
-                float open = MathF.Sqrt(Math.Clamp(far / tip, 0f, 1f));
+                float q = Math.Clamp(far / tip, 0f, 1f), open = end ? MathF.Sqrt(q) : q * (2f - q);
                 (_inner[i], _outer[i]) = (Vector2.Lerp(edge, _inner[i], open), Vector2.Lerp(edge, _outer[i], open));
-                _powers[i] *= Math.Clamp(far / tip * 5f, 0f, 1f);
+                _powers[i] *= Math.Clamp(q * fade, 0f, 1f);
             }
         }
     }

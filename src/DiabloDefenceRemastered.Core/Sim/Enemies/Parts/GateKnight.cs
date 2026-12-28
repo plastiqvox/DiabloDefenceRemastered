@@ -76,6 +76,9 @@ public sealed class GateKnight(GateKnightParams p) : IAbilityPart, IPositioningP
     /// <summary>투구가 떨어져 목이 드러났는가.</summary>
     public static bool Unhelmed(Enemy e) => Slot(e) is >= 0 and var s && e.Parts[s].Pursued;
 
+    /// <summary>투구를 벗는 동작에 들어간 지 몇 초인가. 그 동작이 아니면 음수다.</summary>
+    public static float Unhelming(Enemy e) => e.Def.Id == Id && e.Action is { Active: true, Stage: (byte)KnightMove.Unhelm } ? e.Action.T : -1f;
+
     public bool TryBegin(in EnemyCtx ctx, ref PartSlot slot, ref ActionState action)
     {
         var self = ctx.Self;

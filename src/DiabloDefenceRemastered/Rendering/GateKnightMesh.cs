@@ -127,7 +127,27 @@ internal sealed class GateKnightMesh : IDisposable
         internal KnightCloth Cloth(int k)
         {
             var w = _weaves[k];
-            return new KnightCloth(w.Bone, w.Nu, w.Nv, w.Ru, w.Rv, w.Pin, w.Rest, [.. w.Fold], cloak: w.Bone == KnightBones.Chest);
+            bool cloak = w.Bone == KnightBones.Chest;
+            return new KnightCloth(w.Bone, w.Nu, w.Nv, w.Ru, w.Rv, w.Pin, w.Rest, [.. w.Fold], cloak, cloak ? _armor ??= Armor() : null);
+        }
+
+        private KnightRelief[]? _armor;
+
+        // 망토가 덮는 등판과 허리, 엉덩이 옆 갑옷. 어깨 갑옷은 망토 위에 얹혀 있으므로 넣지 않는다.
+        private KnightRelief[] Armor()
+        {
+            var points = MemoryMarshal.Cast<byte, Solid>(Solids);
+            var corners = MemoryMarshal.Cast<byte, ushort>(Corners);
+            var plates = new List<KnightRelief>();
+            foreach (int bone in (ReadOnlySpan<int>)[KnightBones.Chest, KnightBones.Hip, KnightBones.TassetR, KnightBones.TassetL])
+            {
+                var faces = new List<Vector3>();
+                for (var i = 0; i + 2 < corners.Length; i += 3)
+                    if ((points[corners[i]].Bone & 255) == bone)
+                        for (var k = 0; k < 3; k++) faces.Add(points[corners[i + k]].At);
+                plates.Add(new KnightRelief(bone, CollectionsMarshal.AsSpan(faces)));
+            }
+            return [.. plates];
         }
 
         internal Vector2[] UV(int k) => _weaves[k].UV;

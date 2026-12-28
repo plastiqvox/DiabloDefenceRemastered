@@ -3213,6 +3213,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         Fx.LightningSentry.AddLights(f, (f.StageTick - 1 + _alphaInterp) * World.Dt);
         Fx.FrostShield.AddLights(f, (f.StageTick - 1 + _alphaInterp) * World.Dt);
         Fx.SparkShield.AddLights(f, (f.StageTick - 1 + _alphaInterp) * World.Dt);
+        GateKnightArt.AddLights(f, _alphaInterp);
         // 불·전기·냉기는 전용 시전 효과가 비춘다. 나머지 원소는 기존 시전 점 빛을 사용한다.
         if (f.World.Hero is { Dead: false, SpellCast: > 0f, SpellCastTotal: > 0f } caster)
         {

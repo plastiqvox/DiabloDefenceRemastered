@@ -194,6 +194,21 @@ internal sealed class GateKnightArt : IDisposable
         if (_life is { } life) Show(device, f, life, alpha);
     }
 
+    /// <summary>투구를 벗는 동작에서 시선과 빛이 기사에게 머무는 때(초). 다시 맞기 시작할 무렵이다.</summary>
+    internal const float Revealed = GateKnightBody.BurstAt + 1.35f;
+
+    /// <summary>투구를 벗는 몸을 비춘다. 어두운 길가에서 벌어져도 무엇이 나왔는지 보인다. 터지기 전에는 찬빛이 차오르고, 터지면 핏빛이 번쩍였다 잦아든다.</summary>
+    public static void AddLights(WorldFrame f, float alpha)
+    {
+        if (Living(f.World) is not { } e || GateKnight.Unhelming(e) is not (>= 0f and var t)) return;
+        t += (alpha - 1f) * World.Dt;
+        float past = t - GateKnightBody.BurstAt, left = 1f - GateKnightBody.Ease(Revealed, Revealed + .9f, t);
+        float flash = past < 0f ? 0f : MathF.Exp(-3f * past), power = past < 0f ? .9f * GateKnightBody.Ease(.1f, 1.3f, t) : .5f + .7f * flash;
+        // 이쪽을 보는 앞면이 밝도록 발 앞에서 비춘다
+        var at = Vector2.Lerp(e.PrevPos, e.Pos, alpha) + new Vector2(0f, 26f);
+        f.ShortLights.Add(new PointLight(at, 190f + 40f * flash, past < 0f ? new Rgb(170, 198, 250) : new Rgb(240, 104, 84), power * left, 62f));
+    }
+
     private static Enemy? Living(World w)
     {
         foreach (var e in w.Enemies.Items)

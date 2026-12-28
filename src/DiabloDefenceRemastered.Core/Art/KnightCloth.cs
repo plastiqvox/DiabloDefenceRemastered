@@ -24,6 +24,7 @@ public sealed class KnightCloth
     /// <summary>매단 뼈, 푸는 격자의 칸 수, 그리는 격자의 칸 수, 매단 줄의 수.</summary>
     public readonly int Bone, Nu, Nv, Ru, Rv, Pin;
     private readonly bool _cloak;
+    private readonly KnightRelief[] _armor;
     private readonly Vector3[] _rest, _x, _was, _pinned, _wide, _smooth, _axis;
     private readonly float[] _across, _down, _across2, _down2, _fold;
     private readonly (int I, Vector4 W)[] _columns, _rows;
@@ -32,10 +33,15 @@ public sealed class KnightCloth
 
     /// <param name="rest">푸는 격자의 쉬는 자리(뼈 기준, 줄마다 Nu + 1).</param>
     /// <param name="fold">그리는 격자에 얹는 주름의 높이(앞뒤 방향).</param>
-    public KnightCloth(int bone, int nu, int nv, int ru, int rv, int pin, Vector3[] rest, float[] fold, bool cloak)
+    /// <param name="armor">망토가 파고들지 못하는 등과 허리의 갑옷. 비우면 마디에만 부딪힌다.</param>
+    public KnightCloth(int bone, int nu, int nv, int ru, int rv, int pin, Vector3[] rest, float[] fold, bool cloak, KnightRelief[]? armor = null)
     {
-        (Bone, Nu, Nv, Ru, Rv, Pin, _rest, _fold, _cloak) = (bone, nu, nv, ru, rv, pin, rest, fold, cloak);
+        (Bone, Nu, Nv, Ru, Rv, Pin, _rest, _fold, _cloak, _armor) = (bone, nu, nv, ru, rv, pin, [.. rest], fold, cloak, armor ?? []);
+        rest = _rest;
         int w = nu + 1, h = nv + 1;
+        // 맨 윗줄은 옷깃 밑에 물려 두고, 그 아래는 갑옷 밖으로 꺼낸다. 모형에서는 등판 속에 있었다.
+        for (var k = w; k < rest.Length; k++)
+            foreach (var plate in _armor) plate.Push(ref rest[k], Clear(k / w));
         (_x, _was, _pinned) = (new Vector3[w * h], new Vector3[w * h], new Vector3[pin * w]);
         _across = Gaps(1, 0);
         _across2 = Gaps(2, 0);
@@ -68,6 +74,10 @@ public sealed class KnightCloth
             return gap;
         }
     }
+
+    // 주름의 골이 갑옷에 닿지 않을 만큼 띄운다. 매단 줄은 옷깃에서 자연스럽게 나오도록 덜 띄운다.
+    private float Clear(int row) => row < Pin ? .12f : Gap;
+    private const float Gap = .22f;
 
     /// <summary>그리는 격자의 점 수.</summary>
     public int Points => (Ru + 1) * (Rv + 1);
@@ -174,6 +184,14 @@ public sealed class KnightCloth
                         var q = p - c.A - ab * Math.Clamp(Vector3.Dot(p - c.A, ab) / ab.LengthSquared(), 0f, 1f);
                         float d = q.LengthSquared();
                         if (d < c.R * c.R) p += q * (c.R / MathF.Max(1e-3f, MathF.Sqrt(d)) - 1f);
+                    }
+                if (touch && k >= _pinned.Length)
+                    foreach (var plate in _armor)
+                    {
+                        ref readonly var hold = ref bones[plate.Bone];
+                        var d = p - hold.T;
+                        var q = new Vector3(Vector3.Dot(d, hold.X), Vector3.Dot(d, hold.Y), Vector3.Dot(d, hold.Z));
+                        if (plate.Push(ref q, Gap)) p = hold.At(q);
                     }
                 if (_cloak)
                 {

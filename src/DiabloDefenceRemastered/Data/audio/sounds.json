@@ -567,7 +567,7 @@
     { "id": "snd_knight_helm", "files": ["own/sound/effects/knight_helm.wav"], "category": "boss", "volume": 0.85, "min_interval": 0.25, "max_instances": 1 },
     { "id": "snd_knight_swell", "alert": true, "files": ["own/sound/effects/knight_swell.wav"], "category": "boss", "volume": 1.02, "min_interval": 0.2, "max_instances": 2 },
     { "id": "snd_knight_spike", "files": ["own/sound/effects/knight_spike.wav"], "category": "boss", "volume": 1.25, "pitch_jitter": 0.05, "min_interval": 0.15, "max_instances": 2 },
-    { "id": "snd_knight_step", "avoid_repeat": true, "files": ["own/sound/effects/knight_step1.wav", "own/sound/effects/knight_step2.wav"], "category": "boss", "volume": 0.71, "pitch_jitter": 0.045, "min_interval": 0.2, "max_instances": 2 },
+    { "id": "snd_knight_step", "avoid_repeat": true, "files": ["own/sound/effects/knight_step1.wav", "own/sound/effects/knight_step2.wav"], "category": "boss", "volume": 0.5, "pitch_jitter": 0.045, "min_interval": 0.2, "max_instances": 2 },
     { "id": "snd_knight_hit", "avoid_repeat": true, "files": ["own/sound/effects/knight_hit1.wav", "own/sound/effects/knight_hit2.wav"], "category": "monster_hit", "volume": 0.66, "pitch_jitter": 0.05, "min_interval": 0.38, "max_instances": 1 },
     { "id": "snd_knight_death", "files": ["own/sound/effects/knight_death.wav"], "category": "boss", "volume": 1.18, "min_interval": 1, "max_instances": 1 },
     { "id": "snd_acid_land", "category": "monster", "volume": 0.88, "max_instances": 3, "min_interval": 0.08,
