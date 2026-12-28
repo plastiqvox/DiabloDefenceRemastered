@@ -24,6 +24,7 @@ float Time;
 float PhaseSeed;
 float Discharge;
 float GhoulGlow;
+float4 Folds;               // 어두운 몸에서 드는 면의 색(rgb)과 발에서 어깨까지의 높이(월드 px)
 float2 BurnAnchor;
 float BurnScale;            // 불씨와 불꽃의 크기(보스 = 1)
 float FlameReach;           // 윤곽 위로 솟는 높이(크기 1에서 월드 px)
@@ -219,6 +220,17 @@ float4 StatusLight(VSOut input, bool burning)
         float3 skinLight = lerp(float3(0.48,0.42,0.29), float3(0.76,0.31,0.065), warn);
         float3 rim = lerp(float3(0.39,0.34,0.235), float3(0.62,0.34,0.105), warn);
         light += GhoulGlow * (skinLight * (0.08 + value * value * 1.45) + rim * edge);
+    }
+
+    // 어두운 옷과 살가죽이 바닥에 묻히지 않게, 위를 보는 면(바로 아래보다 밝은 자리)만 한 단계 든다. 어깨로 갈수록 세다.
+    if (Folds.w > 0)
+    {
+        float3 skin = tex2Dlod(SpriteSampler, float4(input.Tex, 0, 0)).rgb;
+        float tone = dot(skin, float3(0.33,0.54,0.13));
+        float drop = tone - 0.5 * (Tone(input.Tex + float2(0, pixel.y * 1.6), tone) + Tone(input.Tex + float2(0, pixel.y * 3.4), tone));
+        float plane = 0.30 + 0.95 * smoothstep(-0.02, 0.11, drop);
+        float high = 0.42 + 0.58 * smoothstep(0.25, 0.85, (FootY - input.World.y) / Folds.w);
+        light += Folds.rgb * (plane * high * smoothstep(0.035, 0.20, tone) * (1.0 - 0.55 * smoothstep(0.34, 0.70, tone)) * (0.45 + 1.1 * tone));
     }
 
     // 불규칙하게 꺾이는 두 줄기. 같은 틱에서는 같은 모양을 유지한다.

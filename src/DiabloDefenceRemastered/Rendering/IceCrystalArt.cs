@@ -267,13 +267,27 @@ public sealed class IceCrystalArt : IDisposable
         _any = true;
     }
 
+    private readonly List<(Vector2 Pos, float Radius)> _near = [];
+
     /// <summary>
     /// 앞선이 지나는 자리마다 얼음 가시가 바깥으로 비스듬히 솟아 잠깐 서 있다가 부러진다. 황금각으로 펼쳐 동심원 줄무늬를 피한다.
     /// 고리가 사라진 뒤에도 남은 가시가 차례로 부러지므로 투사체가 아니라 <see cref="FrostNovaArt.Wave"/> 를 따라간다.
+    /// 안개는 앞선이 지나간 안쪽부터 걷힌다. 살아 있는 적의 몸 앞에 솟는 가시는 낮고 안개는 옅다. 얼어붙는 모습이 이 주문의 결과라 가리지 않는다.
     /// </summary>
-    internal void AddNova(FrostNovaArt.Wave wave)
+    internal void AddNova(FrostNovaArt.Wave wave, ReadOnlySpan<Enemy> enemies)
     {
         if (_iso is not { } iso) return;
+        _near.Clear();
+        foreach (var e in enemies)
+            if (e.IsAlive && Vector2.DistanceSquared(e.Pos, wave.Center) < (wave.Radius + 60f) * (wave.Radius + 60f)) _near.Add((e.Pos, MathF.Max(e.Radius, 12f)));
+        // 화면에서 몸을 가리는 자리면 1
+        float Covers(Vector2 at)
+        {
+            var most = 0f;
+            foreach (var (pos, radius) in _near)
+                most = MathF.Max(most, (1f - Smooth((MathF.Abs(at.X - pos.X) - radius) / 16f)) * Smooth((at.Y - pos.Y + 10f) / 12f) * (1f - Smooth((at.Y - pos.Y - 34f) / 26f)));
+            return most;
+        }
         var start = StableHash.ToUnit(wave.Key) * MathF.Tau;
         const float spacing = 19f;
         for (var i = 3; ; i++)
@@ -289,14 +303,17 @@ public sealed class IceCrystalArt : IDisposable
             if (r > reach) continue;
             // 큰 가시는 드물고 곧게, 잔가시는 많고 바깥으로 눕는다.
             var size = R(3) * R(3) * R(4);
-            Fog.Add(new ColdFog.Puff(wave.Center + NovaWave.Offset(r, angle), 34f + 16f * R(7) + 18f * size, NovaWave.Offset(MathF.Min(18f + 30f * R(8), reach - r), angle),
-                                     12f + 6f * R(9) + 10f * size, 0.26f + 0.34f * R(10) + 0.7f * size, age - 0.10f, 1.5f + 0.9f * R(11)));   // 가시 몸의 김이 먼저 흘러내린 다음 바닥에 깔린다
+            var at = wave.Center + NovaWave.Offset(r, angle);
+            var body = Covers(at);
+            var ebb = 0.40f + 0.34f * MathF.Min(1f, r / wave.Range);
+            Fog.Add(new ColdFog.Puff(at, 34f + 16f * R(7) + 18f * size, NovaWave.Offset(MathF.Min(18f + 30f * R(8), reach - r), angle),
+                                     12f + 6f * R(9) + 10f * size, (0.26f + 0.34f * R(10) + 0.7f * size) * (1f - 0.65f * body), age - 0.10f, (1.5f + 0.9f * R(11)) * ebb));   // 가시 몸의 김이 먼저 흘러내린 다음 바닥에 깔린다
             // 큰 가시가 부러질 때 서릿가루가 피어 조각이 갈라지는 순간을 덮는다
             if (size > 0.18f && age > hold) Fog.Add(new ColdFog.Puff(wave.Center + NovaWave.Offset(r, angle), 16f + 20f * size, Vector2.Zero, 10f + 12f * size, 0.40f, age - hold, 0.6f));
             if (age >= hold + SnapTime) continue;
             var (s, c) = MathF.SinCos(angle - MathF.PI / 4f);
             var axis = Vector3.Normalize(new Vector3(c, s, 1.15f + 1.2f * R(2) + 1.5f * size));
-            var length = 0.42f + 0.40f * R(5) + 1.45f * size;
+            var length = (0.42f + 0.40f * R(5) + 1.45f * size) * (1f - 0.55f * body);
             Breathe(wave.Center + NovaWave.Offset(r, angle), axis, length, 0.034f + length * 0.080f, age, hold, 0.75f + 0.6f * size);
             Erupt(IceShardMesh.ToIso(iso, wave.Center + NovaWave.Offset(r, angle), 0f), axis, length, 0.034f + length * 0.080f, age, hold, seed, size > 0.18f ? 4 : size > 0.05f ? 2 : R(12) < 0.5f ? 1 : 0, reach < wave.Radius - 1f && reach - r < 45f ? NearWall : 1f);
             _any = true;

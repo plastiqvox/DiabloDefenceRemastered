@@ -1584,10 +1584,11 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
             var frost = e.FrozenTime > 0f ? 1f : Math.Min(0.85f, e.ColdStacks * 0.24f) * Math.Clamp(e.ColdTime * 4f, 0f, 1f);
             // 서리는 발에서 차오른다. 어깨의 혹까지 덮여야 촉수로 이어진다.
             if (king) frost = MathF.Min(1f, frost * 1.2f);
-            if (shock + burn + frost + charge.BodyGlow > 0f)
+            var fold = RimLight.Fold.Of(def.Id, def.Scale);
+            if (shock + burn + frost + charge.BodyGlow > 0f || fold.High > 0f)
                 status = new RimLight.Affliction(shock, burn, frost, StableHash.ToUnit(e.Id.Key), GhoulGlow: charge.BodyGlow,
                     BurnAnchor: burn > 0f ? anchor : null, BurnScale: BurnScale(def), Soot: BurnSoot(def), Flare: BurnFlare(def),
-                    Bare: king && e.TendrilExposed ? _skillArt.Socket : null);
+                    Bare: king && e.TendrilExposed ? _skillArt.Socket : null, Fold: fold);
         }
         else if (charge.BodyGlow > 0f)
             _glows.Add(new GlowDraw(tex, src, dest, new Rgb(255, 174, 83), charge.BodyGlow * a));
@@ -4652,7 +4653,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
             _iceCrystals.AddStanding(w.Nav);
             foreach (var held in _heldBolts)
                 if (held.Cold) _iceCrystals.AddHeld(new Vector2(held.Foot.X, held.Depth), held.Height + held.Depth - held.Foot.Y, held.Dir, held.Charge, held.Age, held.Seed);
-            foreach (var wave in _frostNova?.Waves ?? []) _iceCrystals.AddNova(wave);
+            foreach (var wave in _frostNova?.Waves ?? []) _iceCrystals.AddNova(wave, w.Enemies.Items);
             foreach (var (at, r, strength) in _iceCrystals.Roots)
                 _additive.Add(new GlowDraw(prim.Light, lightSrc, new RectF(at.X - r, at.Y - r * 0.5f, at.X + r, at.Y + r * 0.5f),
                     IceCrystalArt.RootColor, strength));
@@ -5185,7 +5186,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
             // 전투에서는 이번 프레임의 HUD 자리가 정해진 뒤 그린다. 미리보기에는 HUD가 없다.
             var foot = draw - f.Camera - new Vector2(0, LiftOffset(e) + GhoulChargeArt.Sample(e).Height * e.Def.Scale);
             var height = e.CurrentSprites.BodyHeight * e.Def.Scale;
-            var plate = new EnemyPlate(foot, height > 0 ? height : 76, name, line2, color, NamePlateAffixColor, a);
+            var plate = new EnemyPlate(e.Id, foot, height > 0 ? height : 76, name, line2, color, NamePlateAffixColor, a);
             if (Nameplates is not null) Nameplates.Add(plate);
             else plate.Draw(_ui, null);
         }

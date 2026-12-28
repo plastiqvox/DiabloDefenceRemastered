@@ -14,32 +14,10 @@ public readonly record struct BossBarLine(string Name, float Ratio, bool Big, bo
 /// <summary>방 줄 칸 하나(8.2): 지난 방(보상 아이콘), 지금 방(밝은 테), 앞 방(종류 표시).</summary>
 public readonly record struct RoomStripCell(int Number, RoomKind Kind, bool Past, bool Current, string? RewardId);
 
-/// <summary>싸우는 몸과 겹치는 HUD 를 부드럽게 옅게 한다. 경계를 오갈 때는 어두운 판이 바로 돌아오지 않게 잠시 기다렸다가 천천히 복원한다.</summary>
-internal struct CombatFade()
-{
-    private float _shown = 1f;
-    private int _tick = -1, _holdUntil;
-
-    /// <param name="target">지금 겹친 정도(0 = 완전히 겹침, 1 = 떨어짐).</param>
-    public float Step(float target, int tick)
-    {
-        var elapsed = _tick < 0 ? 1 : tick - _tick;
-        if (target <= _shown)
-        {
-            _shown = Math.Max(target, _shown - elapsed / 7f);
-            _holdUntil = tick + 18;
-        }
-        else if (tick > _holdUntil)
-            _shown = Math.Min(target, _shown + Math.Min(elapsed, tick - _holdUntil) / 24f);
-        _tick = tick;
-        return _shown;
-    }
-}
-
 /// <summary>머리 위에 두 줄이 안 들어가면 같은 적의 발밑에 붙인다.</summary>
-internal readonly record struct EnemyPlate(Vector2 Foot, float Height, string Name, string? Affix, Rgb Ink, Rgb Detail, float Alpha)
+internal readonly record struct EnemyPlate(EntityId Id, Vector2 Foot, float Height, string Name, string? Affix, Rgb Ink, Rgb Detail, float Alpha)
 {
-    public void Draw(UiCanvas c, List<RectF>? occupied)
+    public void Draw(UiCanvas c, List<RectF>? occupied, Dictionary<EntityId, PlateMotion>? motions = null, int tick = 0)
     {
         if (Foot.X < -24 || Foot.X > Theme.Width + 24 || Foot.Y < 0 || Foot.Y - Height > Theme.Height) return;
         var title = c.MeasureText(Name, 12f);
@@ -53,7 +31,13 @@ internal readonly record struct EnemyPlate(Vector2 Foot, float Height, string Na
         var top = FreeY(Math.Min(head - h - 3, bottom), up: true);
         var below = FreeY(Foot.Y + 9, up: false);
         var lower = top < 4 || (head - top - h > 24 && below <= bottom);
-        var y = Math.Clamp(lower ? below : top, 4, bottom);
+        var y = lower ? below : top;
+        if (motions is not null)
+        {
+            if (!motions.TryGetValue(Id, out var motion)) motions[Id] = motion = new();
+            y = Foot.Y + motion.Step(tick, lower, top - Foot.Y, below - Foot.Y);
+        }
+        y = Math.Clamp(y, 4, bottom);
         var plate = new RectF(x - half, y, x + half, y + h);
         occupied?.Add(plate.Inflate(4));
 
@@ -71,7 +55,12 @@ internal readonly record struct EnemyPlate(Vector2 Foot, float Height, string Na
             return start;
         }
         var pin = Math.Clamp(Foot.X, plate.X0 + 4, plate.X1 - 4);
-        var tip = lower ? plate.Y0 - 4 : plate.Y1 + 4;
+        var tip = plate.Center.Y > Foot.Y - Height / 2 ? plate.Y0 - 4 : plate.Y1 + 4;
+        if (tip < head - 5 || tip > Foot.Y + 5)
+        {
+            var anchor = Math.Clamp(tip, head, Foot.Y);
+            c.Fill(new RectF(pin - .5f, Math.Min(tip, anchor), pin + .5f, Math.Max(tip, anchor)), Ink, .65f * Alpha);
+        }
         Ui.Stud(c, pin, tip, Ink, Alpha);
         var at = new Vector2(x - title.X / 2, y + 2);
         c.Text(Name, at + Vector2.One, 12f, Theme.Black, Alpha);
@@ -251,10 +240,12 @@ public sealed class Hud(AppServices app) : IWorldBound
     internal RectF? HeroScreenBounds { get; set; }
     internal List<RectF>? VisibleBodies { get; set; }
     internal List<EnemyPlate> Nameplates { get; } = [];
+    private readonly Dictionary<EntityId, PlateMotion> _plateMotions = [];
     private readonly List<RectF> _occupied = [];
     internal float TopHudBottom { get; private set; }
     // 주문 칸과 패시브 칸은 한 덩어리로 옅어진다. 칸마다 따로 바뀌면 깜박이는 것처럼 보인다.
     private CombatFade _slotFade = new();
+    private CombatFade _roomFade = new();
     private float _slotClear = 1f;
 
     // 보스 막대와 같은 32px 여유 안에서 가까울수록 판과 장식부터 옅게 한다.
@@ -375,6 +366,8 @@ public sealed class Hud(AppServices app) : IWorldBound
         _goldFlashTick = int.MinValue / 2;
         _lastGold = world.Hero.Gold;
         _slotFade = new();
+        _roomFade = new();
+        _plateMotions.Clear();
         _passiveGainTick = int.MinValue / 2;
         _lastPassiveOpen = world.Hero.PassiveSlotsOpen;
         _healthSlosh.Reset();
@@ -502,16 +495,33 @@ public sealed class Hud(AppServices app) : IWorldBound
         // 중간 보스와 최종 보스가 살아 있는 동안 이름은 체력바에만 표시한다.
         var fightingBoss = m.BossBars.Count > 0;
         var y = fightingBoss ? 4f : 12f;
+        var half = fightingBoss ? 250f : 0f;
+        if (!fightingBoss && m.RoomStrip.Count > 0) half = Theme.Width / 2f - RoomPathArt.Box(0, m.RoomStrip.Count, 0).X0 + 6;
+        if ((m.Banner ?? m.RoomLine) is { } text) half = Math.Max(half, c.MeasureText(text, 20f).X / 2 + 8);
+        if (m.RoomStatus is { } label) half = Math.Max(half, c.MeasureText(label, 20f).X / 2 + (label == RunText.ChoosePortal ? 70 : 8));
+        var target = 1f;
+        if (!fightingBoss && m.RoomStrip.Count > 0 && _world.Room?.Phase is RoomPhase.Survive or RoomPhase.Cleanup)
+        {
+            var bottom = y + 20 + RoomPathArt.RowHeight + (m.RoomStatus is null ? 0 : 26);
+            var box = new RectF(Theme.Width / 2 - half, 0, Theme.Width / 2 + half, bottom);
+            target = CombatClearance(box);
+            if (VisibleBodies is not null)
+                foreach (var body in VisibleBodies) target = Math.Min(target, Clearance(box, body));
+        }
+        var opacity = _roomFade.Room(target, _world.Tick);
         if (!fightingBoss && (m.Banner ?? m.RoomLine) is { } line)
         {
             var banner = m.Banner is not null;
             var size = banner ? 20f : Theme.BodyText;
             var top = banner ? 6f : y;
-            Ui.Centered(c, line, Theme.Width / 2 + 1, top + 1, size, Theme.Black);
-            Ui.Centered(c, line, Theme.Width / 2, top, size, banner ? Theme.Gold : Theme.Text);
+            Ui.Centered(c, line, Theme.Width / 2 + 1, top + 1, size, Theme.Black, opacity.Text);
+            Ui.Centered(c, line, Theme.Width / 2, top, size, banner ? Theme.Gold : Theme.Text, opacity.Text);
             y += 20;
             var pathY = y;
+            var previous = c.Opacity;
+            c.Opacity *= opacity.Strip;
             y = RoomPathArt.Draw(c, app, m.RoomStrip, pathY, mouse, out roomHover);
+            c.Opacity = previous;
             if (roomHover >= 0)
                 (tip, tipAnchor) = (RoomPathArt.Tip(app, m.RoomStrip[roomHover]), RoomPathArt.Box(roomHover, m.RoomStrip.Count, pathY));
         }
@@ -539,8 +549,8 @@ public sealed class Hud(AppServices app) : IWorldBound
         }
         else if (m.RoomStatus is { } status)
         {
-            Ui.Centered(c, status, Theme.Width / 2 + 1, y + 1, 20f, Theme.Black);
-            Ui.Centered(c, status, Theme.Width / 2, y, 20f, Theme.Text);
+            Ui.Centered(c, status, Theme.Width / 2 + 1, y + 1, 20f, Theme.Black, opacity.Text);
+            Ui.Centered(c, status, Theme.Width / 2, y, 20f, Theme.Text, opacity.Text);
             y += 26;
         }
 
@@ -588,16 +598,14 @@ public sealed class Hud(AppServices app) : IWorldBound
             _occupied.Add(new RectF(0, 0, 190, 46));
             _occupied.Add(new RectF(850, 0, Theme.Width, 55));
             if (lampBuff is not null) _occupied.Add(LampBuffBox(lampBuff).Inflate(5));
-            var half = fightingBoss ? 250f : 0f;
-            if (!fightingBoss && m.RoomStrip.Count > 0) half = Theme.Width / 2f - RoomPathArt.Box(0, m.RoomStrip.Count, 0).X0 + 6;
-            if ((m.Banner ?? m.RoomLine) is { } text) half = Math.Max(half, c.MeasureText(text, 20f).X / 2 + 8);
-            if (m.RoomStatus is { } label) half = Math.Max(half, c.MeasureText(label, 20f).X / 2 + (label == RunText.ChoosePortal ? 70 : 8));
             _occupied.Add(new RectF(Theme.Width / 2 - half, 0, Theme.Width / 2 + half, y + 6));
             _occupied.Add(new RectF(0, TargetPromptKey.Y0 - 10, ManaOrbBox.X1 + 8, Theme.Height));
             _occupied.Add(new RectF(ManaOrbBox.X1, StaminaBar.Y0 - 24, DashBox.X1 + 6, Theme.Height));
             _occupied.Add(new RectF(Theme.Width / 2 - 110, ActiveTop - 6, Theme.Width / 2 + 110, Theme.Height));
-            foreach (var plate in Nameplates) plate.Draw(c, _occupied);
+            foreach (var plate in Nameplates) plate.Draw(c, _occupied, _plateMotions, _world.Tick);
         }
+        foreach (var (id, motion) in _plateMotions)
+            if (motion.LastTick != _world.Tick) _plateMotions.Remove(id);
         if (tip is not null)
         {
             if (roomHover < 0) Ui.Outline(c, tipAnchor.Inflate(1), Theme.Brass);

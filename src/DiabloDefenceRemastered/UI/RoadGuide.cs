@@ -10,7 +10,7 @@ namespace DiabloDefenceRemastered.UI;
 public sealed class RoadGuide
 {
     private enum Step { None, Walk, Run, Dash, Cast, Evade, Mana, Heal }
-    private readonly record struct Hint(string Key, string Action, bool Hold = false);
+    private readonly record struct Hint(string Key, string Action, bool Hold = false, RectF? Slot = null);
 
     /// <summary>나타나고 사라지는 시간(틱).</summary>
     internal const int FadeTicks = 14;
@@ -77,10 +77,11 @@ public sealed class RoadGuide
         Step.Walk => new("방향키", "이동"),
         Step.Run => new("Shift", "달리기", Hold: true),
         Step.Dash => new("Space", "대시"),
-        Step.Cast => new("Q", hero.Weapons[0].Def?.Name ?? "주문", Hold: true),
+        Step.Cast => new("Q", hero.Weapons[0].Def?.Name ?? "주문", Hold: true,
+            Slot: Hud.ActiveBox(0, Math.Clamp(hero.WeaponSlotsOpen, 1, WeaponSlots.ActiveSlots))),
         Step.Evade => new("Space", "대시로 피하기"),
-        Step.Mana => new("S", "마나 물약 마시기"),
-        Step.Heal => new("A", "체력 물약 마시기"),
+        Step.Mana => new("S", "마나 물약 마시기", Slot: Hud.ManaPotionBox),
+        Step.Heal => new("A", "체력 물약 마시기", Slot: Hud.PotionBox),
         _ => default,
     };
 
@@ -95,7 +96,7 @@ public sealed class RoadGuide
 
     private static void DrawHint(UiCanvas c, AppServices app, Hint hint, float shown, Step step, int age)
     {
-        const float Center = Theme.Width / 2, Y = 402, KeyHeight = 31, Gap = 11, HoldSize = 13;
+        const float KeyHeight = 31, Gap = 11, HoldSize = 13;
         const string Hold = "길게 누르기";
         var t = shown / FadeTicks;
         var alpha = t * t * (3f - 2f * t);
@@ -105,7 +106,11 @@ public sealed class RoadGuide
         var hold = hint.Hold ? c.MeasureText(Hold, HoldSize).X + Gap : 0;
         var actionWidth = c.MeasureText(hint.Action, 18).X;
         var half = (direction + keyWidth + Gap + hold + actionWidth) / 2;
-        var x = Center - half;
+        var anchor = step == Step.None ? new Vector2(Theme.Width / 2, 402)
+            : RoadHintLayout.Center(new Vector2(Theme.Width / 2, Hud.ActiveTop), hint.Slot, half, step is Step.Heal or Step.Mana);
+        var center = anchor.X;
+        var y = anchor.Y;
+        var x = center - half;
 
         // 글자 뒤만 그늘지게 하고 양끝은 경험치 막대의 황동 장식으로 닫는다.
         if (app.Render is GameRenderContext render)
@@ -115,15 +120,15 @@ public sealed class RoadGuide
             for (var side = -1; side <= 1; side += 2)
             {
                 var offset = side * half * .5f;
-                c.Texture(light, src, new RectF(x + offset - 68, Y - 43, Center + half + offset + 68, Y + 43), Theme.Black, .94f * alpha);
+                c.Texture(light, src, new RectF(x + offset - 68, y - 43, center + half + offset + 68, y + 43), Theme.Black, .94f * alpha);
             }
             if (urgent)
             {
                 var glow = .30f + .32f * MathF.Exp(-age * .12f);
-                c.Texture(light, src, new RectF(x - 28, Y - 35, x + keyWidth + 28, Y + 35), Theme.WeaponBand, glow * alpha);
+                c.Texture(light, src, new RectF(x - 28, y - 35, x + keyWidth + 28, y + 35), Theme.WeaponBand, glow * alpha);
             }
         }
-        Hud.DrawWings(c, app, x - 5, Center + half + 5, Y, alpha);
+        Hud.DrawWings(c, app, x - 5, center + half + 5, y, alpha);
         if (direction > 0)
         {
             Key("방향키", direction - 22);
@@ -139,14 +144,14 @@ public sealed class RoadGuide
 
         void Key(string key, float width)
         {
-            var box = new RectF(x, Y - KeyHeight / 2, x + width, Y + KeyHeight / 2);
+            var box = new RectF(x, y - KeyHeight / 2, x + width, y + KeyHeight / 2);
             UiRelief.Panel(c, box, alpha);
             Ink(key, box.Center.X, 15, Theme.Focus);
         }
 
-        void Ink(string label, float center, float size, Rgb color)
+        void Ink(string label, float cx, float size, Rgb color)
         {
-            var pos = new Vector2(center, Y - 1.5f) - c.MeasureText(label, size) / 2;
+            var pos = new Vector2(cx, y - 1.5f) - c.MeasureText(label, size) / 2;
             c.Text(label, pos + Vector2.One, size, Theme.Black, alpha);
             c.Text(label, pos, size, color, alpha);
         }

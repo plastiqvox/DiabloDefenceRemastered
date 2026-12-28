@@ -42,7 +42,18 @@ public sealed class RimLight : IDisposable
 
     /// <summary>화상은 도약을 반영한 그림 기준점에 붙이고, 가림 판정은 원래 발 위치를 따른다. <c>BurnScale</c> = 불꽃 크기(보스 1), <c>Soot</c> = 검댕의 짙기, <c>Flare</c> = 불길의 기세(보스 0, 일반 적 1), <c>Bare</c> = 그을지 않는 자리.</summary>
     public readonly record struct Affliction(float Shock, float Burn, float Frost, float Seed, float Discharge = 0f,
-        float GhoulGlow = 0f, Vector2? BurnAnchor = null, float BurnScale = 1f, float Soot = 0f, float Flare = 0f, Vector2? Bare = null);
+        float GhoulGlow = 0f, Vector2? BurnAnchor = null, float BurnScale = 1f, float Soot = 0f, float Flare = 0f, Vector2? Bare = null, Fold Fold = default);
+    /// <summary>바탕이 어두운 적에게 더하는 은은한 면빛. <c>High</c> = 발에서 어깨까지(월드 px), 0 이면 없음.</summary>
+    public readonly record struct Fold(Vector3 Color, float High)
+    {
+        /// <summary>비탄의 신부는 바랜 면사포 빛, 구울은 마른 가죽 빛이다. 둘레가 어두워도 이만큼은 보이고, 불빛 아래에서는 조금 더 뜬다.</summary>
+        public static Fold Of(string enemy, float scale) => enemy switch
+        {
+            "mourning_bride" => new(new(.30f, .27f, .28f), 66f * scale),
+            "ghoul" => new(new(.31f, .27f, .19f), 52f * scale),
+            _ => default
+        };
+    }
     /// <summary>림라이트를 받을 그림 하나(그린 그림 그대로, 알파 = 안개 등 투명도).</summary>
     public readonly record struct Target(Texture2D Texture, Rectangle Source, RectF Dest, Vector2 Foot, float Alpha, Affliction Status, bool Hero);
 
@@ -165,6 +176,9 @@ public sealed class RimLight : IDisposable
                 p["PhaseSeed"]?.SetValue(t.Status.Seed);
                 p["Discharge"]?.SetValue(t.Status.Discharge);
                 p["GhoulGlow"]?.SetValue(t.Status.GhoulGlow);
+                var fold = t.Status.Fold;
+                var sheen = fold.Color * ((.72f + .28f * Math.Min(1f, lit * 1.6f)) * (1f - .7f * t.Status.Frost));
+                p["Folds"]?.SetValue(new Microsoft.Xna.Framework.Vector4(sheen.X, sheen.Y, sheen.Z, fold.High));
                 BatchX.Blit(batch, tex, dest, source, new Color(t.Status.Shock, t.Status.Burn, t.Status.Frost, t.Alpha));
             }
             _effect.CurrentTechnique = rim;
