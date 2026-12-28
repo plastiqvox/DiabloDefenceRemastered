@@ -803,7 +803,8 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         // 림라이트(2026-11-29 — 주인공·적의 빛 쪽 가장자리, 빛 지도 곱한 뒤라 어둠에 묻히지 않고 블룸과 함께 번짐)
         if (_rim is not null && _shaderLight?.GroundRT is { } rimGround)
             _rim.Draw(batch, toTarget, new Int2(_worldRT!.Width, _worldRT.Height), _light.PickedLights, cam, world.ViewSize, rimGround,
-                      ShaderLight.FlatLightHeight, (f.StageTick + _alphaInterp) * World.Dt, !Art.Outdoors(world.Map));
+                      ShaderLight.FlatLightHeight, (f.StageTick + _alphaInterp) * World.Dt, !Art.Outdoors(world.Map),
+                      _room?.Sky?.Valley is null ? 0f : f.HeroLift);
 
         // ── 6층 뒤: 벽 뒤 유닛 윤곽선(빛에 어두워지지 않게 곱한 뒤, 발광 앞) ─────
         // 3D 방이면 방 메시 깊이로 가림 판정(2026-11-27) — 셰이더가 없으면 벽 칸 상자 깊이

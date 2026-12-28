@@ -74,6 +74,7 @@ sampler2D GroundSampler : register(s2) = sampler_state
 texture Vista;
 float4 RoomEdge, VistaUV;
 float VistaTime;
+float2 ValleyOrigin;
 sampler2D VistaSampler : register(s3) = sampler_state
 {
     Texture=<Vista>; MinFilter=Linear; MagFilter=Linear; AddressU=Clamp; AddressV=Clamp;
@@ -216,15 +217,42 @@ float4 ValleyDisplayPS(VSOut i):COLOR0
     if (surface.a != 0)
         scene.rgb = WetMirror(scene.rgb,i.UV,surface.rgb*2-1,foot.a > 0.5 ? (foot.r*65280+foot.g*255)/16-512 : i.UV.y*ViewSize.y,true);
     float4 c = DisplayColor(scene);
+    // 절벽 아래에서 올라온 안개가 앞쪽 계단을 스친다. 카메라가 움직여도 돌에 붙어 흐르게 한다.
+    float2 p = ValleyOrigin + i.UV*ViewSize;
+    float3 raw = surface.rgb*2-1;
+    if (surface.a > 0 && dot(raw,raw) > 0.4 && p.y > 88)
+    {
+        float h = foot.a > 0.5 ? (foot.r*65280+foot.g*255)/16-512-i.UV.y*ViewSize.y : 0;
+        float2 v = p*float2(.013,.044) + VistaTime*float2(.18,-.055);
+        float drift = .5 + .28*sin(v.x+v.y+sin(1.7*v.x)) + .22*sin(2.3*v.y-.7*v.x+sin(v.x-VistaTime*.32));
+        float low = smoothstep(88,290,p.y) * (1-smoothstep(18,80,h));
+        c.rgb = lerp(c.rgb,float3(.34,.43,.55),low*(.038+.15*drift*drift));
+    }
     float2 uv = VistaUV.xy+i.UV*VistaUV.zw;
     if (foot.a != 0)
     {
         float deep = i.UV.y*ViewSize.y-((foot.r*65280+foot.g*255)/16-512);
-        if (deep < 40) return c;
-        float2 q = uv*float2(17,30)+float2(VistaTime*.021,0);
+        // 제단에서 12~17칸 떨어진 외벽. 같은 거리의 덩굴과 돌 틈에는 같은 안개가 걸린다.
+        float radius = length(float2(p.x,2*(p.y-deep))) / 45.2548;  // 등각 한 칸 = 32√2 px
+        float shore = smoothstep(12,16.7,radius) * smoothstep(.42,.78,dot(raw,raw));
+        if (deep < 0 && shore == 0) return c;
+        // 바깥 돌의 윗날과 호수 쪽으로 돌아선 면만 밝힌다.
+        float edge = foot.b * shore;
+        if (edge > 0)
+        {
+            float east = smoothstep(-.12,.76,raw.x);
+            float lip = smoothstep(.08,.68,raw.z) * (1 - smoothstep(.82,1,raw.z));
+            float crest = edge * smoothstep(4,54,-deep) * (lip*(.32+.68*east) + .22*east);
+            c.rgb += float3(.11,.175,.24) * crest;
+        }
+        if (deep < -184) return c;
+        // 벽을 타고 올라오는 안개는 원경의 시차와 무관하게 제사장 좌표에서 흐른다.
+        float2 q = p*float2(.014,.042)+float2(VistaTime*.13,0);
         float wisp = .5+.25*sin(q.x+1.7*sin(q.y*.9+VistaTime*.05))+.25*sin(q.x*2.3-q.y*1.6+1.3*sin(q.y*2.1-VistaTime*.04));
-        float veil = smoothstep(40,430,deep+(wisp-.5)*190);
-        c.rgb = lerp(c.rgb,float3(.050,.092,.132)*(.62+.76*wisp),veil*.88);
+        float fringe = shore * smoothstep(-184,25,deep) * (.10+.32*wisp);
+        c.rgb = lerp(c.rgb,float3(.105,.195,.30),fringe);
+        float veil = smoothstep(0,395,deep) * (.68+.32*wisp);
+        c.rgb = lerp(c.rgb,float3(.050,.092,.132)*(.62+.76*wisp),veil);
         return c;
     }
     if (surface.a != 0) return c;
@@ -234,9 +262,14 @@ float4 ValleyDisplayPS(VSOut i):COLOR0
     lake = lerp(dot(lake,float3(.30,.59,.11)),lake,.56);      // 잿빛 폐허 뒤에서 호수의 파랑만 튀지 않게 한다
     // 잔물결 둘이 어긋나 겹친 자리만 반짝인다. 한 겹이면 화면을 가로지르는 줄무늬가 된다
     float ripple = sin(uv.y*1130+VistaTime*2.1+2.7*sin(uv.x*173+uv.y*61-VistaTime*.8))*sin(uv.x*438-uv.y*367+1.9*sin(uv.y*241+VistaTime*.9)-VistaTime*1.3);
-    float band = uv.y*28+sin(uv.x*14-VistaTime*.31)+.4*sin(uv.x*32-VistaTime*.47);
-    float mist = smoothstep(-.2,1,sin(band+VistaTime*.26)) * smoothstep(.14,.42,haze);
-    c.rgb += lake*float3(.47,.54,.60)*(.93+.21*ripple*reflection)+float3(.039,.053,.064)*mist;
+    // 능선의 긴 안개와 낮은 물안개가 서로 다른 속도로 흐른다. 숲 실루엣과 달빛 반사 길은 남긴다.
+    float2 farUV = uv*float2(14,28) - VistaTime*float2(.084,.036);
+    float ridge = sin(farUV.y + sin(farUV.x)*1.3 + .48*sin(farUV.x*2.7+farUV.y*.6));
+    float2 nearUV = uv*float2(26,63) - VistaTime*float2(.31,-.074);
+    float curl = sin(nearUV.x + .85*sin(nearUV.y*.53)) + .46*sin(nearUV.x*2.5-nearUV.y*.4);
+    float drift = smoothstep(.12,1,sin(nearUV.y + curl + .53*ridge)) * (.56+.30*curl);
+    float mist = (.68*smoothstep(-.44,.96,ridge) + .78*drift) * smoothstep(.13,.43,haze) * (1-.69*reflection);
+    c.rgb += lake*float3(.47,.54,.60)*(.93+.21*ripple*reflection)+float3(.050,.070,.089)*mist;
     return c;
 }
 

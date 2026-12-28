@@ -677,6 +677,7 @@ public sealed class RoomMeshRenderer : IDisposable
         p["ParallaxRange"]?.SetValue(mesh.Sky is null ? new XnaVector2(ParallaxLow, ParallaxHigh) : new XnaVector2(PavedLow, PavedHigh));
         _wet = mesh.Sky?.Wet ?? 0f;
         _sway = mesh.HasCypress ? CypressSway : WindSway;
+        _valley = mesh.Sky?.Valley is not null;
         p["Rain"]?.SetValue(_wet);
         // 불가의 돌은 말라 있다
         p["Warmth"]?.SetValue(mesh.Sky?.Fires is [var fire, ..] ? new XnaVector3(fire.At.X, fire.At.Y, 1.9f * fire.Size) : new XnaVector3(0f, 0f, 0.001f));
@@ -778,6 +779,11 @@ public sealed class RoomMeshRenderer : IDisposable
         p["Walkers"]?.SetValue(Walkers);
         p["NormalLength"]?.SetValue(1f);
         p["Roughness"]?.SetValue(new XnaVector4(part.Rough, part.Rough, 0f, 1f));
+        if (pass == Pass.Ground)
+        {
+            var stone = _valley && (RoomMesh.IsPaving(part.Name) || part.Name is "wild_vault" or "wild_vault_old" or "wild_cliff");
+            p["ValleyStone"]?.SetValue(stone ? 1f : 0f);
+        }
         p["MatColor"]?.SetValue(part.Color);
         p["HasDiffuse"]?.SetValue(part.Diffuse is null ? 0f : 1f);
         p["HasNormal"]?.SetValue(part.Normal is null ? 0f : 1f);
@@ -797,6 +803,7 @@ public sealed class RoomMeshRenderer : IDisposable
     private const float CypressSway = 0.013f;
     /// <summary>제사장 포석의 팬 자국: 색 질감 밝기의 바닥·윗면과 깊이(질감 UV 단위). 돌 사이의 틈은 메시에 이미 있어 얕게 둔다.</summary>
     private const float PavedLow = 0.20f, PavedHigh = 0.36f, PavedDepth = 0.010f;
+    private bool _valley;
     private float _wet, _sway = WindSway;
 
     private static readonly BlendState GlowAdd = new()

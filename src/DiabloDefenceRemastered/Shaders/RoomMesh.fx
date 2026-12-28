@@ -775,6 +775,7 @@ float4 WildGroundPS(VSOut i) : COLOR0
     return float4(WildTint(c, abs(i.Tan.w)), 1);
 }
 
+float ValleyStone;
 float4 WildDepthPS(VSOut i) : COLOR0
 {
     Cutaway(i.Iso);
@@ -782,7 +783,8 @@ float4 WildDepthPS(VSOut i) : COLOR0
     if (abs(i.Iso.z) < 0.03) return float4(0, 0, 0, 0);
     float v = clamp((IsoH16 + 16.0 * (i.Iso.x + i.Iso.y) - CameraY + 512.0) * 16.0, 0.0, 65535.0);
     float hi = floor(v / 256.0);
-    return float4(hi / 255.0, (v - hi * 256.0) / 255.0, 0, 1);
+    // 제사장 석재의 노출도를 B에 담는다. 줄눈과 돌 밑으로 달빛이 새지 않게 한다.
+    return float4(hi / 255.0, (v - hi * 256.0) / 255.0, ValleyStone * abs(i.Tan.w), 1);
 }
 
 float4 WildNormal(float3 n, float roughness, float2 tile = 0, float film = 0)
