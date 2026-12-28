@@ -93,6 +93,8 @@ public static class BossWarningArt
         // 조준이 끝난 공격은 고정된 방향을 보여 준다.
         var progress = Math.Clamp(a.T / Duration(ctx, pattern), 0f, 1f);
         var magic = MagicOf(e);
+        // 꺾을 수 있는 돌진의 길은 끝까지 달아오르지 않다가, 직진만 남는 순간 확 타오른다.
+        float decided = RoyalRush.TryHeading(world, e, pattern, out _, out bool turning) && turning ? RoyalRush.Undecided : 1f;
         for (var i = 0; i < pattern.Actions.Count; i++)
         {
             switch (pattern.Actions[i])
@@ -133,12 +135,12 @@ public static class BossWarningArt
                 case Dash { Params: { TurnDegrees: > 0, EndSlam: null } } moving when a is { Stage: 1, Sub: 1, Hit: false }:
                     var ahead = moving.EndPoint(ctx, e.Pos, a.Dir, a.T);
                     if (Vector2.DistanceSquared(e.Pos, ahead) > e.Radius * e.Radius)
-                        marks.Add(new(BossMarkKind.Dash, e.Pos, ahead, ctx.Contact + DashBody.Slack, 1f, magic));
+                        marks.Add(new(BossMarkKind.Dash, e.Pos, ahead, ctx.Contact + DashBody.Slack, decided, magic));
                     break;
                 case Dash dash when a.Stage == 0 || (a.Sub == 0 && a.Count > 0 && dash.Params.ChainPause > 0f):
                     if (a.Stage == 1) progress = Math.Clamp(a.T / dash.Params.ChainPause, 0f, 1f);
                     var end = dash.EndPoint(ctx, e.Pos, a.Dir);
-                    if (end != e.Pos) marks.Add(new(BossMarkKind.Dash, e.Pos, end, ctx.Contact + DashBody.Slack, progress, magic));
+                    if (end != e.Pos) marks.Add(new(BossMarkKind.Dash, e.Pos, end, ctx.Contact + DashBody.Slack, progress * decided, magic));
                     break;
             }
         }

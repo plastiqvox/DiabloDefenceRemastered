@@ -22,14 +22,18 @@ public static class CameraMath
 
     /// <summary>보스전에서 시선을 옮길 수 있는 가장 먼 거리와, 몸이 들어와야 하는 안쪽 여백(월드 px). 위는 보스 막대, 아래는 주문 칸이 가리는 만큼이다.</summary>
     public static readonly Vector2 BossSightLimit = new(120, 125);
+    /// <summary>보스가 등장한 직후와 공격하는 동안의 한도. 준비하는 몸을 못 보고 바닥만 보며 피하지 않게 더 멀리 본다. 주인공은 옆 끝에서 화면의 1/4보다 안쪽에 남는다.</summary>
+    public static readonly Vector2 BossAttackLimit = new(230, 130);
     private const float BossSide = 28f, BossTop = 62f, BossBottom = 92f;
 
     /// <summary>표시 전용. 보스의 몸이 화면 끝이나 HUD 뒤로 넘어간 만큼만 시선을 그쪽으로 옮긴다. 이미 다 보이면 0이다.</summary>
     /// <param name="view">옮기기 전의 화면.</param>
-    public static Vector2 BossSight(RectF view, RectF body)
+    /// <param name="attacking">공격하는 중이면 <see cref="BossAttackLimit"/> 까지 옮긴다.</param>
+    public static Vector2 BossSight(RectF view, RectF body, bool attacking = false)
     {
-        return new(Need(body.X0 - view.X0 - BossSide, view.X1 - BossSide - body.X1, BossSightLimit.X),
-                   Need(body.Y0 - view.Y0 - BossTop, view.Y1 - BossBottom - body.Y1, BossSightLimit.Y));
+        var most = attacking ? BossAttackLimit : BossSightLimit;
+        return new(Need(body.X0 - view.X0 - BossSide, view.X1 - BossSide - body.X1, most.X),
+                   Need(body.Y0 - view.Y0 - BossTop, view.Y1 - BossBottom - body.Y1, most.Y));
 
         // 앞뒤 여유가 모자란 쪽으로 옮긴다. 둘 다 모자라면 머리가 있는 앞쪽을 먼저 보인다.
         static float Need(float before, float after, float limit) =>

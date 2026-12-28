@@ -1393,6 +1393,9 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         int phaseTick = Fx.RoyalPhase is { } phase && phase.Source == e.Id ? phase.Tick : -1;
         // EndTickSystem이 시계를 옮겼으므로 방금 처리한 발사·피격의 틱을 읽는다.
         var combat = CryptCombatArt.Sample(e, bossPattern, w.Tick - 1, phaseTick);
+        // 돌진하는 왕은 꺾기 전에 몸부터 돌아선다. 제동하며 도는 자세는 그대로 둔다.
+        if (combat.Sheet == CryptSheet.King && combat.Direction == e.Action.Dir && RoyalRush.TryHeading(w, e, bossPattern, out var heading, out _))
+            combat = combat with { Direction = heading };
         var flinch = CryptCombatArt.Flinch(e, w.Tick - 1);
         // 비틀거린 기록은 다 지난 뒤에도 남아 있으므로, 새로 움찔하면 늘 그쪽을 먼저 그린다.
         if (flinch == default && combat.Sheet == null && e.Beat.Kind is BodyCue.Stagger or BodyCue.Thaw)

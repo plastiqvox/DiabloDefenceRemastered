@@ -17,6 +17,11 @@ public static class DashBody
     public static float Length(float baseline, float distance, float overrun) =>
         overrun > 0f ? MathF.Max(baseline, MathF.Min(distance, 450f) + overrun) : baseline;
 
+    /// <summary>다음 걸음에도 표적을 따라 꺾을 수 있는지. 남은 각을 다 썼거나 마지막 1/4이거나 표적을 스쳤으면 그대로 곧게 간다.</summary>
+    public static bool Turning(in EnemyCtx ctx, in ActionState action, float speed) =>
+        action.DashTurnLeft > 0f && !action.Hit && action.T < action.DashLength * .75f / speed &&
+        Vector2.Dot(action.Dir, ctx.HeroPos - ctx.Self.Pos) > ctx.Contact + Slack;
+
     // 초반에 꺾지 않은 만큼 중반에도 선회할 수 있다. 마지막 1/4과 접촉 뒤에는 남은 각도를 쓰지 않는다.
     private static void Steer(in EnemyCtx ctx, ref ActionState action, float speed, float degreesPerSecond)
     {

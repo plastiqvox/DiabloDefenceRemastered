@@ -31,6 +31,7 @@ public sealed class FxSystem : IWorldBound
     internal Vector2 PhaseCenter { get; private set; }
     private Vector2 _previousPan;
     private Vector2 _bossGoal;
+    private float _bossWatch;   // 이 틱까지는 더 멀리 본다
     private BossGaze _gaze;
     internal readonly record struct Echo(EntityId Id, Vector2 Pos, int Tick);
     internal Queue<Echo> BrideEchoes { get; } = new(48);
@@ -291,6 +292,7 @@ public sealed class FxSystem : IWorldBound
         _shakes.Clear();
         _bossFocus = null;
         _previousPan = _bossGoal = Vector2.Zero;
+        _bossWatch = 0f;
         _gaze = default;
         BrideEchoes.Clear();
         Splashes.Clear();
@@ -345,7 +347,10 @@ public sealed class FxSystem : IWorldBound
             // 왕관과 촉수, 치켜든 무기는 몸 높이보다 위로 솟는다
             float half = boss.Radius * 1.6f + 10f, tall = boss.BodyTop * 1.25f;
             var body = new RectF(boss.Pos.X - half, boss.Pos.Y - tall, boss.Pos.X + half, boss.Pos.Y + 8f);
-            _bossGoal = GateKnight.Unhelming(boss) is >= 0f and < GateKnightArt.Revealed ? CameraMath.BossTurn(view, body) : CameraMath.BossSight(view, body);
+            // 등장 연출이 끝나고 첫 공격이 나올 때까지, 그리고 공격이 끝난 뒤 잠깐은 시선을 거두지 않는다. 공격마다 화면이 들락거리지 않는다.
+            if (boss.Action.Active) _bossWatch = tick + 1.2f / World.Dt;
+            else if (_bossFocus is { Kind: CueKind.BossArrived } arrival && tick - arrival.Tick < 4f / World.Dt) _bossWatch = MathF.Max(_bossWatch, tick);
+            _bossGoal = GateKnight.Unhelming(boss) is >= 0f and < GateKnightArt.Revealed ? CameraMath.BossTurn(view, body) : CameraMath.BossSight(view, body, tick <= _bossWatch);
         }
         var sight = _gaze.Step(_bossGoal, tick * World.Dt);
         return sight == Vector2.Zero ? view : CameraMath.ViewRect(view.Center + sight, world.MapSize, world.ViewSize);

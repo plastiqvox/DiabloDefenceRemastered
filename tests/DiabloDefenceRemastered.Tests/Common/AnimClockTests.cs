@@ -141,6 +141,10 @@ public class CameraMathTests
         Assert.InRange(CameraMath.BossSight(view, Body(view.X1 - 20, 480)).X, 30f, 60f);
         // 아주 멀면 한도까지만
         Assert.Equal(new Vector2(-CameraMath.BossSightLimit.X, -CameraMath.BossSightLimit.Y), CameraMath.BossSight(view, Body(-500, -500)));
+        // 공격하는 동안에는 더 멀리 보되, 주인공은 화면의 1/4 안쪽에 남는다. 이미 보이는 보스는 어느 쪽이든 그대로다
+        Assert.Equal(-CameraMath.BossAttackLimit, CameraMath.BossSight(view, Body(-500, -500), attacking: true));
+        Assert.Equal(Vector2.Zero, CameraMath.BossSight(view, Body(700, 480), attacking: true));
+        Assert.True(View.X / 2 - CameraMath.BossAttackLimit.X >= View.X / 4 && View.Y / 2 - CameraMath.BossAttackLimit.Y >= View.Y / 4);
     }
 
     [Fact]
