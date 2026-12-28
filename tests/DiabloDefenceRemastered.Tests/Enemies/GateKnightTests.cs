@@ -26,6 +26,29 @@ public sealed class GateKnightTests
         return false;
     }
 
+    // 공중제비로 내려찍은 칼은 몸이 꺼지고 비틀리는 동안에도 박힌 자리에 남는다
+    [Theory]
+    [InlineData(KnightMove.Leap, 0)]
+    [InlineData(KnightMove.Triple, 0)]
+    [InlineData(KnightMove.Flips, 0)]
+    [InlineData(KnightMove.Flips, 1)]
+    [InlineData(KnightMove.Flips, 2)]
+    public void StuckBlade_StaysWhereItLanded(KnightMove move, int n)
+    {
+        var slam = GateKnightBody.Slams(move)[n];
+        var from = GateKnightBody.Blade(move, slam.T + .08f);
+        float sunk = 0f;
+        for (float t = slam.T + .08f; t < slam.T + .34f; t += World.Dt)
+        {
+            var (hilt, tip) = GateKnightBody.Blade(move, t);
+            // 발밑 기준이라 몸이 나아간 길을 뺀다
+            Assert.InRange(Vector2.Distance(new(tip.X, tip.Y - GateKnightBody.Way(move, t)), new(slam.X, slam.Y)), 0f, .2f);
+            Assert.InRange(tip.Z, -.9f, -.5f);
+            sunk = MathF.Max(sunk, Vector3.Distance(hilt - tip, from.Hilt - from.Tip));
+        }
+        Assert.True(sunk > .2f, $"자루가 움직인 거리 {sunk}");   // 칼이 통째로 얼어붙지는 않는다
+    }
+
     [Theory]
     [MemberData(nameof(Strikes))]
     public void Blade_CutsOnlyWhatItPassesThrough_InEveryDirection(KnightMove move)

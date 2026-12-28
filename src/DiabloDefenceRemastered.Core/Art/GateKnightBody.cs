@@ -245,7 +245,18 @@ public static class GateKnightBody
         s[KnightStance.Hr] *= mirror;
         s[KnightStance.Cr] *= mirror;
         s[KnightStance.Wx] = 0f;
+        if (s[KnightStance.St] > 0f && Stuck(move, t) is { } slam)
+            // 박힌 뒤로 몸이 나아간 만큼 칼끝은 뒤에 남는다. 뛰어드는 길은 박히기 전에 끝나므로 배율을 보지 않는다.
+            (s[KnightStance.Sx], s[KnightStance.Sy]) = (slam.X * mirror, slam.Y + Way(move, t));
         return s;
+    }
+
+    private static KnightSlam? Stuck(KnightMove move, float t)
+    {
+        KnightSlam? last = null;
+        foreach (var slam in Slams(move))
+            if (slam.T <= t) last = slam;
+        return last;
     }
 
     /// <summary>맞은 쪽으로 상체가 젖혀진다. 공격하는 동안에는 고개만 젖힌다. 가슴까지 젖히면 칼이 판정과 궤적에서 벗어난다.</summary>

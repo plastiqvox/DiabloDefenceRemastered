@@ -19,8 +19,6 @@ OPEN_R = dict(hp=8, hy=-34, cp=15, cy=-44, cr=-6, kp=-4, ky=46, ha=-64, he=-20, 
 ABOVE = dict(hp=-7, hy=-8, cp=-17, cy=-6, cr=0, kp=20, ky=8, ha=0, he=55, hl=4.7, ba=0, be=130, bl=90)
 CHOP = dict(hp=14, hy=0, cp=33, cy=0, cr=0, kp=-6, ky=0, ha=0, he=-44, hl=5.0, ba=0, be=-17, bl=90)
 STUCK = dict(hp=15, hy=0, cp=37, cy=0, cr=0, kp=-10, ky=0, ha=0, he=-49, hl=4.9, ba=0, be=-23, bl=90)
-# 박힌 칼을 뽑으려고 한쪽으로 몸을 틀어 힘을 싣는다. STUCK 에 겹쳐 쓴다
-HEAVE = dict(hp=13, hy=-9, cp=31, cy=-12, cr=6, kp=-2, ky=12, pz=-2.45)
 FREE = dict(lo=1, la=118, le=-34)
 
 
@@ -90,17 +88,20 @@ def late():
 
 
 def flip(a, s, y, far, coil=.44, burst=36, crater=42, last=True):
-    """s 에 떨어지는 공중제비. y 에서 웅크려 far 만큼 앞에 선다. last 가 아니면 곧바로 다음 공중제비로 넘어간다."""
+    """s 에 떨어지는 공중제비. y 에서 웅크려 far 만큼 앞에 선다. last 가 아니면 곧바로 다음 공중제비로 넘어가고, 맞으면 wrench 로 칼을 뽑는다."""
     a.k(s - coil, TAIL, pz=-2.3, py=y + .5).k(s - coil + .08, TAIL, cp=24, pz=-2.6, py=y + .2)
     a.k(s - .30, hp=2, hy=-8, cp=0, cy=-10, cr=0, kp=6, ky=8, ha=-14, he=20, hl=4.4, ba=-30, be=76, bl=70, pz=-.4, py=y - far * .16)
     a.k(s - .18, hp=16, hy=0, cp=14, cy=0, kp=8, ky=0, ha=0, he=48, hl=4.6, ba=0, be=118, bl=90, pz=3.0, py=y - far * .52)
     a.k(s - .07, hp=8, cp=2, he=50, hl=4.8, be=122, pz=1.6, py=y - far * .83)
-    # 떨어진 무게로 한 번 푹 꺼졌다가 되튄다
-    a.k(s, CHOP, pz=-2.2, py=y - far + .4).k(s + .07, STUCK, cp=43, pz=-3.15, py=y - far).k(s + .21, STUCK, cp=30, hp=12, he=-46, be=-20, pz=-2.3, py=y - far)
-    # 골반이 먼저 멎고 어깨와 투구가 늦게 따라와 한 번 더 출렁인다. 여기서 멈추면 떨어진 채 굳어 보인다
-    a.k(s + .14, kp=15).k(s + .28, kp=-15)
+    # 칼끝은 땅에 박혀 멈추고 몸무게가 그 위로 차례로 실린다. 발이 닿고, 무릎이 꺾이고, 어깨가 내려앉고, 투구가 맨 나중에 떨어진다
+    a.k(s, CHOP, pz=-1.9, py=y - far + .4).k(s + .07, STUCK, cp=36, pz=-2.9, py=y - far).k(s + .13, pz=-3.4, hp=18)
+    a.k(s + .05, kp=-16).k(s + .18, cp=49, cy=3, cr=-3).k(s + .25, kp=24)
     if last:
-        a.k(s + .34, hp=16, hy=4, cp=38, cy=6, cr=-5, kp=2, pz=-2.8, py=y - far)
+        # 눌린 채로 한 호흡 머문 뒤 어깨부터 들린다
+        a.k(s + .24, pz=-3.35, py=y - far).k(s + .30, cp=47).k(s + .40, hp=15, hy=4, cp=38, cy=6, cr=-5, pz=-2.9).k(s + .44, kp=-4)
+    else:
+        a.k(s + .24, pz=-2.9, hp=15).k(s + .30, cp=34, cy=0, cr=0)
+        a.stick(s, s + .36)
     turn = a.keys['fl'][max(a.keys['fl'])]
     a.k(s - .36, fl=turn).k(s - .24, fl=turn + 62).k(s - .10, fl=turn + 266).k(s, fl=turn + 352).k(s + .05, fl=turn + 360)
     lx, ly = 1.7, y - far - 3.5
@@ -117,13 +118,27 @@ def flip(a, s, y, far, coil=.44, burst=36, crater=42, last=True):
     return y - far
 
 
+def wrench(a, s, y, t1, flip):
+    """s 에 내려찍어 박힌 칼을 뽑고 t1 까지 겨눈 자세로 돌아온다. 뒤로 몸을 실어 버티다가 칼이 한 번에 빠지고, 그 힘에 상체가 젖혀진다."""
+    pull = s + .66
+    a.k(s + .56, STUCK, hp=11, hy=-9, cp=33, cy=-12, cr=6, kp=2, ky=12, pz=-3.05, py=y + .3)
+    a.k(pull, hp=5, hy=-12, cp=22, cy=-16, cr=8, kp=-8, pz=-2.35, py=y + .6).stick(s, pull)
+    a.back(pull - .04, t1, y, flip=flip)
+    # 돌아오는 앞머리를 뽑히는 힘으로 바꾼다
+    for n, v in dict(hp=-1, cp=0, cy=-24, cr=2, kp=6, pz=-1.5, py=y + .75).items():
+        a.keys[n].pop(round(pull - .04, 4), None)
+        a.keys[n][round(pull + .13, 4)] = v
+    for n, v in dict(ha=-26, he=-24, hl=4.4, ba=-42, be=26, bl=86).items():
+        a.keys[n].pop(round(pull - .04, 4), None)
+        a.k(pull, **{n: STUCK[n]}).k(pull + .15, **{n: v})
+
+
 def leap():
     a = Act('Leap', '달려들며 공중제비를 돌아 내려찍는다')
     a.k(.20, TAIL, pz=-1.7, py=.4)
     a.foot('r', .06, .26, -1.8, -1.0, -24, lift=.5)
     y = flip(a, .94, 0, 16.6)
-    a.k(1.45, STUCK, HEAVE, py=y)
-    a.back(1.42, 2.10, y, flip=360)
+    wrench(a, .94, y, 2.10, flip=360)
     a.chain, a.glide = 1.42, (.60, .94, 14.0, 15.6, .1, 1.35)
     return a.blow(.84, 1.02, 1.3, 26, True).aim((0, .58, 3.6), (.58, .68, 1.2))
 
@@ -159,8 +174,7 @@ def triple():
     a.k(1.30, FRONT_L, pz=-2.1, py=-9.0).k(1.38, FRONT_L, hy=26, cy=32, ky=-28, ha=42, he=-26, hl=4.9, ba=92, be=-10, pz=-2.3, py=-9.8)
     a.k(1.54, OPEN_L, pz=-2.3, py=-10.1).k(1.76, OPEN_L, hy=20, cy=26, ky=-20, ha=40, he=-34, ba=60, be=-30, bl=30, pz=-2.2, py=-10.1)
     y = flip(a, 2.40, -10.1, 9.4, coil=.50, burst=36, crater=36)
-    a.k(2.95, STUCK, HEAVE, py=y)
-    a.back(2.90, 3.60, y, flip=360)
+    wrench(a, 2.40, y, 3.60, flip=360)
     a.glide = (2.06, 2.40, 8.6, 15.6, .1, 1.3)
     a.blow(.48, .68, .7, 10).blow(.85, 1.05, .7, 10).blow(1.23, 1.45, .8, 14).blow(2.30, 2.48, 1.3, 26, True)
     return a.aim((0, .38, 3.2), (.66, .80, 2.4), (1.04, 1.16, 2.4), (1.56, 2.1, 3.0)).pace(.38, 1.3)
@@ -242,12 +256,11 @@ def flips():
     a.k(.20, TAIL, pz=-1.7, py=.4)
     a.foot('r', .06, .26, -1.8, -1.0, -24, lift=.5)
     y = flip(a, .92, 0, 12.4, burst=34, crater=34, last=False)
-    a.k(1.24, STUCK, hy=-10, cy=-14, ky=14, pz=-2.6, py=y)
+    a.k(1.32, STUCK, hy=-10, cy=-14, ky=14, pz=-2.6, py=y)
     y = flip(a, 1.86, y, 12.4, coil=.46, burst=34, crater=34, last=False)
-    a.k(2.22, STUCK, hy=-10, cy=-14, ky=14, pz=-2.6, py=y).k(2.50, TAIL, cp=22, pz=-2.6, py=y + .5)
+    a.k(2.26, STUCK, hy=-10, cy=-14, ky=14, pz=-2.6, py=y).k(2.50, TAIL, cp=22, pz=-2.6, py=y + .5)
     y = flip(a, 3.00, y, 13.6, coil=.46, burst=42, crater=44)
-    a.k(3.65, STUCK, HEAVE, py=y)
-    a.back(3.60, 4.30, y, flip=1080)
+    wrench(a, 3.00, y, 4.30, flip=1080)
     a.blow(.82, 1.0, 1.1, 20, True).blow(1.76, 1.94, 1.1, 20, True).blow(2.90, 3.08, 1.3, 26, True)
     return a.aim((0, .60, 3.6), (1.06, 1.54, 3.4), (2.06, 2.68, 3.0))
 

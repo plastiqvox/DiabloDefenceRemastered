@@ -6,7 +6,7 @@
   px,py,pz 몸 자리 · h* 골반 · c* 가슴 · k* 고개(숙임 p, 돌림 y, 기울임 r) · ha,he,hl 손(가슴에서 방위, 높이, 거리)
   ba,be,bl 칼날(방위, 높이, 날을 세운 각: 가로 베기 0, 내려치기 90, 오른쪽 아래에서 왼쪽 위로 올려 베기는 음수). be 가 90 을 넘으면 머리 뒤다
   rx,ry,rz,rw,rt 오른발(자리, 든 높이, 돌림, 뒤꿈치를 든 각) · l* 왼발
-  fl 앞으로 구르기 · sp 왼쪽으로 돌기(한 바퀴 단위로 끝낸다) · wx 옆으로 옮겨 가는 길 · lo 왼손을 놓은 정도, la,le 그 팔이 뻗은 쪽
+  st 칼끝이 땅에 박힌 정도(자리는 바로 앞의 내려찍은 곳) · fl 앞으로 구르기 · sp 왼쪽으로 돌기(한 바퀴 단위로 끝낸다) · wx 옆으로 옮겨 가는 길 · lo 왼손을 놓은 정도, la,le 그 팔이 뻗은 쪽
 자세의 수마다 때가 따로 있어 몸·손·칼이 같은 순간에 멈추지 않는다. 골반이 먼저 돌고 칼이 끌려오는 시간차는 게임 쪽(GateKnightBody.Lead)이 더한다.
 """
 import math
@@ -14,7 +14,7 @@ import os
 import sys
 
 GUARD = dict(px=0, py=0, pz=-.95, hp=6, hy=-12, hr=0, cp=14, cy=-16, cr=0, kp=2, ky=22, kr=0, ha=-34, he=-52, hl=4.3, ba=-74, be=-24, bl=80,
-             rx=-2.3, ry=1.5, rz=0, rw=-42, rt=0, lx=1.9, ly=-1.8, lz=0, lw=8, lt=0, fl=0, sp=0, wx=0, lo=0, la=60, le=-40)
+             rx=-2.3, ry=1.5, rz=0, rw=-42, rt=0, lx=1.9, ly=-1.8, lz=0, lw=8, lt=0, fl=0, sp=0, wx=0, lo=0, la=60, le=-40, st=0)
 FEET = {'r': ('rx', 'ry', 'rz', 'rw', 'rt'), 'l': ('lx', 'ly', 'lz', 'lw', 'lt')}
 
 
@@ -108,6 +108,10 @@ class Act:
         """땅을 때린다. 자리를 적지 않으면 그때의 칼끝이다."""
         self.slams.append((t, x, y, burst, crater, round_))
         return self
+
+    def stick(self, t0, t1):
+        """내려찍은 t0 부터 칼끝을 그 자리에 박아 두었다가 t1 에 뽑는다. 그동안 몸은 마음대로 꺼지고 비틀 수 있다."""
+        return self.k(t0 + .02, st=0).k(t0 + .06, st=1).k(t1, st=1).k(t1 + .05, st=0)
 
     def aim(self, *spans):
         self.aims += spans

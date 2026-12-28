@@ -100,15 +100,16 @@ public static class KnightBones
 [System.Runtime.CompilerServices.InlineArray(Count)]
 public struct KnightStance
 {
-    public const int Count = 34;
+    public const int Count = 37;
     /// <summary>몸 자리 · 골반 · 가슴 · 고개(숙임, 돌림, 기울임) · 손(가슴에서 잰 방위, 높이, 거리) · 칼날(방위, 높이, 날을 세운 각) · 발(자리, 든 높이, 돌림, 숙임) ·
-    /// 온몸의 구름(앞으로)과 돌기(왼쪽으로) · 옆으로 옮겨 간 길 · 왼손을 자루에서 놓은 정도와 그 팔이 뻗은 쪽(방위, 높이).</summary>
+    /// 온몸의 구름(앞으로)과 돌기(왼쪽으로) · 옆으로 옮겨 간 길 · 왼손을 자루에서 놓은 정도와 그 팔이 뻗은 쪽(방위, 높이) ·
+    /// 칼끝이 땅에 박힌 정도와 그 자리(발밑 기준). 자리는 악보에 적지 않고 <see cref="GateKnightBody.Pose"/> 가 내려찍은 곳으로 채운다.</summary>
     public const int Px = 0, Py = 1, Pz = 2, Hp = 3, Hy = 4, Hr = 5, Cp = 6, Cy = 7, Cr = 8, Kp = 9, Ky = 10, Kr = 11,
         Ha = 12, He = 13, Hl = 14, Ba = 15, Be = 16, Bl = 17, Rx = 18, Ry = 19, Rz = 20, Rw = 21, Rt = 22, Lx = 23, Ly = 24, Lz = 25, Lw = 26, Lt = 27,
-        Fl = 28, Sp = 29, Wx = 30, Lo = 31, La = 32, Le = 33;
+        Fl = 28, Sp = 29, Wx = 30, Lo = 31, La = 32, Le = 33, St = 34, Sx = 35, Sy = 36;
     public static readonly string[] Names =
         ["px", "py", "pz", "hp", "hy", "hr", "cp", "cy", "cr", "kp", "ky", "kr", "ha", "he", "hl", "ba", "be", "bl", "rx", "ry", "rz", "rw", "rt", "lx", "ly", "lz", "lw", "lt",
-         "fl", "sp", "wx", "lo", "la", "le"];
+         "fl", "sp", "wx", "lo", "la", "le", "st", "sx", "sy"];
 
     private float _e0;
 
@@ -122,6 +123,8 @@ public struct KnightStance
             float d = b[i] - a[i];
             o[i] = a[i] + (d - 360f * MathF.Round(d / 360f)) * t;
         }
+        // 박힌 자리는 박혀 있는 쪽의 것만 뜻이 있다.
+        if (a[St] <= 0f || b[St] <= 0f) (o[Sx], o[Sy]) = a[St] > 0f ? (a[Sx], a[Sy]) : (b[Sx], b[Sy]);
         return o;
     }
 }
@@ -137,6 +140,8 @@ public static class GateKnightRig
     /// <summary>칼끝에서 잰 왼손·오른손 자리와 자루 가운데.</summary>
     private const float LeftGrip = 12.05f, RightGrip = 13.70f, Middle = 12.87f;
     private const float Girth = 1.16f;
+    /// <summary>내려찍은 칼끝이 땅에 파묻힌 깊이.</summary>
+    private const float Buried = .7f;
 
     /// <summary>모형 그림의 화소 자리(가로, 깊이, 세로) → 모형 자리.</summary>
     public static Vector3 Mark(float x, float s, float z) => new((x - 512f) / 100f, (s - 520f) / 100f, (1508f - z) / 100f);
@@ -233,6 +238,11 @@ public static class GateKnightRig
         var (sa, ca) = MathF.SinCos(v[KnightStance.Ba] * MathF.PI / 180f);
         var (sl, cl) = MathF.SinCos(v[KnightStance.Bl] * MathF.PI / 180f);
         var side = new Vector3(ca, sa, 0f);
+        // 땅에 박힌 칼끝은 몸이 꺼지고 비틀려도 그 자리에 남는다. 손이 칼을 따라간다.
+        float stuck = Math.Clamp(v[KnightStance.St], 0f, 1f);
+        var held = new Vector3(v[KnightStance.Sx], v[KnightStance.Sy], -Buried);
+        var aimed = d;
+        Stick(ref hold, ref d);
         var face = Vector3.Normalize(Vector3.Cross(side, d)) * cl + side * sl;
         if (draw is { } pull)
         {
@@ -252,6 +262,10 @@ public static class GateKnightRig
         {
             Pull(ref hold, z, chest.At(leftRoot + Rest[1].S), LeftGrip, 1f - free);
             Pull(ref hold, z, chest.At(rightRoot + Rest[0].S), RightGrip, 1f);
+            if (stuck <= 0f) continue;
+            Stick(ref hold, ref d);
+            z = -d;
+            x = Vector3.Normalize(Vector3.Cross(z, face));
         }
         var sword = new KnightBone(x, Vector3.Cross(z, x), z, hold - z * Middle);
         m[KnightBones.Sword] = sword;
@@ -280,6 +294,14 @@ public static class GateKnightRig
         }
         Arm(m, 1, leftRoot, left, leftAxis, leftPole);
         Arm(m, 0, rightRoot, right, rightAxis, rightPole);
+
+        void Stick(ref Vector3 hold, ref Vector3 d)
+        {
+            if (stuck <= 0f) return;
+            var to = Vector3.Normalize(held - hold);
+            hold = Vector3.Lerp(hold, held - to * Middle, stuck);
+            d = Vector3.Normalize(Vector3.Lerp(aimed, to, stuck));
+        }
 
         static void Pull(ref Vector3 hold, Vector3 z, Vector3 shoulder, float grip, float share)
         {

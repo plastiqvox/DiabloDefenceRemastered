@@ -37,7 +37,8 @@ public static partial class MordenBody
     /// <summary>찍고 나서 허리를 펴 주먹을 들 수 있게 되는 때.</summary>
     public const float Regain = 10 * F;
     // 이어 뛸 때 주먹을 뽑아 팔을 뒤로 젖히는 자세. 도약 시트의 착지와 웅크림에서 골라 잇는다.
-    private static ReadOnlySpan<byte> Rebounding => [26, 3, 4, 7, 9];
+    // 착지는 주먹을 앞에 박은 덩어리이고 웅크림은 두 팔이 등 뒤로 치솟는다. 셋째 장부터 팔이 다 올라가 다시 뛴다는 것이 보인다.
+    private static ReadOnlySpan<byte> Rebounding => [26, 3, 5, 7, 9];
     /// <summary>독물에 다 잠기기까지.</summary>
     public const float Sunk = 8 * F;
     /// <summary>수면을 뚫고 몸을 날리기까지와, 날아가 두 주먹으로 내리찍기까지.</summary>
