@@ -4579,9 +4579,9 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
                 _additive.Add(new GlowDraw(prim.Light, lightSrc, new RectF(at.X - r, at.Y - r * 0.5f, at.X + r, at.Y + r * 0.5f),
                     IceCrystalArt.RootColor, strength));
         }
+        _frostBlade?.Build(f, _room is not null ? _iceCrystals : null);
         Fx.FrostShield.Track(w, f.HeroDraw, (f.StageTick - 1 + _alphaInterp) * World.Dt);
         Fx.SparkShield.Track(w, f.HeroDraw, (f.StageTick - 1 + _alphaInterp) * World.Dt);
-        _frostBlade?.Build(f, _room is not null ? _iceCrystals : null);
         Fx.FrostShield.BuildFrost(_iceCrystals, w);
         // 얼음 탄 둘레의 옅은 냉기 번짐
         if (_iceCrystals is not null)
@@ -4782,9 +4782,9 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         _blizzard?.DrawShards(batch, toTarget, new Int2(_worldRT.Width, _worldRT.Height), _room is not null ? _arena?.Iso : null, _room is not null ? DepthRead : null,
             _worldRT, prim.Pixel, _shaderLight?.GroundRT, f.Camera, w.ViewSize, (f.StageTick + _alphaInterp) * World.Dt);   // 3D 결정 굴절·바닥 서리(2026-12-02)
         _iceCrystals?.Draw(batch, _worldRT, toTarget, _room is not null ? DepthRead : null, _shaderLight?.GroundRT, _coldFog?.Field, f.Camera, w.ViewSize);   // 얼음 탄·솟은 결정
+        _frostBlade?.Draw(batch, _worldRT, toTarget, _room is not null ? DepthRead : null, _shaderLight?.GroundRT, f.Camera, w.ViewSize);   // 얼음 검과 냉기 궤적
         if (_iceCrystals is not null) _coldFog?.DrawVapors(_iceCrystals.Vapors, _worldRT!, toTarget, _shaderLight?.GroundRT, f.Camera, w.ViewSize, (f.StageTick + _alphaInterp) * World.Dt);   // 가시 몸의 김
 
-        _frostBlade?.Draw(batch, _worldRT, toTarget, _room is not null ? DepthRead : null, _shaderLight?.GroundRT, f.Camera, w.ViewSize);   // 얼음 검과 냉기 궤적
         // 바닥에서 올라오는 예고 불빛(2026-11-15 "바닥에서 붉은 불빛이 나는 느낌으로") — 빛 곱하기 뒤 가산이라 밝은 바닥 위에서도 보이고, 블룸이 번지게 한다
         _groundGlow?.Draw(batch, prim.Pixel, f.GroundLights, toTarget, new Int2(_worldRT!.Width, _worldRT.Height), BlendState.Additive, filter: false,
                           TelegraphEmissive, f.StageTick / (float)World.TicksPerSecond, occlude: true);   // 발광은 바닥·윗면에만(유닛·벽 위에 덧칠하지 않음)
@@ -5237,9 +5237,9 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         _portal?.Dispose();
         _blizzard?.Dispose();
         _iceCrystals?.Dispose();
+        _frostBlade?.Dispose();
         _lootLights.Dispose();
         _frostNova?.Dispose();
-        _frostBlade?.Dispose();
         Fx.Surface.Dispose();
         _puddles?.Dispose();
         _inferno?.Dispose();
