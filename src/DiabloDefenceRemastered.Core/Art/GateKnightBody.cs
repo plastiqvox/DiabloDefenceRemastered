@@ -146,6 +146,9 @@ public static class GateKnightBody
         }
     }
 
+    /// <summary>휘두르려고 당긴 투구의 쇠가 빛을 받는 정도. 당겨지며 차오르고 땅에 떨어지면 꺼진다.</summary>
+    public static float Gleam(KnightMove move, float t) => move == KnightMove.Flail ? Ease(.45f, .80f, t) * (1f - Ease(FlailAt, FlailAt + .25f, t)) : 0f;
+
     // 가장 가까이 던질 때와 제 길이로 던질 때 투구가 떨어지는 자리. 그 사이는 배율에 곧게 비례한다.
     private const float ThrowLeast = .4f, ThrowMost = 1.08f;
     private static readonly Vector2 ThrownNear, ThrownFar;

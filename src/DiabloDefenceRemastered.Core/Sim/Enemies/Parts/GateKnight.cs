@@ -62,14 +62,14 @@ public sealed class GateKnight(GateKnightParams p) : IAbilityPart, IPositioningP
     private static readonly Choice[] First =
     [
         new(KnightMove.Cuts, 0f, 172f, 1.4f, .9f), new(KnightMove.Late, 0f, 172f, .8f, .6f), new(KnightMove.Stomp, 0f, 78f, 2f, 3.2f),
-        new(KnightMove.Triple, 0f, 172f, .7f, .7f, true), new(KnightMove.Slip, 40f, 190f, 1.3f, 1.2f), new(KnightMove.Thrust, 60f, 268f, 1.1f, .6f),
+        new(KnightMove.Triple, 0f, 172f, .7f, .7f, true), new(KnightMove.Slip, 40f, 190f, 1.3f, 1.2f), new(KnightMove.Thrust, 126f, 420f, 1.3f, .5f),
         new(KnightMove.Leap, 170f, 330f, 1.2f, .5f), new(KnightMove.Rush, 196f, 430f, 1.6f, .5f),
     ];
     private static readonly Choice[] Later =
     [
         new(KnightMove.Cuts, 0f, 172f, .8f, .9f), new(KnightMove.Late, 0f, 172f, .5f, .6f), new(KnightMove.Stomp, 0f, 78f, 1.6f, 3.2f),
         new(KnightMove.Triple, 0f, 172f, .5f, .7f, true), new(KnightMove.Slip, 40f, 190f, 1.1f, 1.2f), new(KnightMove.Sweep, 0f, 160f, 1.2f, .8f, true),
-        new(KnightMove.Thrust, 60f, 268f, .6f, .6f), new(KnightMove.Leap, 170f, 330f, .5f, .5f), new(KnightMove.Rush, 196f, 430f, 1f, .5f),
+        new(KnightMove.Thrust, 126f, 420f, .8f, .5f), new(KnightMove.Leap, 170f, 330f, .5f, .5f), new(KnightMove.Rush, 196f, 430f, 1f, .5f),
         new(KnightMove.Flail, FlailFrom, 206f, .9f, .6f), new(KnightMove.Flips, 110f, 330f, .8f, .6f, true), new(KnightMove.Burrow, 120f, 420f, .4f, 1.2f, true),
     ];
 

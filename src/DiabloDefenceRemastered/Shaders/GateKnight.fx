@@ -13,11 +13,12 @@
 
 #define BONES 36
 #define RINGS 40
+#define HELM 7                // 투구의 뼈(KnightBones.Helm)
 #define UNDER .04             // 이보다 아래는 땅속이라 보이지 않는다
 float4 Bones[BONES * 3];     // 뼈마다 세 줄(돌림과 옮김)
 float4 Rings[RINGS * 2];     // 촉수의 마디: 가운데와 굵기, 배 쪽과 빨판의 차례
 float4 Frame;                // 칸 안의 발 자리(xy)와 칸 크기(zw), 월드 px
-float4 Unit;                 // 모형 단위의 크기(월드 px), 시각, 보는 면(1 바깥, -1 안쪽), 촉수의 씨앗
+float4 Unit;                 // 모형 단위의 크기(월드 px), 시각, 보는 면(1 바깥, -1 안쪽), 촉수의 씨앗(몸에서는 투구의 쇠가 번뜩이는 정도)
 float4 Stone;                // 돌인 정도(0 살아 있음, 1 석상), 이끼, 그림마다 다른 자리, 촉수가 마른 정도
 float4 Shade;                // 그림자 그림의 화소 하나, 치우침
 
@@ -68,7 +69,7 @@ VSOut BodyWorld(BodyIn i)
     o.Position = 0;
     return o;
 }
-VSOut BodyVS(BodyIn i) { VSOut o = BodyWorld(i); o.Position = Place(o.At); return o; }
+VSOut BodyVS(BodyIn i) { VSOut o = BodyWorld(i); o.Position = Place(o.At); o.UV.z = abs(i.Bone.x - HELM) < .5 ? Unit.w : 0; return o; }
 
 struct ClothIn { float3 At : POSITION0; float2 UV : TEXCOORD0; float3 X : TEXCOORD1; float3 Y : TEXCOORD2; float3 Rest : TEXCOORD3; };
 VSOut ClothWorld(ClothIn i)
@@ -214,6 +215,10 @@ Both SolidPS(VSOut i)
     clip(min(skin.a - .25, i.At.z + UNDER));
     float3 n = Turned(i, shape.xyz * 2 - 1) * Unit.z, base = ToLinear(skin.rgb), face = n;
     float ao = shape.a, smooth_ = saturate(skin.a * 2 - 1), crack, crust = Crust(i.Rest, crack), metal = saturate(smooth_ * 1.6);
+    // 휘두르려고 당긴 투구는 어두운 숲에서도 놓치지 않게 갈린 쇠처럼 빛을 받는다. 색을 켜는 것이 아니라 쇠를 드러내는 것이라 그늘진 쪽은 그대로 어둡다
+    smooth_ = lerp(smooth_, .80, .8 * i.UV.z);
+    metal = lerp(metal, 1, .8 * i.UV.z);
+    base = lerp(base, base * .6 + float3(.40, .41, .43), .7 * i.UV.z);
     if (Unit.z < 0) return Paint(Light(n, i.At, base * .5, 0, .95, .22) * lerp(1, .8, crust), n, 0);    // 안쪽은 늘 그늘이다
     float3 c = Light(n, i.At, base, metal, lerp(.86, .36, smooth_), ao);
     if (crust > 0)

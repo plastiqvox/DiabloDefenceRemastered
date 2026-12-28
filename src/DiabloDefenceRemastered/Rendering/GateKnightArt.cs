@@ -625,7 +625,7 @@ internal sealed class GateKnightArt : IDisposable
         life.Plate.Begin(device);
         _frame.SetValue(Where(Fighting));
         float dry = Dry(body), stone = Stony(body);
-        Solids(device, new XnaVector4(stone, 1f, life.Look * 3.7f, dry), body.Clock, body: true, nape: !body.Off, sheath, cloth: true);
+        Solids(device, new XnaVector4(stone, 1f, life.Look * 3.7f, dry), body.Clock, body: true, nape: !body.Off, sheath, cloth: true, gleam: GateKnightBody.Gleam(body.Move, body.T));
         if (limbs is not null)
         {
             device.RasterizerState = RasterizerState.CullNone;
@@ -721,7 +721,7 @@ internal sealed class GateKnightArt : IDisposable
     }
 
     // 바깥 면을 그린 뒤, 벌어진 갑옷 틈과 천 뒤로 보이는 안쪽 면을 어둡게 그린다.
-    private void Solids(GraphicsDevice device, XnaVector4 stone, float clock, bool body, bool nape, bool sheath, bool cloth)
+    private void Solids(GraphicsDevice device, XnaVector4 stone, float clock, bool body, bool nape, bool sheath, bool cloth, float gleam = 0f)
     {
         device.BlendState = BlendState.Opaque;
         device.DepthStencilState = DepthStencilState.Default;
@@ -729,7 +729,7 @@ internal sealed class GateKnightArt : IDisposable
         for (var side = 1; side >= -1; side -= 2)
         {
             device.RasterizerState = side > 0 ? _outside : _inside;
-            _unit.SetValue(new XnaVector4(Unit, clock, side, 0f));
+            _unit.SetValue(new XnaVector4(Unit, clock, side, gleam));
             Use("Body");
             if (body) _mesh!.DrawBody(device, nape, sheath);
             else if (sheath) _mesh!.DrawSheath(device);
