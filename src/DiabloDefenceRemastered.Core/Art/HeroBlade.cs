@@ -47,7 +47,16 @@ public static class HeroBlade
     // 앞의 셋은 검이 지나는 면의 오른쪽이 높고, 뒤의 셋은 왼쪽이 높다
     private static readonly string[] Cuts = ["strike1", "strike2", "strike3", "strike1b", "strike2b", "strike3b"];
 
-    // 늦게 이을 때 검을 왼쪽으로 넘기는 동작. 1타를 끊을 수 있는 때의 자세로 끝난다
+    /// <summary>
+    /// 늦게 이은 두 번째 타가 넘기던 검을 그대로 끌고 가는 데까지의 시각(초, swings.py 의 JOIN). 그 뒤는 제때 이은 것과 같다.
+    /// 두 번째 타의 첫머리는 앞 타가 뿌린 검을 뒤로 더 젖히는 대목이라, 반대로 넘어온 검을 거기로 이으면 되감긴다.
+    /// </summary>
+    public const float Join = 6f / 30f;
+
+    // 검이 뒤로 다 젖혀지기 직전(초). 발을 떼기 전이라 여기까지는 시간을 늘여도 발이 미끄러지지 않는다
+    private const float Coil = .05f;
+
+    // 늦게 이을 때 검을 왼쪽으로 넘기는 동작. 두 번째 타의 Join 초 자세로 끝난다
     private static readonly string[] Carries = ["carry", "carryb"];
 
     // 세 번째 휘두르기에서 몸이 오른쪽으로 도는 각(초, 도). 땅을 구른 오른발을 딛고 돌고, 왼발을 짚어 마저 돈다. 칼끝은 이 각에 몸에서 본 각을 더한 만큼 돈다
@@ -101,15 +110,26 @@ public static class HeroBlade
         ref readonly var s = ref hero.Strike;
         float form = Out(s) ? Formed(s, clock) : 0f, time = Clock(hero, interpolation);
         if (s.Forging) return new(Forge, (time / HeroStrike.Draw + 1f) * ForgeEnd * Fps, HeroMesh.Yaw(s.Dir), null, 0f, form);
-        // 늦게 이은 두 번째 타: 되돌려 든 검을 도로 넘긴 다음에 벤다
-        if (s.Step == 2 && time < 0f) return new(Carries[s.Dir.X > 0f ? 1 : 0], (HeroStrike.Carry + time) * Fps, HeroMesh.Yaw(s.Dir), null, 0f, form);
         if (s.Step > 0)
         {
             var (right, left) = Tread(s.Cut, time, s.Lunge);
-            return new(Cut(s.Cut, s.Dir), time * Fps, Yaw(s.Step, time, s.Dir), null, 0f, form, right, left);
+            var (motion, at) = Swung(s, time);
+            return new(motion, at * Fps, Yaw(s.Step, time, s.Dir), null, 0f, form, right, left);
         }
         if (HeroStrike.HeldSlot(hero) < 0) return Look.None with { Form = form };
         return s.Cut > 0 ? Look.None with { Arm = Cut(s.Cut, s.Dir), ArmFrame = time * Fps, Form = form } : Look.None with { Arm = Held, Form = form };
+    }
+
+    // 휘두르는 동안 보일 동작과 그 시각(초). 늦게 이은 두 번째 타는 되돌려 든 검을 도로 넘기며 들어간다
+    private static (string Motion, float At) Swung(in StrikeState s, float time)
+    {
+        var cut = Cut(s.Cut, s.Dir);
+        if (s.Step != 2 || s.Wind <= 0f) return (cut, time);
+        if (s.Wind >= HeroStrike.Late) return time < Join ? (Carries[s.Dir.X > 0f ? 1 : 0], HeroStrike.Carry + time) : (cut, time);
+        // 조금 늦었으면 검은 아직 뒤로 젖혀지는 중이다. 그만큼 젖힌 데서 시작해 마저 젖힌다
+        if (time >= Coil) return (cut, time);
+        var from = Coil * s.Wind / HeroStrike.Late;
+        return (cut, from + (Coil - from) * (time + s.Wind) / (Coil + s.Wind));
     }
 
     /// <summary>벤 쪽(<paramref name="dir"/>, 화면)과 그때까지 돈 각을 더한 몸의 각.</summary>

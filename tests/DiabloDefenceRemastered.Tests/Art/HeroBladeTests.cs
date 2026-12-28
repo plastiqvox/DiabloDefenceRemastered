@@ -135,13 +135,38 @@ public class HeroBladeTests
             Assert.True(Vector2.Distance(a.Ground, b.Ground) < 3f && MathF.Abs(a.Height - b.Height) < 3f, $"{a} / {b}");
     }
 
-    /// <summary>늦게 이을 때 검을 넘기는 동작은 되돌린 자세에서 나와 두 번째 타의 첫 자세로 끝난다.</summary>
+    /// <summary>늦게 이을 때 검을 넘기는 동작은 되돌린 자세에서 나와 두 번째 타의 도중으로 들어간다.</summary>
     [Fact]
     public void Carry_LeadsFromTheGuardIntoTheSecondSwing()
     {
         foreach (var v in new[] { "", "b" })
-            foreach (var (a, b) in new[] { (Tip(HeroBlade.Held, 0f), Tip("carry" + v, 0f)), (Tip("carry" + v, HeroStrike.Carry), Tip("strike2" + v, 0f)) })
+            foreach (var (a, b) in new[] { (Tip(HeroBlade.Held, 0f), Tip("carry" + v, 0f)), (Tip("carry" + v, HeroStrike.Carry + HeroBlade.Join), Tip("strike2" + v, HeroBlade.Join)) })
                 Assert.True(Vector2.Distance(a.Ground, b.Ground) < 3f && MathF.Abs(a.Height - b.Height) < 3f, $"{a} / {b}");
+    }
+
+    /// <summary>
+    /// 넘기는 검은 벨 때까지 한쪽으로만 돌고, 도중에 서지 않는다(2026-12-28 모션 검사: 왼쪽으로 넘어간 검이 2타의 젖히는 대목을 만나 되감겨, 올랐다 처졌다 다시 오르며 출렁였다).
+    /// </summary>
+    [Theory]
+    [InlineData("")]
+    [InlineData("b")]
+    public void Carry_TurnsOneWay_UntilTheCut(string v)
+    {
+        (float Way, Vector3 Tip) At(float time)
+        {
+            var (butt, axis) = time < HeroBlade.Join ? Mesh.Haft(Mesh.Find("carry" + v)!, (HeroStrike.Carry + time) * HeroBlade.Fps) : Mesh.Haft(Mesh.Find("strike2" + v)!, time * HeroBlade.Fps);
+            return (MathF.Atan2(axis.X, axis.Y), butt + axis * HeroBlade.Tip);
+        }
+        var (last, turned) = (At(-HeroStrike.Carry), 0f);
+        for (var time = -HeroStrike.Carry + 1f / 60f; time <= HeroStrike.Of(2).HitTo; time += 1f / 60f)
+        {
+            var now = At(time);
+            var step = float.RadiansToDegrees(MathF.IEEERemainder(now.Way - last.Way, MathF.Tau));
+            Assert.InRange(step, -.5f, 45f);
+            Assert.True(Vector3.Distance(now.Tip, last.Tip) > 1f, $"{time:0.000}초: {Vector3.Distance(now.Tip, last.Tip):0.0}");
+            (last, turned) = (now, turned + step);
+        }
+        Assert.InRange(turned, 300f, 400f);
     }
 
     /// <summary>

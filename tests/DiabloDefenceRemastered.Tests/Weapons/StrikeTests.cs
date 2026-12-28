@@ -1,3 +1,4 @@
+using DiabloDefenceRemastered.Core.Art;
 using DiabloDefenceRemastered.Core.Assets;
 using DiabloDefenceRemastered.Core.Audio;
 using DiabloDefenceRemastered.Core.Data.Loading;
@@ -331,6 +332,33 @@ public class StrikeTests
         t.Step(8);
         Assert.Equal(-1, HeroStrike.HeldSlot(t.Hero));
         Assert.Equal(1, Cues(t, CueKind.StrikeMelt));
+    }
+
+    /// <summary>늦게 이으면 넘기는 동작이 벨 때까지 이어지고, 조금 늦으면 두 번째 타로 바로 들어간다. 어느 쪽이든 보이는 장이 뒤로 가지 않고 벨 때는 판의 시각과 같다.</summary>
+    [Theory]
+    [InlineData(.03f, false)]
+    [InlineData(.10f, false)]
+    [InlineData(.25f, true)]
+    [InlineData(.60f, true)]
+    public void LateSecondSwing_ShowsOneUnbrokenMotion(float wait, bool carried)
+    {
+        var t = Setup();
+        Foe(t, 60f);
+        Swing(t);
+        t.Step(Ticks(wait));
+        Tap(t);
+        Assert.Equal(carried, t.Hero.Strike.Wind >= HeroStrike.Late);
+        Assert.Equal(carried ? 1 : 0, Cues(t, CueKind.StrikeCarry));
+        var (last, frame, swung) = ((string?)null, 0f, false);
+        for (; t.Hero.Strike.Time < HeroStrike.Of(2).HitTo; t.Step())
+        {
+            var (time, look) = (HeroBlade.Clock(t.Hero, 1f), HeroBlade.Sample(t.Hero, 1f, 0f));
+            Assert.Equal(carried && time < HeroBlade.Join, look.Cut!.StartsWith("carry"));
+            if (look.Cut == last) Assert.True(look.Frame > frame, $"{time:0.000}초 {last}: {frame} → {look.Frame}");
+            if (time >= HeroBlade.Join) Assert.Equal(time * HeroBlade.Fps, look.Frame, 3);
+            (last, frame, swung) = (look.Cut, look.Frame, swung || time >= HeroBlade.Join);
+        }
+        Assert.True(swung);
     }
 
     [Fact]

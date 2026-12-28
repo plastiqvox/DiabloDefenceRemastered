@@ -16,14 +16,15 @@ LUNGE=dict(strike1=(50/SIZE,.06,.38),strike2=(50/SIZE,.05,.35),strike3=(66/SIZE,
 LENGTH=dict(strike1=1.1,strike2=31/30,strike3=1.2)
 CHAIN=dict(strike1=.58,strike2=.54)          # 이어 베는 타는 앞 타의 이때 자세에서 시작한다(HeroStrike 의 Chain)
 CARRY=8/30                                   # 늦게 이을 때 오른쪽의 검을 왼쪽으로 넘기는 시간(HeroStrike.Carry)
+JOIN=6/30                                    # 늦게 이은 2타가 넘기던 검을 멈추지 않고 이 초까지 끌고 간다. 그 뒤는 strike2 와 같다(HeroBlade.Join)
 SPIN=[(0,0),(.26,0),(.33,30),(.40,112),(.47,214),(.53,296),(.58,338),(.63,355),(.68,360)]          # 3타의 한 바퀴(HeroBlade 의 Spin)
 BODY=('px','py','pz','hip','chest','tip','lean','roll','head','look','ha','he','hl','az','el','gr','gl','holdl','curl','lx','ly','lz')          # 끝의 다섯은 3타 끝에 왼손을 놓을 때만 쓴다
 BOTH=dict(holdl=1,curl=1,lx=-6,ly=16,lz=42)
 def smooth(a,b,x): return float(ss(a,b,x))
 def base(name): return name.rstrip('b')
+def lunge(name): return LUNGE.get('strike2' if base(name)=='carry' else base(name),(0,0,1))
 def travel(name,t):
-    if base(name) not in LUNGE: return 0.0
-    d,a,b=LUNGE[base(name)]; return d*smooth(a,b,t)
+    d,a,b=lunge(name); return d*smooth(a,b,t-CARRY if base(name)=='carry' else t)
 def turn(name,t):
     """3타에서 몸이 오른쪽으로 돈 각. 되돌아 돌지 않게 양옆 기울기의 조화 평균을 쓴다(HeroBlade.Turn 과 같은 식)"""
     if base(name)!='strike3' or t<=0: return 0.0
@@ -56,7 +57,7 @@ class Foot:
             if t>=off: k+=(p-k)*smooth(off,on,t)
         return k
     def pose(s,name,t,hips):
-        d=LUNGE.get(base(name),(0,0,0))[0]; go=travel(name,t); a=rad(turn(name,t)); yaw=line(s.pivot,t); k=[p for p in s.at if t>=p[0]][-1]; prev=s.at[max(0,s.at.index(k)-1)]
+        d=lunge(name)[0]; go=travel(name,t); a=rad(turn(name,t)); yaw=line(s.pivot,t); k=[p for p in s.at if t>=p[0]][-1]; prev=s.at[max(0,s.at.index(k)-1)]
         def spot(p): return V(p[2],p[3]+p[4]*d)
         def local(w,go): x,y=w[0],w[1]-go; return V(x*C(a)-y*S(a),x*S(a)+y*C(a))
         def rest(w,go,at):
@@ -138,18 +139,26 @@ def third(two,rise):
     s.fl.step(.86,1.02,-12,5.5,-30,high=4); s.fr.step(1.0,1.17,9.5,-6,52,high=4)
     e=rest(); s.k(.97,ha=58,he=-24,hl=19,az=74,el=42,gr=28,gl=14,holdl=.75,hip=11,chest=17,lean=9,tip=4,roll=2,pz=34,py=.8,px=.8,look=-9,head=-4,lx=-8,ly=15,lz=44).k(1.08,ha=50,he=-14,hl=18.5,az=20,el=72,gr=48,gl=30,holdl=0,curl=.6,hip=6,chest=0,lean=4,tip=2,pz=36.8,look=0,lx=-14,ly=8,lz=43.5)
     return s.k(LENGTH['strike3'],**e)
-def carry(one):
-    """늦게 이을 때: 오른쪽 뒤의 검을 머리 위로 넘겨 왼쪽에 감는다. 앞 타를 끊을 수 있는 때의 자세로 끝난다"""
-    s=Swing('carry',{**GUARD,'pz':35.4,'py':.2},Foot(10,-18,47),Foot(-9,9,-15)); e=one.values(CHAIN['strike1'])
-    s.fr.step(.0,.15,9.5,9,12,high=5); s.fl.step(.11,CARRY,-10,-20,-32,high=4)
-    s.k(.05,hip=16,chest=38,pz=33).k(.10,ha=84,he=4,hl=14,az=140,el=22,hip=0,chest=24,lean=7).k(.17,ha=-10,he=44,hl=12.5,az=176,el=30,hip=-18,chest=-14,pz=34.5,lean=5)
-    return s.k(CARRY,**{**e,'az':e['az']+360})
+def carry(two,rise):
+    """늦게 이을 때: 오른쪽 뒤의 검을 세워 머리 위로 넘기고, 그 힘으로 왼쪽 뒤로 떨어뜨리며 2타의 첫 JOIN 초까지 잇는다.
+    2타의 첫머리는 1타가 뿌린 검을 받아 뒤로 더 젖힌다. 넘어온 검은 그 반대로 돌고 있어 거기로 이으면 되감긴다. 그래서 몸과 발만 2타를 따르고 검은 한쪽으로만 돈다"""
+    s=Swing('carry',{**GUARD,'pz':35.4,'py':.2},Foot(10,-18,47),Foot(-9,9,-15))
+    s.fr.step(.0,.15,9.5,9,12,share=0,high=5).step(CARRY+.18,CARRY+.345,10.5,-18,45,high=3,toe=40); s.fl.step(.11,CARRY,-10,-20,-32,share=0,high=4).step(CARRY+.05,CARRY+.25,-9.5,9,-10,high=7)
+    s.k(.05,hip=16,chest=38,pz=33.6).k(.10,hip=0,chest=24,lean=7).k(.17,hip=-18,chest=-14,pz=34.5,lean=5).k(CARRY,hip=-26,chest=-50)
+    arms=('ha','he','hl','az','el')
+    for n in BODY:
+        for k,v in two.row[n].items():
+            if k>(.15 if n in arms else .06): s.row[n][k+CARRY]=v+360*(n=='az')
+    s.k(.05,ha=80,he=-34,hl=17,az=121,el=11).k(.12,ha=48,he=24,hl=20.5,az=141,el=49).k(.20,ha=-12,he=52,hl=24,az=169,el=68)          # 자루가 두건 위로 넘어가게 손을 든다. 낮으면 날이 목을 지난다
+    if rise: s.k(.28,ha=-42,he=30,hl=18,az=191,el=44).k(.36,ha=-54,he=-6,hl=13.5,az=204,el=10)
+    else: s.k(.28,ha=-40,he=32,hl=18.5,az=188,el=60).k(.37,ha=-58,he=18,hl=12.5,az=201,el=48)
+    return s
 def rest():
     import moves; r=moves.REST; v=dict(px=r['pelvis'][0],py=r['pelvis'][1],pz=r['pelvis'][2],**{n:r[n] for n in ('hip','chest','tip','lean','roll','head','look')},gr=61.8,gl=33,holdl=0,curl=r['curl'],lx=r['lh'][0],ly=r['lh'][1],lz=r['lh'][2],az=90,el=92.1)
     return polar(v,V(*r['butt'])+unit(V(-.0368,0,1))*61.8)
 SCORE={}
 for _v,_up in (('',False),('b',True)):          # b 가 붙은 셋은 검이 지나는 면이 반대로 기운 짝이다(HeroBlade.Cut)
-    a=first(_up); b=second(a,not _up); SCORE.update({'strike1'+_v:a,'strike2'+_v:b,'strike3'+_v:third(b,not _up),'carry'+_v:carry(a)})
-def frames(name): return round((CARRY if base(name)=='carry' else LENGTH[base(name)])*FPS)+1
+    a=first(_up); b=second(a,not _up); SCORE.update({'strike1'+_v:a,'strike2'+_v:b,'strike3'+_v:third(b,not _up),'carry'+_v:carry(b,not _up)})
+def frames(name): return round((CARRY+JOIN if base(name)=='carry' else LENGTH[base(name)])*FPS)+1
 FRAMES={n:frames(n) for n in SCORE}
 def pose(name,t): return SCORE[name].pose(t)

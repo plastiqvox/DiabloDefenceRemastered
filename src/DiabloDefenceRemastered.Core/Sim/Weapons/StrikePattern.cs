@@ -36,6 +36,9 @@ public static class HeroStrike
     /// <summary>늦게 이어 벨 때, 이미 오른쪽 뒤로 되돌린 검을 머리 위로 넘겨 왼쪽에 감는 시간(초). 덜 되돌렸으면 그만큼 짧다.</summary>
     public const float Carry = 8f / 30f;
 
+    /// <summary>넘기는 시간이 이보다 짧으면(초) 앞 타의 검이 아직 왼쪽 뒤에 있다. 넘기는 동작도 소리도 없이 거기서 바로 벤다.</summary>
+    public const float Late = .09f;
+
     // 검이 맺히는 동안 겨눈 쪽을 고쳐 도는 빠르기(라디안/초)
     private const float Track = 7f;
 
@@ -260,7 +263,7 @@ public static class HeroStrike
         s.Slot = i;
         s.Rate = Pace(hero);
         s.Time = -s.Wind;
-        if (s.Wind >= .09f)
+        if (s.Wind >= Late)
             world.Presentation.Cue(new CueEvent(world.Tick, CueKind.StrikeCarry, hero.Pos, slot.Def));
         s.Next = false;
         s.StartTick = world.Tick;

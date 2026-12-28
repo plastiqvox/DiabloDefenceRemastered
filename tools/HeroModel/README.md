@@ -21,7 +21,7 @@
 |---|---|---|
 | 1 | `paint.py`, `paint_b.py`, `paint_s.py R`, `paint_s.py L` | 원화를 `trace*.py`의 선대로 잘라 펴서 `strip/`에 둔다. 원화나 선을 바꿨을 때만 |
 | 2 | `cape.py idle,walk` | 망토를 풀어 `sim/`에 둔다. 서는 자세나 걷는 자세를 바꿨을 때만 |
-| 3 | `mesh.py <나올 폴더>` | 모든 동작 417장을 풀어 두 파일을 만든다(약 20초). `check.bin`은 게임 쪽 셈과 견주는 자료라 저장소에 넣지 않는다 |
+| 3 | `mesh.py <나올 폴더>` | 모든 동작 429장을 풀어 두 파일을 만든다(약 20초). `check.bin`은 게임 쪽 셈과 견주는 자료라 저장소에 넣지 않는다 |
 
 `moves.py`를 그대로 부르면 손과 발이 닿지 않는 장을 알려 준다.
 
@@ -30,7 +30,7 @@
 - `body.py`: 뼈대, 체격(`GIRTH`, `SHOULDER`), 화면 크기(`SIZE`), 서기와 걷기, 부품. 뼈대 셈과 천 풀이는 `tools/PilgrimSprites`의 `rig.py`·`cloth.py`를 함께 쓴다.
 - `moves.py`: 달리기, 구르기, 시전, 채널, 쓰러짐, 이음 자세(`action`, `response`), 얼음 검 맺기와 들고 서기(`forge`, `blade`). 장 수와 차례는 `docs/hero-staff-sprite-spec.md`와 같아야 한다.
   달리기의 보폭(`STRIDE`)은 `Data/sprites/hero.json`의 `staff_run` 한 장 시간(`BEAT`)에서 나온다. 한쪽만 바꾸면 발이 미끄러지고 `HeroBlendTests`가 잡는다.
-- `swings.py`: 얼음 검 휘두르기(`strike1`~`strike3`, 반대로 기운 짝 `strike1b`~`strike3b`, 늦게 이을 때 검을 넘기는 `carry`·`carryb`). 몸은 때와 값으로 적고(`Swing.k`), 발은 떼고 디디는 때와 자리로 적는다(`Foot.step`). 디딘 발은 게임이 나아가는 만큼 뒤로 흘러 땅에 박혀 있다. 2·3타의 첫 자세는 적지 않고 앞 타의 `CHAIN` 초 자세에서 계산한다.
+- `swings.py`: 얼음 검 휘두르기(`strike1`~`strike3`, 반대로 기운 짝 `strike1b`~`strike3b`, 늦게 이을 때 검을 머리 위로 넘겨 2타의 첫 0.2초까지 끌고 가는 `carry`·`carryb`). 몸은 때와 값으로 적고(`Swing.k`), 발은 떼고 디디는 때와 자리로 적는다(`Foot.step`). 디딘 발은 게임이 나아가는 만큼 뒤로 흘러 땅에 박혀 있다. 2·3타의 첫 자세는 적지 않고 앞 타의 `CHAIN` 초 자세에서 계산한다.
   `LUNGE`·`CHAIN`·`CARRY`는 `StrikePattern.cs`의 표와, `SPIN`과 발을 떼고 디디는 때는 `HeroBlade.cs`의 `Spin`·`Paces`와 같아야 한다. 칼이 지나는 각을 고치면 `StrikePattern.cs`의 `Arcs`도 다시 잰다. 어긋나면 `HeroBladeTests`가 잡는다.
 - 동작이 바뀌는 사이는 게임이 뼈를 이어 만든다(`HeroMesh.Follow`). 뼈의 차례와 수(`mesh.py`의 `BONES` 20개)를 바꾸면 그쪽도 고친다.
 - 허리: 골반의 돌림·처짐(`hip`, `list`)과 가슴의 돌림·기울임(`chest`, `roll`)은 서로 반대로 간다. 허리(`M`)는 그 가운데로 휜다(`body.solve`). 돌림을 줄이면 몸통이 통나무처럼 보이고, 기울임을 키우면(어깨가 디딘 발 쪽으로 5도 넘게) 다리를 저는 것처럼 보인다. 걸을 때는 어깨를 덜 흔든다. 가슴은 7.5도 안쪽으로 돌고 어깨는 1.5도 안쪽으로 기운다(2026-12-27 사용자 "어깨 흔드는게 걸을때는 좀더 줄여야할듯", 전에는 13.5도와 2.4도였다). 대기는 뒷발에 무게를 싣고 골반과 어깨를 엇갈려 선다. 그림을 입히는 기준 자세는 원화의 차렷 그대로 둔다(`BUILD`).
