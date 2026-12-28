@@ -714,6 +714,7 @@
     "own/sound/forest/thorns_retreat.wav": {"provider": "기타 제작", "model": "Codex Sound · 가시덤불이 땅속으로 가라앉는 소리", "sha256": "93793b2d1b234e815a3842a748f9f76411582b13c9dd5a462e51c8fdbd2b77dc"},
     "own/sound/forest/thorns_rise.wav": {"provider": "기타 제작", "model": "Codex Sound · 뿌리가 흙을 밀어내는 소리", "sha256": "0db1b6607e3e68ed2dc20fb5195a76f004470eba3f5f2a774aba0ec935e4f626"},
     "own/sound/effects/swamp_rise.wav": {"provider": "ElevenLabs", "model": "독주머니 출렁임·파열 + 자체 합성 물소리 편집", "sha256": "4323a43ff9e478231679b34b956eda42c45d69c1bf5c7316366058304928c230"},
+    "own/sound/effects/burning_fuse.wav": {"provider": "ElevenLabs", "model": "화염 적중 2 역재생 + 자체 합성 불길 · make-burning-fuse.py", "sha256": "d72848497e8a16e3054474ee9914835dc644933fb1b605fb31a64f5fe0b7853a"},
     "own/sound/effects/swamp_step1.wav": {"provider": "ElevenLabs", "model": "독액 착탄 1 + 자체 합성 물소리·저음 편집", "sha256": "2cfa69a01f7ef7132d31d61009614743251ddeddeaecbc57030a3cc3d9deefb1"},
     "own/sound/effects/swamp_step2.wav": {"provider": "ElevenLabs", "model": "독액 착탄 2 + 자체 합성 물소리·저음 편집", "sha256": "794d1b122b6f4ed25c2f0b78bb0b9d527c6d00724442f2cb6e822d5f31be0c4b"},
     "own/sound/effects/swamp_step3.wav": {"provider": "ElevenLabs", "model": "독액 착탄 3 + 자체 합성 물소리·저음 편집", "sha256": "d4ea66658f883065a707c6170053599330de04074b1358f200c32eba77fed153"},

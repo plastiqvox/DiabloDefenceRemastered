@@ -432,10 +432,10 @@ public sealed class EnemyThinkSystem : ISimSystem
         {
             if (e.Action.Active && e.Kit.Part(e.PhaseIdx, e.Action.PartIndex) is SelfDestruct { Params.Fuse: > 0f } fuse)
                 v.Ignition = Math.Clamp(e.Action.T / fuse.Params.Fuse, 0f, 1f);
-            var t = v.Ignition;
-            var pulse = 0.5f - 0.5f * MathF.Cos(MathF.Tau * (t + 1.5f * t * t));
-            v.GlowColor = new Rgb(255, (byte)(85 + 130 * t), (byte)(30 + 85 * t * t));
-            v.GlowAlpha = 0.32f + 0.36f * t + 0.22f * pulse;
+            // 처음부터 온몸을 물들이면 자세가 붉게 뭉개진다. 웅크리는 동안 불빛을 거두고 터지기 직전에만 덮는다.
+            var heat = Art.IgnitionPose.Heat(v.Ignition);
+            v.GlowColor = new Rgb(255, (byte)(120 + 90 * heat), (byte)(40 + 110 * heat));
+            v.GlowAlpha = MathX.Lerp(v.GlowAlpha * (1f - Art.IgnitionPose.Char(v.Ignition)), 0.82f, heat);
             v.ForceShown = true;
         }
         if (e.ChargeWarn)

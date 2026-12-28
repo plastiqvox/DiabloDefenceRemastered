@@ -1462,11 +1462,18 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
             float crouch = CryptCombatArt.Crouch(flinch), wide = 1f + .5f * crouch;
             dest = new RectF(anchor.X + (dest.X0 - anchor.X) * wide, anchor.Y + (dest.Y0 - anchor.Y) * (1f - crouch), anchor.X + (dest.X1 - anchor.X) * wide, dest.Y1);
         }
+        if (e.Igniting)
+        {
+            var (wide, high) = IgnitionPose.Shape(e.Visual.Ignition);
+            float x = anchor.X + IgnitionPose.Shake(e.Visual.Ignition, w.Tick);
+            dest = new RectF(x + (dest.X0 - anchor.X) * wide, anchor.Y + (dest.Y0 - anchor.Y) * high, x + (dest.X1 - anchor.X) * wide, anchor.Y + (dest.Y1 - anchor.Y) * high);
+        }
         _enemiesDrawn++;
         // 냉기 몸 물들이기(2026-11-19 — 가산 덧칠만으로는 하얀 해골이 하얗게 날아가 얼어 보이지 않았다): 언 적은 몸 색 × 짙은 푸름, 둔화는 비율만큼 옅은 푸름
         var bodyTint = MonsterTint(e);
         if (e.FrozenTime > 0f) bodyTint = Mul(bodyTint, FrozenBody);
         else if (e.SlowTime > 0f) bodyTint = Mul(bodyTint, Lerp(Rgb.White, SlowBody, Math.Clamp(0.4f + e.SlowPct, 0.6f, 1f)));
+        if (e.Igniting) bodyTint = Mul(bodyTint, Lerp(Rgb.White, IgnitionChar, IgnitionPose.Char(e.Visual.Ignition)));
         // 광란에 든 이셀라의 불은 무기와 눈으로 옮겨 간다(CinderArt.Arm). 몸은 재처럼 식어 화상과 헷갈리지 않고, 움직이면 불빛 잔상이 뒤따른다.
         if (isella && e.IsAlive && CinderArt.Rage(e, bossPattern) is > 0f and var rage)
         {
@@ -1663,6 +1670,8 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
     }
 
     private static readonly Rgb AshBody = new(196, 182, 184);
+    // 점화하며 웅크린 몸. 가슴 불빛과 견주어 뼈의 윤곽이 검게 보인다.
+    private static readonly Rgb IgnitionChar = new(104, 78, 74);
 
     /// <summary>화상이 끝날 때 불길과 검댕이 0.5초에 걸쳐 가신다.</summary>
     private static float BurnFade(float time) => Math.Clamp(time * 2f, 0f, 1f);
@@ -3352,9 +3361,10 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         foreach (var e in f.World.Enemies.Items)
         {
             if (!e.IsAlive || (e.Def.Light ?? AffixLight(f.World, e) ?? RankLight(f.World, e)) is not { } el) continue;
-            var heat = e.Visual.Ignition * e.Visual.Ignition;
+            // 점화하면 바닥을 비추던 불빛이 먼저 꺼지듯 줄었다가 몸과 함께 밝아진다.
+            float heat = IgnitionPose.Heat(e.Visual.Ignition), dim = e.Igniting ? IgnitionPose.Char(e.Visual.Ignition) : 0f;
             var gain = e.Def.Id == "burning_dead" ? float.Lerp(1f, detonationGain, DetonationOverlap(f, e.Pos)) : 1f;
-            f.ShortLights.Add(new PointLight(Vector2.Lerp(e.PrevPos, e.Pos, _alphaInterp), el.Radius, el.Color, el.Intensity * gain * (1f + 0.55f * heat), el.Height - 20f * heat));
+            f.ShortLights.Add(new PointLight(Vector2.Lerp(e.PrevPos, e.Pos, _alphaInterp), el.Radius, el.Color, el.Intensity * gain * (1f - 0.6f * dim + 0.75f * heat), el.Height - 20f * heat));
         }
         // 입자 빛(2026-11-17 사용자 요청 "맞아서 생기는 폭발 파티클도 광원으로"): 불티·빛점·전기 줄기마다 작은 빛을 그림 모양 빛 RT 에 —
         // 점 빛 상한과 따로라 수백 개도 가볍다. 꼬리는 이번에 미리 내 둔다(7층은 같은 틱이라 다시 내지 않음)
@@ -4106,20 +4116,22 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
     private void DrawIgnition(Enemy e, Vector2 foot, Texture2D spark, float alpha)
     {
         var t = e.Visual.Ignition;
-        var chest = foot - Vector2.UnitY * (OssuaryPose.IgnitionHeight(t) * e.Def.Scale);
+        var chest = foot - Vector2.UnitY * (OssuaryPose.IgnitionHeight(t) * IgnitionPose.Shape(t).High * e.Def.Scale);
         var src = new RectI(0, 0, spark.Width, spark.Height);
         void Ember(Vector2 p, float r, Rgb color, float intensity) =>
             _additive.Add(new GlowDraw(spark, src, new RectF(p.X - r, p.Y - r, p.X + r, p.Y + r), color, alpha * intensity));
 
-        Ember(chest, 16f + 12f * t, new Rgb(255, 74, 10), 0.45f + 0.48f * t);
-        Ember(chest, 4f + 10f * t * t, new Rgb(255, 226, 130), t);
+        // 가슴의 빛은 웅크리는 동안 작게 뭉쳤다가 몸을 펴며 갈비뼈 밖으로 번진다. 작게 두어야 두개골과 팔이 빛에 묻히지 않는다.
+        float heat = IgnitionPose.Heat(t), gather = Math.Clamp(t / IgnitionPose.Low, 0f, 1f);
+        Ember(chest, float.Lerp(24f, 11f, gather) + 24f * heat, new Rgb(255, 74, 10), 0.55f + 0.4f * gather);
+        Ember(chest, 3f + 5f * gather + 9f * heat, new Rgb(255, 226, 150), 0.35f + 0.65f * gather);
         var phase = StableHash.ToUnit(e.Id.Key) * MathF.Tau;
         for (var i = 0; i < 16; i++)
         {
             var u = Math.Clamp((t - (i % 4) * 0.075f) / 0.78f, 0f, 1f);
             if (u <= 0f || u >= 1f) continue;
             var angle = phase + i * 2.4f + u * 3.4f;
-            var r = (32f + i % 5 * 3f) * (1f - u * u);
+            var r = (40f + i % 5 * 4f) * (1f - u * u);
             var p = Vector2.Lerp(foot, chest, u) + new Vector2(MathF.Cos(angle), MathF.Sin(angle) * 0.5f) * r;
             Ember(p, 2.2f + i % 3, new Rgb(255, 170, 48), MathF.Sin(u * MathF.PI));
         }

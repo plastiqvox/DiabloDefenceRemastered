@@ -245,22 +245,6 @@
       "sha256": "3364c29183bc487374e02fb61932202a1ed0df6266ca50cf4b04a0a09f5ac02b"
     },
     {
-      "path": "own/sound/effects/burning_fuse.wav",
-      "generation_id": "8ZXfHl0uuBgHLY99eXxm",
-      "sha256": "5dfc788c8abc518fce3b4080340a4b507f720cc7e61d8171a73d0e1f98ee1c3a",
-      "additional_generation_ids": [
-        "BMRWScJGJVBp5D9uCq6K",
-        "XCV8JW3GL8nTHvGbAHin",
-        "jb32kwHKO8J8HTWP59wy",
-        "aG23tAhRdLt4hzcxS7mU",
-        "dqQLsbAh5aNaEfhhA2lM",
-        "gPOUCBzWn60AFfgtJQDe",
-        "1pwZshfSyxRHU6V3io3a",
-        "7BbCQyX1fh9pAeurz6dn",
-        "FltZCESw4eOWQCJqzZgf"
-      ]
-    },
-    {
       "path": "own/sound/effects/chargedbolt1.wav",
       "generation_id": "njpR0cZBszRq4SWYrOzO",
       "sha256": "6b7d30b46634455c947329f843d5693093156aca36efff416fa9db6879ae5080",
