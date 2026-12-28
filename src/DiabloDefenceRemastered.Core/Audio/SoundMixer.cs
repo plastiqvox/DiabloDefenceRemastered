@@ -8,7 +8,7 @@ public enum SoundLimit : byte
     None,
     /// <summary>몬스터 맞음 — 전체에서 <c>monster_hit_interval</c>(0.08s)에 한 번.</summary>
     MonsterHit,
-    /// <summary>몬스터 죽음 — 동시 <c>monster_death.voices</c>(4), 같은 종(<see cref="SoundRequest.Group"/>) <c>same_kind_interval</c>(0.1s)에 한 번.</summary>
+    /// <summary>몬스터 죽음 — 동시 <c>monster_death.voices</c>, 같은 종(<see cref="SoundRequest.Group"/>) <c>same_kind_interval</c>에 한 번.</summary>
     MonsterDeath,
 }
 
@@ -102,6 +102,8 @@ public sealed class SoundMixer
     private readonly Dictionary<string, int> _lastVariant = new(StringComparer.Ordinal);
     private readonly Dictionary<string, long> _lastDeathByGroup = new(StringComparer.Ordinal);
     private long _lastMonsterHit = long.MinValue;
+    private float _crowd;
+    private long _crowdAt;
     private int _sequence, _plays;
 
     private long _requested, _playedCount, _droppedCap, _droppedInterval, _droppedOffscreen, _missingLength;
@@ -180,6 +182,7 @@ public sealed class SoundMixer
         _lastVariant.Clear();
         _lastDeathByGroup.Clear();
         _lastMonsterHit = long.MinValue;
+        _crowd = 0f;
     }
 
     // 점화 도중 죽거나 경직된 해골만 끊는다. 같은 칸에 새로 나온 개체와 구분한다.
@@ -283,7 +286,7 @@ public sealed class SoundMixer
             ticks = 1;
         }
 
-        var dry = (category?.Volume ?? 1f) * def.Volume * r.Level;
+        var dry = (category?.Volume ?? 1f) * def.Volume * r.Level * (r.Limit == SoundLimit.None ? 1f : Crowded(now));
         var inRoom = world != null && r.Pos != null;
         var (gain, pan, tone) = inRoom ? Place(world!, view, r.Pos!.Value, categoryId, def) : (1f, Pan(r.Pos, view), RoomTone.Dry);
         // 제사장은 천장이 열려 있다. 돌벽의 초기 반사만 남기고 긴 잔향은 빼 둔다.
@@ -300,6 +303,17 @@ public sealed class SoundMixer
             Send = inRoom && !def.Alert && !field && !r.StoneStep ? category?.Send ?? 0f : 0f,
         });
         _playedCount++;
+    }
+
+    // 난전에서는 뼈와 신음이 이어져 어느 적이 달려드는지 묻힌다. 짧은 사이에 몰린 만큼만 뒤의 것을 여리게 한다.
+    private float Crowded(long now)
+    {
+        var rule = _rules.Crowd;
+        if (now > _crowdAt) _crowd *= MathF.Exp((_crowdAt - now) / (rule.Fade * TicksPerSecond));
+        _crowdAt = now;
+        float level = Math.Clamp(1f - rule.Step * MathF.Max(0f, _crowd - rule.Free), rule.Floor, 1f);
+        _crowd++;
+        return level;
     }
 
     /// <summary>자리에 따른 크기와 좌우. 소리가 난 순간과 따라가는 동안(<see cref="SoundFollow"/>) 같은 식을 쓴다.</summary>

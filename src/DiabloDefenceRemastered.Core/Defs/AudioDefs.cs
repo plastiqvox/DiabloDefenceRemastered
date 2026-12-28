@@ -165,6 +165,7 @@ public sealed record AudioRulesDef
     public float MinInterval { get; init; } = 0.05f;
     public float MonsterHitInterval { get; init; } = 0.08f;
     public MonsterDeathAudioDef MonsterDeath { get; init; } = new();
+    public CrowdAudioDef Crowd { get; init; } = new();
     /// <summary>화면 밖 판정 때 시야를 넓히는 값(px).</summary>
     public float OffscreenMargin { get; init; } = 100f;
     public float Pan { get; init; } = 0.5f;
@@ -208,6 +209,18 @@ public sealed record MonsterDeathAudioDef
 {
     public int Voices { get; init; } = 4;
     public float SameKindInterval { get; init; } = 0.1f;
+}
+
+/// <summary>몬스터가 맞고 죽는 소리가 몰릴 때 뒤의 것을 여리게 하는 규칙. 음량을 한꺼번에 낮추면 한 마리를 잡을 때도 힘이 빠져서 몰린 정도로만 줄인다.</summary>
+public sealed record CrowdAudioDef
+{
+    /// <summary>이만큼은 줄이지 않는다.</summary>
+    public float Free { get; init; } = 2f;
+    /// <summary>넘은 하나마다 줄이는 몫. 0 이면 쓰지 않는다.</summary>
+    public float Step { get; init; }
+    public float Floor { get; init; } = 0.55f;
+    /// <summary>쌓인 수가 e 분의 1로 줄어드는 시간(초).</summary>
+    public float Fade { get; init; } = 0.45f;
 }
 
 /// <summary>저장 파일에 음량이 없을 때의 기본값(0~1).</summary>

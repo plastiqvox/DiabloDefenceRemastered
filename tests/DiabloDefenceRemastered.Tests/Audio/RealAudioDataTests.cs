@@ -69,9 +69,11 @@ public class RealAudioDataTests
         Assert.Equal(["audio"], RealData.Read("rules/audio.json")["rules"]!.AsObject().Select(p => p.Key));
         var real = RealAudioDefs().Rules.Audio!;
         var expected = AudioTestDefs.Rules();
-        Assert.Equal(expected with { Categories = [] }, real with { Categories = [], Defaults = expected.Defaults, VoiceDuck = expected.VoiceDuck, MonsterDeath = expected.MonsterDeath });
+        // 난전에서 신음과 뼈 소리가 이어지지 않게 첫 사양(0.08초·네 자리·0.1초)보다 성기게 낸다.
+        Assert.Equal(expected with { Categories = [], MonsterHitInterval = .12f, Crowd = new CrowdAudioDef { Step = .11f } },
+            real with { Categories = [], Defaults = expected.Defaults, VoiceDuck = expected.VoiceDuck, MonsterDeath = expected.MonsterDeath });
         Assert.Equal(expected.Categories, real.Categories.Select(c => c with { Yield = 1f, Send = 0f }));   // 양보·울림 값은 MixYields_…·ReverbSends_… 가 본다
-        Assert.Equal(expected.MonsterDeath, real.MonsterDeath);
+        Assert.Equal(new MonsterDeathAudioDef { Voices = 3, SameKindInterval = .16f }, real.MonsterDeath);
         Assert.Equal(new VolumeDefaultsDef { Master = 0.8f, Sfx = 0.8f, Music = 0.6f, Voice = 0.8f }, real.Defaults);
         Assert.Equal(new VoiceDuckDef { To = 0.5f, Time = 2f }, real.VoiceDuck);
         Assert.Equal((0.5f, 0.5f), (real.MusicFade, real.PauseMusic));
@@ -206,7 +208,7 @@ public class RealAudioDataTests
                 _ => "own/sound/effects/"
             };
             foreach (var r in new[] { u.Attack, u.Hit, u.Death, u.Special }.Where(r => r is not null))
-                Assert.All(defs.Sounds.Get(r!.Id).Files, f => Assert.StartsWith(prefix, f));
+                Assert.All(defs.Sounds.Get(r!.Id).Files, f => Assert.StartsWith(r.Id == "snd_skelaxe_attack" ? "own/sound/effects/bone_axe" : prefix, f));
         }
 
         // 반복 충돌과 몬스터 동작음, 물약 낙하음, 숲길 기척에 변주를 준다. 회피 신호의 음높이는 고정한다.
@@ -232,7 +234,7 @@ public class RealAudioDataTests
                 "snd_forest_drop" => .09f,
                 "snd_forest_crow" => .05f,
                 "snd_forest_step" => .045f,
-                "snd_swamp_step" or "snd_venom_spray" or "snd_sentry_bolt" or "snd_pilgrim_lash" => .05f,
+                "snd_swamp_step" or "snd_venom_spray" or "snd_sentry_bolt" or "snd_pilgrim_lash" or "snd_skelaxe_attack" => .05f,
                 "snd_grave_swing" or "snd_potion_land" or "snd_lid_knock" => .035f,
                 "snd_potion_fall" => .025f,
                 "snd_strike_swing" or "snd_strike_return" => .03f,
@@ -529,7 +531,7 @@ public class RealAudioDataTests
         Assert.Equal(0.45f, wind.HazardFadeOut);
         var impact = defs.Sounds.Get(b.Ui[UiKeys.BlizzardImpact].Id);
         Assert.Equal(5, impact.Files.Distinct().Count());
-        Assert.Equal(0.14f, impact.MinInterval);
+        Assert.Equal((0.2f, 2), (impact.MinInterval, impact.MaxInstances));   // 더 촘촘하면 얼음이 아니라 잡음으로 들린다
     }
 
     [Theory]
@@ -1216,7 +1218,7 @@ public class RealAudioDataTests
             .SelectMany(s => s.Files).Distinct()
             .Where(path => path.StartsWith("own/sound/", StringComparison.Ordinal)
                 && !path.StartsWith("own/sound/ossuary/", StringComparison.Ordinal));
-        Assert.Equal(297, index.Files.Count);
+        Assert.Equal(303, index.Files.Count);
         var all = SoundIndex.Merge(index, SoundIndex.Read(Path.Combine(root, "forest", "index.json")),
             SoundIndex.Read(Path.Combine(root, "shrine", "index.json")));
         Assert.All(paths, path => Assert.True(all.TryGet(path, out _), path));

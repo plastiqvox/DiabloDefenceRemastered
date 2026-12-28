@@ -20,7 +20,8 @@
     {"id": "snd_boss_fireball", "files": ["own/sound/effects/firebolt1.wav", "own/sound/effects/firebolt2.wav", "own/sound/effects/firebolt3.wav"], "category": "weapon_fire", "volume": 1.2},
     {"id": "snd_holybolt", "files": ["d2/sound/holybolt1.wav", "d2/sound/holybolt2.wav", "d2/sound/holybolt3.wav"], "category": "weapon_fire", "volume": 1.5},
     // 텔레포트는 라이트닝과 시전음을 공유한다.
-    {"id": "snd_lightning", "files": ["d2/sound/lightning1.wav", "d2/sound/lightning2.wav", "d2/sound/lightning3.wav"], "category": "weapon_fire"},
+    {"id": "snd_lightning", "files": ["d2/sound/lightning1.wav", "d2/sound/lightning2.wav", "d2/sound/lightning3.wav"], "category": "weapon_fire", "max_instances": 2, "avoid_repeat": true,
+      "envelope": {"fade_end": 1.05}},
     // 라이트닝 센트리: 구체 셋이 0.26초마다 하나씩 쏘고, 쏠 때마다 낸다. 연달아 울려 라이트닝보다 조금 작다.
     {"id": "snd_sentry_bolt", "files": ["d2/sound/lightning1.wav", "d2/sound/lightning2.wav", "d2/sound/lightning3.wav"], "category": "weapon_fire", "volume": 0.8, "min_interval": 0.1, "max_instances": 3, "pitch_jitter": 0.05},
     {"id": "snd_fire_wall", "files": ["d2/sound/firecast.wav"], "category": "weapon_fire"},
@@ -127,7 +128,7 @@
     { "id": "snd_bfire",    "files": ["own/sound/effects/bow1.wav", "own/sound/effects/bow2.wav", "own/sound/effects/bow3.wav"], "category": "monster" },
 
     // 매 타 휘두를 때 바람 소리가 나고, 막타의 날이 바닥에 닿을 때만 돌을 찍는 소리가 난다.
-    {"id": "snd_skelaxe_attack", "files": ["d2/sound/swing_small01.wav", "d2/sound/swing_small02.wav"], "category": "monster"},
+    {"id": "snd_skelaxe_attack", "files": ["own/sound/effects/bone_axe1.wav", "own/sound/effects/bone_axe2.wav", "own/sound/effects/bone_axe3.wav"], "category": "monster", "volume": 1.05, "min_interval": 0.12, "pitch_jitter": 0.05, "avoid_repeat": true},
     {"id": "snd_axe_chop", "files": ["own/sound/effects/axe_chop1.wav", "own/sound/effects/axe_chop2.wav", "own/sound/effects/axe_chop3.wav"], "category": "monster", "volume": 1.45, "min_interval": 0.15, "max_instances": 2},
     {"id": "snd_skelaxe_hit", "files": ["d2/sound/skeleton_gethit1.wav", "d2/sound/skeleton_gethit2.wav", "d2/sound/skeleton_gethit3.wav"], "category": "monster_hit", "pitch_jitter": 0.05},
     {"id": "snd_skelaxe_death", "files": ["d2/sound/skeleton_death1.wav", "d2/sound/skeleton_death2.wav", "d2/sound/skeleton_death3.wav"], "category": "monster"},
@@ -329,7 +330,7 @@
       ] },
 
     // 주인공 피격과 사망.
-    { "id": "snd_sorcerer_hurt",  "files": ["own/sound/effects/necro_soft1.wav", "own/sound/effects/necro_soft3.wav", "own/sound/effects/necro_hard1.wav"], "category": "hero", "volume": 0.58, "min_interval": 1.05, "pitch": 0.94 },
+    { "id": "snd_sorcerer_hurt",  "files": ["own/sound/effects/necro_soft1.wav", "own/sound/effects/necro_soft3.wav", "own/sound/effects/necro_hard1.wav"], "category": "hero", "volume": 0.7, "min_interval": 1.05, "pitch": 0.94, "avoid_repeat": true },
     { "id": "snd_sorcerer_death", "files": ["own/sound/effects/necro_death1.wav", "own/sound/effects/necro_death3.wav"], "category": "hero" },
     // 대시 시작과 함께 망토가 펄럭이고, 감속할 때 장화가 바닥을 스친다.
     // 설계 6.20 ⑲ 의 높낮이 흔들기 0.05 는 넣지 않는다 — 기획 12.7 "높낮이 흔들기는 맞음 소리만" 규칙(RealAudioDataTests)이 우선
@@ -344,7 +345,7 @@
       "volume": 0.68, "hear_radius": 620, "hazard_fade_out": 0.45 },
     { "id": "snd_blizzard_impact", "files": ["own/sound/ossuary/blizzard_ice1.wav", "own/sound/ossuary/blizzard_ice2.wav",
       "own/sound/ossuary/blizzard_ice3.wav", "own/sound/ossuary/blizzard_ice4.wav", "own/sound/ossuary/blizzard_ice5.wav"],
-      "category": "weapon_hit", "volume": 0.84, "max_instances": 3, "min_interval": 0.14, "pitch_jitter": 0.05, "avoid_repeat": true },
+      "category": "weapon_hit", "volume": 0.7, "max_instances": 2, "min_interval": 0.2, "pitch_jitter": 0.05, "avoid_repeat": true },
     // 촛불에 불이 붙을 때.
     // 다 켜져 버프가 걸릴 때 = 성소 발동, 저주 불이면 저주 시전. 그림 쪽(촛불 수 바뀜)이 자리와 함께 튼다
     { "id": "snd_d2_candle", "files": ["own/sound/effects/waypointignite2.wav"], "category": "ui", "pitch": 1.4, "volume": 0.5, "max_instances": 2 },
@@ -519,6 +520,8 @@
     {"id": "snd_dash_tired", "files": ["own/sound/effects/dash_tired.wav"], "category": "hero", "volume": 0.45, "min_interval": 1.15, "max_instances": 1},
     {"id": "snd_mana_short", "files": ["own/sound/effects/mana_short.wav"], "category": "hero", "volume": 0.8, "min_interval": 0.8, "max_instances": 1},
     {"id": "snd_low_pulse", "files": ["own/sound/effects/low_pulse.wav"], "category": "hero", "volume": 0.8, "min_interval": 1, "max_instances": 1},
+    // 직접 맞을 때마다 나는 몸통 충격. 신음은 1.05초에 한 번뿐이라 그 사이에 맞은 것도 이 소리로 안다.
+    {"id": "snd_body_hit", "files": ["own/sound/effects/body_hit1.wav", "own/sound/effects/body_hit2.wav", "own/sound/effects/body_hit3.wav"], "category": "hero", "volume": 0.82, "min_interval": 0.12, "max_instances": 2, "avoid_repeat": true},
     {"id": "snd_heavy_hit", "files": ["own/sound/effects/heavy_hit.wav"], "category": "hero", "volume": 0.6, "min_interval": 0.42, "max_instances": 1},
     {"id": "snd_critical_hit", "files": ["own/sound/effects/critical_hit.wav"], "category": "hero", "volume": 0.65, "min_interval": 0.32, "max_instances": 1},
     {"id": "snd_potion_denied", "files": ["own/sound/effects/potion_denied.wav"], "category": "hero", "volume": 1, "min_interval": 0.84, "max_instances": 1},

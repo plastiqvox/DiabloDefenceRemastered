@@ -146,6 +146,25 @@ public class SoundMixerTests
         Assert.Equal(1, kind.Play(Sound("d_b", "monster"), 6, limit: SoundLimit.MonsterDeath, group: "zombie"));   // 0.1s
     }
 
+    /// <summary>한두 마리의 소리는 그대로 두고, 짧은 사이에 몰린 만큼만 뒤의 것이 여려졌다가 되돌아온다.</summary>
+    [Fact]
+    public void CrowdedMonsterSounds_GetSofterThenRecover()
+    {
+        var mixer = Mixer(seconds: 0.01, rules: Rules() with { Crowd = new CrowdAudioDef { Free = 2, Step = .1f, Floor = .6f, Fade = .45f } });
+        float Next(long now, SoundLimit limit = SoundLimit.MonsterHit)
+        {
+            mixer.Request(new SoundRequest(Sound($"hit{now}", "monster_hit"), 0, View.Center, Limit: limit));
+            return Assert.Single(mixer.Mix(now, View)).Volume;
+        }
+        float full = Next(0);
+        Assert.Equal(full, Next(6));
+        float last = full;
+        for (int t = 12; t < 48; t += 6) { float v = Next(t); Assert.True(v <= last); last = v; }
+        Assert.InRange(last, full * .6f, full * .9f);
+        Assert.Equal(full, Next(48, SoundLimit.None));   // 예고 같은 다른 소리는 그대로다
+        Assert.Equal(full, Next(200));
+    }
+
     [Fact]
     public void Priority_HigherCategoryGetsLastSlot()
     {

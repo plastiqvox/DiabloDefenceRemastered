@@ -228,6 +228,7 @@
       "dash_tired": "snd_dash_tired",
       "mana_short": "snd_mana_short",
       "low_pulse": "snd_low_pulse",
+      "body_hit": "snd_body_hit",
       "heavy_hit": "snd_heavy_hit",
       "critical_hit": "snd_critical_hit",
       "potion_denied": "snd_potion_denied",

@@ -62,7 +62,7 @@ public class SoundRouterTests
         Assert.True(router.TryCorpse(Corpse(boss), out var death));
         Assert.Equal(("snd_t_death", "boss", SoundLimit.None), (death.Def.Id, death.Category, death.Limit));
         Assert.True(router.TryCorpse(Corpse(D.Enemies.Get(TestDefs.EnemyId)), out var normal));
-        Assert.Equal((SoundLimit.MonsterDeath, TestDefs.EnemyId, (string?)null), (normal.Limit, normal.Group, normal.Category));
+        Assert.Equal((SoundLimit.MonsterDeath, Path.GetFileName(normal.Def.Files[0]), (string?)null), (normal.Limit, normal.Group, normal.Category));   // 같은 음원을 쓰는 적은 한 종으로 센다
     }
 
     [Fact]

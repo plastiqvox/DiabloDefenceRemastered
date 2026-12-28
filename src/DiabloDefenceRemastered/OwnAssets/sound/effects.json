@@ -188,6 +188,42 @@
       "channels": 1
     },
     {
+      "path": "own/sound/effects/body_hit1.wav",
+      "samples": 7497,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/effects/body_hit2.wav",
+      "samples": 7497,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/effects/body_hit3.wav",
+      "samples": 7497,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/effects/bone_axe1.wav",
+      "samples": 15876,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/effects/bone_axe2.wav",
+      "samples": 15876,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/effects/bone_axe3.wav",
+      "samples": 15876,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
       "path": "own/sound/effects/bone_fall.wav",
       "samples": 46746,
       "rate": 44100,

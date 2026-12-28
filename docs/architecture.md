@@ -2801,8 +2801,9 @@ public static class StageReach
 // Data/rules/audio.json — rules 하위 키 audio (WP8 파일, 6.1 규칙대로 다른 묶음과 겹치지 않음)
 {
   "rules": { "audio": {
-    "voices": 24, "same_sound": 3, "min_interval": 0.05, "monster_hit_interval": 0.08,
-    "monster_death": { "voices": 4, "same_kind_interval": 0.1 },
+    "voices": 24, "same_sound": 3, "min_interval": 0.05, "monster_hit_interval": 0.12,
+    "monster_death": { "voices": 3, "same_kind_interval": 0.16 },   // 같은 종 = 같은 음원(해골류는 하나로 센다)
+    "crowd": { "free": 2, "step": 0.11, "floor": 0.55, "fade": 0.45 },   // 2026-12-28, 몬스터가 맞고 죽는 소리가 몰린 만큼 뒤의 것을 여리게(SoundMixer.Crowded)
     "offscreen_margin": 100, "pan": 0.5,
     "defaults": { "master": 0.8, "sfx": 0.8, "music": 0.6, "voice": 0.8 },
     "music_fade": 0.5, "voice_duck": { "to": 0.5, "time": 2.0 }, "pause_music": 0.5,

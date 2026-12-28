@@ -26,14 +26,19 @@ internal sealed class HeroSounds
         if (denied && !_short) Play(UiKeys.ManaShort);
         _short = denied;
 
-        bool heavy = false;
+        bool struck = false, heavy = false;
         DamageNumber strongest = default;
         foreach (ref readonly var hit in buffer.DamageNumbers.AsSpan())
         {
             if (hit.Impact.Radius <= 0) continue;   // 화상·독·장판의 지속 피해 제외
-            if (hit.ToHero) heavy |= hit.Value * 20 >= hero.MaxHp * 3;   // 최대 체력의 15%. 딱 15%인 공격도 들어가게 정수 비로 견준다
+            if (hit.ToHero)
+            {
+                struck |= hit.Value > 0;
+                heavy |= hit.Value * 20 >= hero.MaxHp * 3;   // 최대 체력의 15%. 딱 15%인 공격도 들어가게 정수 비로 견준다
+            }
             else if (hit.Crit && !hit.GuardBreak && hit.Value > strongest.Value) strongest = hit;
         }
+        if (struck) Play(UiKeys.BodyHit);
         if (heavy) Play(UiKeys.HeavyHit);
         else if (strongest.Value > 0) Play(UiKeys.CriticalHit, strongest.Pos);
 

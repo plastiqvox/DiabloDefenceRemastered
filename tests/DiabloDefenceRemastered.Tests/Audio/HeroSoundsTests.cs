@@ -125,6 +125,26 @@ public sealed class HeroSoundsTests
             sounds.All.Where(s => s.Alert && s.Id.StartsWith("snd_knight_", StringComparison.Ordinal)).Select(s => s.Id).Order(StringComparer.Ordinal));
     }
 
+    /// <summary>신음은 1초에 한 번뿐이다. 그 사이에 맞은 것도 몸통 충격음으로 알 수 있어야 하고, 화상 같은 지속 피해에는 나지 않는다.</summary>
+    [Fact]
+    public void EveryDirectHit_LandsOnTheBodyAndBrieflyClearsTheMix()
+    {
+        _w.Hero.MaxHp = _w.Hero.Hp = 100;
+        var burn = new DamageNumber(0, EntityId.Hero, _w.Hero.Pos, 5, false, true);
+        _w.Presentation.Damage(burn);
+        Step();
+        Assert.Empty(_sink.Plays);
+        var hit = burn with { Impact = new HitImpact(Vector2.UnitX, 60, 16, Element.Magic, true) };
+        for (int i = 0; i < 3; i++)
+        {
+            _w.Presentation.Damage(hit);
+            for (int t = 0; t < 18; t++) Step();
+        }
+        var plays = _sink.Plays.Where(p => p.Def.Id == "snd_body_hit").ToList();
+        Assert.Equal(3, plays.Count);
+        for (int i = 1; i < plays.Count; i++) Assert.NotEqual(plays[i - 1].File, plays[i].File);
+    }
+
     [Fact]
     public void HeavyHit_DelaysLowPulseAndHealingStopsIt()
     {
@@ -135,7 +155,7 @@ public sealed class HeroSoundsTests
         _w.Hero.Hp = 21;
         _w.Presentation.Damage(hit);
         Step();
-        Assert.Empty(_sink.Plays);
+        Assert.Equal("snd_body_hit", Assert.Single(_sink.Plays).Def.Id);
         _w.Hero.Hp = 20;
         _w.Presentation.Damage(hit with { Value = 15 });
         for (int t = 0; t < 80; t++) Step();

@@ -375,7 +375,7 @@ public sealed class SoundRouter(GameDefs defs)
         return true;
     }
 
-    /// <summary>시체 → 그 적의 <c>death</c>(일반 적은 몬스터 죽음 제한 — 같은 종 = 적 ID).</summary>
+    /// <summary>시체 → 그 적의 <c>death</c>(일반 적은 몬스터 죽음 제한 — 같은 종 = 같은 음원. 해골류는 이름이 달라도 뼈 무너지는 소리가 하나다).</summary>
     public bool TryCorpse(in CorpseSpawned corpse, out SoundRequest request)
     {
         request = default;
@@ -389,7 +389,7 @@ public sealed class SoundRouter(GameDefs defs)
         if (corpse.Enemy is not { } e || EnemySound(e, UnitRole.Death) is not { } sound) return false;
         request = e.Rank != DefRank.Normal
             ? new SoundRequest(sound, corpse.Tick, corpse.Pos, BossCategory)
-            : new SoundRequest(sound, corpse.Tick, corpse.Pos, null, SoundLimit.MonsterDeath, e.Id);
+            : new SoundRequest(sound, corpse.Tick, corpse.Pos, null, SoundLimit.MonsterDeath, sound.Files.Count > 0 ? Path.GetFileName(sound.Files[0]) : e.Id);
         return true;
     }
 
@@ -508,6 +508,7 @@ public static class UiKeys
     public const string DashTired = "dash_tired";
     public const string ManaShort = "mana_short";
     public const string LowPulse = "low_pulse";
+    public const string BodyHit = "body_hit";
     public const string HeavyHit = "heavy_hit";
     public const string CriticalHit = "critical_hit";
     public const string LampHeal = "lamp_heal";
@@ -695,7 +696,7 @@ public static class UiKeys
         ForestWaking, ForestLid, ForestGust, ForestGlove, ForestLanding,
         GateChest, GateTake, GateInsert, GateTurn, GateBolt, GatePull, GateChuckle, GatePush, GateOpen,
         ForestFeathers, ForestWings, ForestPile, PilgrimGear, ForestSlow,
-        DashLand, DashTired, ManaShort, LowPulse, HeavyHit,
+        DashLand, DashTired, ManaShort, LowPulse, BodyHit, HeavyHit,
         CriticalHit, LampHeal, PortalEnter, TomeFire, TomeCold,
         TomeLightning, ShardSpend, BoneFall, CryptChains, LampOut, FineEquip,
         CryptDrip, TorchLow, CoffinKnock, LidKnock, BoneStep, ShardGain, PassiveSeal,

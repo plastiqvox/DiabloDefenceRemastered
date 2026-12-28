@@ -51,6 +51,8 @@ public sealed class AudioDataValidator : IDataValidator
         if (rules.MonsterDeath.Voices < 1) ctx.Add(RulesFile, $"{root}.monster_death.voices", $"monster_death.voices {rules.MonsterDeath.Voices} < 1");
         if (rules.MinInterval < 0f || rules.MonsterHitInterval < 0f || rules.MonsterDeath.SameKindInterval < 0f)
             ctx.Add(RulesFile, root, "간격(min_interval·monster_hit_interval·same_kind_interval)은 0 이상이어야 한다");
+        if (rules.Crowd is { Free: < 0f } or { Step: < 0f } or { Fade: <= 0f } || !Unit(rules.Crowd.Floor))
+            ctx.Add(RulesFile, $"{root}.crowd", "crowd 의 free·step 은 0 이상, fade 는 0보다 크고 floor 는 0..1 이어야 한다");
         if (rules.OffscreenMargin < 0f) ctx.Add(RulesFile, $"{root}.offscreen_margin", "offscreen_margin 은 0 이상이어야 한다");
         if (rules.Pan is < 0f or > 1f) ctx.Add(RulesFile, $"{root}.pan", $"pan {rules.Pan} 은 0..1 이어야 한다");
         var d = rules.Defaults;
