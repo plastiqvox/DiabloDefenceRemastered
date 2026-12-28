@@ -113,7 +113,7 @@ public sealed class IsellaPose(IsellaMesh mesh)
     private readonly Vector3[] _at = new Vector3[mesh.Points], _normal = new Vector3[mesh.Points], _place = new Vector3[mesh.Shown + mesh.CutPoints];
     private readonly float[] _glow = [.. Enumerable.Repeat(1f, mesh.Shown + mesh.CutPoints)];
     private int _frame = -1, _direction;
-    private float _kick;
+    private IsellaBody.Sway _kick;
 
     /// <summary>그리는 점의 자리(발에서 잰 월드 px: 화면 오른쪽, 위, 보는 이 쪽)와 밝기. 뒤쪽은 오린 그림의 점이다.</summary>
     public ReadOnlySpan<Vector3> Place => _place;
@@ -129,7 +129,7 @@ public sealed class IsellaPose(IsellaMesh mesh)
     /// <summary>자세를 푼다. 장과 방향이 그대로면 아무것도 하지 않고 거짓을 돌려준다.</summary>
     /// <param name="frame">몇 번째 장(<see cref="IsellaBody.Frame"/>).</param>
     /// <param name="kick">연사의 반동(<see cref="IsellaBody.Kick"/>).</param>
-    public bool Solve(int frame, int direction, float kick = 0f)
+    public bool Solve(int frame, int direction, IsellaBody.Sway kick = default)
     {
         if (frame == _frame && direction == _direction && kick == _kick) return false;
         (_frame, _direction, _kick) = (frame, direction, kick);
@@ -138,7 +138,7 @@ public sealed class IsellaPose(IsellaMesh mesh)
         for (int i = 0; i < _at.Length; i++)
         {
             var p = new Vector3(from[i * 3], from[i * 3 + 1], from[i * 3 + 2]) * IsellaMesh.Step;
-            if (kick != 0f) p += IsellaBody.Recoil(p.Z, kick);
+            if (!kick.Still) p += IsellaBody.Recoil(p, kick);
             // 다리와 허리 아래는 조금 뒤로 물려 팔과 활에 가린다.
             _at[i] = new Vector3(Vector3.Dot(p, right), Vector3.Dot(p, up), Vector3.Dot(p, near) - mesh.Back[i] * .1f) * IsellaMesh.Size;
         }
@@ -164,10 +164,10 @@ public sealed class IsellaPose(IsellaMesh mesh)
         for (int i = 0; i < mesh.CutPoints; i++)
         {
             var p = new Vector3(sheets[i * 3], sheets[i * 3 + 1], sheets[i * 3 + 2]) * IsellaMesh.Step;
-            if (kick != 0f)
+            if (!kick.Still)
             {
-                // 오린 그림은 화면 자리로 적혀 있다. 높이를 되짚어 몸과 같은 만큼 민다.
-                var back = IsellaBody.Recoil((p.X * right.Z + p.Y * up.Z + p.Z * near.Z) / IsellaMesh.Size, kick);
+                // 오린 그림은 화면 자리로 적혀 있다. 몸 좌표를 되짚어 몸과 같은 만큼 민다.
+                var back = IsellaBody.Recoil((right * p.X + up * p.Y + near * p.Z) / IsellaMesh.Size, kick);
                 p += new Vector3(Vector3.Dot(back, right), Vector3.Dot(back, up), Vector3.Dot(back, near)) * IsellaMesh.Size;
             }
             _place[mesh.Shown + i] = p;

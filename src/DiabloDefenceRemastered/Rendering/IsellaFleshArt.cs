@@ -4,6 +4,7 @@ using DiabloDefenceRemastered.Core.Sim.Enemies;
 using Microsoft.Xna.Framework.Graphics;
 using Color = Microsoft.Xna.Framework.Color;
 using Rectangle = Microsoft.Xna.Framework.Rectangle;
+using XnaVector3 = Microsoft.Xna.Framework.Vector3;
 using XnaVector4 = Microsoft.Xna.Framework.Vector4;
 
 namespace DiabloDefenceRemastered.Rendering;
@@ -42,6 +43,7 @@ internal sealed class IsellaFleshArt : IDisposable
         public RenderTarget2D? Plate;
         public float Per;                          // 칸의 월드 px 하나에 드는 판의 화소
         public RectI Bounds;                       // 몸이 덮은 자리(판의 화소)
+        public Vector3 Lean;                       // 맞아서 밀린 만큼(CryptCombatArt.Lean). 몸의 px
         public bool Seen, Drawn;
     }
 
@@ -125,7 +127,7 @@ internal sealed class IsellaFleshArt : IDisposable
             if (e.Removed || e.Dead || e.Def.Id != Boss) continue;
             var pattern = e.Action.Active ? BossWarningArt.Current(e, includeRecovery: true) : null;
             var pose = CryptCombatArt.Sample(e, pattern, f.World.Tick - 1);
-            if (pose.Sheet == CryptSheet.Isella) Show(e.Id.Key, pose.Index, pose.Direction, e.Pos, e.Def.Scale, IsellaBody.Kick(e, pattern, f.World.Tick - 1));
+            if (pose.Sheet == CryptSheet.Isella) Show(e.Id.Key, pose.Index, pose.Direction, e.Pos, e.Def.Scale, IsellaBody.Kick(e, pattern, f.World.Tick - 1), CryptCombatArt.Lean(e, f.World.Tick - 1));
         }
         for (var i = 0; i < fx.CorpseCount; i++)
         {
@@ -140,7 +142,7 @@ internal sealed class IsellaFleshArt : IDisposable
                 _lives.RemoveAt(i);
             }
 
-        void Show(uint key, int frame, Vector2 facing, Vector2 at, float zoom, float kick = 0f)
+        void Show(uint key, int frame, Vector2 facing, Vector2 at, float zoom, IsellaBody.Sway kick = default, Vector3 lean = default)
         {
             var life = _lives.Find(l => l.Key == key);
             if (life is null) _lives.Add(life = new Life(key, new IsellaPose(_mesh)));
@@ -148,7 +150,9 @@ internal sealed class IsellaFleshArt : IDisposable
             if (!f.View.Inflate(Around).Contains(at)) return;
             life.Drawn = true;
             int column = FacingMath.ToColumn(facing, IsellaMesh.Directions);
-            bool moved = life.Pose.Solve(frame, column, kick);
+            lean *= new Vector3(1f / zoom, 1f / zoom, 1f);
+            bool moved = life.Pose.Solve(frame, column, kick) | life.Lean != lean;
+            life.Lean = lean;
             if (!moved && life.Plate is not null && life.Per == zoom * scale) return;
             life.Per = zoom * scale;
             Draw(device, batch, life, column);
@@ -164,6 +168,7 @@ internal sealed class IsellaFleshArt : IDisposable
 
         int pw = (int)MathF.Ceiling(Width * life.Per), ph = (int)MathF.Ceiling(Height * life.Per);
         var (low, high) = life.Pose.Bounds();
+        (low, high) = CryptCombatArt.Reach(life.Lean, low, high);
         life.Bounds = new RectI(Math.Max(0, (int)((RootX + low.X) * life.Per) - 2), Math.Max(0, (int)((RootY - high.Y) * life.Per) - 2),
             Math.Min(pw, (int)((RootX + high.X) * life.Per) + 3), Math.Min(ph, (int)((RootY - low.Y) * life.Per) + 3));
         if (life.Plate?.Width != pw || life.Plate.Height != ph)
@@ -194,6 +199,7 @@ internal sealed class IsellaFleshArt : IDisposable
         device.SetVertexBuffer(_corners);
         device.Indices = _facets;
         _fx.Parameters["Frame"].SetValue(new XnaVector4(RootX, RootY, pw / life.Per, ph / life.Per));
+        _fx.Parameters["Lean"].SetValue(new XnaVector3(life.Lean.X, life.Lean.Y, life.Lean.Z));
         _fx.CurrentTechnique = _fx.Techniques["Paint"];
         var shared = _skins[IsellaMesh.Directions * 2];
         Part(_skins[column], 0, _mesh.Corners[0]);

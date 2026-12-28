@@ -41,7 +41,7 @@ public sealed class CryptCombatTests
             int shotTick = t.World.Tick;
             t.Step();
             var pose = CryptCombatArt.Sample(e, BossWarningArt.Current(e, true), shotTick);
-            float kick = id == "blackash" ? IsellaBody.Kick(e, BossWarningArt.Current(e, true), shotTick) : 0f;
+            float kick = id == "blackash" ? IsellaBody.Kick(e, BossWarningArt.Current(e, true), shotTick).Kick : 0f;
             if (waves == 0 && !shots.Skip(before).Any(s => s.Owner == e.Id)) Assert.Equal(0f, kick);
             if (!shots.Skip(before).Any(s => s.Owner == e.Id)) continue;
             waves++;

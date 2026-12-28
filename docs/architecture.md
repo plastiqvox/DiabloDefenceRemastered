@@ -3271,7 +3271,8 @@ public sealed class ShopState
   `pounce` 의 `chain` 은 이어 뛰는 횟수다. 박힌 주먹을 뽑는 순간 주인공이 `chain_from` 보다 멀면 다시 웅크려 뛰고, `follow_range` 안이면 자세를 다 되찾기 전에 끝내 주먹을 잇는다.
   `fist_blow` 의 `lunge` 는 겨누기를 멈춘 뒤 내딛는 거리다. `FistBlow.StartRange` 가 그만큼 먼 곳에서 시작하게 하고, `Footing` 이 판정과 그림에 같은 발자리를 준다.
 - **이셀라의 몸**(2026-12-25, 3D는 2026-12-28): 대기부터 죽음까지 1/15초 간격으로 349장이고, 게임은 `IsellaFleshArt`의 실시간 3D 몸을 그린다. 활은 늘 오른손, 뼈팔은 왼쪽이라 좌우 반전은 하지 않는다. `IsellaBody.Frame`이 행동 시계로 장을 고른다. 시각 0은 화살이 나가는 순간이고, 내려찍기는 베인 자리가 터지는 순간이다. 활·시위·촉·칼끝·눈의 자리는 동작 모형에서 뽑은 `IsellaBodyTable`에서 읽어 화살의 출발점과 이펙트(`EnemyMagic`·`CinderArt`)가 같은 표를 쓴다. 데이터의 예고·간격·회복 시간은 모두 1/15초의 배수로 맞췄다. 연사가 다섯 발보다 많으면 `Paced`가 가운데의 당김을 되풀이한다. 뛰어오른 높이는 그림에만 더하고 그림자·깊이·판정은 바닥에 남는다.
-  - `CinderArt`(`CinderCut.fx`)가 베인 자리와 폭발, 저격의 길, 꽂힌 화살, 활에 모이는 불, 광란 뒤의 잔상을 그린다. 셰이더를 못 읽으면 입자와 바닥 표시로 돌아간다. 검기와 고리는 `BladeWaveArt`·`ShockRingArt`에 `wave.ember`를 켜서 불빛으로 그린다.
+  - 활을 놓으면 상체가 되밀리고(`IsellaBody.Kick`의 `Sway.Kick`), 연사에서는 시위를 당기는 왼쪽 어깨만 뒤로 간다(`Sway.Pull`). 몸을 다시 뽑지 않고 `IsellaMesh.Solve`가 점을 그만큼 옮긴다.
+  - `CinderArt`(`CinderCut.fx`)가 베인 자리와 폭발, 저격의 길, 꽂힌 화살, 활에 모이는 불, 광란 뒤의 잔상을 그린다. 내려찍은 자국은 터지기 전 `Tighten`초 동안 `Tightest`까지 오므라들고(`Taut`) 불티가 빨려 들며(`Inhale`), 광란은 둘레의 불길을 감아 들인다(`Gather`). 셰이더를 못 읽으면 입자와 바닥 표시로 돌아간다. 검기와 고리는 `BladeWaveArt`·`ShockRingArt`에 `wave.ember`를 켜서 불빛으로 그린다.
   - 원화·동작 모형·프롬프트·최종 장은 `G:/Workspace/art-previews/DiabloDefenceRemastered/isella-moves-1225/`에 있다. 포장은 `tools/UnitScalePack/README.md`의 "이셀라의 3D 몸"을 본다.
   - **3D 몸**(2026-12-28): 모르덴처럼 여덟 방향으로 끊고 장마다 자세 하나만 보인다. 2D 시트와 같은 장면을 나란히 견줘 확정하고 시트는 지웠다.
     `own/bosses/isella.flesh`(`IsellaMesh`, 7MB)에 자세 349개가 점의 자리로 들어 있다. 몸통·다리·살이 있는 팔·활·화살통은 입체(9,983점)다. 망토·치마·머리채·얼굴·뼈팔은 대기 원화에서 오린 그림을 뼈대와 천 가닥에 묶은 격자(2,998점)다. 오린 그림은 방향마다 따로 있고, 장마다 어느 방향의 그림을 쓸지도 파일에 있다. 머리채가 크게 휘날리는 장에서는 따로 둔 띠로 바꿔 그린다.

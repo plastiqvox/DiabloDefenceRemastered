@@ -15,7 +15,7 @@ float2 Camera, ViewSize;
 float4 Pools[10]; // xy = 중심, z = 피해 반경, w = 퍼짐(0..1) 또는 소멸(0..-1)
 float4 Flows[10]; // xy = 주로 흐르는 방향, zw = 좌우 갈래의 편차
 float4 Path;      // 돌진길 독늪: xy = 시작, zw = 다른 끝까지
-float4 Swamp;     // x = 피해 반경, y = 차오른 높이(0..1), z = 막 솟는 중(1..0)
+float4 Swamp;     // x = 피해 반경, y = 차오른 높이(0..1), z = 막 솟는 중(1..0), w = 가운데로 빨려 드는 세기(0..1)
 float4 Burst;     // 내려찍은 자리: xy = 중심, z = 맞는 반경, w = 고인 높이(0..1)
 float2 Struck;    // x = 내려찍은 뒤 지난 시간(초), y = 젖은 자국의 짙기(0..1)
 float Joints;     // 1 = 법선 버퍼에서 석판 이음새를 읽는다
@@ -234,12 +234,20 @@ float4 SwampPS(VSOut i) : COLOR0
         hole = max(hole, s.w * saturate(1.0 - 3.4 * s.z) * (1.0 - smoothstep(6.0, 17.0, r)));
     }
 
+    // 솟기 직전: 물결이 가운데로 감겨 들고 한복판이 꺼지며 가장자리가 물러난다
+    float2 inner = (rel - Path.zw * 0.5) * float2(1.0, 1.55);
+    float far = length(inner), coil = far * 0.26 + Time * 26.0 + 2.0 * atan2(inner.y, inner.x);
+    float whirl = Swamp.w * smoothstep(0.0, 14.0, far) * (1.0 - smoothstep(0.7, 1.5, far / Swamp.x));
+    slope += inner / max(far, 1.0) * sin(coil) * whirl * 0.8;
+    crest += whirl * smoothstep(0.1, 1.0, cos(coil)) * 0.7;
+    hole = max(hole, Swamp.w * 0.8 * (1.0 - smoothstep(5.0, 24.0, far)));
+
     float seam = 1.0 - smoothstep(0.01, 0.092, abs(stone.g + 0.19 * grain.r - 0.63));
     float ends = smoothstep(-0.2, 2.6, min(t, 1.0 - t) * len / Swamp.x + (stone.r - 0.5) * 1.6);
     float d = reach / ((1.30 - 0.62 * smoothstep(0.34, 0.64, broad.r)) * lerp(0.66, 1.0, ends));
     float bed = stone.b * 0.72 + grain.r * 0.36 + 1.45 * smoothstep(0.30, 1.45, d) - seam * 0.42;
     float outline = reach + (stone.b - 0.5) * 0.24 + (grain.r - 0.5) * 0.13;
-    float boundary = max(bed - 1.30 * Swamp.y + hole * 0.95, (outline - 1.42) * 0.8);
+    float boundary = max(bed - 1.30 * Swamp.y + hole * 0.95 + Swamp.w * 0.55 * smoothstep(0.55, 1.1, reach), (outline - 1.42) * 0.8);
     float mask = 1.0 - smoothstep(0.92, 1.50, outline);   // 젖은 돌이 마른 돌로 서서히 넘어간다
     clip(mask - 0.001);
     mask = lerp(mask, 1.0, 1.0 - smoothstep(-0.10, 0.0, boundary));

@@ -49,18 +49,35 @@ public sealed class IsellaMeshTests
             int frame = IsellaBody.Volley.At(0f);
             pose.Solve(frame, direction);
             var still = pose.Place.ToArray();
-            Assert.True(pose.Solve(frame, direction, 2f));
+            Assert.True(pose.Solve(frame, direction, new(2f, 0f)));
             var kicked = pose.Place.ToArray();
             var (low, high) = pose.Bounds();
             Assert.True(low.X > -69f && high.X < 69f && low.Y > -37f && high.Y < 129f);
             var moved = still.Zip(kicked, Vector3.Distance).ToArray();
-            float body = moved[..Mesh.Shown].Max(), cut = moved[Mesh.Shown..].Max(), full = IsellaBody.Recoil(200f, 2f).Length() * IsellaMesh.Size;
+            float body = moved[..Mesh.Shown].Max(), cut = moved[Mesh.Shown..].Max(), full = IsellaBody.Recoil(new(0f, 0f, 200f), new(2f, 0f)).Length() * IsellaMesh.Size;
             Assert.InRange(body, full - .3f, full + .01f);
             Assert.InRange(cut, full - .3f, full + .01f);
             Assert.Equal(0f, moved[..Mesh.Shown].Min());
             // 되돌리면 처음과 같다.
             Assert.True(pose.Solve(frame, direction));
             Assert.Equal(still, pose.Place.ToArray());
+        }
+    }
+
+    /// <summary>연사가 이어지면 당기는 쪽 어깨만 뒤로 빠진다. 활을 쥔 쪽과 허리 아래는 그대로라 겨눈 쪽이 틀어지지 않는다.</summary>
+    [Fact]
+    public void Drawing_pulls_back_only_the_shoulder_that_holds_the_string()
+    {
+        var pull = new IsellaBody.Sway(0f, 10f);
+        Assert.InRange(IsellaBody.Recoil(new(-13f, 0f, 78f), pull).Y, -10f, -7f);
+        Assert.Equal(Vector3.Zero, IsellaBody.Recoil(new(13f, 0f, 78f), pull));
+        Assert.Equal(Vector3.Zero, IsellaBody.Recoil(new(-13f, 0f, 20f), pull));
+        var pose = new IsellaPose(Mesh);
+        for (int direction = 0; direction < IsellaMesh.Directions; direction++)
+        {
+            pose.Solve(IsellaBody.Volley.At(0f), direction, pull);
+            var (low, high) = pose.Bounds();
+            Assert.True(low.X > -69f && high.X < 69f && low.Y > -37f && high.Y < 129f, $"{direction}방향 {low} {high}");
         }
     }
 
