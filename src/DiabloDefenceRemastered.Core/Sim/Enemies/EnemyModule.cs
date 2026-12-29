@@ -54,6 +54,14 @@ public sealed class EnemyModule : IGameModule
             Positive(c, "walk", p.Walk);
             Positive(c, "circle", p.Circle);
         });
+        parts.Register<ArkenKingParams>(B, "arken_king", p => new ArkenKing(p), (p, c) =>
+        {
+            if (p.Wake is < 0f or >= 1f) c.Error("wake", "0 이상 1 미만이어야 한다");
+            if (p.Open is < 0f or >= 1f) c.Error("open", "0 이상 1 미만이어야 한다");
+            Positive(c, "rest", p.Rest);
+            Positive(c, "walk", p.Walk);
+            Positive(c, "slam", p.Slam);
+        });
         parts.Register<ChaseMeleeParams>(B, "chase_melee", p => new ChaseMelee(p), (p, c) =>
         {
             Positive(c, "cooldown", p.Cooldown);

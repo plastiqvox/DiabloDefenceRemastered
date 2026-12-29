@@ -31,6 +31,8 @@ public sealed class FxSystem : IWorldBound
     private CueEvent? _bossFocus;
     internal CueEvent? RoyalPhase => _bossFocus is { Kind: CueKind.BossPhase, Subject.Id: "skeleton_king" } cue ? cue : null;
     internal Vector2 PhaseCenter { get; private set; }
+    /// <summary>왕의 첫 전환 틱. 다음 전환에서 신호가 새로 와도 벽을 덮은 촉수의 시계는 여기서부터 이어진다.</summary>
+    internal int RoyalSince { get; private set; }
     private Vector2 _previousPan;
     private Vector2 _bossGoal;
     private float _bossWatch;   // 이 틱까지는 더 멀리 본다
@@ -52,7 +54,8 @@ public sealed class FxSystem : IWorldBound
     /// <summary>문지기 기사가 땅을 울린 자리와, 촉수가 밀어 올리고 솟는 자리. 그리는 쪽이 저마다 한 번씩 읽게 잠깐만 남긴다.</summary>
     internal Queue<CueEvent> KnightCues { get; } = new(8);
     internal Queue<Knock> Knocks { get; } = new(8);
-    internal readonly record struct Knock(Vector2 At, Vector2 Dir, float Radius, int Tick);
+    // Settle 이 0 보다 크면 밀려난 돌먼지가 그때(초)까지 걷힌다
+    internal readonly record struct Knock(Vector2 At, Vector2 Dir, float Radius, int Tick, float Settle = 0f);
 
     public DamageNumberPool Numbers { get; } = new();
     internal HitImpactArt Impacts { get; } = new();
@@ -187,6 +190,7 @@ public sealed class FxSystem : IWorldBound
             {
                 // 등장 도중 페이즈가 바뀌어도 이전 구도에서 이어 간다.
                 _previousPan = _world is { } w ? CameraFocus(w.Hero.Pos, cue.Tick) - w.Hero.Pos : Vector2.Zero;
+                if (cue.Kind == CueKind.BossPhase && RoyalPhase is null) RoyalSince = cue.Tick;
                 _bossFocus = cue;
                 if (cue.Kind == CueKind.BossPhase)
                     PhaseCenter = _world is { } stage ? Vector2.Lerp(stage.Hero.Pos, cue.Pos, .24f) : cue.Pos;
@@ -206,11 +210,14 @@ public sealed class FxSystem : IWorldBound
                 Splashes.Enqueue(new(cue.Pos, wader.Action.Dir, cue.Tick, wader.Action.Sub == 1 ? 1f : 1.6f));
             else if (cue.Kind is CueKind.KnightSlam or CueKind.KnightSwell or CueKind.KnightSpike)
             {
-                if (cue.Kind != CueKind.KnightSlam) KnightCues.Enqueue(cue);
+                bool royal = cue.Subject?.Id == "skeleton_king";
+                if (royal && cue is { Kind: CueKind.KnightSpike, Pattern: "gore" })
+                    for (var i = 0; i < 7; i++) Marks.AddDeath(cue.Pos + (i == 0 ? Vector2.Zero : MathX.FromAngle(i * 1.05f) * new Vector2(58f, 29f)), now);
+                if (cue.Kind != CueKind.KnightSlam && !royal) KnightCues.Enqueue(cue);
                 if (cue.Kind != CueKind.KnightSwell && _world?.Enemies.Get(cue.Source) is { } knight)
                 {
-                    var (size, points) = GateKnight.Crater(knight.Action);
-                    Knocks.Enqueue(new(cue.Pos, points ? knight.Action.Dir : Vector2.Zero, size, cue.Tick));
+                    var (size, points) = royal ? ArkenKing.Crater(cue.Pattern) : GateKnight.Crater(knight.Action);
+                    if (size > 0f) Knocks.Enqueue(new(cue.Pos, points ? knight.Action.Dir : Vector2.Zero, size, cue.Tick, royal && cue.Pattern is "quake" or "bite" ? ArkenBody.CalmBy : 0f));
                 }
             }
             else if (cue.Kind == CueKind.ProjectileLanded && RotAcidMotion.Small(cue.Subject?.Id))

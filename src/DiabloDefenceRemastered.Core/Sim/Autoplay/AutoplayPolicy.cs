@@ -385,7 +385,7 @@ public sealed class AutoplayPolicy
         }
         // 바닥 표시 없이 몸짓으로만 예고하는 공격
         foreach (var e in world.Enemies.Items)
-            if (GateKnight.Danger(e, hero.Pos, hero.Radius, out var from, out var end, out var reach, out var time) && time < 1.1f) Consider(from, end, reach, time);
+            if (Gestures.Danger(e, hero.Pos, hero.Radius, world.Tick, out var from, out var end, out var reach, out var time) && time < 1.1f) Consider(from, end, reach, time);
         return dangers > 1 && escape is { Urgent: false } && escape.Dir != Vector2.Zero ? escape with { Dir = WayOut(world, escape.Dir, going) } : escape;
 
         void Consider(Vector2 from, Vector2 end, float reach, float time)

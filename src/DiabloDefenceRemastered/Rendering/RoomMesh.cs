@@ -618,15 +618,27 @@ public sealed class RoomMeshRenderer : IDisposable
     public float SurfaceTime { get; set; }
     private readonly XnaVector3[] _braziers = new XnaVector3[6];
     private Texture2D? _royalVeins;
+    private Task<Color[]>? _veinBake;
     private float _writhe;
 
     internal void SetRoyalHall(RoomMesh mesh, RoyalHall? hall)
     {
-        if (hall is not null) _royalVeins ??= RoyalVeins.Create(_fx.GraphicsDevice);
-        _fx.Parameters["Rupture"].SetValue(new Microsoft.Xna.Framework.Vector2(hall?.PhaseAge ?? -1f, hall?.Growth ?? 0f));
+        if (hall is { } royal && _royalVeins is null)
+        {
+            // 왕이 변이하는 순간에 멈칫하지 않도록 방에 들어설 때 굽기 시작한다.
+            _veinBake ??= BakeRoots(mesh);
+            if (_veinBake.IsCompleted || royal.Growth > 0f)
+            {
+                var side = (int)MathF.Sqrt(_veinBake.GetAwaiter().GetResult().Length);
+                _royalVeins = new Texture2D(_fx.GraphicsDevice, side, side);
+                _royalVeins.SetData(_veinBake.Result);
+                _veinBake = null;
+            }
+        }
+        _fx.Parameters["Rupture"].SetValue(new XnaVector3(hall?.Time ?? -1f, hall?.Growth ?? 0f, hall?.Depth ?? 0f));
         _fx.Parameters["Veins"].SetValue(_royalVeins ?? mesh.FlakedStone);
         // 뿌리는 평소 느리게 뒤척이다가 왕의 촉수가 돋으면 함께 날뛰고, 왕이 죽으면 멎는다.
-        _writhe = .029f * MathF.Exp(-MathF.Max(0f, hall?.PhaseAge ?? 0f)) + .066f * (hall?.Growth ?? 0f);
+        _writhe = .029f * MathF.Exp(-MathF.Max(0f, hall?.Time ?? 0f)) + .066f * (hall?.Growth ?? 0f);
         var n = 0;
         foreach (var tip in mesh.Torches)
         {
@@ -636,6 +648,22 @@ public sealed class RoomMeshRenderer : IDisposable
         }
         Array.Clear(_braziers, n, _braziers.Length - n);
         if (n > 0) _fx.Parameters["Braziers"]?.SetValue(_braziers);
+    }
+
+    // 핏줄이 해골과 왕관을 비켜 가도록 문장 그림의 밝기를 함께 넘긴다.
+    private static Task<Color[]> BakeRoots(RoomMesh mesh)
+    {
+        const int level = 2;
+        var seal = new float[] { .2f };
+        foreach (var part in mesh.Parts)
+        {
+            if (part is not { Name: "royal_seal", Diffuse: { Format: SurfaceFormat.Color } art } || art.LevelCount <= level || art.Width != art.Height) continue;
+            var side = art.Width >> level;
+            var pixels = new Color[side * side];
+            art.GetData(level, null, pixels, 0, pixels.Length);
+            seal = Array.ConvertAll(pixels, c => (.299f * c.R + .587f * c.G + .114f * c.B) / 255f);
+        }
+        return Task.Run(() => RoyalRoots.Bake(seal));
     }
 
     /// <summary>
@@ -725,7 +753,7 @@ public sealed class RoomMeshRenderer : IDisposable
             p["MatColor"]?.SetValue(part.Color);
             if (pass == Pass.Color)
             {
-                p["SealRed"]?.SetValue(part.Name is "royal_seal" or "front_seal" ? sealRed : 0f);
+                p["SealRed"]?.SetValue(part.Name == "front_seal" ? sealRed : 0f);
                 p["SealRim"]?.SetValue(mesh.IsRoyal && part.Name == "trim" ? 1f : 0f);
             }
             p["HasDiffuse"]?.SetValue(part.Diffuse is null ? 0f : 1f);

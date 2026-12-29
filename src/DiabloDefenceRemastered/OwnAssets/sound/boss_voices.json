@@ -3,7 +3,7 @@
   "files": [
     {
       "path": "own/sound/arken_arrival.wav",
-      "samples": 1232630,
+      "samples": 358987,
       "rate": 44100,
       "channels": 1
     },
@@ -21,13 +21,13 @@
     },
     {
       "path": "own/sound/arken_death.wav",
-      "samples": 996120,
+      "samples": 621034,
       "rate": 44100,
       "channels": 1
     },
     {
       "path": "own/sound/arken_phase.wav",
-      "samples": 1302895,
+      "samples": 386751,
       "rate": 44100,
       "channels": 1
     },
@@ -63,7 +63,7 @@
     },
     {
       "path": "own/sound/arken_victory.wav",
-      "samples": 507793,
+      "samples": 186670,
       "rate": 44100,
       "channels": 1
     },

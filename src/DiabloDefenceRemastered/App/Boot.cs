@@ -27,7 +27,8 @@ public sealed record BootResult(int? ExitCode, AppServices? Services, StartScree
 /// </summary>
 public static class Boot
 {
-    public static string DataDir => Path.Combine(AppContext.BaseDirectory, "Data");
+    // 시험용: ARKEN_DATA 에 수치만 바꾼 사본을 적으면 그것을 읽는다
+    public static string DataDir => Environment.GetEnvironmentVariable("ARKEN_DATA") is { Length: > 0 } trial ? trial : Path.Combine(AppContext.BaseDirectory, "Data");
 
     /// <summary>모듈을 등록하고 <c>Data\</c> 를 읽는다(<c>--validate-data</c> 와 게임 시작이 같은 길).</summary>
     public static (ModuleContext Modules, DataLoadResult Data) LoadData()

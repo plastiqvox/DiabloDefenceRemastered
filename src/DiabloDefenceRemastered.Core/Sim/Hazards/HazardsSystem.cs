@@ -147,6 +147,8 @@ public sealed class HazardsSystem : ISimSystem
             t.TimeLeft -= World.Dt;
             if (t.TimeLeft > 1e-5f) continue;
             if (t.Blast.Radius > 0f) Blast(world, t);
+            if (t.Gate && world.Enemies.Get(t.Owner) is { } riser) world.Presentation.Cue(new CueEvent(world.Tick, CueKind.KnightSlam, t.Pos, riser.Def, riser.Id, "gate"));
+            if (t.Sprout && world.Enemies.Get(t.Owner) is { } king) world.Presentation.Cue(new CueEvent(world.Tick, CueKind.KnightSpike, t.Pos, king.Def, king.Id, "jab"));
             store.RemoveAt(i);
         }
     }

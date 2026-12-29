@@ -237,6 +237,7 @@ public sealed class Hud(AppServices app) : IWorldBound
 
     public Minimap Minimap { get; } = new(app);
     internal RectF? BossScreenBounds { get; set; }
+    internal RectF? BossFaceBounds { get; set; }
     internal RectF? HeroScreenBounds { get; set; }
     internal List<RectF>? VisibleBodies { get; set; }
     internal List<EnemyPlate> Nameplates { get; } = [];
@@ -246,6 +247,7 @@ public sealed class Hud(AppServices app) : IWorldBound
     // 주문 칸과 패시브 칸은 한 덩어리로 옅어진다. 칸마다 따로 바뀌면 깜박이는 것처럼 보인다.
     private CombatFade _slotFade = new();
     private CombatFade _roomFade = new();
+    private readonly CombatFade[] _bossFades = [new(), new(), new(), new()];
     private float _slotClear = 1f;
 
     // 보스 막대와 같은 32px 여유 안에서 가까울수록 판과 장식부터 옅게 한다.
@@ -952,6 +954,10 @@ public sealed class Hud(AppServices app) : IWorldBound
         var h = compact ? 5f : bar.Boss ? 9f : 8f;
         var cx = Theme.Width / 2f;
         var nameColor = bar.Boss ? BossBrass : BossEliteName;
+        // 얼굴이나 왕관이 막대 뒤로 들어오면 이름까지 함께 물러난다. 뛰어올라 덮치기 직전의 얼굴이 곧 예고이기 때문이다.
+        var plate = new RectF(cx - w / 2, y, cx + w / 2, y + 40f);
+        var face = _bossFades[Math.Min(i, _bossFades.Length - 1)].Step(BossFaceBounds is { } head ? Clearance(plate, head) : 1f, _world?.Tick ?? 0);
+        var caption = .22f + .78f * face;
 
         Vector2 nm;
         if (compact)
@@ -967,20 +973,20 @@ public sealed class Hud(AppServices app) : IWorldBound
             // 이름 — 그림자, 양옆 선(바깥으로 옅어짐)과 작은 마름모
             var size = bar.Boss ? 17f : 15f;
             nm = c.MeasureText(bar.Name, size);
-            c.Text(bar.Name, new Vector2(cx - nm.X / 2 + 1, y + 1), size, Theme.Black, 0.8f);
-            c.Text(bar.Name, new Vector2(cx - nm.X / 2, y), size, BossNameInk);
+            c.Text(bar.Name, new Vector2(cx - nm.X / 2 + 1, y + 1), size, Theme.Black, 0.8f * caption);
+            c.Text(bar.Name, new Vector2(cx - nm.X / 2, y), size, BossNameInk, caption);
             var midY = y + nm.Y * 0.55f;
             var reach = bar.Boss ? 32f : 22f;
             for (var k = 0; k < 6; k++)
             {
-                var a = 0.45f * (1f - k / 6f);
+                var a = 0.45f * caption * (1f - k / 6f);
                 var x0 = cx + nm.X / 2 + 10 + k * reach / 6f;
                 c.Fill(new RectF(x0, midY, x0 + reach / 6f, midY + 1), nameColor, a);
                 var x1 = cx - nm.X / 2 - 10 - (k + 1) * reach / 6f;
                 c.Fill(new RectF(x1, midY, x1 + reach / 6f, midY + 1), nameColor, a);
             }
-            Diamond(c, new Vector2(cx - nm.X / 2 - 7, midY + 0.5f), 1.5f, nameColor, 0.7f);
-            Diamond(c, new Vector2(cx + nm.X / 2 + 7, midY + 0.5f), 1.5f, nameColor, 0.7f);
+            Diamond(c, new Vector2(cx - nm.X / 2 - 7, midY + 0.5f), 1.5f, nameColor, 0.7f * caption);
+            Diamond(c, new Vector2(cx + nm.X / 2 + 7, midY + 0.5f), 1.5f, nameColor, 0.7f * caption);
             y += nm.Y + 4 + (BossBarArt.Frame(app) is null ? 0f : h * BossBarArt.Above);
         }
 
@@ -1015,6 +1021,7 @@ public sealed class Hud(AppServices app) : IWorldBound
         var opacity = 1f;
         if (frame is not null && BossScreenBounds is { } boss)
             opacity = 0.32f + 0.68f * Clearance(r, boss);
+        opacity = float.Lerp(MathF.Min(opacity, .14f), opacity, face);
         if (frame is null)
         {
             c.Fill(new RectF(r.X0 - 3, r.Y0 - 3, r.X1 + 3, r.Y1 + 3), Theme.Black, 0.55f);

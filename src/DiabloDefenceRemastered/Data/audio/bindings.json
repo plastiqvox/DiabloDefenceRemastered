@@ -171,18 +171,6 @@
         "voice": "snd_arken_arrival",
         "phase_voice": "snd_arken_phase",
         "dialogue": {
-          "challenge": "snd_arken_challenge",
-          "royal_cuts": "snd_arken_slam",
-          "cursed_cuts": "snd_arken_slam",
-          "judgment": "snd_arken_ritual",
-          "last_judgment": "snd_arken_ritual",
-          "crown": "snd_arken_summon",
-          "veil": "snd_arken_summon",
-          "lash": "snd_arken_sweep",
-          "venom": "snd_arken_poison",
-          "eclipse": "snd_arken_barrage",
-          "broken_crown": "snd_arken_barrage",
-          "wounded": "snd_arken_wounded",
           "victory": "snd_arken_victory",
           "death": "snd_arken_death"
         }
@@ -328,6 +316,10 @@
       "guard_break": "snd_guard_break",
       "arken_tendril_sweep": "snd_arken_tendril_sweep",
       "arken_snap": "snd_arken_snap",
+      // 아르켄의 땅속 촉수: 솟기 전의 기척, 하나가 솟을 때, 크게 찢고 나올 때, 등의 촉수가 바닥을 칠 때
+      "arken_stir": "snd_arken_stir", "arken_sprout": "snd_arken_sprout", "arken_rend": "snd_arken_rend", "arken_slap": "snd_arken_slap", "arken_pounce": "snd_arken_pounce",
+      // 아르켄의 몸: 지팡이로 찍을 때, 뼈 다리가 박힐 때, 갈비뼈로 들이켜고 물 때, 가슴의 빛이 훑고 되짚을 때
+      "arken_staff": "snd_arken_staff", "arken_paw": "snd_arken_paw", "arken_inhale": "snd_arken_inhale", "arken_bite": "snd_arken_bite", "arken_beam": "snd_arken_beam", "arken_beam_back": "snd_arken_beam_back",
       "arken_arc": "snd_arken_slash",
       "bride_veil": "snd_bride_veil",
       "bride_step": "snd_bride_step",

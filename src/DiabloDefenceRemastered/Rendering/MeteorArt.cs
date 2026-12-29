@@ -26,8 +26,8 @@ public sealed class MeteorArt : IDisposable
     private readonly record struct Impact(Vector2 Foot, float Radius, int Tick, uint Seed);
     private readonly List<Impact> _impacts = new(4);
     internal ClearingShade Shade;
-    private const float SlamLife = 3.4f, SkirtLife = 0.95f, SlamUnit = 0.90f;   // Unit = 깨진 바닥 그림의 단위 길이(효과 반경 배)
-    private readonly record struct Slam(Vector2 Foot, Vector2 Aim, float Radius, int Tick, uint Seed, float Ember = 1f);
+    private const float SlamLife = 3.4f, SkirtLife = 0.95f, HeaveLife = 1.10f, SlamUnit = 0.90f;   // Unit = 깨진 바닥 그림의 단위 길이(효과 반경 배)
+    private readonly record struct Slam(Vector2 Foot, Vector2 Aim, float Radius, int Tick, uint Seed, float Ember = 1f, float Settle = 0f, int Shape = -1);
     private readonly List<Slam> _slams = new(2);
 
     public void ClearImpacts()
@@ -222,7 +222,7 @@ public sealed class MeteorArt : IDisposable
             var seed = StableHash.Of((uint)k.Tick, BitConverter.SingleToUInt32Bits(k.At.X), BitConverter.SingleToUInt32Bits(k.At.Y));
             var floor = new Vector2(k.Dir.X, k.Dir.Y * 2f);
             var aim = floor.LengthSquared() > 1e-4f ? Vector2.Normalize(floor) : Vector2.UnitY;
-            _slams.Add(new(k.At, aim, k.Radius, k.Tick, seed, Ember: 0f));
+            _slams.Add(new(k.At, aim, k.Radius, k.Tick, seed, Ember: 0f, k.Settle));
             _debris?.AddSlab(k.At, aim, k.Radius, k.Tick, seed, arena, glow: 0f);
         }
         foreach (ref readonly var fx in effects)
@@ -255,6 +255,17 @@ public sealed class MeteorArt : IDisposable
     public void AddRift(Vector2 foot, Vector2 dir, float length, float speed, int tick, uint seed, ArenaGrid? arena) =>
         _debris?.AddRift(foot, dir, length, speed, tick, seed, arena);
 
+    /// <summary>여러 자리의 바닥이 한꺼번에 들려 깨진다. 돌은 한 번의 충돌로 묶는다(충돌마다 따로 두면 앞의 것이 밀려난다).</summary>
+    public void AddHeave(Vector2 center, IReadOnlyList<Vector2> spots, IReadOnlyList<int> shapes, float radius, int tick, uint seed, ArenaGrid? arena)
+    {
+        for (var i = 0; i < spots.Count; i++)
+        {
+            var out_ = new Vector2(spots[i].X - center.X, (spots[i].Y - center.Y) * 2f);
+            _slams.Add(new(spots[i], out_.LengthSquared() > 1e-4f ? Vector2.Normalize(out_) : Vector2.UnitY, radius, tick, StableHash.Of(seed, (uint)i), Ember: .35f, Shape: shapes[i]));
+        }
+        _debris?.AddHeave(spots, radius, tick, seed, arena);
+    }
+
     /// <summary>둥글게 퍼지는 파장을 따라 튀는 돌.</summary>
     public void AddRing(Vector2 foot, float[] lanes, float range, float speed, int tick, uint seed, ArenaGrid? arena) =>
         _debris?.AddRing(foot, lanes, range, speed, tick, seed, arena);
@@ -281,10 +292,19 @@ public sealed class MeteorArt : IDisposable
         foreach (var s in _slams)
         {
             var age = time - s.Tick * World.Dt;
-            if (age is < 0f or >= SkirtLife) continue;
+            if (age < 0f || age >= (s.Shape < 0 ? SkirtLife : HeaveLife)) continue;
             var unit = SlamUnit * s.Radius;
+            if (s.Shape >= 0)
+            {
+                // 열두 자리에 같은 먼지를 두르면 도넛을 늘어놓은 것처럼 보인다. 솟는 먼지, 쏟아지는 흙, 돌만 튀는 자리(먼지는 작고 짧게)로 나눈다
+                var vary = StableHash.ToUnit(s.Seed);
+                var life = (s.Shape switch { 0 => 1.10f, 1 => .90f, _ => .50f }) * (.85f + .15f * vary);
+                unit *= (s.Shape switch { 0 => .95f, 1 => 1.15f, _ => .55f }) * (.75f + .5f * vary);
+                if (age < life) _scatter.Add(new("Upheave", s.Foot + Vector2.UnitY * unit, s.Foot - Vector2.UnitY * (.80f * unit), new Vector2(5.2f, 3.9f) * unit, age / life, vary, 1f, Aim: s.Aim, Ember: s.Shape == 1 ? 1f : 0f));
+                continue;
+            }
             _scatter.Add(new("Skirt", s.Foot, s.Foot - Vector2.UnitY * (0.45f * unit), new Vector2(5.2f, 3.2f) * unit, age / SkirtLife,
-                StableHash.ToUnit(s.Seed), 1f, Aim: s.Aim, Ember: s.Ember));
+                StableHash.ToUnit(s.Seed), s.Settle > 0f ? Math.Clamp((s.Settle - age) / .20f, 0f, 1f) : 1f, Aim: s.Aim, Ember: s.Ember));
         }
     }
 

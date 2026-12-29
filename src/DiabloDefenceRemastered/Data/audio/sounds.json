@@ -244,13 +244,7 @@
     { "id": "snd_arken_arrival", "files": ["own/sound/arken_arrival.wav"], "category": "boss_voice",
       "captions": [
         {"at": 0, "text": "……낯선 발소리로군."},
-        {"at": 2.8, "text": "아직 살아 있는 자가 이 깊은 곳까지 찾아올 줄이야."},
-        {"at": 6.4, "text": "그대여… 한 가지만 묻겠네."},
-        {"at": 9.6, "text": "남쪽 언덕의 밀밭은 여전히 황금빛으로 물드는가?"},
-        {"at": 13.7, "text": "해 질 녘이면 아이들이 성벽 아래를 뛰놀고…"},
-        {"at": 17.3, "text": "저녁 종소리가 울리면, 어머니들이 그 이름을 부르는가?"},
-        {"at": 22.5, "text": "……그렇다면 다행이군."},
-        {"at": 24.2, "text": "참으로… 다행이야."}
+        {"at": 3.2, "text": "허나… 이보다 더 깊이 들어가는 것은 허락할 수 없네."}
       ] },
     { "id": "snd_arken_challenge", "files": ["own/sound/arken_challenge.wav"], "category": "boss_voice",
       "captions": [
@@ -282,17 +276,8 @@
       ] },
     { "id": "snd_arken_phase", "files": ["own/sound/arken_phase.wav"], "category": "boss_voice",
       "captions": [
-        {"at": 0, "text": "……또 시작되는군."},
-        {"at": 2.7, "text": "처음에는… 문을 두드리는 소리인 줄 알았네."},
-        {"at": 6.3, "text": "그래서 짐은 직접 빗장을 풀고…"},
-        {"at": 8.6, "text": "이곳으로 내려왔지."},
-        {"at": 11.2, "text": "허나… 아무리 깊이 내려와도"},
-        {"at": 13.8, "text": "그 소리는 멎지 않았어."},
-        {"at": 15.9, "text": "이제야 알겠구나…"},
-        {"at": 18, "text": "저들이 두드리고 있던 것은… 문이 아니었어."},
-        {"at": 21.1, "text": "짐의 갈비뼈였구나…"},
-        {"at": 22.7, "text": "그만! 이제 그만 두드리거라!"},
-        {"at": 26, "text": "짐도… 짐도 이 안에 있단 말이다!"}
+        {"at": 0, "text": "그만! 이제 그만 두드리거라!"},
+        {"at": 3.3, "text": "짐도… 짐도 이 안에 있단 말이다!"}
       ] },
     { "id": "snd_arken_barrage", "files": ["own/sound/arken_barrage.wav"], "category": "boss_voice",
       "captions": [
@@ -314,19 +299,13 @@
       ] },
     { "id": "snd_arken_victory", "files": ["own/sound/arken_victory.wav"], "category": "boss_voice",
       "captions": [
-        {"at": 0, "text": "용서하게, 이방인이여."},
-        {"at": 2.4, "text": "그대 역시… 누군가의 귀한 자식이었을 터인데."},
-        {"at": 7.5, "text": "오늘 밤부터는… 또 하나의 목소리가 들리겠군."}
+        {"at": 0, "text": "용서하게, 이방인이여."}
       ] },
     { "id": "snd_arken_death", "files": ["own/sound/arken_death.wav"], "category": "boss_voice",
       "captions": [
         {"at": 0, "text": "……조용하구나."},
-        {"at": 2, "text": "이렇게나… 세상이 조용했던가."},
-        {"at": 4.8, "text": "그대여… 혹여 지상으로 돌아가거든…"},
-        {"at": 8.5, "text": "남쪽 언덕에 들러 주지 않겠는가."},
-        {"at": 10.9, "text": "그곳에… 내 어린 딸아이가 좋아하던 꽃이 피네."},
-        {"at": 15.3, "text": "이름이… 무엇이었더라…"},
-        {"at": 17.6, "text": "……아아. 그 아이의 이름조차… 기억나지 않는구나…"}
+        {"at": 2.5, "text": "그곳에… 내 어린 딸아이가 좋아하던 꽃이 피네."},
+        {"at": 7.15, "text": "……아아. 그 아이의 이름조차… 기억나지 않는구나…"}
       ] },
 
     // 주인공 피격과 사망.
@@ -427,7 +406,7 @@
     { "id": "snd_devour_heal", "files": ["own/sound/effects/devour_heal.wav"], "category": "boss", "volume": 0.89, "min_interval": 0.5, "max_instances": 1 },
     { "id": "snd_death_defiance", "alert": true, "files": ["own/sound/effects/death_defiance.wav"], "category": "hero", "volume": 0.95, "min_interval": 1, "max_instances": 1 },
     { "id": "snd_arken_shift", "files": ["own/sound/effects/arken_shift.wav"], "category": "ambient", "volume": 0.69, "min_interval": 3, "max_instances": 1 },
-    { "id": "snd_tendril_pulse", "files": ["own/sound/effects/tendril_pulse.wav"], "category": "ambient", "volume": 0.43, "min_interval": 3, "max_instances": 1, "pitch_jitter": 0.045 },
+    { "id": "snd_tendril_pulse", "avoid_repeat": true, "files": ["own/sound/effects/arken_writhe1.wav", "own/sound/effects/arken_writhe2.wav", "own/sound/effects/arken_writhe3.wav"], "category": "ambient", "min_interval": 3, "max_instances": 1, "pitch_jitter": 0.045 },
     { "id": "snd_arken_eye", "files": ["own/sound/effects/arken_eye.wav"], "category": "boss", "volume": 0.80, "min_interval": 1, "max_instances": 1 },
     { "id": "snd_venom_slosh", "files": ["own/sound/effects/venom_slosh.wav"], "category": "boss", "volume": 0.48, "min_interval": 1.5, "max_instances": 1, "pitch_jitter": 0.045 },
     // 모르덴 2페이즈 돌진: 길바닥에서 독늪이 꿀렁 솟고, 달리는 걸음마다 첨벙(tools/make-swamp-sounds.sh). 피할 단서라 다른 소리에 밀리지 않는다.
@@ -479,12 +458,25 @@
     { "id": "snd_ghoul_step", "alert": true, "offscreen": true, "files": ["d2/sound/ghoul_step1.wav", "d2/sound/ghoul_step2.wav", "d2/sound/ghoul_step3.wav", "d2/sound/ghoul_step4.wav"], "category": "monster", "volume": 1.05, "min_interval": 0.05, "max_instances": 5 },
     { "id": "snd_ghoul_leap", "alert": true, "offscreen": true, "files": ["d2/sound/ghoul_leap1.wav", "d2/sound/ghoul_leap2.wav", "d2/sound/ghoul_leap3.wav"], "category": "monster", "min_interval": 0.12, "max_instances": 3 },
     { "id": "snd_guard_break", "files": ["own/sound/guard_break.wav"], "category": "monster", "volume": 0.72, "min_interval": 0.07, "max_instances": 3 },
-    { "id": "snd_arken_tendril_sweep", "alert": true, "files": ["own/sound/arken_tendril_sweep.wav"], "category": "boss", "volume": 0.93, "min_interval": 0.25, "max_instances": 1 },
+    { "id": "snd_arken_tendril_sweep", "alert": true, "avoid_repeat": true, "files": ["own/sound/effects/arken_lash1.wav", "own/sound/effects/arken_lash2.wav", "own/sound/effects/arken_lash3.wav"], "category": "boss", "pitch_jitter": 0.03, "min_interval": 0.25, "max_instances": 1 },
+    // 아르켄의 땅속 촉수. 네다섯 번 이어 솟으므로 같은 파일이 잇달아 나지 않게 하고, 왕의 큰 타격보다 작게 둔다. 기척은 피할 단서라 벽 뒤에서도 들린다.
+    { "id": "snd_arken_stir", "alert": true, "avoid_repeat": true, "files": ["own/sound/effects/arken_stir1.wav", "own/sound/effects/arken_stir2.wav", "own/sound/effects/arken_stir3.wav"], "category": "boss", "pitch_jitter": 0.04, "min_interval": 0.2, "max_instances": 2 },
+    { "id": "snd_arken_sprout", "avoid_repeat": true, "files": ["own/sound/effects/arken_sprout1.wav", "own/sound/effects/arken_sprout2.wav", "own/sound/effects/arken_sprout3.wav", "own/sound/effects/arken_sprout4.wav"], "category": "boss", "pitch_jitter": 0.07, "min_interval": 0.1, "max_instances": 3 },
+    { "id": "snd_arken_rend", "avoid_repeat": true, "files": ["own/sound/effects/arken_rend1.wav", "own/sound/effects/arken_rend2.wav"], "category": "boss", "pitch_jitter": 0.03, "min_interval": 0.15, "max_instances": 2 },
+    { "id": "snd_arken_pounce", "files": ["own/sound/effects/arken_pounce.wav"], "category": "boss", "pitch_jitter": 0.02, "min_interval": 0.4, "max_instances": 1 },
+    { "id": "snd_arken_slap", "avoid_repeat": true, "files": ["own/sound/effects/arken_slap1.wav", "own/sound/effects/arken_slap2.wav", "own/sound/effects/arken_slap3.wav"], "category": "boss", "pitch_jitter": 0.04, "min_interval": 0.12, "max_instances": 2 },
+    // 아르켄의 지팡이 찍기, 뼈 다리, 갈비뼈로 들이켜고 물기, 가슴의 빛. 다리는 0.18초 간격으로 여섯 번 이어 박히므로 하나도 버려지지 않게 간격을 짧게 둔다. 숨과 빛은 피할 단서라 벽 뒤에서도 들린다.
+    { "id": "snd_arken_staff", "avoid_repeat": true, "files": ["own/sound/effects/arken_staff1.wav", "own/sound/effects/arken_staff2.wav", "own/sound/effects/arken_staff3.wav", "own/sound/effects/arken_staff4.wav"], "category": "boss", "pitch_jitter": 0.03, "min_interval": 0.1, "max_instances": 2 },
+    { "id": "snd_arken_paw", "avoid_repeat": true, "files": ["own/sound/effects/arken_paw1.wav", "own/sound/effects/arken_paw2.wav", "own/sound/effects/arken_paw3.wav", "own/sound/effects/arken_paw4.wav", "own/sound/effects/arken_paw5.wav", "own/sound/effects/arken_paw6.wav"], "category": "boss", "pitch_jitter": 0.03, "min_interval": 0.05, "max_instances": 4 },
+    { "id": "snd_arken_inhale", "alert": true, "files": ["own/sound/effects/arken_inhale.wav"], "category": "boss", "min_interval": 1, "max_instances": 1 },
+    { "id": "snd_arken_bite", "files": ["own/sound/effects/arken_bite.wav"], "category": "boss", "pitch_jitter": 0.02, "min_interval": 0.4, "max_instances": 1 },
+    { "id": "snd_arken_beam", "alert": true, "files": ["own/sound/effects/arken_beam.wav"], "category": "boss", "min_interval": 1, "max_instances": 1 },
+    { "id": "snd_arken_beam_back", "alert": true, "files": ["own/sound/effects/arken_beam_back.wav"], "category": "boss", "min_interval": 1, "max_instances": 1 },
     // 검기와 균열. 이셀라 저격이 스치는 소리와 벽 충돌음을 낮춰 쓴다.
     { "id": "snd_arken_slash", "files": ["own/sound/effects/lance_pass.wav"], "category": "boss", "volume": 0.62, "pitch": 0.74, "min_interval": 0.2, "max_instances": 2 },
     { "id": "snd_arken_rift", "files": ["own/sound/wall_crash.wav"], "category": "boss", "volume": 0.86, "pitch": 0.7, "min_interval": 0.4, "max_instances": 1 },
     { "id": "snd_arken_ring", "files": ["own/sound/effects/meteorimpact.wav"], "category": "boss", "volume": 0.92, "pitch": 0.7, "min_interval": 0.4, "max_instances": 1 },
-    { "id": "snd_arken_snap", "files": ["own/sound/arken_snap.wav"], "category": "boss", "volume": 0.78, "min_interval": 0.25, "max_instances": 1 },
+    { "id": "snd_arken_snap", "avoid_repeat": true, "files": ["own/sound/effects/arken_slap1.wav", "own/sound/effects/arken_slap2.wav", "own/sound/effects/arken_slap3.wav"], "category": "boss", "volume": 0.6, "pitch": 1.12, "min_interval": 0.25, "max_instances": 1 },
     { "id": "snd_bride_veil", "files": ["own/sound/bride_veil.wav"], "category": "monster", "volume": 0.61, "min_interval": 0.1, "max_instances": 2 },
     { "id": "snd_bride_step", "files": ["own/sound/bride_step.wav"], "category": "monster", "volume": 0.5, "min_interval": 0.1, "max_instances": 2 },
     // 아르켄의 돌진: 심판보다 높고 짧게 차오르는 예고, 바닥을 박차는 출발

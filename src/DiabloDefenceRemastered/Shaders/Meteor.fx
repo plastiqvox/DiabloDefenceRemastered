@@ -744,6 +744,41 @@ float4 SkirtPS(VSOut i) : COLOR0
     return dust * (fade * cover) * i.Color.a;
 }
 
+// 들려 터진 땅 한 자리의 흙먼지. Ember 0 은 위로 뭉쳐 솟는 먼지, 1 은 Aim(바닥 방향) 쪽으로 길게 쏟아지는 흙이다.
+// 한가운데까지 차 있고, 옅어지기보다 성긴 데부터 뜯겨 나가며 사라진다.
+float4 UpheavePS(VSOut i) : COLOR0
+{
+    float cover = Cover(i.World);
+    if (cover <= 0.0) return 0;
+    float t = Progress;
+    float2 p = (i.Tex - 0.5) * float2(5.2, 3.9) - float2(0.0, 0.80);
+    float spread = 1.0 - exp(-5.2 * t);
+    float top = lerp(0.30 + 0.95 * spread, 0.22 + 0.30 * spread, Ember);
+    float far = 0.50 + 2.60 * spread;
+    float4 dust = 0;
+    [unroll] for (int k = 0; k < 6; ++k)
+    {
+        float up = 1.0 - (k + 0.5) / 6.0;
+        float h = top * up;
+        float2 g = float2(p.x, (p.y + h) * 2.0);
+        float along = dot(g, Aim), across = dot(g, float2(-Aim.y, Aim.x));
+        float2 heap = (g - Aim * (0.55 * spread * up)) / ((0.55 + 1.05 * spread) * (1.0 - 0.52 * up));
+        float2 fan = float2((along - 0.40 * far) / (0.62 * far), across / (0.30 + 0.62 * spread * saturate(0.2 + along / far)));
+        float2 roll = lerp(float2(0.0, -0.9 * spread), Aim * float2(1.0, 0.5) * 1.3 * spread, Ember);
+        float3 n = Noise(float3(p * float2(0.34, 0.42) - roll * 0.32, h * 0.9 - t * 0.35 + Seed * 9.0));
+        float3 fine = Noise(float3(p * float2(0.86, 1.05) - roll * 0.70 + n.xy * 0.40, h * 1.7 - t * 0.60 + Seed * 4.0));
+        float x = 1.05 - length(lerp(heap, fan, Ember)) + n.r * 1.35 + fine.g * 0.55 - 0.55 * t * t;
+        float a = saturate(smoothstep(0.0, 0.80, x) * (0.95 + 1.8 * n.b + 1.4 * fine.r)) * (0.84 - 0.30 * up);
+        float3 c = lerp(float3(0.120, 0.102, 0.088), float3(0.590, 0.512, 0.436), saturate(0.28 + 1.3 * n.b + 1.5 * fine.b + 0.40 * up));
+        c += float3(0.80, 0.16, 0.10) * (0.45 * exp(-t * 9.0) * (1.0 - up));
+        dust += (1.0 - dust.a) * float4(c, 1.0) * a;
+    }
+    float fade = (1.0 - smoothstep(0.45, 1.0, t)) * smoothstep(0.0, 0.04, t);
+    float2 rim = abs(i.Tex - 0.5) * 2.0;
+    fade *= 1.0 - smoothstep(0.82, 1.0, max(rim.x, rim.y));
+    return dust * (fade * cover) * i.Color.a;
+}
+
 // 깊이 메시를 쓸 수 없는 2D 화면용 운석.
 float4 CorePS(VSOut i) : COLOR0
 {
@@ -766,4 +801,5 @@ technique Smoke { pass P0 { VertexShader = compile VS_SHADERMODEL MainVS(); Pixe
 technique Contact { pass P0 { VertexShader = compile VS_SHADERMODEL MainVS(); PixelShader = compile PS_SHADERMODEL ContactPS(); } };
 technique Dust { pass P0 { VertexShader = compile VS_SHADERMODEL MainVS(); PixelShader = compile PS_SHADERMODEL DustPS(); } };
 technique Skirt { pass P0 { VertexShader = compile VS_SHADERMODEL MainVS(); PixelShader = compile PS_SHADERMODEL SkirtPS(); } };
+technique Upheave { pass P0 { VertexShader = compile VS_SHADERMODEL MainVS(); PixelShader = compile PS_SHADERMODEL UpheavePS(); } };
 technique Core { pass P0 { VertexShader = compile VS_SHADERMODEL MainVS(); PixelShader = compile PS_SHADERMODEL CorePS(); } };

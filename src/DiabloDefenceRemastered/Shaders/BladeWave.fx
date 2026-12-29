@@ -132,6 +132,7 @@ float4 SlashBendPS(VSOut i) : COLOR0
 // Head = 머리까지, Extent = 끝까지 거리, Pace = 바닥에서 잰 속도(px/초).
 float2 From;
 float Head, Extent, Pace;
+float Size;        // 무늬와 틈을 함께 줄이는 배율. Head·Extent·Pace 와 아래의 q 는 이 배율로 나눈 길이다
 float2 Holes[6];   // 벌레가 비집고 나오는 자리(달린 거리)와 벌어진 정도
 
 // Hash1·Zig·Path 와 틈의 폭은 BladeWave.Fissure·Widest 와 같은 식이다. 한쪽을 바꾸면 다른 쪽도 바꾼다.
@@ -158,7 +159,7 @@ float Path(float a) { return smoothstep(0.0, 46.0, a) * (Zig(a, 47.0, 3.0) * 30.
 
 float2 Along(float2 world)
 {
-    float2 g = (world - From) * float2(1.0, 2.0);
+    float2 g = (world - From) * float2(1.0, 2.0) / Size;
     return float2(dot(g, Front), dot(g, float2(-Front.y, Front.x)));
 }
 
@@ -232,7 +233,7 @@ float4 RiftPS(VSOut i) : COLOR0
     float relief = 1.0 + clamp(dot(tilt, float2(3.4, 2.8)), -0.46, 0.50);
     float thin = near * (1.0 - smoothstep(0.7, 2.6, seam - 1.3 * near * rnd.x));
 
-    float2 from = i.World - side * float2(1.0, 0.5) * near * (1.5 + 3.5 * rnd.x);
+    float2 from = i.World - side * float2(1.0, 0.5) * Size * near * (1.5 + 3.5 * rnd.x);
     from = lerp(from, i.World, step(0.5, Ground(from).a));
     float3 here = tex2Dlod(SceneSampler, float4((i.World - Camera) / ViewSize, 0, 0)).rgb;
     float3 slab = tex2Dlod(SceneSampler, float4((from - Camera) / ViewSize, 0, 0)).rgb;
@@ -270,7 +271,7 @@ float4 PlumePS(VSOut i) : COLOR0
     [unroll] for (int k = 0; k < 6; ++k)
     {
         float h = 1.0 - (k + 0.5) / 6.0;
-        float2 q = Along(i.World + float2(0.0, h * 46.0));
+        float2 q = Along(i.World + float2(0.0, h * 46.0 * Size));
         float age = (Head - q.x) / Pace;
         float live = step(0.0, age) * smoothstep(Extent + 30.0, Extent - 10.0, q.x) * smoothstep(-24.0, 10.0, q.x);
         float t = saturate(age / 0.95), grow = 1.0 - exp(-5.5 * t);
@@ -292,8 +293,125 @@ float4 PlumePS(VSOut i) : COLOR0
     return sum * Fade;
 }
 
+// ── 깨진 땅 ──────────────────────────────────────────────────
+// 돌판마다 높이를 두고, 화면의 한 점에서 위부터 아래로 훑어 처음 닿는 면을 그린다. 들린 판의 앞면과 틈의 먼 쪽 벽이 함께 보인다.
+float4 Plot;       // 안쪽 반지름(0 = 둥근 자리), 바깥 반지름, 돌판의 크기, 밑에서 부푼 높이
+float4 Work;       // 벌어진 정도, 틈 속의 불, 들썩임, 판이 들린 높이
+float Pit;         // 틈의 깊이
+
+float Reached(float r)
+{
+    float far = saturate((r - Plot.x) / (Plot.y - Plot.x));
+    float band = 1.0 - smoothstep(Plot.y - Plot.z * 0.30, Plot.y + Plot.z * 0.15, r);
+    if (Plot.x > 0.0) band *= smoothstep(Plot.x - Plot.z * 0.10, Plot.x + Plot.z * 0.35, r);
+    // 안쪽부터 바깥으로 갈라져 나간다
+    return band * smoothstep(0.0, 1.0, Work.x * 1.7 - 0.7 * far);
+}
+
+// g = 가운데에서 잰 바닥의 자리. 돌려주는 것은 높이, 틈까지의 거리, 그 자리의 틈 폭, 판이 들린 정도
+float4 Plate(float2 g, out float2 tilt, out float2 key)
+{
+    float3 n = Noise(float3(g * 0.34 / Plot.z, Seed * 7.0)), fine = Noise(float3(g * 1.3 / Plot.z, Seed * 3.0 + 0.4));
+    float2 q = (g + (n.xy * 1.15 + fine.xy * 0.10) * Plot.z) / Plot.z, cell = floor(q);
+    float da = 64.0, db = 64.0;
+    float2 a = 0.0, b = 0.0;
+    float3 ra = 0.0, rb = 0.0;
+    [loop] for (int y = -1; y <= 1; ++y)
+    {
+        [unroll] for (int x = -1; x <= 1; ++x)
+        {
+            float2 o = float2(x, y);
+            float3 h = Hash3(cell + o);
+            float2 d = o + 0.08 + h.xy * 0.84 - (q - cell);
+            float m = dot(d, d), first = step(m, da), second = (1.0 - first) * step(m, db);
+            b = lerp(lerp(b, d, second), a, first);
+            rb = lerp(lerp(rb, h, second), ra, first);
+            db = lerp(lerp(db, m, second), da, first);
+            a = lerp(a, d, first);
+            ra = lerp(ra, h, first);
+            da = lerp(da, m, first);
+        }
+    }
+    float2 site = (q + a) * Plot.z;
+    float r = length(site), power = Reached(r + (ra.z - 0.5) * Plot.z * 0.4);
+    float seam = (db - da) * 0.5 / max(length(b - a), 0.05) * Plot.z;
+    // 판마다 벌어지는 틈이 다르다. 어떤 금은 실금으로 남고 어떤 금은 크게 벌어진다
+    float edge = frac((ra.x + rb.x) * 7.31 + (ra.y + rb.y) * 3.17);
+    float width = Reached(length(g) + fine.b * Plot.z * 0.7) * Plot.z * (0.045 + 0.30 * edge * edge * edge + 0.10 * edge);
+    tilt = ((ra.xy - 0.5) * 0.9 + site / max(r, 1.0) * 0.10) * power * Work.w / Plot.z * 2.9;
+    float lift = power * (Work.w * (0.10 + 0.90 * ra.z * ra.z) + Work.z * sin(Time * (38.0 + 22.0 * ra.x) + ra.y * 40.0) * (0.3 + 0.7 * ra.x));
+    float across = saturate((length(g) - Plot.x) / (Plot.y - Plot.x));
+    float swell = Plot.w * Work.x * (Plot.x > 0.0 ? 4.0 * across * (1.0 - across) : (1.0 - across * across) * (1.0 - across * across));
+    float top = swell + lift + dot(tilt, -a * Plot.z);
+    float fall = smoothstep(0.0, max(width * 0.42, 0.02), width - seam);
+    key = ra.xy;
+    return float4(lerp(top, -Pit * smoothstep(0.0, 1.2, width), fall), seam, width, max(power, saturate(width)));
+}
+
+float4 BreakPS(VSOut i) : COLOR0
+{
+    clip(0.5 - Ground(i.World).a);
+    float high = Plot.w + Work.w * 1.7 + Work.z + 1.0, low = -Pit;
+    // 고리의 안쪽과 네 귀퉁이는 멀쩡한 땅이라 훑지 않는다
+    float2 front = (i.World + float2(0.0, high) - From) * float2(1.0, 2.0), back = (i.World + float2(0.0, low) - From) * float2(1.0, 2.0);
+    float reach = max(length(front), length(back));
+    clip(min(reach - Plot.x + Plot.z * 0.5, Plot.y + Plot.z * 0.6 - min(length(front), length(back)) + (high - low)));
+    float2 tilt, key;
+    float over = high, under = high;
+    float found = 0.0;
+    [loop] for (int k = 1; k <= 18; ++k)
+    {
+        [branch] if (found < 0.5)
+        {
+            float z = lerp(high, low, k / 18.0);
+            float h = Plate((i.World + float2(0.0, z) - From) * float2(1.0, 2.0), tilt, key).x;
+            found = step(z, h + 0.02);
+            under = z;
+            over = lerp(z, over, found);
+        }
+    }
+    clip(found - 0.5);
+    [loop] for (int j = 0; j < 4; ++j)
+    {
+        float z = (over + under) * 0.5;
+        float h = Plate((i.World + float2(0.0, z) - From) * float2(1.0, 2.0), tilt, key).x;
+        float hit = step(z, h);
+        under = lerp(under, z, hit);
+        over = lerp(z, over, hit);
+    }
+    float2 g = (i.World + float2(0.0, under) - From) * float2(1.0, 2.0);
+    float4 p = Plate(g, tilt, key);
+    clip(p.w - 0.01);
+    float2 at = From + g * float2(1.0, 0.5);
+    float3 grit = Noise(float3(g * 0.045, Seed * 5.0)), coarse = Noise(float3(g * 0.014, Seed * 2.0 + Time * 0.05));
+
+    // 들린 판에는 그 자리에 있던 바닥이 그대로 실려 있다
+    at = lerp(at, i.World, step(0.5, Ground(at).a));
+    float3 here = tex2Dlod(SceneSampler, float4((at - Camera) / ViewSize, 0, 0)).rgb;
+    float gap = p.y - p.z, heat = Work.y * saturate(0.62 + 1.1 * coarse.r + 0.6 * grit.g);
+    float relief = 1.0 + clamp(dot(tilt, float2(2.3, 1.9)), -0.50, 0.62);
+    float lip = p.w * exp(-max(gap, 0.0) / 1.6);
+    float3 slab = here * relief * lerp(1.0, 0.72, lip) + here * p.w * saturate(1.0 - abs(gap - 2.2) / 1.6) * 0.42 * saturate(0.5 - tilt.y * 3.0);
+    slab += float3(0.62, 0.050, 0.034) * heat * p.w * (0.52 * exp(-max(gap, 0.0) / 2.6) + 0.13 * exp(-max(gap, 0.0) / 11.0));
+
+    // 부러진 단면. 아래로 갈수록 어둡다가 틈 속의 불에 달아오른다
+    float deep = saturate((0.6 - under) / (Pit + 0.6));
+    float3 rock = lerp(here * 0.40, float3(0.062, 0.051, 0.046), 0.45) * (0.75 + 1.1 * saturate(0.5 + 1.8 * grit.r)) * lerp(1.0, 0.35, deep);
+    rock += Royal(saturate(0.22 + 0.60 * heat * deep)) * heat * deep * 1.25;
+    // 바닥에 깔린 불. 덩어리마다 밝기가 다르고 터질 때가 가까우면 가운데가 하얗게 단다
+    float ember = saturate(Work.y * 1.05 + 1.05 * coarse.b + 0.9 * grit.b);
+    float3 pit = lerp(here * 0.10 + 0.002, Royal(saturate(0.20 + 0.74 * ember)) * 1.25, smoothstep(0.03, 0.40, ember * Work.y * 2.0));
+
+    float inside = smoothstep(-0.35, -0.85, gap / max(p.z, 0.4));
+    float side = max(smoothstep(0.0, 0.5, -gap), smoothstep(0.5, 1.3, p.x - under)) * step(0.02, p.w);
+    float3 c = lerp(lerp(slab, rock, side), pit, inside * smoothstep(0.55, 0.95, deep));
+    float alpha = saturate(p.w * 3.0);
+    return float4(c * alpha, alpha);
+}
+
 technique Slash { pass P0 { VertexShader = compile VS_SHADERMODEL MainVS(); PixelShader = compile PS_SHADERMODEL SlashPS(); } };
 technique SlashBend { pass P0 { VertexShader = compile VS_SHADERMODEL MainVS(); PixelShader = compile PS_SHADERMODEL SlashBendPS(); } };
 technique Cast { pass P0 { VertexShader = compile VS_SHADERMODEL MainVS(); PixelShader = compile PS_SHADERMODEL CastPS(); } };
 technique Rift { pass P0 { VertexShader = compile VS_SHADERMODEL MainVS(); PixelShader = compile PS_SHADERMODEL RiftPS(); } };
 technique Plume { pass P0 { VertexShader = compile VS_SHADERMODEL MainVS(); PixelShader = compile PS_SHADERMODEL PlumePS(); } };
+technique Break { pass P0 { VertexShader = compile VS_SHADERMODEL MainVS(); PixelShader = compile PS_SHADERMODEL BreakPS(); } };

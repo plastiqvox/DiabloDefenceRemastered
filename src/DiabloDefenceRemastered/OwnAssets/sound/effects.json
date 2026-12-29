@@ -152,14 +152,212 @@
       "channels": 1
     },
     {
+      "path": "own/sound/effects/arken_beam.wav",
+      "samples": 110250,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/effects/arken_beam_back.wav",
+      "samples": 70560,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/effects/arken_bite.wav",
+      "samples": 30869,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
       "path": "own/sound/effects/arken_eye.wav",
       "samples": 24255,
       "rate": 44100,
       "channels": 1
     },
     {
+      "path": "own/sound/effects/arken_inhale.wav",
+      "samples": 78939,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/effects/arken_lash1.wav",
+      "samples": 26460,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/effects/arken_lash2.wav",
+      "samples": 26460,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/effects/arken_lash3.wav",
+      "samples": 26460,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/effects/arken_paw1.wav",
+      "samples": 10584,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/effects/arken_paw2.wav",
+      "samples": 10584,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/effects/arken_paw3.wav",
+      "samples": 10584,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/effects/arken_paw4.wav",
+      "samples": 10584,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/effects/arken_paw5.wav",
+      "samples": 10584,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/effects/arken_paw6.wav",
+      "samples": 10584,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/effects/arken_pounce.wav",
+      "samples": 66150,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/effects/arken_rend1.wav",
+      "samples": 41895,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/effects/arken_rend2.wav",
+      "samples": 41895,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
       "path": "own/sound/effects/arken_shift.wav",
       "samples": 98563,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/effects/arken_slap1.wav",
+      "samples": 26460,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/effects/arken_slap2.wav",
+      "samples": 26460,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/effects/arken_slap3.wav",
+      "samples": 26460,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/effects/arken_sprout1.wav",
+      "samples": 22932,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/effects/arken_sprout2.wav",
+      "samples": 22932,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/effects/arken_sprout3.wav",
+      "samples": 22932,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/effects/arken_sprout4.wav",
+      "samples": 22932,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/effects/arken_staff1.wav",
+      "samples": 24255,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/effects/arken_staff2.wav",
+      "samples": 24255,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/effects/arken_staff3.wav",
+      "samples": 24255,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/effects/arken_staff4.wav",
+      "samples": 24255,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/effects/arken_stir1.wav",
+      "samples": 25578,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/effects/arken_stir2.wav",
+      "samples": 25578,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/effects/arken_stir3.wav",
+      "samples": 25578,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/effects/arken_writhe1.wav",
+      "samples": 66150,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/effects/arken_writhe2.wav",
+      "samples": 66150,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/effects/arken_writhe3.wav",
+      "samples": 66150,
       "rate": 44100,
       "channels": 1
     },

@@ -21,7 +21,7 @@ float IsoH16;         // H + 16
 float CameraY;        // 바닥 y 부호화(ShaderLight.Encode 와 같음)
 float4 MatColor;
 float SealRed;
-float2 Rupture; // 전환 후 경과 시간과 침식 강도
+float3 Rupture; // 첫 전환 뒤 지난 시간, 침식 강도, 마지막 페이즈의 침식
 texture Veins;
 sampler2D VeinSampler = sampler_state
 {
@@ -412,6 +412,33 @@ float3 MournerWear(float3 p, float exposure)
     return float3(smoothstep(.27,.62,flake),damp,grain.x);
 }
 
+// 문장의 해골에서 번진 핏줄. 지도와 상수는 RoyalRoots 와 같다.
+#define VEIN_SPAN 26.0
+#define VEIN_REACH 900.0
+#define VEIN_FLOW 290.0
+#define VEIN_CREEP 330.0
+float4 VeinMap(float2 tile)
+{
+    float2 p = tile-(IsoN-1)*.5;
+    // 돌에 박힌 채 조금씩 뒤척인다.
+    p += .026*Rupture.y*sin(p.yx*float2(4.3,5.1)+Rupture.x*float2(1.7,-1.3));
+    return tex2Dlod(VeinSampler,float4(p/VEIN_SPAN+.5,0,0));
+}
+
+// 핏줄의 솟은 높이(0~1). 박동이 지나가는 자리만 굵어진다.
+float VeinHeight(float4 seam, out float beat)
+{
+    float s = seam.g*VEIN_REACH;
+    float x = frac((Rupture.x-s/VEIN_FLOW)*.7161972);
+    float late = max(0,x-.22);
+    beat = smoothstep(0,.07,x)*exp(-6.5*x)+.55*smoothstep(0,.07,late)*exp(-8*late);
+    float grown = saturate((Rupture.x*VEIN_CREEP-s)*.02)*saturate(Rupture.y*2);
+    float swell = (.92+.72*beat+.30*Rupture.z)*grown;
+    float edge = 1-swell*.3846;
+    float h = saturate((seam.r-edge)/max(.02,1-edge));
+    return sqrt(h*(2-h))*step(.01,grown);
+}
+
 float4 PhaseColor(VSOut i, float4 c)
 {
     if (SealRed > 0.0)
@@ -423,13 +450,16 @@ float4 PhaseColor(VSOut i, float4 c)
     }
     if (Rupture.y > 0 && i.Iso.z < .21 && i.Nrm.z > .5)
     {
-        float2 delta = i.Iso.xy-(IsoN-1)*.5;
-        float dist = length(delta);
-        float3 seam = tex2Dlod(VeinSampler,float4(delta/26+.5,0,0)).rgb;
-        float growth = smoothstep(0,1.4,Rupture.x*10-dist)*saturate(Rupture.y*2);
-        float pulse = pow(.5+.5*cos(dist*1.6-Rupture.x*4.5),4);
-        c.rgb *= 1-growth*seam.b*.88;
-        c.rgb += growth*(seam.r*float3(.54,.038,.057)*(.62+.52*pulse)+seam.g*(1-seam.b)*float3(.32,.22,.18));
+        float4 seam = VeinMap(i.Iso.xy);
+        float beat;
+        float vein = VeinHeight(seam,beat);
+        // 밝은 뼈와 금 밑으로는 숨고, 돌 틈과 어두운 바탕에서만 드러난다.
+        float bright = dot(c.rgb,float3(.299,.587,.114));
+        vein *= lerp(1,.16,smoothstep(.17,.40,bright));
+        c.rgb *= 1-Rupture.y*.66*max(seam.b,seam.a*Rupture.z);
+        c.rgb *= 1-.5*saturate(vein*3);
+        float3 flesh = lerp(float3(.092,.016,.050),float3(.36,.115,.135),vein)*(1+.30*beat);
+        c.rgb = lerp(c.rgb,flesh,smoothstep(.06,.42,vein));
     }
     return float4(c.rgb, 1);
 }
@@ -690,6 +720,19 @@ float4 NormalPS(VSOut i) : COLOR0
         wetness = WaterFilm(i.Iso.xy,luma);
         roughness = lerp(roughness,0.32,wetness);
         f = Rippled(f,i.Iso.xy,wetness);
+    }
+    if (Rupture.y > 0 && i.Iso.z < .21 && i.Nrm.z > .5)
+    {
+        float4 seam = VeinMap(i.Iso.xy);
+        if (seam.r > .2)
+        {
+            float beat;
+            float vein = VeinHeight(seam,beat)*lerp(1,.16,smoothstep(.17,.40,luma));
+            float dx = VeinMap(i.Iso.xy+float2(.0127,0)).r-seam.r, dy = VeinMap(i.Iso.xy+float2(0,.0127)).r-seam.r;
+            float cover = smoothstep(.06,.42,vein);
+            f = normalize(lerp(f,float3(float2(dx-dy,dx+dy)*-3.4,1),cover));
+            roughness = lerp(roughness,.34,cover);
+        }
     }
     // 기존 법선 알파 규약 유지. LightAdd에서 같은 구간으로 GGX 거칠기를 복원한다.
     float shine = saturate((0.85 - roughness) / (0.85 - 0.16));

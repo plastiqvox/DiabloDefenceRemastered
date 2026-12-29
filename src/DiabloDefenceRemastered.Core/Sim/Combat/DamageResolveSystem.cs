@@ -260,7 +260,7 @@ public sealed class DamageResolveSystem : ISimSystem
             if (applied > 0 && !held && (r.Flags & DamageFlags.Grab) != 0)
             {
                 hero.GrabTime = 1.1f;
-                world.Presentation.Cue(new CueEvent(world.Tick, CueKind.ZombieGrab, hero.Pos, null, r.Attacker));
+                world.Presentation.Cue(new CueEvent(world.Tick, CueKind.ZombieGrab, hero.Pos, null, r.Attacker, world.Enemies.Get(r.Attacker) is { } grip && Enemies.Parts.ArkenKing.Is(grip) ? "tendril" : null));
             }
             hero.InvulnTime = world.Defs.Rules.Hero?.InvulnAfterHit ?? 0.25f;
             if (!held) hero.HitFlashTime = HitFlash;

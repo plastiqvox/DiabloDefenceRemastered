@@ -29,7 +29,8 @@ internal sealed class MeteorDebris : IDisposable
         float Delay, float Drag, float Friction, float Spin, float End, float Heat, uint Key, int Shape);
 
     /// <summary>Glow = 충돌 지점의 불빛이 돌에 묻는 세기, Pool = 그 뒤에도 남는 용암빛.</summary>
-    private readonly record struct Impact(Vector2 Foot, float Radius, int Tick, Piece[] Pieces, float Glow = 1f, float Pool = 1f);
+    // Dusty 가 거짓이면 큰 조각이 떨어져도 먼지 고리를 두르지 않는다. 터뜨린 쪽이 먼지를 따로 그린다
+    private readonly record struct Impact(Vector2 Foot, float Radius, int Tick, Piece[] Pieces, float Glow = 1f, float Pool = 1f, bool Dusty = true);
 
     /// <summary>한 순간의 자세. Landed = 첫 착지 뒤 지난 시간(전이면 음수), Settle = 바닥에 눕는 정도.</summary>
     internal readonly record struct Pose(Vector2 Foot, float Height, float Spin, float FinalSpin, float Settle, float Alpha, float Landed, bool Slab);
@@ -162,6 +163,31 @@ internal sealed class MeteorDebris : IDisposable
             pieces.Add(piece with { Delay = piece.Delay + at / speed });
         }
         _impacts.Add(new Impact(foot, 60f, tick, [.. pieces], Glow: 0.4f, Pool: 0f));
+    }
+
+    /// <summary>한꺼번에 들려 깨지는 여러 자리에서 솟는 돌. 옆보다 위로 높이 튄다.</summary>
+    public void AddHeave(IReadOnlyList<Vector2> spots, float radius, int tick, uint seed, ArenaGrid? arena)
+    {
+        if (spots.Count == 0) return;
+        if (_impacts.Count == MaxImpacts) _impacts.RemoveAt(0);
+        const int each = 16;
+        var pieces = new Piece[spots.Count * each];
+        for (uint i = 0; i < pieces.Length; i++)
+        {
+            var key = StableHash.Of(seed, i, 91u);
+            float R(uint salt) => StableHash.ToUnit(StableHash.Of(key, salt));
+            var size = i % each < 2 ? Size.Chunk : i % 3 == 0 ? Size.Rubble : Size.Chip;
+            float angle = R(1) * MathF.Tau, far = radius * .8f * MathF.Sqrt(R(14));
+            var (rad, flight, reach, hop, drag, friction, end) = size switch
+            {
+                Size.Chunk => (4.4f + 2.8f * R(2), 0.30f + 0.10f * R(3), 10f + 14f * R(4), 0.20f, 0f, 9f, 1.4f + 0.5f * R(5)),
+                Size.Rubble => (1.8f + 2.2f * R(2) * R(7), 0.32f + 0.20f * R(3), 12f + 28f * R(4), 0.26f, 0f, 8f, 1.1f + 0.6f * R(5)),
+                _ => (0.6f + 1.0f * R(2) * R(2), 0.26f + 0.34f * R(3), 14f + 46f * R(4) * R(11), 0.30f, 2.6f, 10f, 0.6f + 0.7f * R(5)),
+            };
+            pieces[i] = Launch(size, spots[(int)i / each] + new Vector2(MathF.Cos(angle), MathF.Sin(angle) * .5f) * far, angle + (R(6) - .5f) * 1.2f, rad, flight, reach, hop, drag, friction, end,
+                SlabHeat, SlabGravity, key, R(12), R(13), arena);
+        }
+        _impacts.Add(new Impact(spots[0], 60f, tick, pieces, Glow: 0.4f, Pool: 0f, Dusty: false));
     }
 
     /// <summary>틈의 가장자리에서 밀려나 구르는 잔돌. 자리마다 <c>Delay</c> 초 뒤에 떨어져 나온다.</summary>
@@ -334,7 +360,7 @@ internal sealed class MeteorDebris : IDisposable
                 if (p.Size == Size.Chip && pose.Landed < 0f && TryPose(p, age - 0.008f, out var before))
                     stretch = pose.Foot - before.Foot - new Vector2(0f, pose.Height - before.Height);
                 _visible.Add((p, pose, stretch, age, impact));
-                if (p.Size != Size.Chip) mark(pose, p.Radius, p.Key);
+                if (p.Size != Size.Chip) mark(impact.Dusty ? pose : pose with { Landed = -1f }, p.Radius, p.Key);
             }
         }
         _visible.Sort(static (a, b) => a.Pose.Foot.Y.CompareTo(b.Pose.Foot.Y));

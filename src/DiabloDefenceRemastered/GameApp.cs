@@ -121,7 +121,7 @@ public sealed class GameApp : Game
             ? null   // 자동 조작은 장치를 읽지 않는다(InputMap 머리말)
             : f =>
             {
-                _input.Sample(f, new Point(Window.ClientBounds.Width, Window.ClientBounds.Height), IsActive);
+                _input.Sample(f, new Point(Window.ClientBounds.Width, Window.ClientBounds.Height), IsActive && Environment.GetEnvironmentVariable("ARKEN_DATA") is null);
                 while (_pressed < _app.Options.Presses.Count && _app.Options.Presses[_pressed] is var (at, button) && at * World.TicksPerSecond <= _loop.Now.Value)
                 {
                     f.Pressed |= button;

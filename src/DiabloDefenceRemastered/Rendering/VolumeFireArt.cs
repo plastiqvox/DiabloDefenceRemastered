@@ -490,9 +490,9 @@ public sealed class VolumeFireArt : IDisposable
         {
             var age = time - start;
             var cool = (age - LavaDelay) / LavaLife;
-            if (cool > 0f && cool < 0.8f)
+            if (cool > 0f && cool < 0.42f)
             {
-                var heat = Math.Clamp(cool / 0.09f, 0f, 1f) * MathF.Pow(1f - cool / 0.8f, 1.7f);
+                var heat = Math.Clamp(cool / 0.09f, 0f, 1f) * MathF.Pow(1f - cool / 0.42f, 1.7f);
                 frame.ShortLights.Add(new PointLight(burst.Foot, burst.Radius * 2.65f,
                     Lerp(LavaLight, LavaPoolLight, cool * 2f), 0.39f * heat * (1f - quench), 6f));
             }

@@ -179,92 +179,24 @@
     // 아르켄. 걸어서 따라붙지 못하면 먼저 몸을 던지고(lunge), 그래도 닿지 않으면 해당 근접 공격을 낙인으로 대체한다. 반격 시간에는 새 패턴을 시작하지 않는다.
     { "id": "skeleton_king", "bleeds": false, "name": "몰락한 현왕 아르켄", "resist": { "fire": 0.25, "lightning": 0.10, "cold": 0.25, "poison": 0.5, "wind": 0.25 }, "tags": ["undead", "boss"], "rank": "boss",
       "sprites": "set_skeleton_king_remaster", "variant": "", "radius": 30,
-      "hp": 17500, "heavy_hit": 0.015, "speed": 82, "hurry": { "speed_mul": 1.35, "from": 140, "full": 280 }, "damage": 30, "armor": 0, "knockback_resist": 1.0, "xp": 0, "movement": "astar",
+      "hp": 14500, "heavy_hit": 0.015, "speed": 82, "hurry": { "speed_mul": 1.35, "from": 140, "full": 280 }, "damage": 30, "armor": 0, "knockback_resist": 1.0, "xp": 0, "movement": "astar",
       "immunities": ["knockback", "slow"], "show_boss_bar": true, "time_scaling": false, "elite_eligible": false, "drop_table": "dt_boss",
-      "enrage": { "after": "03:00", "damage_mul": 2, "speed_mul": 1.3 },
+      "enrage": { "after": "05:00", "damage_mul": 2, "speed_mul": 1.3 },
       "arrival": { "banner": "몰락한 현왕 아르켄", "time": 2.5, "shake": { "px": 4, "duration": 0.5 } },
-      "patterns": [
-        { "id": "sentence", "clip": "special", "event_frame": 3,
-          "actions": [ { "type": "telegraphed_blast", "points": { "hero": true },
-                         "telegraph": { "effect": "fx_warning_circle", "time": 0.9 }, "radius": 56, "damage": 17, "effect": "fx_royal_sentence" } ] },
-        // 지팡이 3연타. 예고 시간은 틱(1/60초)의 배수여야 그림이 끊기지 않는다(35틱, 2페이즈 32틱).
-        // 3타 뒤 1.2초의 후딜이 동작 안에 들어 있어 순서표의 wait 는 짧다. 1·2타의 궤적은 지팡이보다 길게(arc_reach) 뻗고 2페이즈에는 검기도 날아간다. 찍은 바닥은 균열(rift)과 파장(ring)이 번갈아 나온다.
-        { "id": "royal_cuts", "clip": "attack", "event_frame": 5,
-          "telegraph": { "effect": "fx_warning_line", "time": 0.583, "shape": "line" },
-          "actions": [ { "type": "royal_combo", "damage": 15, "impact": "fx_staff_slam", "shake": { "px": 3.5, "duration": 0.2 },
-                         "arc_reach": 300, "rift": "pj_royal_rift", "ring": "pj_royal_ring", "wave_damage": 0.6 } ] },
-        { "id": "judgment", "clip": "attack", "event_frame": 5,
-          "telegraph": { "effect": "fx_warning_circle", "time": 1.05 },
-          "actions": [ { "type": "melee_slam", "radius": 148, "damage": 26, "knockback": 48, "impact": "fx_royal_judgment", "shake": { "px": 4, "duration": 0.22 } } ] },
-        { "id": "charge", "clip": "attack", "event_frame": 5,
-          "telegraph": { "effect": "fx_warning_line", "time": 0.64, "shape": "line" },
-          "actions": [ { "type": "summon", "spawns": [ { "enemy": "skeleton", "count": 3 } ], "replenish": true, "alive_cap": 3, "radius": 112 },
-                       { "type": "dash", "speed": 460, "time": 0.55, "overrun": 96, "turn_degrees": 30, "damage": 20 } ] },
-        // 걸어서 닿지 못한 근접 칸 앞에 끼우는 짧은 돌진(sequence.pursuit). 표적 앞에서 멈춰 그 칸을 바로 잇는다. 두 페이즈가 함께 쓴다.
-        { "id": "lunge", "clip": "attack", "event_frame": 5,
-          "telegraph": { "effect": "fx_warning_line", "time": 0.5, "shape": "line" },
-          "actions": [ { "type": "dash", "speed": 500, "time": 0.3, "overrun": 4, "turn_degrees": 24, "damage": 12 } ] },
-        // 두 번째 고리는 첫 번째 고리의 빈틈으로 지나간다.
-        { "id": "crown", "clip": "special", "event_frame": 4,
-          "telegraph": { "effect": "fx_warning_circle", "time": 0.8 },
-          "actions": [ { "type": "summon", "spawns": [ { "enemy": "skeleton", "count": 3 } ], "replenish": true, "alive_cap": 3, "radius": 112 },
-                       { "type": "barrage", "shape": "ring", "projectile": "pj_sk_orb", "count": 12, "speed": 145, "damage": 13,
-                         "waves": 2, "interval": 0.56, "turn": 15 } ] } ],
-      "sequence": { "start": 1.4, "pursuit": { "pattern": "lunge", "wait": 0.05 }, "ranged": { "pattern": "sentence", "wait": 0.8 }, "steps": [
-        { "pattern": "charge", "wait": 0.28 }, { "pattern": "royal_cuts", "approach": 260, "wait": 0.5, "rest": true },
-        { "pattern": "crown", "pair_next": true, "wait": 0.68 }, { "pattern": "judgment", "approach": 130, "wait": 1.65, "rest": true },
-        { "pattern": "royal_cuts", "approach": 260, "wait": 0.45, "rest": true } ] },
-      "phases": [
-        { "id": "p2", "hp_below": 0.5, "voice": true, "invulnerable": 1.3, "shake": { "px": 5, "duration": 0.3 },
-          "glow": { "color": [255, 52, 38], "alpha": 0.32 }, "speed": 98, "clear_projectiles": true, "clear_summons": true,
-          "remove": ["royal_cuts", "judgment", "charge", "crown", "sentence"],
-          "add": [
-            { "id": "sentence_2", "clip": "special", "event_frame": 3,
-              "actions": [ { "type": "telegraphed_blast", "points": { "hero": true, "around": 2, "radius": 125 },
-                             "telegraph": { "effect": "fx_warning_circle", "time": 0.82 }, "radius": 54, "damage": 19, "effect": "fx_royal_sentence" } ] },
-            { "id": "cursed_cuts", "clip": "attack", "event_frame": 5,
-              "telegraph": { "effect": "fx_warning_line", "time": 0.533, "shape": "line" },
-              "actions": [ { "type": "royal_combo", "damage": 16, "impact": "fx_staff_slam", "shake": { "px": 3.5, "duration": 0.2 },
-                             "arc_reach": 170, "slash": "pj_royal_slash", "rift": "pj_royal_rift", "ring": "pj_royal_ring", "wave_damage": 0.6,
-                             "brood": { "enemy": "rot_larva", "count": 4, "alive_cap": 6, "damage_mul": 0.64 } } ] },
-            { "id": "last_judgment", "clip": "attack", "event_frame": 5,
-              "telegraph": { "effect": "fx_warning_circle", "time": 1.1 },
-              "actions": [ { "type": "melee_slam", "radius": 240, "damage": 34, "knockback": 58, "impact": "fx_royal_judgment", "shake": { "px": 5, "duration": 0.26 } } ] },
-            { "id": "cross_charge", "clip": "attack", "event_frame": 5,
-              "telegraph": { "effect": "fx_warning_line", "time": 0.56, "shape": "line" },
-              "actions": [ { "type": "summon", "spawns": [ { "enemy": "gravedigger", "count": 3 }, { "enemy": "mourning_bride", "count": 2 } ], "replenish": true, "alive_cap": 11, "radius": 130, "damage_mul": 0.64 },
-                           { "type": "dash", "speed": 490, "time": 0.47, "overrun": 96, "turn_degrees": 34, "damage": 21, "chain": 2, "chain_pause": 0.58, "reaim": true,
-                             "telegraph": { "effect": "fx_warning_line", "time": 0.58 } } ] },
-            { "id": "broken_crown", "clip": "special", "event_frame": 4,
-              "telegraph": { "effect": "fx_warning_circle", "time": 0.75 },
-              "actions": [ { "type": "barrage", "shape": "ring", "projectile": "pj_sk_orb", "count": 16, "speed": 165, "damage": 14,
-                             "waves": 3, "interval": 0.5, "turn": 11.25 } ] },
-            { "id": "veil", "clip": "special", "event_frame": 1,
-              "actions": [ { "type": "summon", "spawns": [ { "enemy": "gravedigger", "count": 3 }, { "enemy": "mourning_bride", "count": 2 } ], "replenish": true, "alive_cap": 11, "radius": 130, "damage_mul": 0.64 },
-                           { "type": "teleport", "min": 134, "max": 175, "flank": true, "vanish": 0.28, "appear": 0.65, "tries": 12,
-                             "telegraph": "fx_warning_circle", "effect": { "effect": "fx_soul_impact", "scale": 1.35 } } ] },
-            { "id": "lash", "clip": "special", "event_frame": 4,
-              "telegraph": { "effect": "fx_warning_line", "time": 0.92, "shape": "line" },
-              "actions": [ { "type": "tendril", "reach": 320, "radius": 14, "damage": 26 } ] },
-            // 양쪽 촉수에서 세 발씩. 정면은 비워 두고 거리에 따라 낙하지점을 벌린다.
-            { "id": "venom", "clip": "special", "event_frame": 4, "aim_lock_lead": 0.25,
-              "telegraph": { "effect": "fx_warning_line", "time": 1.05, "shape": "line" },
-              "actions": [
-                { "type": "barrage", "shape": "fan", "projectile": "pj_rot_glob", "commit_on_warning": true, "requires_tendril": true, "angle": -61, "arc": 46, "count": 3,
-                  "speed": 170, "damage": 11, "range_to_hero": [0.82, 1.45] },
-                { "type": "barrage", "shape": "fan", "projectile": "pj_rot_glob", "commit_on_warning": true, "angle": 61, "arc": 46, "count": 3,
-                  "speed": 170, "damage": 11, "range_to_hero": [0.82, 1.45] } ] },
-            { "id": "eclipse", "clip": "special", "event_frame": 4,
-              "telegraph": { "effect": "fx_warning_circle", "time": 0.85 },
-              "actions": [ { "type": "barrage", "shape": "ring", "projectile": "pj_sk_orb_big", "count": 3, "speed": 122, "damage": 16,
-                             "waves": 12, "interval": 0.23, "turn": -17 } ] } ],
-          "sequence": { "start": 1.65, "pursuit": { "pattern": "lunge", "wait": 0.05 }, "ranged": { "pattern": "sentence_2", "wait": 0.72 }, "steps": [
-            { "pattern": "veil", "wait": 0.12 }, { "pattern": "lash", "wait": 1, "rest": true },
-            { "pattern": "venom", "wait": 1.25, "rest": true },
-            { "pattern": "cursed_cuts", "pair_next": true, "approach": 260, "wait": 0.6, "rest": true },
-            { "pattern": "broken_crown", "wait": 0.68 }, { "pattern": "cross_charge", "wait": 0.34, "rest": true },
-            { "pattern": "last_judgment", "pair_next": true, "approach": 212, "wait": 1.75, "rest": true },
-            { "pattern": "eclipse", "wait": 1.45, "rest": true } ] } } ] }
+      // 1·2·3페이즈 시험(2026-12-29). 동작과 박자는 Core/Art/Arken*.cs 가 정하고, 난이도는 여기 있는 수로만 맞춘다. 세 페이즈를 이어 40번쯤 도전해야 깨는 정도가 기준이다.
+      "behaviors": [ { "type": "arken_king", "wake": 0.6, "open": 0.33, "hold": 0.1, "rest": 0.7, "rest2": 0.3, "knock_rest": 0.8, "rest3": 0.25, "walk": 72, "hurry": 1.2, "hurry2": 1.35, "haste": 0.45, "walk3": 165, "hurry3": 1.25,
+        "cut": 12, "verdict": 18, "rift": 11, "escort": 10, "shut": 12, "seal": 21, "ring": 12, "knock": 11, "last_knock": 17,
+        "burst": 34, "last_burst": 58, "slam": 42,
+        "fury": 1.3, "clutch": 16, "last_clutch": 25, "lash": 24, "answer": 20, "vein": 18, "limp": 0.04, "answer_burst": 40, "rift_wave": "pj_royal_rift", "seal_wave": "pj_royal_ring",
+        "impact": "fx_staff_slam", "knock_impact": "fx_royal_sentence",
+        "guard": { "spawns": [ { "enemy": "skeleton", "count": 7 }, { "enemy": "skeleton_archer", "count": 3 } ], "replenish": true, "alive_cap": 10, "radius": 132, "damage_mul": 0.5 }, "guard_below": 3, "guard_every": 4,
+        // 왕의 동작과 따로 도는 압박(2026-12-29 사용자 "정신 없는 느낌이 없음"): 호위가 거듭 일어나고, 2페이즈에는 땅속의 촉수가 상대를 쫓아 솟는다.
+        "rise_every": 3.2, "rise_every2": 5.0, "rise_count": 2, "rise_cap2": 6, "jab_every": 3.2, "jab_run": 4, "jab_gap": 0.3, "jab_field": 6, "jab": 10, "jab_burst": 22,
+        "sink_every": 12, "sink_from": 230, "gate": 10,
+        // 붙어 싸우게 하는 것(2026-12-29 사용자 "캐릭터와 근접을 어떻게든"): 발밑과 그 바깥을 차례로 흔드는 지진(quake·aftershock), 등 뒤를 쓰는 촉수, 낚아채 내려치기, 지팡이와 촉수가 따로 치는 갈라진 몸. 왕은 달려들지 않고 문(shut)과 유령 호위대(escort)로 상대를 몰아온다. haste 는 달아난 상대에게 다음 마법을 고르기까지의 시간이다.
+        "quake": 18, "aftershock": 14, "tail": 21, "hook": 11, "hook_slam": 25, "twin": 18,
+        // 3페이즈: 뼈 다리 여섯과 덮치기, 벌어진 갈비뼈에서 새는 문빛(shine)과 빨아들여 물기(maw), 다리로 한 바퀴 찍고 배로 깔기(gyre·belly)
+        "smash": 33, "paw": 26, "stab": 23, "last_stab": 38, "pounce": 38, "leaps": 0, "chase": 235, "lead": 0.35, "grasp": 19, "haul": 32, "shine": 24, "maw": 34, "gyre": 17, "belly": 26, "shine_every": 14, "draft": 96, "jab_every3": 2.2 } ] }
   ],
   "projectiles": [
     // EnemyMagic가 탄 중심과 꼬리를 함께 그린다. 충돌 반경과 주인공 피격 반경은 별도다.

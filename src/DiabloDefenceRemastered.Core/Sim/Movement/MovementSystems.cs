@@ -104,7 +104,8 @@ public sealed class LocomotionSystem(SpatialHash hash, Navigator navigator) : IS
             hero.KnockbackTime = MathF.Max(0f, hero.KnockbackTime - World.Dt);
             if (hero.KnockbackTime == 0f) hero.KnockbackVel = Vector2.Zero;
         }
-        hero.Pos += move * World.Dt;
+        hero.Pos += (move + hero.Drift) * World.Dt;
+        hero.Drift = Vector2.Zero;
     }
 
     /// <summary>

@@ -42,6 +42,7 @@ public sealed class PartsSmokeTests
         ["life_steal"] = () => B("life_steal", new LifeStealParams { Pct = 1f }),
         ["hostile_aura"] = () => B("hostile_aura", new HostileAuraParams { Radius = 200f, Interval = 1f, Damage = 3f, Chill = true, ArmorDown = 2f }),
         ["gate_knight"] = () => B("gate_knight", new GateKnightParams()),
+        ["arken_king"] = () => B("arken_king", new ArkenKingParams()),
         ["pilgrim"] = () => B("pilgrim", new PilgrimParams { Spell = DefRef<ProjectileDef>.To(Arrow), SwingCooldown = 2f, BoltCooldown = 2f }),
         ["teleport_ability"] = () => B("teleport_ability", new TeleportAbilityParams { Cooldown = 2f, RangeBand = [0f, 900f] }),
     };

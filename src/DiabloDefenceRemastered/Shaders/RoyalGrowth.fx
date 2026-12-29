@@ -21,6 +21,7 @@ float Frost;              // 몸에 쌓인 서리. 1이면 뿌리부터 끝까�
 float4 Fire;              // 몸 화상의 기준점(월드 px), 씨앗, 세기
 float FlameReach;         // 불꽃이 살 위로 솟는 높이(월드 px)
 float Soot;               // 검댕의 짙기
+float Low;                // 1 이면 사람 키 아래를 어둡게 한다. 벽을 덮은 촉수가 그 앞에서 솟는 공격의 촉수와 섞이지 않게 한다
 texture SkinTexture;
 sampler2D SkinSampler : register(s0) = sampler_state
 {
@@ -125,6 +126,9 @@ float4 Shade(VSOut i)
     // 얇은 점막의 반대쪽 가장자리에도 끊어지는 반사광을 남긴다.
     float film = saturate(dot(n, float3(.66, -.22, .718)));
     shine += .5 * pow(film, 46) * wet;
+    float down = Low * (1 - smoothstep(30, 112, i.World.z - i.World.y));
+    meat = lerp(meat, dot(meat, float3(.30, .59, .11)) * float3(1.02, .52, .92), .74 * down) * (1 - .52 * down);
+    shine *= 1 - .72 * down;
     float3 color = meat * (.24 + .27 * saturate(n.z) + .55 * light);
     color += float3(.53, .86, 1) * shine;
     color *= 1 - .84 * skin.y;

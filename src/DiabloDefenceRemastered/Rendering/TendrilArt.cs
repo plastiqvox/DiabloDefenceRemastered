@@ -46,6 +46,7 @@ internal sealed partial class TendrilArt : IDisposable
     public void Clear()
     {
         _growth.Clear();
+        _roots.Clear();
         _body.Clear();
         _drops.Clear();
         // 바닥 그늘은 몸보다 먼저 깔리므로 앞 프레임의 모습을 쓴다. 몸을 그리지 않았으면 그늘도 없다.
@@ -90,7 +91,7 @@ internal sealed partial class TendrilArt : IDisposable
         _foot = foot;
         _seen = now;
         _presence = hall?.Growth ?? (king.PhaseIdx > 0 ? 1f : 0f);
-        _beat = MathF.Max(0f, hall?.PhaseAge ?? now);
+        _beat = MathF.Max(0f, hall?.Time ?? now);
         _alpha = king.Visual.AlphaMul * (f.Fog ? FogMath.EnemyAlpha(f.World, king, f.StageTick, f.HeroDraw, foot) : 1f);
         _next = new(king, cut ? 10f : dt, cut, _presence, 0f, interpolation);
         if (_presence <= .02f || _alpha <= 0f || !f.View.Inflate(360).Contains(foot)) return;
@@ -499,6 +500,7 @@ internal sealed partial class TendrilArt : IDisposable
     public void Dispose()
     {
         _growth.Dispose();
+        _roots.Dispose();
         _body.Dispose();
         _shade.Dispose();
         _skin?.Dispose();

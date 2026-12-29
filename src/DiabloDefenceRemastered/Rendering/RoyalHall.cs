@@ -1,3 +1,4 @@
+using DiabloDefenceRemastered.Core.Sim.Enemies.Parts;
 using Microsoft.Xna.Framework.Graphics;
 using Color = Microsoft.Xna.Framework.Color;
 using Matrix = Microsoft.Xna.Framework.Matrix;
@@ -6,16 +7,21 @@ using XnaVector3 = Microsoft.Xna.Framework.Vector3;
 namespace DiabloDefenceRemastered.Rendering;
 
 /// <summary>왕의 묘실 연출. 방 시계와 전환 신호의 틱을 기준으로 일시 정지와 방 전환을 따른다.</summary>
+/// <param name="PhaseAge">마지막 전환에서 지난 시간.</param>
+/// <param name="Time">첫 전환에서 지난 시간. 촉수와 뿌리의 시계다.</param>
+/// <param name="Depth">마지막 페이즈의 침식(0~1).</param>
+/// <param name="Jolt">전환이나 지진으로 땅이 마지막으로 흔들린 뒤 지난 시간. 뿌리가 움찔한다.</param>
 internal readonly record struct RoyalHall(float Age, float SealRed, Vector2 Throne, float Backlight,
-    float PhaseAge, float Growth, Vector2 Origin)
+    float PhaseAge, float Time, float Growth, float Depth, Vector2 Origin, float Jolt)
 {
-    public static RoyalHall? Prepare(WorldFrame f, IsoMath iso, float alpha, FxSystem fx)
+    public static RoyalHall? Prepare(WorldFrame f, IsoMath iso, float alpha, FxSystem fx, float quake, float? torn)
     {
         if (f.World.Room is not { Plan.Kind: RoomKind.Boss, Plan.Def.Boss.Id: "skeleton_king", Plan.Map.Id: "cathedral_arena" } room)
             return null;
 
         var age = (room.ClockTicks + alpha) * World.Dt;
         var red = 0f;
+        var last = fx.RoyalPhase is { } latest && latest.Tick != fx.RoyalSince;
         if (room.ClearTick >= 0)
             red = 1f - Smooth((f.StageTick - room.ClearTick + alpha) * World.Dt / 1.6f);
         else
@@ -23,6 +29,7 @@ internal readonly record struct RoyalHall(float Age, float SealRed, Vector2 Thro
             {
                 if (e.Def.Id != "skeleton_king" || e.MaxHp <= 0) continue;
                 red = Math.Clamp(1f - e.Hp / e.MaxHp, 0f, 1f);
+                last |= ArkenKing.Look(e).Form == 2;
                 break;
             }
 
@@ -31,12 +38,14 @@ internal readonly record struct RoyalHall(float Age, float SealRed, Vector2 Thro
         var throne = iso.ToWorld(new(mid, 0f));
         var elapsed = fx.RoyalPhase is { } cue ? (f.StageTick + alpha - cue.Tick) * World.Dt : -1f;
         var fade = room.ClearTick < 0 ? 1f : red;
-        var growth = Smooth(elapsed / 1.1f) * fade;
-        var heart = iso.ToWorld(new(mid, mid));
+        var time = elapsed < 0f ? -1f : (f.StageTick + alpha - fx.RoyalSince) * World.Dt;
+        var growth = Smooth(time / 1.1f) * fade;
+        var depth = last && elapsed >= 0f ? Smooth((torn ?? elapsed) / 1.4f) * fade : 0f;
         if (growth > 0f)
         {
-            float beat = .76f + .24f * MathF.Cos(elapsed * 4.5f);
-            f.ShortLights.Add(new PointLight(heart, 214f, new Rgb(221, 36, 26), growth * beat * .39f, 56f));
+            // 문장은 금빛으로 남긴다. 눈구멍 속에서만 살빛이 박동에 맞춰 비친다. 밝은 빨강은 공격의 색이다.
+            float beat = RoyalRoots.Beat(time);
+            f.ShortLights.Add(new PointLight(iso.ToWorld(new(mid, mid)), 118f, new Rgb(214, 122, 96), growth * (.10f + .16f * beat), 30f));
         }
         var light = Smooth((age - 2.15f) / 0.8f) * (0.94f + 0.06f * MathF.Sin(age * 2.4f));
         if (light > 0f && f.View.Inflate(230).Contains(throne))
@@ -47,7 +56,7 @@ internal readonly record struct RoyalHall(float Age, float SealRed, Vector2 Thro
             if (f.Fog) light *= FogMath.PosAlpha(f.World.Visibility, iso.ToWorld(new(mid, 1.5f)), f.StageTick, f.HeroDraw);
         }
         else light = 0f;
-        return new RoyalHall(age, red, throne, light, elapsed, growth, fx.PhaseCenter);
+        return new RoyalHall(age, red, throne, light, elapsed, time, growth, depth, fx.PhaseCenter, quake >= 0f && (elapsed < 0f || quake < elapsed) ? quake : elapsed);
     }
 
     // royal_hall의 화로 끝은 앞문 2.41칸, 중앙 2.19칸이다. 벽 횃불은 1.95칸 아래에 있다.

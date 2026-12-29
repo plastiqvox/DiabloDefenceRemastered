@@ -90,7 +90,7 @@ public sealed class SoundRouter(GameDefs defs)
             case CueKind.TendrilHit: sound = Ui(UiKeys.TendrilHit); break;
             case CueKind.BurningFuse: sound = Ui(UiKeys.BurningFuse); break;
             case CueKind.GuardBlock: sound = Ui(UiKeys.GuardBlock); break;
-            case CueKind.ZombieGrab: sound = Ui(UiKeys.ZombieGrab); break;
+            case CueKind.ZombieGrab: sound = Ui(cue.Pattern == "tendril" ? UiKeys.ArkenStir : UiKeys.ZombieGrab); break;
             case CueKind.GraveFlight: sound = Ui(UiKeys.GraveFlight); break;
             case CueKind.LancePass: sound = Ui(UiKeys.LancePass); break;
             case CueKind.DevourHeal: sound = Ui(UiKeys.DevourHeal); break;
@@ -170,17 +170,25 @@ public sealed class SoundRouter(GameDefs defs)
             case CueKind.KnightDrag: sound = Ui(UiKeys.KnightDrag); break;
             case CueKind.KnightLash: sound = Ui(UiKeys.KnightLash); break;
             case CueKind.KnightSlam:
-                sound = Ui(cue.Pattern switch
+                // 아르켄이 노크한 땅이 터지는 소리는 그 자리의 효과가 낸다.
+                sound = cue.Pattern is "burst" or "burst_wide" ? null : Ui(cue.Pattern switch
                 {
-                    nameof(KnightMove.Wake) => UiKeys.KnightPlant,
-                    nameof(KnightMove.Stomp) => UiKeys.KnightStomp,
+                    nameof(KnightMove.Wake) or "knock" => UiKeys.KnightPlant,
+                    "thud" => UiKeys.ArkenStaff,
+                    "paw" => UiKeys.ArkenPaw,
+                    "bite" => UiKeys.ArkenBite,
+                    nameof(KnightMove.Stomp) or "aftershock" => UiKeys.KnightStomp,
                     nameof(KnightMove.Flail) => UiKeys.KnightHelm,
+                    "answer" => UiKeys.ArkenSlap,
+                    "pounce" => UiKeys.ArkenPounce,
+                    "door" => UiKeys.RoadShut,
                     _ => UiKeys.KnightSlam,
                 });
                 break;
             case CueKind.KnightBurst: sound = Ui(UiKeys.KnightBurst); break;
-            case CueKind.KnightSwell: sound = Ui(UiKeys.KnightSwell); break;
-            case CueKind.KnightSpike: sound = Ui(UiKeys.KnightSpike); break;
+            // 아르켄의 땅속 촉수는 같은 신호를 쓰되 소리는 제 것을 낸다
+            case CueKind.KnightSwell: sound = Ui(cue.Pattern switch { "jab" or "gate" or "knock" or "gore" => UiKeys.ArkenStir, "escort" => UiKeys.VeilReturn, "inhale" => UiKeys.ArkenInhale, "shine" => UiKeys.ArkenBeam, "shine_back" => UiKeys.ArkenBeamBack, _ => UiKeys.KnightSwell }); break;
+            case CueKind.KnightSpike: sound = Ui(cue.Pattern switch { "jab" => UiKeys.ArkenSprout, "vein" or "gore" or "door" => UiKeys.ArkenRend, _ => UiKeys.KnightSpike }); break;
             case CueKind.WeaponFired:
                 if (cue.Subject is WeaponDef w && b.Weapons.TryGetValue(w.Id, out var wf)) sound = Resolve(wf.Fire);
                 break;
@@ -629,6 +637,9 @@ public static class UiKeys
     public const string GuardBreak = "guard_break";
     public const string TendrilSweep = "arken_tendril_sweep";
     public const string TendrilSnap = "arken_snap";
+    /// <summary>아르켄의 땅속 촉수: 솟기 전의 기척 · 하나가 솟음 · 크게 찢고 나옴 · 등의 촉수가 바닥을 침.</summary>
+    public const string ArkenStir = "arken_stir", ArkenSprout = "arken_sprout", ArkenRend = "arken_rend", ArkenSlap = "arken_slap", ArkenPounce = "arken_pounce";
+    public const string ArkenStaff = "arken_staff", ArkenPaw = "arken_paw", ArkenInhale = "arken_inhale", ArkenBite = "arken_bite", ArkenBeam = "arken_beam", ArkenBeamBack = "arken_beam_back";
     /// <summary>아르켄의 지팡이 궤적이 붉은 날로 뻗어 휘둘림(1페이즈).</summary>
     public const string StaffArc = "arken_arc";
     public const string VeilVanish = "bride_veil";
@@ -716,7 +727,7 @@ public static class UiKeys
         ArkenShift, ArkenCharge, ArkenLaunch, TendrilPulse, ArkenEye, VenomSlosh, LarvaSpawn, LarvaCrawl, EggLand, EggHatch, EggHit, EggBurst, GraveChain, BrideWeep, RallyArmor,
         MordenSweep, MordenJump, MordenBrace, MordenRoar, MordenSpit, MordenGather, MordenCharge, MordenDive, MordenRise, MordenBreach, MordenPour,
         IsellaFan, IsellaRedraw, IsellaIncoming, IsellaVanish, IsellaFall, IsellaCut, IsellaLand, IsellaBurst, IsellaPhase,
-        IsellaDraw, IsellaLock, GhoulPounce, GhoulStep, GhoulLeap, GuardBreak, TendrilSweep, TendrilSnap, StaffArc, VeilVanish, VeilReturn, JudgmentDraw,
+        IsellaDraw, IsellaLock, GhoulPounce, GhoulStep, GhoulLeap, GuardBreak, TendrilSweep, TendrilSnap, ArkenStir, ArkenSprout, ArkenRend, ArkenSlap, ArkenPounce, ArkenStaff, ArkenPaw, ArkenInhale, ArkenBite, ArkenBeam, ArkenBeamBack, StaffArc, VeilVanish, VeilReturn, JudgmentDraw,
         RoadShut, RoadOpened, PilgrimWake, PilgrimEffort,
         KnightStir, KnightDraw, KnightSwing, KnightSlam, KnightBurst, KnightSwell, KnightSpike, KnightStep,
         KnightDrag, KnightLash, KnightPlant, KnightStomp, KnightHelm,

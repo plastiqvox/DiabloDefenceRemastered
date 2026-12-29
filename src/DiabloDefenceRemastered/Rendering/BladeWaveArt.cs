@@ -40,9 +40,20 @@ internal sealed class BladeWaveArt : IDisposable
         /// <summary>날아간 거리. 끝난 뒤에도 같은 속도로 늘어나 지난 시간을 잰다.</summary>
         public float Travel, Seen, Last;
         public bool Flying;
+        /// <summary>투사체 없이 그림만 있는 균열. 무늬를 이 배율로 줄여 그린다.</summary>
+        public bool Loose;
+        public float Size = 1f;
         /// <summary>벌레가 나오는 자리(바닥에서 달린 거리)와 머리가 보이는 시각.</summary>
         public readonly List<(float At, float Time)> Holes = [];
     }
+
+    /// <summary>밑에서 밀려 깨진 땅. 넓이와 돌판의 크기는 땅 기준 px, 높이와 깊이는 화면 px.</summary>
+    /// <param name="Inner">안쪽 반지름. 0 이면 둥근 자리다.</param>
+    /// <param name="Swell">땅이 부푼 높이.</param>
+    /// <param name="Open">0~1. 갈라져 나간 정도이자 벌어진 정도.</param>
+    /// <param name="Heat">틈 속의 불.</param>
+    /// <param name="Stir">돌판이 들썩이는 높이.</param>
+    public readonly record struct Break(Vector2 At, float Inner, float Outer, float Cell, float Swell, float Open, float Heat, float Stir, float Rise, float Depth, uint Seed);
 
     private const float Lift = .8660254f, Afoot = BladeWave.Sole;   // 높이가 눌리는 비율, 주인공의 자리에서 몸이 선 바닥까지
     private const float Tail = 120f, Dissolve = .17f, RiftLife = 2.7f, Cruise = 27f;
@@ -51,6 +62,7 @@ internal sealed class BladeWaveArt : IDisposable
     private readonly Effect _fx;
     private readonly Texture3D? _ownedNoise;
     private readonly List<Wave> _waves = [];
+    private readonly List<Break> _breaks = [];
     private readonly List<Vertex> _verts = [];
     private readonly List<int> _index = [];
     private readonly XnaVector2[] _holes = new XnaVector2[Holes];
@@ -94,6 +106,7 @@ internal sealed class BladeWaveArt : IDisposable
     public void Clear()
     {
         _waves.Clear();
+        _breaks.Clear();
         _ring.Clear();
         _arc.Clear();
     }
@@ -101,6 +114,7 @@ internal sealed class BladeWaveArt : IDisposable
     /// <summary>날아가는 검기와 남아 있는 균열·파장을 맞춘다. 바닥이 새로 깨지면 <paramref name="stones"/> 에 튀는 돌을 맡긴다.</summary>
     public void Update(WorldFrame f, float interpolation, MeteorArt? stones)
     {
+        _breaks.Clear();
         _ring.Update(f, interpolation, stones, _fx.GraphicsDevice);
         _arc.Update(f, interpolation);
         float time = (f.StageTick + interpolation) * World.Dt;
@@ -133,12 +147,40 @@ internal sealed class BladeWaveArt : IDisposable
         {
             var w = _waves[i];
             if (w.Flying) continue;
+            if (w.Loose)
+            {
+                w.Travel = w.Speed * MathF.Max(0f, time - w.Born);
+                if (time < w.Born - 1f || w.Travel > w.Length + w.Speed * RiftLife) _waves.RemoveAt(i);
+                continue;
+            }
             float since = time - w.Seen;
             // 받아쳐지거나 지워진 자리에서 멈춘다.
             w.Length = MathF.Min(w.Length, w.Last + 6f);
             w.Travel = w.Last + w.Speed * since;
             if (since < 0f || since > (w.Shape.Ground ? RiftLife : Dissolve)) _waves.RemoveAt(i);
         }
+    }
+
+    private static readonly WaveDef Ground = new() { Ground = true };
+    private static readonly CarriedLightDef Glow = new() { Radius = 46f, Color = new(216, 36, 28), Intensity = .55f, Height = 6f };
+
+    /// <summary>투사체 없이 <paramref name="from"/> 에서 <paramref name="to"/> 까지 <paramref name="run"/> 초에 갈라지는 좁은 균열.</summary>
+    public void Rend(Vector2 from, Vector2 to, int tick, float run, float size, uint seed, MeteorArt? stones, ArenaGrid? arena)
+    {
+        var way = to - from;
+        float far = way.Length();
+        if (far < 16f) return;
+        var dir = way / far;
+        var wave = new Wave { Id = default, Shape = Ground, Light = Glow, From = from + new Vector2(0f, Afoot), Dir = dir, Front = BladeWave.Front(dir), Speed = far / run,
+            Range = far, Length = far + 14f * size, Seed = StableHash.ToUnit(seed), Born = tick * World.Dt, Loose = true, Size = size };
+        _waves.Add(wave);
+        stones?.AddRift(from, dir, far, wave.Speed, tick, seed, arena);
+    }
+
+    /// <summary>이번 장에만 보이는 깨진 땅. 장마다 다시 넣는다.</summary>
+    public void Crack(in Break spot)
+    {
+        if (spot.Open > .01f) _breaks.Add(spot);
     }
 
     // 같은 틱에 이 틈에서 나오기로 정해진 벌레. 머리가 나올 때 가장자리의 돌이 밀려난다.
@@ -164,7 +206,7 @@ internal sealed class BladeWaveArt : IDisposable
             if (!w.Shape.Ground || fell < w.Born) continue;
             var g = BladeWave.Floor(at - w.From);
             float along = Vector2.Dot(g, w.Front);
-            if (along > -40f && along < w.Length * BladeWave.Floor(w.Dir).Length() + 40f && MathF.Abs(Vector2.Dot(g, BladeWave.Side(w.Front))) < 100f) return true;
+            if (along > -40f && along < w.Length * BladeWave.Floor(w.Dir).Length() + 40f && MathF.Abs(Vector2.Dot(g, BladeWave.Side(w.Front))) < 100f * w.Size) return true;
         }
         return false;
     }
@@ -209,6 +251,19 @@ internal sealed class BladeWaveArt : IDisposable
     {
         _ring.AddLights(f);
         _arc.AddLights(f);
+        foreach (var b in _breaks)
+        {
+            // 둥근 자리는 가운데 하나, 고리는 둘레를 따라 여덟
+            float power = b.Heat * b.Open;
+            if (power < .03f) continue;
+            if (b.Inner <= 0f) f.ShortLights.Add(new PointLight(b.At, b.Outer * 1.7f, Glow.Color, power * .62f, 5f));
+            else
+                for (var i = 0; i < 8; i++)
+                {
+                    var (sin, cos) = MathF.SinCos((i + .5f) * MathF.Tau / 8f);
+                    f.ShortLights.Add(new PointLight(b.At + new Vector2(cos, sin * .5f) * ((b.Inner + b.Outer) * .5f), (b.Outer - b.Inner) * .95f, Glow.Color, power * .60f, 5f));
+                }
+        }
         float time = (f.StageTick + interpolation) * World.Dt;
         foreach (var w in _waves)
         {
@@ -274,8 +329,9 @@ internal sealed class BladeWaveArt : IDisposable
                 return _scene!;
             });
         _arc.Draw(device, world * Matrix.CreateOrthographicOffCenter(0, size.X, size.Y, 0, 0, -1), "Cast", ground, camera, viewSize);
-        if (_waves.Count == 0) return;
+        if (_waves.Count == 0 && _breaks.Count == 0) return;
         Setup(world, size, ground, camera, viewSize, time);
+        Shatter(batch, world, camera, viewSize, scene);
         foreach (var w in _waves)
         {
             if (!w.Shape.Ground)
@@ -284,10 +340,47 @@ internal sealed class BladeWaveArt : IDisposable
                 Pass(device, "Cast", w);
                 continue;
             }
-            Strip(w, 0f, 78f);
+            Strip(w, 0f, 78f * w.Size);
             CopyScene(batch, world, scene, Bounds());
             Aim(w, time);
             Pass(device, "Rift", w);
+        }
+    }
+
+    // 겹치지 않는 자리들이라 화면은 한 번만 복사한다
+    private void Shatter(SpriteBatch batch, Matrix world, Vector2 camera, Vector2 view, RenderTarget2D scene)
+    {
+        RectF seen = new(camera.X, camera.Y, camera.X + view.X, camera.Y + view.Y), all = default;
+        int count = 0;
+        foreach (var b in _breaks) if (Seen(b)) all = count++ == 0 ? Area(b) : new RectF(MathF.Min(all.X0, Area(b).X0), MathF.Min(all.Y0, Area(b).Y0), MathF.Max(all.X1, Area(b).X1), MathF.Max(all.Y1, Area(b).Y1));
+        if (count == 0) return;
+        CopyScene(batch, world, scene, all);
+        var device = batch.GraphicsDevice;
+        device.BlendState = BlendState.AlphaBlend;
+        device.DepthStencilState = DepthStencilState.None;
+        device.RasterizerState = RasterizerState.CullNone;
+        _fx.CurrentTechnique = _fx.Techniques["Break"];
+        var p = _fx.Parameters;
+        foreach (var b in _breaks)
+        {
+            var area = Area(b);
+            if (!Seen(b)) continue;
+            p["From"].SetValue(b.At.ToXna());
+            p["Seed"].SetValue(StableHash.ToUnit(b.Seed));
+            p["Plot"].SetValue(new XnaVector4(b.Inner, b.Outer, b.Cell, b.Swell));
+            p["Work"].SetValue(new XnaVector4(b.Open, b.Heat, b.Stir, b.Rise));
+            p["Pit"].SetValue(b.Depth);
+            _fx.CurrentTechnique.Passes[0].Apply();
+            device.DrawUserPrimitives(PrimitiveType.TriangleStrip,
+                new[] { new Vertex(new(area.X0, area.Y0), default, default), new Vertex(new(area.X1, area.Y0), default, default), new Vertex(new(area.X0, area.Y1), default, default), new Vertex(new(area.X1, area.Y1), default, default) }, 0, 2);
+        }
+
+        bool Seen(in Break b) => Area(b) is var a && a.X0 < seen.X1 && a.X1 > seen.X0 && a.Y0 < seen.Y1 && a.Y1 > seen.Y0;
+
+        static RectF Area(in Break b)
+        {
+            float wide = b.Outer + b.Cell * .5f, tall = wide * .5f + b.Depth;
+            return new RectF(b.At.X - wide, b.At.Y - tall - b.Swell - b.Rise * 2f - b.Stir, b.At.X + wide, b.At.Y + tall);
         }
     }
 
@@ -304,7 +397,7 @@ internal sealed class BladeWaveArt : IDisposable
             if (w.Shape.Ground)
             {
                 if (w.Travel - w.Length > w.Speed) continue;   // 먼지는 1초 안에 가라앉는다
-                Strip(w, 52f, 96f);
+                Strip(w, 52f * w.Size, 96f * w.Size);
                 Aim(w, time);
                 _fx.Parameters["Fade"].SetValue(1f);
                 Pass(device, "Plume", w);
@@ -334,8 +427,9 @@ internal sealed class BladeWaveArt : IDisposable
 
     private void Aim(Wave w, float time)
     {
-        float pace = BladeWave.Floor(w.Dir).Length();   // 화면 1px 이 바닥에서 몇 px 인지
+        float pace = BladeWave.Floor(w.Dir).Length() / w.Size;   // 화면 1px 이 바닥에서 몇 px 인지
         var p = _fx.Parameters;
+        p["Size"].SetValue(w.Size);
         p["From"].SetValue((w.From - new Vector2(0f, Afoot)).ToXna());
         p["Front"].SetValue(w.Front.ToXna());
         p["Head"].SetValue(w.Travel * pace);

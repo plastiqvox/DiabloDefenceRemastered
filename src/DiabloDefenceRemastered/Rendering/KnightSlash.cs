@@ -44,6 +44,8 @@ internal sealed class KnightSlash : IDisposable
     private Point[] _points = new Point[2048];
     private int _paned, _count;
     private Vector2 _low, _high;
+    private (Texture2D Mask, XnaVector4 At, float Foot)? _body;
+    private Vector2 _hero;
 
     public void Load(GraphicsDevice device, IAppLog log)
     {
@@ -120,15 +122,23 @@ internal sealed class KnightSlash : IDisposable
     // 그림 깊이는 바닥 자리로 정한다.
     private static XnaVector3 Place(Vector2 p, float lift) => new(p.X, p.Y, Math.Clamp((p.Y + lift) / 4096f, 1e-5f, 1f));
 
+    /// <summary>아르켄: 몸 뒤로 지나간 띠를 가릴 그림과, 띠를 덜 꺾을 주인공의 자리.</summary>
+    public void Cover((Texture2D, XnaVector4, float)? body, Vector2 hero) => (_body, _hero) = (body, hero);
+
     /// <param name="scene">지금 그리고 있는 화면. 궤적 뒤로 비칠 부분만 베낀다.</param>
-    public void Draw(SpriteBatch batch, Matrix world, RenderTarget2D scene, bool depth)
+    /// <param name="iso">3D 방의 좌표. 있으면 방이 적은 깊이로 띠를 가린다.</param>
+    public void Draw(SpriteBatch batch, Matrix world, RenderTarget2D scene, IsoMath? iso)
     {
         if (_fx is null || _paned + _count == 0) return;
         var device = batch.GraphicsDevice;
         if (_paned > 0) Copy(batch, world, scene);
         _fx.Parameters["ToClip"].SetValue(world * Matrix.CreateOrthographicOffCenter(0, scene.Width, scene.Height, 0, 0, -1));
-        device.DepthStencilState = depth ? DepthStencilState.DepthRead : DepthStencilState.None;
+        device.DepthStencilState = iso is not null ? DepthStencilState.DepthRead : DepthStencilState.None;
         device.RasterizerState = RasterizerState.CullNone;
+        _fx.Parameters["Iso"].SetValue(iso is { } room ? new XnaVector3(room.H + 16f, room.N, 1f) : default);
+        _fx.Parameters["Mask"].SetValue(_body?.Mask);
+        _fx.Parameters["Body"].SetValue(_body?.At ?? default);
+        _fx.Parameters["Hide"].SetValue(new XnaVector4(_body?.Foot ?? 0f, _body is null ? 0f : 1f, _hero.X, _hero.Y - 30f));
         if (_paned > 0)
         {
             _fx.Parameters["ToUv"].SetValue(new XnaVector2(world.M11 / scene.Width, world.M22 / scene.Height));

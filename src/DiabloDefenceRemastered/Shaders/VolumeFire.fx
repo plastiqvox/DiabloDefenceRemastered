@@ -794,11 +794,12 @@ float4 LavaPS(VSOut i) : COLOR0
     float3 detail = tex3Dlod(NoiseSampler, float4(q * 0.46, seed + 0.37, 0)).rgb - 0.5;
     float d = length(q);
     float rim = 0.92 - d + n.b * 0.48 + detail.r * 0.76 + detail.g * 0.22;
-    float cool = smoothstep(0.065, 0.80, a);
+    // 폭발이 가라앉으면 바로 식어 그을음만 남는다. 오래 타는 주황 금은 보스가 터뜨릴 땅과 헷갈린다
+    float cool = smoothstep(0.05, 0.36, a);
     float heat = saturate(1.12 - cool * 1.12 - d * 0.26 + n.b * 0.40);
     float3 normal = normalize(float3(n.rg * 0.9, 1.0));
     float3 col = Molten(float3(q * 2.5, seed), normal, normalize(float3(-0.40, -0.55, 0.73)), heat, heat * heat * 0.45);
-    float glow = smoothstep(-0.08, 0.1, rim) * (1.0 - smoothstep(0.50, 0.95, a));
+    float glow = smoothstep(-0.08, 0.1, rim) * (1.0 - smoothstep(0.20, 0.42, a));
     float charred = smoothstep(-0.42, 0.14, rim) * 0.67;
     float alpha = max(charred, glow) * smoothstep(0.0, 0.055, a) * (1.0 - smoothstep(0.46, 1.0, a));
     alpha *= i.Color.a;

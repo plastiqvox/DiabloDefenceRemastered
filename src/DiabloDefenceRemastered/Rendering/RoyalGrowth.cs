@@ -83,7 +83,12 @@ internal sealed partial class TendrilArt
     }
 
     // 색·높이·법선 모두 같은 프레임의 표면을 쓴다. 벽돌 틈의 그림자가 촉수를 가르지 않도록 한다.
-    internal void DrawGrowthSurface(GraphicsDevice device, string technique) => Pass(device, technique, _growth);
+    internal void DrawGrowthSurface(GraphicsDevice device, string technique)
+    {
+        Pass(device, technique, _growth);
+        // 바닥을 기는 뿌리는 발등보다 낮아 제 바닥 y 를 따로 적지 않는다.
+        if (technique == "Normal") Pass(device, technique, _roots, write: false);
+    }
 
     /// <summary>유닛까지 찍은 바닥 y 버퍼에 왕의 촉수를 더한다. 읽으면서 쓸 수 없으므로 앞뒤는 사본과 견준다.</summary>
     internal void DrawBodyGround(SpriteBatch batch, RenderTarget2D ground)
@@ -170,17 +175,25 @@ internal sealed partial class TendrilArt
     /// <summary>3D 방을 그린 직후, 유닛보다 먼저 그린다. 배경 촉수는 깊이를 남겨 그 뒤를 지나는 유닛을 가리고, 왕의 촉수는 바닥 그림자만 먼저 깐다.</summary>
     internal void DrawGrowth(GraphicsDevice device, Matrix world, Int2 target, WorldFrame f, IsoMath iso, RoomMesh? room, RoyalHall? hall)
     {
-        if (hall is { Growth: > 0f } corruption && room is not null) Spread(f, iso, room, corruption);
-        if (_growth.Empty && _shade.Empty && _next is null) return;
+        if (hall is { Growth: > 0f } corruption && room is not null)
+        {
+            Spread(f, iso, room, corruption);
+            var heart = iso.ToWorld(new((iso.N - 1) * .5f, (iso.N - 1) * .5f));
+            if (f.View.Inflate(460).Contains(heart)) Creep(heart, corruption);
+        }
+        if (_growth.Empty && _roots.Empty && _shade.Empty && _next is null) return;
         Begin(device, world, target, f, iso);
+        _fx?.Parameters["Low"].SetValue(1f);
         Pass(device, "Skin", _growth);
+        _fx?.Parameters["Low"].SetValue(0f);
+        Pass(device, "Skin", _roots, write: false);
         if (_fx is not null) Pass(device, "Skin", _shade, write: false);
     }
 
     // 벽을 따라 뻗은 가지가 벽면 안팎으로 꿈틀거리고, 기둥은 휘감아 오른다.
     private void Spread(WorldFrame f, IsoMath iso, RoomMesh room, in RoyalHall hall)
     {
-        float t = hall.PhaseAge, growth = hall.Growth;
+        float t = hall.Time, growth = hall.Growth;
         if (f.View.Inflate(252).Contains(hall.Throne))
         {
             // 왕좌 등받이의 양옆으로 뻗는다. 끝이 말렸다가 휘장 쪽으로 다시 풀린다.
@@ -253,7 +266,7 @@ internal sealed partial class TendrilArt
             {
                 float radius = TentacleMesh.Radius(TentacleMesh.Shape.Tentacle, (float)i / WallLinks) * size * growth;
                 // 벽과 바닥에 닿으면 파고들지 않고 그 위를 스친다. 사람 키 아래에서는 벽 가까이에 머물러 그 앞에 선 주인공을 가리지 않는다.
-                float gap = Vector3.Dot(path[i] - wall.Root, wall.Out), reach = 26f + .7f * MathF.Max(0f, path[i].Z - 75f);
+                float gap = Vector3.Dot(path[i] - wall.Root, wall.Out), reach = 13f + .17f * Math.Clamp(path[i].Z, 0f, 75f) + .7f * MathF.Max(0f, path[i].Z - 75f);
                 path[i] += wall.Out * (Over(reach - Over(reach - gap, 0f), radius * .55f) - gap);
                 path[i].Z = Over(path[i].Z, radius * .8f);
             }
