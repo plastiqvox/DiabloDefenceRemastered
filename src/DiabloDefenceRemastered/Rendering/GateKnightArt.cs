@@ -54,8 +54,24 @@ internal sealed class GateKnightArt : IDisposable
         }
     }
 
+    public readonly record struct Sole(Vector2 Offset, float Weight);
+    public readonly record struct Soles(Sole Right, Sole Left);
+
+    // 그림을 구운 자세 그대로 발바닥을 지면에 투영한다. 들린 발은 접촉 그림자만 사라진다.
+    private static Soles Contacts(ReadOnlySpan<KnightBone> bones)
+    {
+        return new(Foot(bones, 0), Foot(bones, 1));
+
+        static Sole Foot(ReadOnlySpan<KnightBone> pose, int side)
+        {
+            var ankle = GateKnightRig.RestOf(side).Ankle;
+            var p = pose[KnightBones.Of(side, KnightBones.Foot)].At(new Vector3(ankle.X, ankle.Y - .36f, 0f));
+            return new(new Vector2(p.X, -p.Y / FacingMath.IsoYScale) * Unit, Math.Clamp(1f - (p.Z - .08f) * 1.25f, 0f, 1f));
+        }
+    }
+
     /// <summary>유닛처럼 세워 그릴 것 하나.</summary>
-    public readonly record struct Piece(Texture2D Color, Texture2D Relief, Rectangle Source, RectF Box, Vector2 At, bool Caster)
+    public readonly record struct Piece(Texture2D Color, Texture2D Relief, Rectangle Source, RectF Box, Vector2 At, bool Caster, Soles? Feet = null)
     {
         /// <summary>발이 <paramref name="anchor"/> 에 놓일 때의 자리.</summary>
         public RectF Dest(Vector2 anchor) => new(anchor.X + Box.X0, anchor.Y + Box.Y0, anchor.X + Box.X1, anchor.Y + Box.Y1);
@@ -571,7 +587,7 @@ internal sealed class GateKnightArt : IDisposable
                 still.Body.Begin(device);
                 _frame.SetValue(Where(Standing));
                 Solids(device, new XnaVector4(1f, 1f, still.Seed * 3.7f, 0f), 0f, body: true, nape: true, sheath: true, cloth: true);
-                still.BodyPiece = Cut(still.Body, 0, still.At, caster: true);
+                still.BodyPiece = Cut(still.Body, 0, still.At, caster: true) with { Feet = Contacts(bones) };
             }
             _pieces.Add(still.BodyPiece);
             return;
@@ -632,7 +648,10 @@ internal sealed class GateKnightArt : IDisposable
             foreach (var limb in life.Limbs.All) Limb(device, limb, alpha, origin, "Flesh", new XnaVector4(stone, 0f, 0f, dry));
         }
         if (body.Move == KnightMove.Wake) Chips(device, body.T, life.Key);
-        life.Shown = Cut(life.Plate, 0, body.At, caster: true);
+        life.Shown = Cut(life.Plate, 0, body.At, caster: true) with
+        {
+            Feet = body.Move == KnightMove.Die || body.Stance[KnightStance.Fl] != 0f ? null : Contacts(bones)
+        };
         if (body.Move != KnightMove.Die) return;
         _pieces.Add(life.Shown);
         life.Hard = life.Now.T > Hardened;       // 다 굳었다. 다시 그리지 않는다
@@ -834,10 +853,12 @@ internal sealed class GateKnightArt : IDisposable
     public bool Keeps(in CorpseSpawned c) => _life is { Fallen: true } && c.Enemy.Id == GateKnight.Id;
 
     /// <summary>싸우는 기사의 그림을 이번 프레임에 그린 칸으로 바꾼다.</summary>
-    public bool Apply(Enemy e, Vector2 foot, ref Texture2D tex, ref RectI src, ref RectF dest, out Texture2D? relief)
+    public bool Apply(Enemy e, Vector2 foot, ref Texture2D tex, ref RectI src, ref RectF dest, out Texture2D? relief, out Soles? feet)
     {
         relief = null;
+        feet = null;
         if (_life is not { Visible: true, Fallen: false } life || life.Key != e.Id.Key) return false;
+        feet = life.Shown.Feet;
         var s = life.Shown.Source;
         (tex, relief, src, dest) = (life.Shown.Color, life.Shown.Relief, new RectI(s.X, s.Y, s.Right, s.Bottom), life.Shown.Dest(foot));
         return true;

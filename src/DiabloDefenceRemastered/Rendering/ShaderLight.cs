@@ -519,8 +519,8 @@ public sealed class ShaderLight : IDisposable
 
     /// <summary>
     /// 지금 걸린 <c>LightRT</c> 에 유닛 그림자를 깎는다(<c>UnitShadow.fx</c>): 그림자를 드리우는 모양(<see cref="ShapeDraw.Caster"/>)마다
-    /// 발밑에 가장 세게 닿는 빛 <see cref="ShadowLightsPerUnit"/> 개의 반대쪽으로 눕힌 실루엣. 발밑 동그란 접지 그림자는 2026-11-29 뺐다
-    /// (사용자 "아래 동그란 그림자는 없어도 되지 않나" — 등불 그림자가 생겨 겹쳐 보였다).
+    /// 발밑에 가장 세게 닿는 빛 <see cref="ShadowLightsPerUnit"/> 개의 반대쪽으로 눕힌 실루엣.
+    /// 숲길은 발바닥에 밀착한 짧은 그림자만 <see cref="AddDrop"/>으로 더한다.
     /// 실루엣: 그림 픽셀 (x, y) → 발 F + 가로 축 × (x − F.x) + 빛 반대 방향 × (F.y − y) × 길이 배율 — 바닥 공간(세로 ×2)에서 계산해 화면으로 되돌린다.
     /// 길이 배율 = 바닥 거리 / 빛 높이(0.3~1.5), 진하기 = 발밑 빛 세기(감쇠 × 밝기) × 0.75(상한 <see cref="ShadowMaxAlpha"/>) × 모양 알파.
     /// </summary>
@@ -576,7 +576,7 @@ public sealed class ShaderLight : IDisposable
         p["ViewSize"]?.SetValue(new XnaVector2(viewSize.X, viewSize.Y));
         p["GroundTexture"]?.SetValue(GroundRT);
         p["NormalTexture"]?.SetValue(NormalRT ?? GroundRT);
-        p["Raised"]?.SetValue(Room?.Walk is not null && NormalRT is not null ? 1f : 0f);
+        p["Raised"]?.SetValue((Room?.Walk is not null || Room?.Sky?.Door is not null) && NormalRT is not null ? 1f : 0f);
         _device.BlendState = Darken;
         _device.DepthStencilState = DepthStencilState.None;
         _device.RasterizerState = RasterizerState.CullNone;

@@ -1217,6 +1217,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
             Contact(right);
             Contact(left);
         }
+        else if (!hero.Dead) ForestContact(f.HeroDraw - new Vector2(0, f.HeroLift), 17f, alpha);
         if (_emerge is { Glow: > 0.01f } glowing)
         {
             // 포탈 빛을 두르고 나와 걸으며 식음
@@ -1501,9 +1502,10 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         }
         if (def.Id == LarvaArt.EnemyId && _larva?.Apply(e, anchor, ref tex, ref src, ref dest, out var eggGlow) == true && eggGlow > 0f)
             _glows.Add(new GlowDraw(tex, src, dest, EggGlow, 0.42f * eggGlow * a));
+        GateKnightArt.Soles? soles = null;
         if (def.Id == GateKnight.Id)
         {
-            _knight?.Apply(e, anchor, ref tex, ref src, ref dest, out relief);
+            _knight?.Apply(e, anchor, ref tex, ref src, ref dest, out relief, out soles);
             _knight?.AddSparks(e, _graveSweep.Slash, a, _alphaInterp);
         }
         if (flinch != default && def.Rank == DefRank.Normal)
@@ -1548,6 +1550,11 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         {
             var bounds = ScreenBounds(dest, f.Camera);
             VisibleBodies.Add(bounds);
+            if (_room?.Sky?.Door is not null && aloft <= 0f && charge.Height <= 0f && LiftOffset(e) <= 0f)
+            {
+                if (soles is { } feet) KnightContact(draw, feet, a);
+                else if (def.Id != GateKnight.Id) ForestContact(draw, Math.Clamp(e.Radius * 1.55f, 13f, 22f), a);
+            }
             if (def.ShowBossBar && (BossScreenBounds is null || def.Rank == DefRank.Boss))
                 BossScreenBounds = bounds;
         }
@@ -2751,11 +2758,30 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         f.Shapes.Add(new ShapeDraw(h.Pages[page], part, dest, who.Pos, 1f, false, true, FogShape: true, Caster: true) { Lift = lift });
     }
 
+    // 긴 등불 그림자와 별개로 발에 가까운 흙만 눌러 준다. 수면과 포석 위에서도 같은 크기를 쓴다.
+    private void ForestContact(Vector2 at, float width, float alpha)
+    {
+        if (_room?.Sky?.Door is null || _lightTex is not { } blot || _shaderLight is null) return;
+        _shaderLight.AddDrop(blot, at, new Vector2(width, width * 0.44f), 0.58f * alpha);
+        _shaderLight.AddDrop(blot, at, new Vector2(width * 0.63f, width * 0.22f), 0.56f * alpha);
+    }
+
+    private void KnightContact(Vector2 at, GateKnightArt.Soles feet, float alpha)
+    {
+        if (feet.Right.Weight > 0f) ForestContact(at + feet.Right.Offset, 15f, alpha * feet.Right.Weight);
+        if (feet.Left.Weight > 0f) ForestContact(at + feet.Left.Offset, 15f, alpha * feet.Left.Weight);
+    }
+
     // 성문 앞의 석상, 꽂힌 칼집, 솟는 촉수, 무릎 꿇고 굳은 기사
     private void DrawStatue(SpriteBatch batch, WorldFrame f, in GateKnightArt.Piece piece)
     {
         var dest = piece.Dest(ArtScale.RoundToTarget(piece.At, _scale));
         var part = piece.Source;
+        if (piece.Feet is { } feet)
+        {
+            VisibleBodies.Add(ScreenBounds(dest, f.Camera));
+            KnightContact(piece.At, feet, 1f);
+        }
         DrawUnit(batch, piece.Color, new RectI(part.X, part.Y, part.Right, part.Bottom), dest, Rgb.White, 1f, piece.At.Y);
         _shaderLight?.AddGround(piece.Color, part, dest, piece.At.Y, piece.Relief, unit: true);
         f.Shapes.Add(new ShapeDraw(piece.Color, part, dest, piece.At, 1f, false, true, FogShape: true, Caster: piece.Caster));
