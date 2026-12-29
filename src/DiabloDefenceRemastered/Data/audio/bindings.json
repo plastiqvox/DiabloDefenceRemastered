@@ -366,11 +366,12 @@
     "music": {
       "title": "mus_title",
       "stage_cathedral": "mus_cathedral",
-      // 숲길과 제사장은 음악 없이 간다. 문지기 기사와 싸우는 동안만 아래 gate_knight 두 곡을 튼다.
+      "stage_shrine": "mus_shrine",
       "morden_battle": "mus_morden",
       "isella_battle": "mus_isella",
       "arken_arrival": "mus_arken_battle",
       "arken_phase": "mus_arken_ruin",
+      // 숲길은 문지기 기사와 싸우는 동안만 음악을 튼다.
       "gate_knight_battle": "mus_gate_knight",
       "gate_knight_unhelm": "mus_gate_knight_unhelm"
     }

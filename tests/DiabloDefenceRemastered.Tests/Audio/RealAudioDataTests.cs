@@ -132,6 +132,7 @@ public class RealAudioDataTests
             "$.sound_bindings.hazard_loops.fx_blizzard", "$.sound_bindings.hazard_loops.fx_fire_wall", "$.sound_bindings.hazard_loops.fx_meteor_fire", "$.sound_bindings.hazard_loops.fx_poison_pool",
             "$.sound_bindings.hero.sorcerer",
             "$.sound_bindings.music.stage_cathedral",
+            "$.sound_bindings.music.stage_shrine",
             "$.sound_bindings.pickups.elite_chest", "$.sound_bindings.pickups.gem_blue", "$.sound_bindings.pickups.gem_green", "$.sound_bindings.pickups.gem_red",
             "$.sound_bindings.pickups.gold", "$.sound_bindings.pickups.healing_potion",
             "$.sound_bindings.pickups.mana_potion", "$.sound_bindings.pickups.obj_elixir", "$.sound_bindings.pickups.obj_shrine_fascinating", "$.sound_bindings.pickups.obj_tome", "$.sound_bindings.pickups.rejuv_potion",
@@ -746,6 +747,22 @@ public class RealAudioDataTests
         Assert.True(ruin.Loop);
         Assert.False(music.TryChange(second, out _, out _, out _));
         Assert.True(music.TryChange("title", out _, out _, out _));
+    }
+
+    [Fact]
+    public void Shrine_MusicPlaysOnlyInShrineAndRestartsOnReturnFromOssuary()
+    {
+        var music = new MusicChoice(new SoundRouter(RealAudioDefs()), _ => true);
+        Assert.Null(music.Peek(ForestAmbience.Stage));
+        Assert.True(music.TryChange(ShrineAmbience.Stage, out var shrine, out _, out _));
+        Assert.Equal("own/sound/shrine_cliff.wav", shrine!.File);
+        Assert.True(shrine.Loop);
+        Assert.Equal(2.5f, shrine.FadeIn);
+        Assert.False(music.TryChange(ShrineAmbience.Stage, out _, out _, out _));
+        Assert.True(music.TryChange("stage_cathedral", out var battle, out _, out _));
+        Assert.Equal("mus_cathedral", battle!.Id);
+        Assert.True(music.TryChange(ShrineAmbience.Stage, out var returned, out _, out _));
+        Assert.Same(shrine, returned);
     }
 
     [Fact]

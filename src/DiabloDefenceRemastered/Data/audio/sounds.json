@@ -613,6 +613,7 @@
     // 일반 방 사이에서는 이어 틀고 정예 방에서는 중간 보스가 살아 있는 동안만 전용곡을 튼다.
     { "id": "mus_title",     "file": "own/sound/ossuary_title.wav", "volume": 1.8 },   // 여린 기타로 시작하고 다른 소리가 없어 같은 음량이면 혼자 작게 들린다
     { "id": "mus_cathedral", "file": "own/sound/ossuary_cathedral.wav", "fade_in": 0.5 },   // 반복점이 파형 중간이라 바로 켜면 톡 튄다
+    { "id": "mus_shrine",    "file": "own/sound/shrine_cliff.wav", "fade_in": 2.5 },
     { "id": "mus_morden",    "file": "own/sound/ossuary_morden.wav" },
     { "id": "mus_isella",    "file": "own/sound/ossuary_isella.wav" },
     { "id": "mus_arken_battle", "file": "own/sound/arken_battle.wav" },

@@ -193,7 +193,7 @@ public sealed class SoundPipeline
 
     private bool _left;
 
-    // 두 발의 세기가 다르다. 같은 간격으로 똑같이 울리면 메트로놈처럼 들린다. 음악도 싸움도 없는 제사장에서는 발소리만 튀지 않게 낮춘다.
+    // 두 발의 세기가 다르다. 같은 간격으로 똑같이 울리면 메트로놈처럼 들린다. 제사장에서는 곡의 여백에 발소리만 튀지 않게 낮춘다.
     private float StepLevel(bool shrine)
     {
         _left = !_left;
