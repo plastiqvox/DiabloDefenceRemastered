@@ -23,6 +23,7 @@ public sealed class VideoRecorder(string path, int fps, IAppLog log) : IDisposab
     private int _width, _height;
     private readonly Queue<string> _errTail = new();
     private bool _failed;
+    private int _missed;
 
     public int Frames { get; private set; }
     public bool Failed => _failed;
@@ -43,7 +44,22 @@ public sealed class VideoRecorder(string path, int fps, IAppLog log) : IDisposab
             Fail($"백 버퍼 크기가 녹화 중에 바뀜 {_width}x{_height} → {w}x{h}");
             return;
         }
-        device.GetBackBufferData(_pixels);
+        // 그래픽 장치가 바쁘면 읽기가 조용히 실패해 앞 장이 그대로 남고, 그것이 한 번 더 뒤집힌다. 네 귀퉁이에 표를 해 두고 남아 있으면 다시 읽는다
+        int[] corners = [0, w - 1, (h - 1) * w, h * w - 1];
+        var mark = new Color(1, 2, 3, 4);
+        for (var attempt = 0; ; attempt++)
+        {
+            foreach (var i in corners) _pixels[i] = mark;
+            device.GetBackBufferData(_pixels);
+            if (!corners.All(i => _pixels[i] == mark)) break;
+            _missed++;
+            if (attempt == 100)
+            {
+                Fail("백 버퍼를 읽지 못함");
+                return;
+            }
+            Thread.Sleep(10);
+        }
         try { _stdin!.Write(MemoryMarshal.AsBytes(_pixels.AsSpan())); }
         catch (IOException e)
         {
@@ -51,6 +67,7 @@ public sealed class VideoRecorder(string path, int fps, IAppLog log) : IDisposab
             return;
         }
         Frames++;
+        if (_missed > 0) { log.Warn($"RECORD 화면을 {_missed}번 다시 읽음(장 {Frames})"); _missed = 0; }
     }
 
     /// <summary>

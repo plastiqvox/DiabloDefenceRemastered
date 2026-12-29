@@ -119,7 +119,7 @@ public sealed class DevOptionsTests
     [InlineData("--preview", "obstacles")]
     [InlineData("--capture-on", "never")]
     [InlineData("--vsync", "maybe")]
-    [InlineData("--sound-device", "speakers")]
+    [InlineData("--sound-device", " ")]
     [InlineData("--autoplay-visit", "rooms")]                       // --autoplay 없음
     [InlineData("--autoplay-player", "average")]                    // --autoplay 없음
     [InlineData("--autoplay", "--autoplay-player", "robot")]

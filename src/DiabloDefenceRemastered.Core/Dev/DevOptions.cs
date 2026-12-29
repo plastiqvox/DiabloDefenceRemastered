@@ -141,6 +141,7 @@ public sealed record DevOptions
     public bool Vsync { get; init; } = true;
     public bool Mute { get; init; }
     public bool Sound { get; init; }
+    /// <summary><c>default</c> 는 사용자가 쓰는 기본 장치, 그 밖에는 이름에 이 말이 든 장치. 그런 장치가 없으면 기본 장치로 넘어가지 않고 소리를 내지 않는다.</summary>
     public string? SoundDevice { get; init; }
     /// <summary>--debug-nav 층. 값 없이 주면 전부.</summary>
     public IReadOnlyList<string> DebugNav { get; init; } = [];
@@ -328,8 +329,8 @@ public sealed record DevOptions
                     case "--sound-device":
                         if (Text(name) is { } dev)
                         {
-                            if (dev == "default") o = o with { SoundDevice = dev, Sound = true };
-                            else Errors.Add($"--sound-device 값은 default 만 된다('{dev}')");
+                            if (!string.IsNullOrWhiteSpace(dev)) o = o with { SoundDevice = dev.Trim(), Sound = true };
+                            else Errors.Add("--sound-device 값은 default 나 장치 이름의 일부다");
                         }
                         break;
                     case "--debug-nav": o = o with { DebugNav = [.. o.DebugNav, .. DebugNav()] }; break;
