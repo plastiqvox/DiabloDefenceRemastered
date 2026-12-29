@@ -248,7 +248,7 @@ public sealed class KnightArm(KnightHand rest)
         }
         else if (encore.Kind == KnightEncore.Rake)
         {
-            // 박힌 칼을 뽑느라 몸이 묶인 사이, 손을 상대의 오른쪽으로 낮게 뺐다가 손톱으로 바닥을 긁으며 상대를 지나 왼쪽 위로 채 올린다. 닿는 자리는 GateKnightBody.Rake 다.
+            // 떨어진 칼을 따라 몸이 접힌 사이, 손을 상대의 오른쪽으로 낮게 뺐다가 손톱으로 바닥을 긁으며 상대를 지나 왼쪽 위로 채 올린다. 닿는 자리는 GateKnightBody.Rake 다.
             const float lead = .024f;
             float s = encore.Since, w = Ease(-.52f, -.28f, s) * (1f - Ease(.46f, .92f, s)), go = Ease(-.17f, -.05f, s), open = Ease(.11f, .24f, s), limp = Ease(.25f, .50f, s);
             var aimed = encore.At - foot;

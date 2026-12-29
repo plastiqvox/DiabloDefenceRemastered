@@ -459,17 +459,15 @@ public static class GateKnightBody
         return false;
     }
 
-    /// <summary>2페이즈에서 칼로 치는 동작을 다 마친 뒤 목의 손이 덧치는 것과 그 때(초). 칼을 휘두르고 끝나면 손바닥으로 내려치고, 칼이 땅에 박힌 채 끝나면 뽑는 동안 손이 긁어 올린다.
-    /// 공중제비 세 번 뒤에는 덧치지 않는다. 가장 길게 버틴 상대가 받는 가장 큰 틈이다.</summary>
+    /// <summary>2페이즈에서 칼로 치는 동작을 다 마친 뒤 목의 손이 덧치는 것과 그 때(초). 칼을 휘두르고 끝나면 손바닥으로 내려치고, 떨어진 칼끝이 땅에 끌리며 끝나면 손이 긁어 올린다.
+    /// 공중제비로 내려찍은 뒤(<see cref="KnightMove.Leap"/>, <see cref="KnightMove.Triple"/>, <see cref="KnightMove.Flips"/>)에는 덧치지 않는다. 늘 상대가 때릴 차례다.</summary>
     public static (KnightEncore Kind, float At) Encore(KnightMove move) => move switch
     {
         KnightMove.Cuts => (KnightEncore.Slap, 2.02f),
         KnightMove.Thrust => (KnightEncore.Slap, 2.76f),
         KnightMove.Rush => (KnightEncore.Slap, 2.30f),
         KnightMove.Slip => (KnightEncore.Slap, 1.38f),
-        KnightMove.Late => (KnightEncore.Slap, 2.56f),
-        KnightMove.Leap => (KnightEncore.Rake, 1.56f),
-        KnightMove.Triple => (KnightEncore.Rake, 3.13f),
+        KnightMove.Late => (KnightEncore.Rake, 2.60f),
         _ => default,
     };
 
@@ -495,7 +493,7 @@ public static class GateKnightBody
         return new(at.X, at.Y, RakePath[2].At(s));
     }
 
-    /// <summary>상대가 있는 쪽으로 긁는 길을 돌릴 각(도). 뛰어내려 찍은 뒤에는 상대가 대개 옆으로 비켜나 있다.</summary>
+    /// <summary>상대가 있는 쪽으로 긁는 길을 돌릴 각(도). 칼을 두 번 피한 상대는 대개 옆으로 비켜나 있다.</summary>
     /// <param name="to">발밑에서 겨눈 자리까지(월드 px).</param>
     public static float RakeTurn(Vector2 to, Vector2 dir) => Math.Clamp(KnightGait.Wrap(Yaw(to) - Yaw(dir)) * 180f / MathF.PI, -RakeWide, RakeWide);
 

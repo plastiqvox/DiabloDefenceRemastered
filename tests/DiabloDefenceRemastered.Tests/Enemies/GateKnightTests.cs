@@ -155,8 +155,6 @@ public sealed class GateKnightTests
     [InlineData(KnightMove.Cuts)]
     [InlineData(KnightMove.Rush)]
     [InlineData(KnightMove.Late)]
-    [InlineData(KnightMove.Leap)]
-    [InlineData(KnightMove.Triple)]
     public void Hand_IsWhereTheRuleSaysItIs(KnightMove move)
     {
         Span<KnightBone> bones = stackalloc KnightBone[KnightBones.Count];
@@ -357,6 +355,13 @@ public sealed class GateKnightTests
         }
         Assert.Equal(2, seen.Count);
     }
+
+    // 공중제비로 내려찍은 뒤는 늘 때릴 차례다. 손도 나서지 않는다.
+    [Theory]
+    [InlineData(KnightMove.Leap)]
+    [InlineData(KnightMove.Triple)]
+    [InlineData(KnightMove.Flips)]
+    public void Encore_NeverFollowsASomersaultSlam(KnightMove move) => Assert.Equal(KnightEncore.None, GateKnightBody.Encore(move).Kind);
 
     // 기사에게서 그만큼 떨어진, 기사가 곧장 걸어올 수 있는 자리. 보는 쪽부터 찾는다.
     private static Vector2 Spot(World w, Enemy knight, float ground)
