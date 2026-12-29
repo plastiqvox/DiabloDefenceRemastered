@@ -334,8 +334,8 @@ public sealed class HeroMesh
     /// <param name="then">검을 든 자세가 움직이는 중이면 <paramref name="wield"/>와 <paramref name="between"/>만큼 섞을 다음 장.</param>
     /// <param name="right"><paramref name="next"/>를 주는 동작에서 오른발을 옮길 만큼(몸 좌표의 옆과 앞, <see cref="HeroBlade.Tread"/>).</param>
     /// <param name="left">왼발을 옮길 만큼.</param>
-    /// <param name="kick">발사 반동으로 허리 위를 젖힐 각(라디안).</param>
-    public void Follow(int cell, float share, int hit = -1, float struck = 0f, int next = -1, float part = 0f, int wield = -1, float armed = 0f, int then = -1, float between = 0f, Vector2 right = default, Vector2 left = default, float kick = 0f)
+    /// <param name="thrust">허리 위에 얹는 발사 방향과 반동.</param>
+    public void Follow(int cell, float share, int hit = -1, float struck = 0f, int next = -1, float part = 0f, int wield = -1, float armed = 0f, int then = -1, float between = 0f, Vector2 right = default, Vector2 left = default, HeroBlend.Thrust thrust = default)
     {
         var goal = _cells[cell];
         var (to, body) = (goal.Bones, goal.Body);
@@ -378,12 +378,13 @@ public sealed class HeroMesh
         (_live.Motion, _live.Flip, _live.Look) = (goal.Motion, goal.Flip, goal.Look);
         if (share >= 1f) to.CopyTo(_live.Bones, 0);
         else Mix(_held.Bones, to, share, _live.Bones, jointed);
-        if (jointed && kick > 0f)
+        if (jointed && (thrust.Aim != 0f || thrust.Kick != 0f))
         {
             // 손과 지팡이는 어깨를 함께 따라간다. 발과 골반은 발사 자세를 지킨다.
             var bones = _live.Bones;
             var waist = bones[Middle].At;
-            var q = Quaternion.CreateFromAxisAngle(Vector3.UnitX, kick * share);
+            var q = Quaternion.CreateFromAxisAngle(Vector3.UnitZ, thrust.Aim * share)
+                  * Quaternion.CreateFromAxisAngle(Vector3.UnitX, thrust.Kick * share);
             for (int i = 0; i < Joints; i++)
             {
                 if (i is Hips or Foot or Foot + 1 or >= UpperLeg and < Grip) continue;

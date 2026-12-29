@@ -63,6 +63,8 @@ public class HeroBlendTests
         for (int i = 0; i <= 12; i++)
         {
             var pivot = HeroBlend.Pivot.Sample(angle, i / 60f);
+            Assert.InRange(pivot.Weight, 0f, 1f);
+            if (i is 0 or 12) Assert.Equal(0f, pivot.Weight);
             Assert.True(MathF.Abs(pivot.Remaining) <= MathF.Abs(last));
             Assert.InRange(MathF.Abs(pivot.Remaining - last), 0f, .5f);
             last = pivot.Remaining;
@@ -177,27 +179,124 @@ public class HeroBlendTests
         mesh.Follow(cell, 1f);
         var feet = mesh.LiveFeet;
         var tip = mesh.LiveGem;
-        Assert.Equal(0f, Choose(h, 40, 10).Kick);
-        var peak = Choose(h, 46, 11);
-        Assert.True(peak.Kick > 0f);
-        mesh.Follow(cell, 1f, kick: peak.Kick);
+        Assert.Equal(default, Choose(h, 40, 10).Thrust);
+        var peak = Choose(h, 43, 11).Thrust;
+        Assert.Equal(0f, peak.Aim);
+        Assert.True(peak.Kick > Choose(h, 42, 11).Thrust.Kick);
+        Assert.True(peak.Kick > Choose(h, 46, 11).Thrust.Kick);
+        mesh.Follow(cell, 1f, thrust: peak);
         Assert.Equal(feet, mesh.LiveFeet);
         Assert.True(mesh.LiveGem.Z > tip.Z);
         Assert.Equal(1f, mesh.LiveHaft.Axis.Length(), 4);
-        Assert.Equal(HeroAction.Fire + 2, Choose(h, 51, 13).Extra?.Frame);
-        Assert.Equal(HeroAction.Fire + 3, Choose(h, 52, 13).Extra?.Frame);
+        Assert.Equal(HeroAction.Fire + 2, Choose(h, 49, 12).Extra?.Frame);
+        Assert.Equal(HeroAction.Fire + 3, Choose(h, 50, 13).Extra?.Frame);
         Assert.Equal(HeroAction.Fire + 3, Choose(h, 54, 14).Extra?.Frame);
         Assert.Equal(HeroAction.Settle, Choose(h, 59, 16).Extra?.Frame);
-        mesh.Follow(cell, 1f, kick: Choose(h, 52, 13).Kick);
+        mesh.Follow(cell, 1f, thrust: Choose(h, 50, 13).Thrust);
         Assert.Equal(tip, mesh.LiveGem);
         h.SpellCast = .2f;
-        Assert.Equal(0f, Choose(h, 45, 1).Kick);
+        Assert.Equal(default, Choose(h, 45, 1).Thrust);
         Assert.Equal(HeroAction.Fire, Choose(h, 45, 1).Extra?.Frame);
         h.SpellCast = 0f;
         h.CastAnimSpell = RealArtDefs.Defs.Weapons.Get("ice_bolt");
         h.Anim.Play(h.CastAnimSpell.CastClip, false);
-        Assert.Equal(0f, Choose(h, 46, 11).Kick);
+        Assert.Equal(default, Choose(h, 46, 11).Thrust);
         Assert.Equal(HeroAction.Cold + 3, Choose(h, 51, 13).Extra?.Frame);
+    }
+
+    [Theory]
+    [InlineData(-.28f)]
+    [InlineData(0f)]
+    [InlineData(.55f)]
+    public void Firebolt_AimsAcrossTheBackBeforeRelease(float x)
+    {
+        var spell = RealArtDefs.Defs.Weapons.Get("firebolt");
+        var h = new Hero { Facing = Vector2.Normalize(new(x, -1f)), CastAnimSpell = spell, SpellCast = HeroBlend.Lead };
+        h.Anim.Play(spell.CastClip, false);
+        var aim = Choose(h, 36, 9).Thrust;
+        Assert.Equal(0f, aim.Kick);
+        Assert.True(aim.RearTime > HeroBlend.Lead);
+        h.SpellCast = 0f;
+        h.CastReleaseTick = 40;
+        Assert.Equal(aim, Choose(h, 40, 10).Thrust);
+        var mesh = Mesh();
+        int cell = mesh.Find("action")!.First + HeroAction.Fire + 1;
+        mesh.Follow(cell, 1f);
+        var feet = mesh.LiveFeet;
+        mesh.Follow(cell, 1f, thrust: aim);
+        var gem = mesh.LiveGem;
+        Assert.InRange(MathF.Abs(gem.X - gem.Y * x / FacingMath.IsoYScale), 0f, 5f);
+        Assert.Equal(feet, mesh.LiveFeet);
+        mesh.Follow(cell, 1f, thrust: aim);
+        Assert.Equal(gem, mesh.LiveGem);
+        var back = Choose(h, 50, 13).Thrust;
+        Assert.Equal(0f, back.Aim);
+        Assert.Equal(0f, back.Kick);
+        Assert.True(back.RearTime > HeroBlend.Time("action", HeroAction.Fire + 3));
+        h.Anim.Play(ClipKind.Walk, true);
+        Assert.Equal(default, Choose(h, 43, 1).Thrust);
+    }
+
+    [Fact]
+    public void Firebolt_RearAimAndReturnSpreadTheStaffArcAcrossFrames()
+    {
+        var spell = RealArtDefs.Defs.Weapons.Get("firebolt");
+        var h = new Hero { Facing = Vector2.Normalize(new(-.46f, -1f)), CastAnimSpell = spell, SpellCastTotal = .2f };
+        h.Anim.Play(spell.CastClip, false);
+        h.SpellCast = 10f * World.Dt;
+        var reach = Choose(h, 30, 3);
+        Assert.Equal(HeroAction.Fire + 2, reach.Extra?.Frame);
+        Assert.Equal(h.SpellCast, reach.Thrust.RearTime);
+        var mesh = Mesh();
+        int prep = mesh.Find("action")!.First + HeroAction.Fire - 1;
+        mesh.Follow(prep, 1f);
+        Sweep(prep + 2, reach.Thrust);
+        h.SpellCast = 0f;
+        h.CastReleaseTick = 40;
+        var tip = mesh.LiveGem;
+        mesh.Follow(prep + 2, 1f, thrust: Choose(h, 40, 10).Thrust);
+        Assert.Equal(tip, mesh.LiveGem);
+        Sweep(prep + 3, Choose(h, 50, 13).Thrust);
+        Assert.Equal(mesh.Gem(prep + 3), mesh.LiveGem);
+
+        h.SpellCast = h.SpellCastTotal = 5f * World.Dt;
+        Assert.Equal(h.SpellCast, Choose(h, 80, 1).Thrust.RearTime);
+
+        void Sweep(int cell, HeroBlend.Thrust thrust)
+        {
+            mesh.Hold();
+            int ticks = (int)MathF.Round(thrust.RearTime * World.TicksPerSecond);
+            Assert.InRange(ticks, 8, 10);
+            var previous = mesh.OnScreen(mesh.LiveGem, HeroMesh.Yaw(4));
+            for (int i = 1; i <= ticks; i++)
+            {
+                mesh.Follow(cell, 1f - HeroBlend.Ease(1f - (float)i / ticks, true), thrust: thrust);
+                if (i % 2 != 0) continue;
+                var current = mesh.OnScreen(mesh.LiveGem, HeroMesh.Yaw(4));
+                var delta = current - previous;
+                // 30fps의 두 장 사이에 지팡이가 호의 절반을 한꺼번에 지나지 않는다.
+                Assert.InRange(new Vector2(delta.X, delta.Y).Length() / mesh.Size, 0f, 14f);
+                previous = current;
+            }
+        }
+    }
+
+    [Theory]
+    [InlineData(MathF.PI)]
+    [InlineData(-MathF.PI)]
+    public void RearAim_KeepsTheStaffCloseUntilTheTurnOpens(float angle)
+    {
+        float previous = 0f;
+        for (int i = 0; i <= 10; i++)
+        {
+            float left = 1f - i / 10f;
+            var pivot = HeroBlend.Pivot.Sample(angle, (i + 2) * World.Dt);
+            float reach = 1f - HeroBlend.Ease(left, true, pivot.Remaining);
+            Assert.InRange(reach, previous, 1f);
+            if (i == 3) Assert.True(reach < 1f - HeroBlend.Ease(left, true));
+            previous = reach;
+        }
+        Assert.Equal(1f, previous);
     }
 
     /// <summary>주문이 나가는 순간에는 지팡이가 이미 다 나가 있도록 그만큼 먼저 휘두른다.</summary>

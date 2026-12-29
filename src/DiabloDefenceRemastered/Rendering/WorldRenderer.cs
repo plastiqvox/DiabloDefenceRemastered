@@ -504,7 +504,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
             body.Prepare(device, batch, posed.Sprite.Action, posed.Dir, posed.Frame, Vector2.Lerp(world.Hero.PrevPos, world.Hero.Pos, _alphaInterp), (f.StageTick + _alphaInterp) * World.Dt, s, posed.Hit, posed.HitShare, _emerge is null ? HeroBlade.Sample(world.Hero, _alphaInterp, (f.StageTick + _alphaInterp) * World.Dt) : null,
                 _emerge is null && _room?.Sky?.Valley is not null && _arena is not null ? (_arena.Iso, f.HeroLift) : null,
                 _emerge is null && world.Hero.Anim.Clip == ClipKind.Walk
-                    ? world.Hero.Anim.Time - (1f - _alphaInterp) * World.Dt * world.Hero.Anim.Rate : null, posed.Kick);
+                    ? world.Hero.Anim.Time - (1f - _alphaInterp) * World.Dt * world.Hero.Anim.Rate : null, posed.Thrust);
         if (_liveHero is { Shown: true } armed) _frostBlade?.Follow(f, armed, ArtScale.RoundToTarget(f.HeroDraw - new Vector2(0f, f.HeroLift), _scale), _alphaInterp);
 
         // ── 0~5층 ───────────────────────────────────────────────
@@ -1109,11 +1109,12 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
     private Vector2 _castFacing = new(0f, 1f);
 
     // 광원과 본체가 같은 칸을 읽어야 지팡이 보석과 주문 시작점이 분리되지 않는다.
-    private (SpriteDef Sprite, SpriteHandle Handle, int Dir, int Frame, Vector2 Facing, float Alpha, int Hit, float HitShare, float Kick)? HeroFrame(World w)
+    private (SpriteDef Sprite, SpriteHandle Handle, int Dir, int Frame, Vector2 Facing, float Alpha, int Hit, float HitShare, HeroBlend.Thrust Thrust)? HeroFrame(World w)
     {
         if (_heroSet is not { } set || HeroPose(w, set) is not { } pose) return null;
         int hit = 0;
-        float hitShare = 0f, kick = 0f;
+        float hitShare = 0f;
+        HeroBlend.Thrust thrust = default;
         if (_emerge is null && set.Clips.Dash?.Sprite.Id == "staff_dash")
         {
             float tick = w.Tick + _alphaInterp;
@@ -1124,7 +1125,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
                 var chosen = HeroBlend.Choose(w.Hero, pose.Clip, pose.Frame, pose.Facing, tick, _castFacing);
                 response = chosen.Action ? null : chosen.Extra;
                 action = chosen.Action ? chosen.Extra : null;
-                (pose.Facing, hit, hitShare, kick) = (chosen.Facing, chosen.Hit, chosen.Share, chosen.Kick);
+                (pose.Facing, hit, hitShare, thrust) = (chosen.Facing, chosen.Hit, chosen.Share, chosen.Thrust);
             }
             else
             {
@@ -1134,7 +1135,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
             if ((action ?? response) is { } pick
                 && w.Defs.Sprites.TryGet(action.HasValue ? HeroAction.Sprite : HeroResponse.Sprite, out var extra)
                 && Art.TryGetSprite(extra, "", out var sheet))
-                return (extra, sheet, FacingMath.ToColumn(pick.Facing, extra.Directions), pick.Frame, pick.Facing, pose.Alpha, hit, hitShare, kick);
+                return (extra, sheet, FacingMath.ToColumn(pick.Facing, extra.Directions), pick.Frame, pick.Facing, pose.Alpha, hit, hitShare, thrust);
         }
 
         var c = set.Clips.Get(pose.Clip) ?? set.Clips.Idle ?? set.Clips.Walk;
@@ -1142,7 +1143,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         var sprite = c.Sprite.Def;
         var frame = pose.Frame >= 1 ? Math.Min(pose.Frame, sprite.Frames) : pose.Anim.Frame(c.FrameTime ?? set.FrameTime, sprite.Frames) + 1;
         var dir = sprite.Directions > 1 ? FacingMath.ToColumn(pose.Facing, sprite.Directions) : 0;
-        return (sprite, handle, dir, frame, pose.Facing, pose.Alpha, hit, hitShare, 0f);
+        return (sprite, handle, dir, frame, pose.Facing, pose.Alpha, hit, hitShare, default);
     }
 
     private Vector2? HeroTip(World w, Vector2 heroDraw)
@@ -3311,7 +3312,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
             f.ShortLights.Add(new PointLight(dbg.Pos, 48f * dl.RadiusMul, dl.Color, k));
             PortalLight(f, dl.Color, dbg.Pos, 1f, k);
         }
-        _fireCast.Collect(f, _volumeFire);
+        _fireCast.Collect(f, _volumeFire, _liveHero?.PivotWeight ?? 0f);
         LightningCastArt.AddLight(f, _heroSet, (f.StageTick - 1 + _alphaInterp) * World.Dt);
         if (Art.Store.Load(LightningCastRibbon.MaterialFile) is not null)
             Fx.LightningBolts.AddLights(f, (f.StageTick - 1 + _alphaInterp) * World.Dt);

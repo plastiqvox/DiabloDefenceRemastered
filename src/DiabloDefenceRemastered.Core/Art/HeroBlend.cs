@@ -24,6 +24,9 @@ public static class HeroBlend
     /// <summary>제자리에서 크게 돌 때의 남은 각, 가슴이 앞서는 각, 양발을 번갈아 드는 높이와 몸을 낮추는 깊이.</summary>
     public readonly record struct Pivot(float Remaining, float Lead, float Right, float Left, float Dip)
     {
+        private const float Depth = 1.8f;
+        public float Weight => Dip / Depth;
+
         public static Pivot Sample(float angle, float elapsed)
         {
             // 반 바퀴도 짧은 화염탄을 쏘기 전에 돌아선다. 회전 안쪽 발을 먼저 옮기고 나머지 발을 모은다.
@@ -35,16 +38,31 @@ public static class HeroBlend
             float lead = -angle * MathF.Min(.10f * arc, .6f * (1f - progress));
             float lift = 3.6f * MathF.Abs(MathF.Sin(MathF.Tau * t));
             bool right = (angle < 0f) == (t < .5f);
-            return new(angle * (1f - progress), lead, right ? lift : 0f, right ? 0f : lift, 1.8f * arc);
+            return new(angle * (1f - progress), lead, right ? lift : 0f, right ? 0f : lift, Depth * arc);
         }
     }
+
+    /// <summary>파이어 볼트의 조준각과 반동(라디안), 등을 보일 때 따로 잡는 전환 시간(초).</summary>
+    public readonly record struct Thrust(float Aim, float Kick, float RearTime = 0f);
+
+    /// <summary>이전 자세가 남은 몫. 등 뒤에서 보면 늦게 따라오는 팔과 상체 회전이 겹쳐 지팡이 끝이 튀므로 초반부터 더 움직인다.</summary>
+    public static float Ease(float x, bool rear = false, float turn = 0f)
+    {
+        x = Math.Clamp(x, 0f, 1f);
+        if (!rear) return x * x * (3f - 2f * x);
+        // 크게 도는 중에는 몸 가까이에 지팡이를 두고, 목표를 향할수록 팔을 편다.
+        float across = MathF.Min(1f, MathF.Abs(turn) / (MathF.PI / 2f));
+        return float.Lerp(x * MathF.Sqrt(x), 1f, across * x);
+    }
+
+    private const float RearLead = 10f * World.Dt, RearReturn = 8f * World.Dt;
 
     /// <param name="Extra">동작 대신 보일 자세. 없으면 동작의 시계대로 보인다.</param>
     /// <param name="Action"><paramref name="Extra"/>가 <see cref="HeroAction"/>의 자세인가. 아니면 <see cref="HeroResponse"/>의 자세다.</param>
     /// <param name="Hit">움직이거나 주문을 쏘다 맞았을 때 상체에만 겹칠 <see cref="HeroResponse"/>의 장. 없으면 0.</param>
     /// <param name="Share">그 장을 겹치는 몫.</param>
-    /// <param name="Kick">발사 후 어깨를 뒤로 젖히는 각(라디안).</param>
-    public readonly record struct Pick(HeroResponse? Extra, bool Action, Vector2 Facing, int Hit, float Share = 0f, float Kick = 0f);
+    /// <param name="Thrust">지팡이를 내지르는 방향과 반동.</param>
+    public readonly record struct Pick(HeroResponse? Extra, bool Action, Vector2 Facing, int Hit, float Share = 0f, Thrust Thrust = default);
 
     /// <summary>주문을 쏘는 동안 크게 맞았을 때 겹치는 몫의 배율. 지팡이 끝이 겨눈 쪽에서 벗어나지 않을 만큼만 젖힌다.</summary>
     public const float CastShare = .5f;
@@ -77,19 +95,26 @@ public static class HeroBlend
                 >= HeroResponse.Recoil => new(response, false, response.Facing, hero.RecoilHeavy ? response.Frame : 0, hero.RecoilHeavy ? 1f : 0f),
                 _ => new(null, false, response.Facing, 0),
             };
-        if (HeroAction.Sample(hero, clip, frame, facing, tick, null, Lead) is not { } action) return new(null, false, facing, 0);
-        if (clip == ClipKind.CastFire && hero.CastAnimSpell?.Id == "firebolt" && hero.SpellCast <= 0f && hero.CastReleaseTick >= 0)
+        bool bolt = clip == ClipKind.CastFire && hero.CastAnimSpell?.Id == "firebolt";
+        bool rear = bolt && FacingMath.ToColumn(facing, 8) == 4;
+        if (HeroAction.Sample(hero, clip, frame, facing, tick, null, rear ? RearLead : Lead) is not { } action) return new(null, false, facing, 0);
+        if (bolt)
         {
-            // 팔을 뻗은 채 어깨만 짧게 젖힌다. 준비 자세를 다시 거치지 않고 남은 시간에 거둔다.
-            const float hold = .2f * World.TicksPerSecond;
-            float age = tick - hero.CastReleaseTick;
-            if (age is >= 0f and < hold)
+            // 발사 전부터 겨눈다. 발사 후에는 어깨가 먼저 튕기고 팔을 거두기까지 천천히 가라앉는다.
+            const float peak = 3f, hold = 10f;
+            float age = hero.SpellCast <= 0f && hero.CastReleaseTick >= 0 ? tick - hero.CastReleaseTick : -1f;
+            if (age is >= 0f and < hold || age < 0f && action.Frame == HeroAction.Fire + 2)
             {
-                float kick = MathF.Sin(MathF.PI * age / hold);
-                return new(new(HeroAction.Fire + 2, facing), true, facing, 0, Kick: .085f * kick * kick);
+                // 등을 보일 때는 오른손이 몸 중심에서 벗어난 각까지 빼야 지팡이가 탄이 나가는 쪽을 가리킨다.
+                float aim = rear ? .14f - HeroMesh.Column(HeroMesh.Yaw(facing)).Turn : 0f;
+                float t = age < peak ? MathF.Max(0f, age) / peak : (hold - age) / (hold - peak);
+                float kick = .105f * t * t * (3f - 2f * t);
+                // 시전 속도가 빨라져도 발사보다 늦게 겨누지 않는다.
+                float reach = hero.SpellCastTotal is > 0f and < RearLead ? hero.SpellCastTotal : RearLead;
+                return new(new(HeroAction.Fire + 2, facing), true, facing, 0, Thrust: new(aim, kick, rear ? reach : 0f));
             }
             if (age >= hold && frame is >= 12 and <= 15)
-                return new(new(HeroAction.Fire + 3, facing), true, facing, 0);
+                return new(new(HeroAction.Fire + 3, facing), true, facing, 0, Thrust: new(0f, 0f, rear ? RearReturn : 0f));
         }
         return action.Frame == HeroAction.Launch ? new(null, false, action.Facing, 0) : new(action, true, action.Facing, 0);
     }

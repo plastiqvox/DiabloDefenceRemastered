@@ -120,9 +120,9 @@ internal sealed class LiveHero : IDisposable
     /// <param name="blade">프리징 스트라이크를 휘두르거나 얼음 검을 든 모습. 휘두르는 중이면 앞의 동작·방향·장 대신 이것을 따른다.</param>
     /// <param name="stairs">제사장의 등각 좌표와 발밑 비탈 높이.</param>
     /// <param name="walkTime">발밑 좌표와 같은 시점으로 보간한 걸음 시계(초).</param>
-    /// <param name="kick">발사 후 어깨의 반동(라디안).</param>
+    /// <param name="thrust">허리 위에 얹는 발사 방향과 반동.</param>
     public void Prepare(GraphicsDevice device, SpriteBatch batch, string? action, int dir, int frame, Vector2 at, double now, int scale, int hit = 0, float hitShare = 0f, HeroBlade.Look? blade = null,
-                        (IsoMath Iso, float Lift)? stairs = null, float? walkTime = null, float kick = 0f)
+                        (IsoMath Iso, float Lift)? stairs = null, float? walkTime = null, HeroBlend.Thrust thrust = default)
     {
         Shown = false;
         var look = blade ?? HeroBlade.Look.None;
@@ -165,12 +165,13 @@ internal sealed class LiveHero : IDisposable
             (cell, next, _part) = HeroBlend.Walk(motion, time);
         else (cell, _part) = (Cell(motion, dir, frame), 0f);
         Carry(look, motion, frame, dt, fresh);
-        Move(motion, cell, frame, _face, at, dt, fresh, (float)(now % 600d));
+        Move(motion, cell, frame, _face, at, dt, fresh, (float)(now % 600d), thrust.RearTime);
         Hit(hit, hitShare, dir, dt, fresh);
-        bool still = _mix <= 0f && _struck <= 0f && next < 0 && _slew == 0f && kick == 0f && _armed is 0f or 1f;
+        bool still = _mix <= 0f && _struck <= 0f && next < 0 && _slew == 0f && thrust == default && _armed is 0f or 1f;
         _moving |= !still || _mesh.Iced != look.Form;
         _mesh.Iced = look.Form;
-        _mesh.Follow(cell, 1f - Ease(_mix), _hit, _struck, next, _part, _wield, Ease(_armed), _wield + 1, _raise, look.Right / _mesh.Size, look.Left / _mesh.Size, kick);
+        float share = 1f - HeroBlend.Ease(_mix, thrust.RearTime > 0f, _stepTurn.Remaining);
+        _mesh.Follow(cell, share, _hit, _struck, next, _part, _wield, HeroBlend.Ease(_armed), _wield + 1, _raise, look.Right / _mesh.Size, look.Left / _mesh.Size, thrust);
         var previous = _stride;
         _stride = default;
         if (stairs is { } floor && motion.Name is "walk" or "run" or "idle")
@@ -287,6 +288,7 @@ internal sealed class LiveHero : IDisposable
     }
 
     public bool Shown { get; private set; }
+    public float PivotWeight => Shown ? _stepTurn.Weight : 0f;
 
     /// <summary>칸과 크기가 같은, 면이 보는 쪽의 그림(<see cref="ShaderLight.AddGround"/>의 normal). 그리지 않았으면 null.</summary>
     public Texture2D? Relief => Shown ? _relief : null;
@@ -320,10 +322,9 @@ internal sealed class LiveHero : IDisposable
 
     // ── 망토 ────────────────────────────────────────────────
 
-    private static float Ease(float x) { x = Math.Clamp(x, 0f, 1f); return x * x * (3f - 2f * x); }
     private static Vector3 Limit(Vector3 v, float most) => v.Length() is var n && n > most ? v * (most / n) : v;
 
-    private void Move(HeroMesh.Motion motion, int cell, int frame, float yaw, Vector2 at, float dt, bool fresh, float clock)
+    private void Move(HeroMesh.Motion motion, int cell, int frame, float yaw, Vector2 at, float dt, bool fresh, float clock, float rearTime)
     {
         bool posed = motion.Step <= 0f;      // 차례가 없는 자세 모음. 다음 장을 미리 알 수 없어 바뀔 때마다 이어 간다
         if (fresh)
@@ -344,7 +345,7 @@ internal sealed class LiveHero : IDisposable
             {
                 _held.Blend(_now, _now, 0f);
                 _mesh.Hold();
-                (_mix, _over) = (1f, other ? HeroBlend.Time(motion.Name, frame) : Skip);
+                (_mix, _over) = (1f, rearTime > 0f ? rearTime : other ? HeroBlend.Time(motion.Name, frame) : Skip);
             }
             _cell = cell;
             _since = 0f;
@@ -371,7 +372,7 @@ internal sealed class LiveHero : IDisposable
             next = posed ? _cell : motion.First + (next < motion.Frames ? next : motion.Loop ? 0 : motion.Frames - 1);
             _aim.Blend(_mesh.Body(_cell), _mesh.Body(next), posed ? 0f : _cut || motion.Name == "walk" ? _part : Math.Clamp(_since / motion.Step, 0f, 1f));
             (_was, _now) = (_now, _was);
-            _now.Blend(_aim, _held, Ease(_mix));
+            _now.Blend(_aim, _held, HeroBlend.Ease(_mix, rearTime > 0f, _stepTurn.Remaining));
 
             float turn = MathF.IEEERemainder(yaw - _yaw, MathF.Tau) * (1f - MathF.Exp(-(_cut ? Whirl : Turn) * CapeCloth.Dt));
             _yaw += turn;
