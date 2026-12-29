@@ -5324,6 +5324,9 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
 
     public void Dispose()
     {
+        // 월드 셰이더가 쓰던 s0~s6을 비운다. 타이틀 효과가 방의 밉맵 질감을 복원하면 새 글꼴이 네모로 그려진다.
+        if (_app.Render is GameRenderContext render)
+            for (var i = 0; i <= 6; i++) render.Device.Textures[i] = null;
         _worldRT?.Dispose();
         _upRT?.Dispose();
         _light?.Dispose();
