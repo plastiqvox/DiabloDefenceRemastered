@@ -69,7 +69,7 @@ internal sealed class LiveHero : IDisposable
     private float _struck;
     private bool _moving;                                                  // 지난번에 그린 뒤로 자세가 움직였나
     private double _drawnAt;
-    private Vector2 _pos, _speed;
+    private Vector2 _pos, _speed, _walkExtra;
     private Vector3 _sway, _swaySpeed, _waist, _waistSpeed;
     private float _trail = 1f;                                             // 돌아설 때 끝단을 남기는 몫. 얼음 검을 휘두르는 동안에는 남기지 않는다
     private double _last = double.NaN;
@@ -119,10 +119,10 @@ internal sealed class LiveHero : IDisposable
     /// <param name="hitShare">그 장을 겹치는 몫(<see cref="HeroBlend.HitShare"/>).</param>
     /// <param name="blade">프리징 스트라이크를 휘두르거나 얼음 검을 든 모습. 휘두르는 중이면 앞의 동작·방향·장 대신 이것을 따른다.</param>
     /// <param name="stairs">제사장의 등각 좌표와 발밑 비탈 높이.</param>
-    /// <param name="walkTime">발밑 좌표와 같은 시점으로 보간한 걸음 시계(초).</param>
+    /// <param name="walk">발밑 좌표와 같은 시점으로 보간한 걸음 시계(초), 이동 방향과 원본 걸음 속도.</param>
     /// <param name="thrust">허리 위에 얹는 발사 방향과 반동.</param>
     public void Prepare(GraphicsDevice device, SpriteBatch batch, string? action, int dir, int frame, Vector2 at, double now, int scale, int hit = 0, float hitShare = 0f, HeroBlade.Look? blade = null,
-                        (IsoMath Iso, float Lift)? stairs = null, float? walkTime = null, HeroBlend.Thrust thrust = default)
+                        (IsoMath Iso, float Lift)? stairs = null, (float Time, Vector2 Direction, float Speed)? walk = null, HeroBlend.Thrust thrust = default)
     {
         Shown = false;
         var look = blade ?? HeroBlade.Look.None;
@@ -154,6 +154,7 @@ internal sealed class LiveHero : IDisposable
         _cut = cut;
 
         int cell, next = -1;
+        HeroBlend.Stride stride = default;
         if (cut)
         {
             float at30 = Math.Clamp(look.Frame, 0f, motion.Frames - 1);
@@ -161,17 +162,24 @@ internal sealed class LiveHero : IDisposable
             (cell, _part) = (motion.First + i, at30 - i);
             next = cell + 1;
         }
-        else if (motion.Name == "walk" && motion.Step > 0f && walkTime is { } time)
-            (cell, next, _part) = HeroBlend.Walk(motion, time);
+        else if (motion.Name == "walk" && motion.Step > 0f && walk is { } gait)
+        {
+            (cell, next, _part) = HeroBlend.Walk(motion, gait.Time);
+            var extra = HeroBlend.WalkExtra(gait.Direction);
+            bool starting = fresh || _cell < motion.First || _cell >= motion.First + motion.Frames;
+            _walkExtra = starting || Vector2.DistanceSquared(_walkExtra, extra) < 1e-6f
+                ? extra : Vector2.Lerp(_walkExtra, extra, 1f - MathF.Exp(-30f * dt));
+            stride = HeroBlend.Plant(motion, cell - motion.First + _part, _walkExtra, gait.Speed / _mesh.Size);
+        }
         else (cell, _part) = (Cell(motion, dir, frame), 0f);
         Carry(look, motion, frame, dt, fresh);
-        Move(motion, cell, frame, _face, at, dt, fresh, (float)(now % 600d), thrust.RearTime);
+        Move(motion, cell, frame, _face, at, dt, fresh, (float)(now % 600d), thrust.RearTime, stride.Dip);
         Hit(hit, hitShare, dir, dt, fresh);
         bool still = _mix <= 0f && _struck <= 0f && next < 0 && _slew == 0f && thrust == default && _armed is 0f or 1f;
         _moving |= !still || _mesh.Iced != look.Form;
         _mesh.Iced = look.Form;
         float share = 1f - HeroBlend.Ease(_mix, thrust.RearTime > 0f, _stepTurn.Remaining);
-        _mesh.Follow(cell, share, _hit, _struck, next, _part, _wield, HeroBlend.Ease(_armed), _wield + 1, _raise, look.Right / _mesh.Size, look.Left / _mesh.Size, thrust);
+        _mesh.Follow(cell, share, _hit, _struck, next, _part, _wield, HeroBlend.Ease(_armed), _wield + 1, _raise, look.Right / _mesh.Size, look.Left / _mesh.Size, thrust, stride);
         var previous = _stride;
         _stride = default;
         if (stairs is { } floor && motion.Name is "walk" or "run" or "idle")
@@ -324,7 +332,7 @@ internal sealed class LiveHero : IDisposable
 
     private static Vector3 Limit(Vector3 v, float most) => v.Length() is var n && n > most ? v * (most / n) : v;
 
-    private void Move(HeroMesh.Motion motion, int cell, int frame, float yaw, Vector2 at, float dt, bool fresh, float clock, float rearTime)
+    private void Move(HeroMesh.Motion motion, int cell, int frame, float yaw, Vector2 at, float dt, bool fresh, float clock, float rearTime, float dip)
     {
         bool posed = motion.Step <= 0f;      // 차례가 없는 자세 모음. 다음 장을 미리 알 수 없어 바뀔 때마다 이어 간다
         if (fresh)
@@ -371,6 +379,15 @@ internal sealed class LiveHero : IDisposable
             int next = _cell - motion.First + 1;
             next = posed ? _cell : motion.First + (next < motion.Frames ? next : motion.Loop ? 0 : motion.Frames - 1);
             _aim.Blend(_mesh.Body(_cell), _mesh.Body(next), posed ? 0f : _cut || motion.Name == "walk" ? _part : Math.Clamp(_since / motion.Step, 0f, 1f));
+            if (dip > 0f)
+            {
+                _aim.At.Z -= dip;
+                for (int i = 0; i < CapeBody.Capsules; i++)
+                {
+                    _aim.A[i].Z -= dip;
+                    _aim.B[i].Z -= dip;
+                }
+            }
             (_was, _now) = (_now, _was);
             _now.Blend(_aim, _held, HeroBlend.Ease(_mix, rearTime > 0f, _stepTurn.Remaining));
 

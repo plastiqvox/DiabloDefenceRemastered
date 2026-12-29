@@ -335,7 +335,8 @@ public sealed class HeroMesh
     /// <param name="right"><paramref name="next"/>를 주는 동작에서 오른발을 옮길 만큼(몸 좌표의 옆과 앞, <see cref="HeroBlade.Tread"/>).</param>
     /// <param name="left">왼발을 옮길 만큼.</param>
     /// <param name="thrust">허리 위에 얹는 발사 방향과 반동.</param>
-    public void Follow(int cell, float share, int hit = -1, float struck = 0f, int next = -1, float part = 0f, int wield = -1, float armed = 0f, int then = -1, float between = 0f, Vector2 right = default, Vector2 left = default, HeroBlend.Thrust thrust = default)
+    /// <param name="stride">일반 걷기의 방향별 보폭 보정.</param>
+    public void Follow(int cell, float share, int hit = -1, float struck = 0f, int next = -1, float part = 0f, int wield = -1, float armed = 0f, int then = -1, float between = 0f, Vector2 right = default, Vector2 left = default, HeroBlend.Thrust thrust = default, HeroBlend.Stride stride = default)
     {
         var goal = _cells[cell];
         var (to, body) = (goal.Bones, goal.Body);
@@ -348,7 +349,12 @@ public sealed class HeroMesh
             (to, body) = (_between, _betweenBody);
         }
         bool swing = next >= 0 && goal.Motion.Name != "walk";
-        if (jointed && swing && (right != default || left != default))
+        if (jointed && goal.Motion.Name == "walk" && stride != default)
+        {
+            Tread(to, stride.Right, stride.Left, dip: stride.Dip);
+            to = _trodden;
+        }
+        else if (jointed && swing && (right != default || left != default))
         {
             Tread(to, new Vector3(right, 0f), new Vector3(left, 0f));
             to = _trodden;
@@ -425,9 +431,15 @@ public sealed class HeroMesh
     }
 
     /// <summary>두 발을 바닥에서 옮기고 무릎을 다시 푼다.</summary>
-    private void Tread(Bone[] from, Vector3 right, Vector3 left, HeroBlend.Pivot pivot = default)
+    private void Tread(Bone[] from, Vector3 right, Vector3 left, HeroBlend.Pivot pivot = default, float dip = 0f)
     {
         from.CopyTo(_trodden, 0);
+        if (dip > 0f)
+        {
+            for (int i = 0; i < Joints; i++)
+                if (i is not (Foot or Foot + 1))
+                    _trodden[i] = from[i] with { At = from[i].At - Vector3.UnitZ * dip };
+        }
         if (pivot != default)
         {
             // 가슴과 장비를 함께 돌리고 시선은 한 번 더 앞선다. 양발은 낮아지는 골반을 따라가지 않는다.
@@ -460,6 +472,13 @@ public sealed class HeroMesh
             var moved = foot with { At = foot.At + step };
             _trodden[Foot + side] = moved;
             var original = from[Foot + side];
+            // 발을 멀리 내밀 때도 무릎이 뒤로 꺾이지 않게 굽힘 기준점을 허벅지 길이만큼 따라 보낸다.
+            if (dip > 0f)
+            {
+                int knee = LowerLeg + side;
+                var shift = (step + Vector3.UnitZ * dip) * .45f;
+                _trodden[knee] = _trodden[knee] with { At = _trodden[knee].At + shift };
+            }
             Bend(from, from, 1f, _trodden, Hips, UpperLeg + side, LowerLeg + side, original.At + original.Z * Ankle, moved.At + moved.Z * Ankle);
         }
 

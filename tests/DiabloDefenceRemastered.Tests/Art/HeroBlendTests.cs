@@ -33,16 +33,81 @@ public class HeroBlendTests
         }
     }
 
+    [Theory]
+    [InlineData(1, 0)]
+    [InlineData(-1, 0)]
+    [InlineData(0, 1)]
+    [InlineData(0, -1)]
+    [InlineData(1, 1)]
+    [InlineData(-1, 1)]
+    [InlineData(1, -1)]
+    [InlineData(-1, -1)]
+    public void Walk_KeepsBothSolesStillUnderLoadInScreenSpace(int x, int y)
+    {
+        var mesh = Mesh();
+        var walk = mesh.Find("walk")!;
+        var direction = Vector2.Normalize(new(x, y));
+        float yaw = HeroMesh.Yaw(FacingMath.ToColumn(direction, 8));
+        var extra = HeroBlend.WalkExtra(direction);
+        if (y == 0) Assert.Equal(Vector2.Zero, extra);
+        foreach (int start in new[] { 0, walk.Frames / 2 })
+        {
+            Vector2? heel = null, ball = null;
+            for (int i = 0; i <= 24; i++)
+            {
+                float frame = start + 1.4f + i * .1f;
+                float time = frame * walk.Step;
+                var (cell, next, part) = HeroBlend.Walk(walk, time);
+                var stride = HeroBlend.Plant(walk, frame, extra, 95f / mesh.Size);
+                mesh.Follow(cell, 1f, next: next, part: part, stride: stride);
+                var foot = start == 0 ? mesh.LiveFeet.Left : mesh.LiveFeet.Right;
+                var toe = start == 0 ? mesh.LiveBalls.Left : mesh.LiveBalls.Right;
+                Vector2 ground = direction * (95f * time);
+                var h = ground + mesh.OnFloor(foot, yaw).Ground;
+                var b = ground + mesh.OnFloor(toe, yaw).Ground;
+                heel ??= h;
+                ball ??= b;
+                Assert.InRange(Vector2.Distance(h, heel.Value), 0f, .1f);
+                Assert.InRange(Vector2.Distance(b, ball.Value), 0f, .1f);
+                Assert.InRange(MathF.Min(foot.Z, toe.Z), -.01f, .2f);
+            }
+        }
+    }
+
+    [Fact]
+    public void Walk_LiftsTheTrailingToeAndClearsTheStaffThroughTheLoop()
+    {
+        var mesh = Mesh();
+        var walk = mesh.Find("walk")!;
+        var extra = HeroBlend.WalkExtra(Vector2.UnitY);
+        var last = Vector3.Zero;
+        for (int i = -1; i <= walk.Frames * 8; i++)
+        {
+            var (cell, next, part) = HeroBlend.Walk(walk, i * walk.Step / 8f);
+            var stride = HeroBlend.Plant(walk, cell - walk.First + part, extra, 95f / mesh.Size);
+            mesh.Follow(cell, 1f, next: next, part: part, stride: stride);
+            Assert.True(mesh.LiveHaft.Butt.Z > 0f);
+            float left = MathF.Min(mesh.LiveFeet.Left.Z, mesh.LiveBalls.Left.Z);
+            float right = MathF.Min(mesh.LiveFeet.Right.Z, mesh.LiveBalls.Right.Z);
+            Assert.InRange(MathF.Min(left, right), -.01f, 1.6f);
+            if (i >= 0) Assert.InRange(Vector3.Distance(last, mesh.LiveFeet.Left), 0f, 2f);
+            last = mesh.LiveFeet.Left;
+            if (i == 5 * 8) Assert.True(mesh.LiveBalls.Left.Z > 1f);
+            if (i == 13 * 8) Assert.True(mesh.LiveBalls.Right.Z > 1f);
+        }
+    }
+
     [Fact]
     public void Walk_PreservesTheHeldBladeAboveTheMovingLegs()
     {
         var mesh = Mesh();
         var walk = mesh.Find("walk")!;
         int held = mesh.Find(HeroBlade.Held)!.First;
-        mesh.Follow(walk.First, 1f, next: walk.First + 1, part: .5f);
+        var stride = HeroBlend.Plant(walk, .5f, HeroBlend.WalkExtra(Vector2.UnitY), 95f / mesh.Size);
+        mesh.Follow(walk.First, 1f, next: walk.First + 1, part: .5f, stride: stride);
         var feet = mesh.LiveFeet;
         var gem = mesh.LiveGem;
-        mesh.Follow(walk.First, 1f, next: walk.First + 1, part: .5f, wield: held, armed: 1f);
+        mesh.Follow(walk.First, 1f, next: walk.First + 1, part: .5f, wield: held, armed: 1f, stride: stride);
         Assert.Equal(feet, mesh.LiveFeet);
         Assert.True(Vector3.Distance(gem, mesh.LiveGem) > 1f);
     }

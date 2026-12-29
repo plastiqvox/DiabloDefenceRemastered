@@ -21,6 +21,46 @@ public static class HeroBlend
         return (motion.First + i, motion.First + (i + 1) % motion.Frames, at - whole);
     }
 
+    /// <summary>화면에서 한 걸음 갈 때 원본의 전진 한 걸음보다 더 가야 하는 거리(몸 좌표). 방향은 화면 단위 벡터다.</summary>
+    public static Vector2 WalkExtra(Vector2 direction)
+    {
+        // 급회전 중 잠깐 보이는 중간 방향으로 보폭까지 늘리지 않는다.
+        float yaw = HeroMesh.Yaw(FacingMath.ToColumn(direction, 8));
+        var (sin, cos) = MathF.SinCos(yaw);
+        float y = direction.Y * FacingMath.IsoYScale;
+        var extra = new Vector2(direction.X * cos + y * sin, direction.X * sin - y * cos - 1f);
+        return extra.LengthSquared() < 1e-8f ? default : extra;
+    }
+
+    /// <summary>양발을 옮길 거리와 긴 보폭만큼 무릎에 여유를 줄 깊이(몸 좌표).</summary>
+    public readonly record struct Stride(Vector3 Right, Vector3 Left, float Dip);
+
+    public static Stride Plant(HeroMesh.Motion motion, float frame, Vector2 extra, float speed)
+    {
+        if (extra == default) return default;
+        // body.py의 16장 걸음. 왼발이 먼저 닿고 반 주기 뒤 오른발이 닿는다.
+        // 발바닥에 체중이 실리는 동안 기울기는 -1이다. 뒤꿈치로 닿고 앞꿈치로 밀 때는 보폭을 부드럽게 회수한다.
+        float phase = frame * 16f / motion.Frames;
+        var step = extra * (speed * motion.Step * motion.Frames / 16f);
+        // 다리를 뻗을 때 골반을 낮추고, 발을 거두면서 지팡이 밑동이 바닥에 닿기 전에 다시 일어선다.
+        float reach = extra.Length();
+        float dip = 3f + MathF.Cos((phase - 2.5f) * MathF.PI / 4f);
+        return new(Offset(phase + 8f), Offset(phase), dip * reach);
+
+        Vector3 Offset(float t)
+        {
+            t = (t + 4f) % 16f - 4f;
+            // 앞꿈치가 바닥을 끌지 않도록 뒤로 뻗은 발은 먼저 들어 세 배의 시간에 걸쳐 거둔다.
+            float along = Ramp(t + .55f) - 2f * Ramp(t - 1.15f) + (4f * Ramp(t - 4f) - Ramp(t - 7.45f)) / 3f;
+            float lift = .65f * Ease((t + 1.5f) / 1.5f) * Ease((1.4f - t) / 1.25f)
+                       + 1.45f * Ease((t - 3.8f) / 1.35f) * Ease((8.7f - t) / 3f);
+            return new(step * along, lift * reach);
+        }
+
+        // 꺾이는 자리 앞뒤 1/4장에 걸쳐 속도를 잇는다.
+        static float Ramp(float t) => t < -.25f ? 0f : t > .25f ? t : (t + .25f) * (t + .25f);
+    }
+
     /// <summary>제자리에서 크게 돌 때의 남은 각, 가슴이 앞서는 각, 양발을 번갈아 드는 높이와 몸을 낮추는 깊이.</summary>
     public readonly record struct Pivot(float Remaining, float Lead, float Right, float Left, float Dip)
     {

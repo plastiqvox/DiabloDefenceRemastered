@@ -43,7 +43,8 @@ public class CapeClothTests
         var hem = cloth.Points[corner];
         var turned = cloth.Trailing(corner, 0f, 1.8f);
         Assert.True(MathF.Abs(turned.X) < MathF.Abs(hem.X));
-        Assert.True(turned.Z > hem.Z);
+        Assert.InRange(turned.Z - hem.Z, 7f, 9f);
+        Assert.Equal(cloth.Points[4 * Columns], cloth.Trailing(4 * Columns, 0f, 1.8f));
         Assert.Equal(cloth.Points[0], cloth.Trailing(0, 0f, 1.8f));
         Assert.Equal(hem, cloth.Trailing(corner, 0f));
     }

@@ -102,8 +102,8 @@ public sealed class CapeCloth
         if (dip > 0f && point >= _pinned * _cols)
         {
             float lift = dip * Smooth(42f, 16f, _rest[point].Z);
-            p.X *= 1f - .08f * lift;
-            p.Z += 3f * lift;
+            p.X *= 1f - .10f * lift;
+            p.Z += 4.5f * lift;
         }
         float angle = Math.Clamp(ahead, -MostTwist, MostTwist) * Smooth(58f, 24f, _rest[point].Z);
         if (angle == 0f) return p;
