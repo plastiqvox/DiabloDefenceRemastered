@@ -9,6 +9,76 @@ public class HeroBlendTests
     private static HeroMesh Mesh() => HeroMesh.Read(File.OpenRead(Path.Combine(RealData.RepoRoot(), "src", "DiabloDefenceRemastered", "OwnAssets", "heroes", "crow.mesh")));
 
     [Fact]
+    public void Walk_BothPlantedFeetStayOnTheSameTileBetweenFrames()
+    {
+        var mesh = Mesh();
+        var walk = mesh.Find("walk")!;
+        var wrap = HeroBlend.Walk(walk, -.25f * walk.Step);
+        Assert.Equal(walk.First + walk.Frames - 1, wrap.Cell);
+        Assert.Equal(walk.First, wrap.Next);
+        Assert.Equal(.75f, wrap.Part, 4);
+        foreach (int start in new[] { 0, walk.Frames / 2 })
+        {
+            float? mark = null;
+            for (int i = 0; i <= 24; i++)
+            {
+                float time = (start + 1f + i / 8f) * walk.Step;
+                var (cell, next, part) = HeroBlend.Walk(walk, time);
+                mesh.Follow(cell, 1f, next: next, part: part);
+                var foot = start == 0 ? mesh.LiveFeet.Left : mesh.LiveFeet.Right;
+                float ground = -95f * time + mesh.OnFloor(foot, HeroMesh.Yaw(2)).Ground.X;
+                mark ??= ground;
+                Assert.InRange(MathF.Abs(ground - mark.Value), 0f, .1f);
+            }
+        }
+    }
+
+    [Fact]
+    public void Walk_PreservesTheHeldBladeAboveTheMovingLegs()
+    {
+        var mesh = Mesh();
+        var walk = mesh.Find("walk")!;
+        int held = mesh.Find(HeroBlade.Held)!.First;
+        mesh.Follow(walk.First, 1f, next: walk.First + 1, part: .5f);
+        var feet = mesh.LiveFeet;
+        var gem = mesh.LiveGem;
+        mesh.Follow(walk.First, 1f, next: walk.First + 1, part: .5f, wield: held, armed: 1f);
+        Assert.Equal(feet, mesh.LiveFeet);
+        Assert.True(Vector3.Distance(gem, mesh.LiveGem) > 1f);
+    }
+
+    [Theory]
+    [InlineData(MathF.PI)]
+    [InlineData(-MathF.PI)]
+    [InlineData(MathF.PI / 2f)]
+    public void Pivot_StepsInOrderAndFinishesBeforeFirebolt(float angle)
+    {
+        var mesh = Mesh();
+        int cell = mesh.Find("idle")!.First;
+        mesh.Follow(cell, 1f);
+        int n = mesh.Pose(cell, 0, default, default, 0f, live: true).Points;
+        var idle = mesh.Points[..n].ToArray();
+        float last = angle;
+        bool right = false, left = false;
+        for (int i = 0; i <= 12; i++)
+        {
+            var pivot = HeroBlend.Pivot.Sample(angle, i / 60f);
+            Assert.True(MathF.Abs(pivot.Remaining) <= MathF.Abs(last));
+            Assert.InRange(MathF.Abs(pivot.Remaining - last), 0f, .5f);
+            last = pivot.Remaining;
+            Assert.True(pivot.Right == 0 || pivot.Left == 0);
+            right |= pivot.Right > 2f;
+            left |= pivot.Left > 2f;
+            mesh.Pose(cell, 0, default, default, 0f, live: true, pivot: pivot);
+            foreach (var p in mesh.Points[..n]) Assert.True(float.IsFinite(p.LengthSquared()));
+            if (pivot.Dip > 1f) Assert.False(mesh.Points[..n].SequenceEqual(idle));
+        }
+        Assert.True(right && left);
+        Assert.Equal(0f, last);
+        Assert.True(mesh.Points[..n].SequenceEqual(idle));
+    }
+
+    [Fact]
     public void StairPose_BendsEachLegWithoutChangingTheNextPose()
     {
         var mesh = Mesh();
@@ -94,6 +164,40 @@ public class HeroBlendTests
         Assert.Null(pick.Extra);
         Assert.Equal(0, pick.Hit);
         Assert.Equal(Vector2.UnitY, pick.Facing);                       // 몸은 아직 쏜 쪽을 본다
+    }
+
+    [Fact]
+    public void Firebolt_HoldsTheThrustAndKicksWithoutMovingTheFeet()
+    {
+        var spell = RealArtDefs.Defs.Weapons.Get("firebolt");
+        var h = new Hero { Facing = Vector2.UnitX, CastAnimSpell = spell, CastReleaseTick = 40 };
+        h.Anim.Play(spell.CastClip, false);
+        var mesh = Mesh();
+        int cell = mesh.Find("action")!.First + HeroAction.Fire + 1;
+        mesh.Follow(cell, 1f);
+        var feet = mesh.LiveFeet;
+        var tip = mesh.LiveGem;
+        Assert.Equal(0f, Choose(h, 40, 10).Kick);
+        var peak = Choose(h, 46, 11);
+        Assert.True(peak.Kick > 0f);
+        mesh.Follow(cell, 1f, kick: peak.Kick);
+        Assert.Equal(feet, mesh.LiveFeet);
+        Assert.True(mesh.LiveGem.Z > tip.Z);
+        Assert.Equal(1f, mesh.LiveHaft.Axis.Length(), 4);
+        Assert.Equal(HeroAction.Fire + 2, Choose(h, 51, 13).Extra?.Frame);
+        Assert.Equal(HeroAction.Fire + 3, Choose(h, 52, 13).Extra?.Frame);
+        Assert.Equal(HeroAction.Fire + 3, Choose(h, 54, 14).Extra?.Frame);
+        Assert.Equal(HeroAction.Settle, Choose(h, 59, 16).Extra?.Frame);
+        mesh.Follow(cell, 1f, kick: Choose(h, 52, 13).Kick);
+        Assert.Equal(tip, mesh.LiveGem);
+        h.SpellCast = .2f;
+        Assert.Equal(0f, Choose(h, 45, 1).Kick);
+        Assert.Equal(HeroAction.Fire, Choose(h, 45, 1).Extra?.Frame);
+        h.SpellCast = 0f;
+        h.CastAnimSpell = RealArtDefs.Defs.Weapons.Get("ice_bolt");
+        h.Anim.Play(h.CastAnimSpell.CastClip, false);
+        Assert.Equal(0f, Choose(h, 46, 11).Kick);
+        Assert.Equal(HeroAction.Cold + 3, Choose(h, 51, 13).Extra?.Frame);
     }
 
     /// <summary>주문이 나가는 순간에는 지팡이가 이미 다 나가 있도록 그만큼 먼저 휘두른다.</summary>

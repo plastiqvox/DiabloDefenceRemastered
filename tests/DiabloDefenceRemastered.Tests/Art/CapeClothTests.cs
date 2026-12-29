@@ -35,6 +35,19 @@ public class CapeClothTests
         return cloth;
     }
 
+    [Fact]
+    public void Turning_GathersOnlyTheLowerFeathersWithoutMovingTheSimulation()
+    {
+        var cloth = Hung(Body());
+        int corner = (Rows - 1) * Columns;
+        var hem = cloth.Points[corner];
+        var turned = cloth.Trailing(corner, 0f, 1.8f);
+        Assert.True(MathF.Abs(turned.X) < MathF.Abs(hem.X));
+        Assert.True(turned.Z > hem.Z);
+        Assert.Equal(cloth.Points[0], cloth.Trailing(0, 0f, 1.8f));
+        Assert.Equal(hem, cloth.Trailing(corner, 0f));
+    }
+
     /// <summary>끝단의 평균 자리.</summary>
     private static Vector3 Hem(CapeCloth cloth)
     {

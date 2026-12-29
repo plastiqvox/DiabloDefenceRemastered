@@ -12,11 +12,39 @@ public static class HeroBlend
     /// <summary>서 있다가 걷거나 달리기 시작하는 장(0부터). 앞에 둔 왼발이 이미 그 자리를 디디고 있고 뒤의 오른발이 막 떠 있는 때다.</summary>
     public const float WalkFrom = 1.4f, RunFrom = 1.06f;
 
+    /// <summary>위치와 같은 순간의 걷기 자세. 한 틱 전이 반복 경계 너머면 마지막 장과 첫 장을 잇는다.</summary>
+    public static (int Cell, int Next, float Part) Walk(HeroMesh.Motion motion, float time)
+    {
+        float at = time / motion.Step;
+        int whole = (int)MathF.Floor(at);
+        int i = (whole % motion.Frames + motion.Frames) % motion.Frames;
+        return (motion.First + i, motion.First + (i + 1) % motion.Frames, at - whole);
+    }
+
+    /// <summary>제자리에서 크게 돌 때의 남은 각, 가슴이 앞서는 각, 양발을 번갈아 드는 높이와 몸을 낮추는 깊이.</summary>
+    public readonly record struct Pivot(float Remaining, float Lead, float Right, float Left, float Dip)
+    {
+        public static Pivot Sample(float angle, float elapsed)
+        {
+            // 반 바퀴도 짧은 화염탄을 쏘기 전에 돌아선다. 회전 안쪽 발을 먼저 옮기고 나머지 발을 모은다.
+            float t = Math.Clamp(elapsed / (.06f + .11f * MathF.Abs(angle) / MathF.PI), 0f, 1f);
+            if (t >= 1f) return default;
+            float arc = 4f * t * (1f - t);
+            float progress = t * t * (3f - 2f * t);
+            // 머리도 목표 방향을 지나치지 않도록 도착 직전에 먼저 감속한다.
+            float lead = -angle * MathF.Min(.10f * arc, .6f * (1f - progress));
+            float lift = 3.6f * MathF.Abs(MathF.Sin(MathF.Tau * t));
+            bool right = (angle < 0f) == (t < .5f);
+            return new(angle * (1f - progress), lead, right ? lift : 0f, right ? 0f : lift, 1.8f * arc);
+        }
+    }
+
     /// <param name="Extra">동작 대신 보일 자세. 없으면 동작의 시계대로 보인다.</param>
     /// <param name="Action"><paramref name="Extra"/>가 <see cref="HeroAction"/>의 자세인가. 아니면 <see cref="HeroResponse"/>의 자세다.</param>
     /// <param name="Hit">움직이거나 주문을 쏘다 맞았을 때 상체에만 겹칠 <see cref="HeroResponse"/>의 장. 없으면 0.</param>
     /// <param name="Share">그 장을 겹치는 몫.</param>
-    public readonly record struct Pick(HeroResponse? Extra, bool Action, Vector2 Facing, int Hit, float Share = 0f);
+    /// <param name="Kick">발사 후 어깨를 뒤로 젖히는 각(라디안).</param>
+    public readonly record struct Pick(HeroResponse? Extra, bool Action, Vector2 Facing, int Hit, float Share = 0f, float Kick = 0f);
 
     /// <summary>주문을 쏘는 동안 크게 맞았을 때 겹치는 몫의 배율. 지팡이 끝이 겨눈 쪽에서 벗어나지 않을 만큼만 젖힌다.</summary>
     public const float CastShare = .5f;
@@ -50,6 +78,19 @@ public static class HeroBlend
                 _ => new(null, false, response.Facing, 0),
             };
         if (HeroAction.Sample(hero, clip, frame, facing, tick, null, Lead) is not { } action) return new(null, false, facing, 0);
+        if (clip == ClipKind.CastFire && hero.CastAnimSpell?.Id == "firebolt" && hero.SpellCast <= 0f && hero.CastReleaseTick >= 0)
+        {
+            // 팔을 뻗은 채 어깨만 짧게 젖힌다. 준비 자세를 다시 거치지 않고 남은 시간에 거둔다.
+            const float hold = .2f * World.TicksPerSecond;
+            float age = tick - hero.CastReleaseTick;
+            if (age is >= 0f and < hold)
+            {
+                float kick = MathF.Sin(MathF.PI * age / hold);
+                return new(new(HeroAction.Fire + 2, facing), true, facing, 0, Kick: .085f * kick * kick);
+            }
+            if (age >= hold && frame is >= 12 and <= 15)
+                return new(new(HeroAction.Fire + 3, facing), true, facing, 0);
+        }
         return action.Frame == HeroAction.Launch ? new(null, false, action.Facing, 0) : new(action, true, action.Facing, 0);
     }
 
