@@ -409,6 +409,51 @@ public sealed class GateKnightTests
         for (var seed = 1ul; seed <= 3; seed++) Assert.NotEqual(KnightMove.None, StrikeAfterTheFall(seed, 260f, away: true));
     }
 
+    // 공중제비로 내려찍은 뒤는 늘 때릴 차례다. 투구가 떨어진 뒤가 더 자주 이으므로 그쪽까지 본다.
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void SomersaultSlam_IsNeverFollowedByAnotherMove(bool bare)
+    {
+        var seen = new HashSet<KnightMove>();
+        for (var seed = 1ul; seed <= 4; seed++)
+        {
+            var w = Start(seed: seed).World;
+            var (_, knight) = Meet(w);
+            for (var i = 0; i < 60 * 6; i++) Step(w);
+            if (bare) knight.Hp = knight.MaxHp * .4f;
+            var home = knight.Pos;
+            var (move, began) = (KnightMove.None, 0);
+            var (slammed, ended) = (KnightMove.None, 0);
+            for (var i = 0; i < 60 * 60; i++)
+            {
+                if (move == KnightMove.None)
+                {
+                    // 길 끝까지 밀려가 설 자리가 없어지지 않게 쉴 때마다 제자리에서 다시 시작한다
+                    knight.Pos = knight.PrevPos = home;
+                    w.Hero.Pos = w.Hero.PrevPos = Spot(w, knight, 200f);
+                }
+                Step(w);
+                var now = knight.Action.Active ? (KnightMove)knight.Action.Stage : KnightMove.None;
+                if (now == move) continue;
+                if (move is KnightMove.Leap or KnightMove.Triple or KnightMove.Flips)
+                {
+                    // 칼을 뽑고 자세를 되찾을 때까지 끊기지 않는다
+                    Assert.InRange((i - began) / 60f, GateKnightBody.Length(move) - .05f, GateKnightBody.Length(move) + .05f);
+                    (slammed, ended) = (move, i);
+                    seen.Add(move);
+                }
+                if (now != KnightMove.None)
+                {
+                    if (slammed != KnightMove.None) Assert.True((i - ended) / 60f > .5f, $"{slammed} 뒤 {(i - ended) / 60f:0.00}초 만에 {now}");
+                    (slammed, began) = (KnightMove.None, i);
+                }
+                move = now;
+            }
+        }
+        Assert.Contains(KnightMove.Leap, seen);
+    }
+
     [Fact]
     public void FallenHero_ComesBackToTheDrawnSword()
     {

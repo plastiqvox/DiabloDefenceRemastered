@@ -121,14 +121,16 @@ internal sealed class KnightSlash : IDisposable
     private static XnaVector3 Place(Vector2 p, float lift) => new(p.X, p.Y, Math.Clamp((p.Y + lift) / 4096f, 1e-5f, 1f));
 
     /// <param name="scene">지금 그리고 있는 화면. 궤적 뒤로 비칠 부분만 베낀다.</param>
-    public void Draw(SpriteBatch batch, Matrix world, RenderTarget2D scene, bool depth)
+    /// <param name="iso">3D 방의 좌표. 있으면 방이 적은 깊이로 띠를 가린다.</param>
+    public void Draw(SpriteBatch batch, Matrix world, RenderTarget2D scene, IsoMath? iso)
     {
         if (_fx is null || _paned + _count == 0) return;
         var device = batch.GraphicsDevice;
         if (_paned > 0) Copy(batch, world, scene);
         _fx.Parameters["ToClip"].SetValue(world * Matrix.CreateOrthographicOffCenter(0, scene.Width, scene.Height, 0, 0, -1));
-        device.DepthStencilState = depth ? DepthStencilState.DepthRead : DepthStencilState.None;
+        device.DepthStencilState = iso is not null ? DepthStencilState.DepthRead : DepthStencilState.None;
         device.RasterizerState = RasterizerState.CullNone;
+        _fx.Parameters["Iso"].SetValue(iso is { } room ? new XnaVector3(room.H + 16f, room.N, 1f) : default);
         if (_paned > 0)
         {
             _fx.Parameters["ToUv"].SetValue(new XnaVector2(world.M11 / scene.Width, world.M22 / scene.Height));

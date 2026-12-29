@@ -24,10 +24,18 @@ sampler2D SceneSampler : register(s0) = sampler_state
 
 struct GlassIn { float3 At : POSITION0; float4 Color : COLOR0; float4 Way : TEXCOORD0; float4 Turn : TEXCOORD1; };
 struct GlassOut { float4 Position : SV_POSITION; float4 Color : COLOR0; float4 Way : TEXCOORD0; float4 Turn : TEXCOORD1; float2 Uv : TEXCOORD2; };
+// 방 메시가 적은 깊이와 같은 단위로 바꾼다(SpriteNoShadow.fx 와 같은 식). 그대로 견주면 띠의 아래쪽이 바닥에 묻힌다. At.z = 바닥 자리의 y ÷ 4096. Iso = 방의 H + 16, N, 방이 있는가
+float3 Iso;
+float3 Sunk(float3 at)
+{
+    float foot = at.z * 4096, dmin = -.6123724 * (2 * Iso.y + 2) - 3;
+    float d = min(-.6123724 * (foot - Iso.x) / 16 - .5 * (foot - at.y) / 39.1918, -.6123724 * (at.y - Iso.x) / 16 - .02);
+    return float3(at.xy, lerp(at.z, saturate((d - dmin) / (.6123724 * 2 + 1 - dmin)), Iso.z));
+}
 GlassOut GlassVS(GlassIn i)
 {
     GlassOut o;
-    float4 clip = mul(float4(i.At, 1), ToClip);
+    float4 clip = mul(float4(Sunk(i.At), 1), ToClip);
     o.Position = clip;
     o.Color = i.Color;
     o.Way = i.Way;
@@ -104,7 +112,7 @@ struct FleckOut { float4 Position : SV_POSITION; float4 Color : COLOR0; float2 W
 FleckOut FleckVS(FleckIn i)
 {
     FleckOut o;
-    o.Position = mul(float4(i.At, 1), ToClip);
+    o.Position = mul(float4(Sunk(i.At), 1), ToClip);
     o.Color = i.Color;
     o.Way = i.Way;
     return o;
