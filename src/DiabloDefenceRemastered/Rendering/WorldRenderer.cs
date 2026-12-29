@@ -4898,7 +4898,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         _inferno?.Draw(batch, toTarget, new Int2(_worldRT.Width, _worldRT.Height));
         _meteors?.DrawAir(batch, toTarget, new Int2(_worldRT.Width, _worldRT.Height), _room is not null ? _arena?.Iso : null, _room is not null ? DepthRead : null,
             (f.StageTick + _alphaInterp) * World.Dt, _shaderLight?.GroundRT, _light?.LightRT, f.Camera, w.ViewSize, f.HeroDraw, Art.RockSurface);
-        _graveSweep.Slash.Draw(batch, toTarget, _worldRT, ribbonDepth is not null);   // 불길과 튀는 돌도 문지기 기사의 궤적에 꺾여 비친다
+        _graveSweep.Slash.Draw(batch, toTarget, _worldRT, ribbonDepth is not null ? _arena?.Iso : null);   // 불길과 튀는 돌도 문지기 기사의 궤적에 꺾여 비친다
         _blizzard?.DrawShards(batch, toTarget, new Int2(_worldRT.Width, _worldRT.Height), _room is not null ? _arena?.Iso : null, _room is not null ? DepthRead : null,
             _worldRT, prim.Pixel, _shaderLight?.GroundRT, f.Camera, w.ViewSize, (f.StageTick + _alphaInterp) * World.Dt);   // 3D 결정 굴절·바닥 서리(2026-12-02)
         _iceCrystals?.Draw(batch, _worldRT, toTarget, _room is not null ? DepthRead : null, _shaderLight?.GroundRT, _coldFog?.Field, f.Camera, w.ViewSize);   // 얼음 탄·솟은 결정
