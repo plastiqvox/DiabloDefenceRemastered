@@ -440,6 +440,96 @@
       "channels": 1
     },
     {
+      "path": "own/sound/effects/electric_bolt1.wav",
+      "samples": 29106,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/effects/electric_bolt2.wav",
+      "samples": 29106,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/effects/electric_bolt3.wav",
+      "samples": 29106,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/effects/electric_chain1.wav",
+      "samples": 26901,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/effects/electric_chain2.wav",
+      "samples": 26901,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/effects/electric_chain3.wav",
+      "samples": 26901,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/effects/electric_parry1.wav",
+      "samples": 15435,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/effects/electric_parry2.wav",
+      "samples": 15435,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/effects/electric_parry3.wav",
+      "samples": 15435,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/effects/electric_sentry1.wav",
+      "samples": 9261,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/effects/electric_sentry2.wav",
+      "samples": 9261,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/effects/electric_sentry3.wav",
+      "samples": 9261,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/effects/electric_warp1.wav",
+      "samples": 30429,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/effects/electric_warp2.wav",
+      "samples": 30429,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/effects/electric_warp3.wav",
+      "samples": 30429,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
       "path": "own/sound/effects/fine_equip.wav",
       "samples": 90846,
       "rate": 44100,
@@ -1468,12 +1558,6 @@
     {
       "path": "own/sound/effects/venom_slosh.wav",
       "samples": 39690,
-      "rate": 44100,
-      "channels": 1
-    },
-    {
-      "path": "own/sound/effects/wall_arc.wav",
-      "samples": 22927,
       "rate": 44100,
       "channels": 1
     },

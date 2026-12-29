@@ -43,6 +43,21 @@ public sealed record RunSnapshot(int Format, ulong Seed, string StartActId, stri
          typeof(CarriedEquip), typeof(EquipItem), typeof(RolledAffix),
          typeof(RunStats), typeof(SpellTally), typeof(FairnessCounters), typeof(RoomRecord), typeof(RunDepth)];
 
+    // 폐기된 라이트닝 월은 같은 4서클의 볼 라이트닝으로 잇는다. 이미 있으면 기존 칸을 유지한다.
+    internal RunSnapshot UpgradeLightningWall()
+    {
+        if (Carry?.Weapons is not { } slots || !slots.Any(w => w.Id == "lightning_wall")) return this;
+        var weapons = slots.ToArray();
+        var hasBall = weapons.Any(w => w.Id == "ball_lightning");
+        for (var i = 0; i < weapons.Length; i++)
+        {
+            if (weapons[i].Id != "lightning_wall") continue;
+            weapons[i] = hasBall ? new CarriedSlot("", 0, false) : weapons[i] with { Id = "ball_lightning" };
+            hasBall = true;
+        }
+        return this with { Carry = Carry with { Weapons = weapons } };
+    }
+
     // 기존 능력치 번호는 유지했다. 구형 패시브 여섯 종은 중복 없이 대응하는 보조 능력으로 이관한다.
     internal RunSnapshot UpgradePassives(GameDefs defs)
     {

@@ -39,13 +39,11 @@ public sealed class SpellWallTacticsTests
         return false;
     }
 
-    [Theory]
-    [InlineData("fire_wall")]
-    [InlineData("lightning_wall")]
-    public void Flanks_live_wall_then_closes_to_melee(string id)
+    [Fact]
+    public void Flanks_live_wall_then_closes_to_melee()
     {
         var t = Arena(navigation: true);
-        Cast(t, id);
+        Cast(t, "fire_wall");
         var e = Wp4Defs.Spawn(t, "skeleton", t.Hero.Pos + new Vector2(235, 0));
         e.Life = LifeState.Active;
         bool detoured = false;
@@ -59,13 +57,11 @@ public sealed class SpellWallTacticsTests
         Assert.True(e.Action.Active, $"offset {e.Pos - t.Hero.Pos}");
     }
 
-    [Theory]
-    [InlineData("fire_wall")]
-    [InlineData("lightning_wall")]
-    public void Direct_cast_lands_before_a_delayed_escape(string id)
+    [Fact]
+    public void Direct_cast_lands_before_a_delayed_escape()
     {
         var t = Arena();
-        Cast(t, id, 255);
+        Cast(t, "fire_wall", 255);
         var e = Wp4Defs.Spawn(t, "skeleton_archer", t.Hero.Pos + new Vector2(255, 0));
         e.Hp = e.MaxHp = 1000f;
         e.Life = LifeState.Active;
@@ -84,7 +80,7 @@ public sealed class SpellWallTacticsTests
     {
         var t = Arena();
         Cast(t, "fire_wall");
-        Cast(t, "lightning_wall", slot: 1);
+        Cast(t, "fire_wall", slot: 1);
         var center = t.Hero.Pos + Vector2.UnitX * 120;
         foreach (var h in t.World.Hazards.Items)
         {
@@ -140,7 +136,7 @@ public sealed class SpellWallTacticsTests
         e.Hp = e.MaxHp = 1000f;
         t.Step(2);
         Assert.True(e.ChargeWarn);
-        Cast(t, "lightning_wall", 180);
+        Cast(t, "fire_wall", 180);
         for (int i = 0; i < 60 && e.ChargeWarn; i++) t.Step();
         Assert.Equal(1, e.Action.Stage);
         t.Step();

@@ -64,7 +64,7 @@ public class BallLightningTests
         var spell = Defs.Value.Weapons.Get("ball_lightning");
         Assert.Equal((4, Element.Lightning, true), (spell.Circle, spell.Element, spell.Offered));
         Assert.False(Defs.Value.Weapons.Get("lightning").Offered);
-        Assert.False(Defs.Value.Weapons.Get("lightning_wall").Offered);
+        Assert.False(Defs.Value.Weapons.TryGet("lightning_wall", out _));
         var tip = SkillInfo.WeaponAtLevel(Setup().World, spell, 1);
         Assert.Contains(tip.Lines, line => line.Contains("방전"));
         Assert.Contains(tip.Lines, line => line.Contains("폭발"));

@@ -4745,7 +4745,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
             var reach = MathF.Max(10f, p.Def.Radius * 2.2f) * (p.Scale > 0f ? p.Scale : 1f);
             Crackle(c, reach, StableHash.Of((uint)f.StageTick, (uint)p.Id.Slot, (uint)p.Id.Gen), 2, pl.Color, 0.8f);
         }
-        // 번개 장판(라이트닝 월) 기둥마다 지지직 하나
+        // 번개 장판 기둥마다 지지직 하나
         foreach (var hz in w.Hazards.Items)
         {
             if (hz.Removed || hz.Effect?.Light is not { Fx: LightFx.Arcs } hl) continue;

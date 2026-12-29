@@ -19,11 +19,12 @@
     {"id": "snd_fireball", "files": ["own/sound/effects/fire_ball_cast1.wav", "own/sound/effects/fire_ball_cast2.wav", "own/sound/effects/fire_ball_cast3.wav"], "category": "weapon_fire", "avoid_repeat": true},
     {"id": "snd_boss_fireball", "files": ["own/sound/effects/firebolt1.wav", "own/sound/effects/firebolt2.wav", "own/sound/effects/firebolt3.wav"], "category": "weapon_fire", "volume": 1.2},
     {"id": "snd_holybolt", "files": ["d2/sound/holybolt1.wav", "d2/sound/holybolt2.wav", "d2/sound/holybolt3.wav"], "category": "weapon_fire", "volume": 1.5},
-    // 텔레포트는 라이트닝과 시전음을 공유한다.
-    {"id": "snd_lightning", "files": ["d2/sound/lightning1.wav", "d2/sound/lightning2.wav", "d2/sound/lightning3.wav"], "category": "weapon_fire", "max_instances": 2, "avoid_repeat": true,
-      "envelope": {"fade_end": 1.05}},
-    // 라이트닝 센트리: 구체 셋이 0.26초마다 하나씩 쏘고, 쏠 때마다 낸다. 연달아 울려 라이트닝보다 조금 작다.
-    {"id": "snd_sentry_bolt", "files": ["d2/sound/lightning1.wav", "d2/sound/lightning2.wav", "d2/sound/lightning3.wav"], "category": "weapon_fire", "volume": 0.8, "min_interval": 0.1, "max_instances": 3, "pitch_jitter": 0.05},
+    // 같은 방전음이 겹쳐도 이동과 각 주문을 서로 구별할 수 있도록 재생 칸과 음원을 나눈다.
+    {"id": "snd_lightning", "files": ["own/sound/effects/electric_bolt1.wav", "own/sound/effects/electric_bolt2.wav", "own/sound/effects/electric_bolt3.wav"], "category": "weapon_fire", "max_instances": 2, "avoid_repeat": true},
+    {"id": "snd_teleport", "files": ["own/sound/effects/electric_warp1.wav", "own/sound/effects/electric_warp2.wav", "own/sound/effects/electric_warp3.wav"], "category": "weapon_fire", "max_instances": 2, "avoid_repeat": true},
+    {"id": "snd_chain_lightning", "files": ["own/sound/effects/electric_chain1.wav", "own/sound/effects/electric_chain2.wav", "own/sound/effects/electric_chain3.wav"], "category": "weapon_fire", "max_instances": 2, "avoid_repeat": true},
+    // 구체 셋이 0.26초 간격으로 사격한다. 음높이가 내려가도 다음 발 전에 끝난다.
+    {"id": "snd_sentry_bolt", "files": ["own/sound/effects/electric_sentry1.wav", "own/sound/effects/electric_sentry2.wav", "own/sound/effects/electric_sentry3.wav"], "category": "weapon_fire", "volume": 0.8, "min_interval": 0.1, "max_instances": 3, "pitch_jitter": 0.05, "avoid_repeat": true},
     {"id": "snd_fire_wall", "files": ["d2/sound/firecast.wav"], "category": "weapon_fire"},
     // 파이어 월의 지속음은 가까이에서만 들린다.
     // 주인공이 불기둥 가장자리에 붙으면 다 들리고 260px 떨어지면 0(hear_radius)
@@ -70,12 +71,12 @@
     {"id": "snd_strike_melt", "files": ["own/sound/ossuary/ice_blade_break.wav"], "category": "weapon_fire", "volume": 0.65, "min_interval": 0.05, "max_instances": 2},
     {"id": "snd_strike_snap", "files": ["own/sound/ossuary/ice_blade_snap.wav"], "category": "weapon_fire", "volume": 1.02, "min_interval": 0.05, "max_instances": 3},
     // 방패는 얼음막이 생기고 충격을 막고 마지막에 깨지는 소리를 구분한다.
-    // 받아침은 라이트닝 음원을 높여 짧고 날카롭게. 탄막을 이어 받아쳐도 뭉개지지 않게 간격과 겹침을 제한한다.
     {"id": "snd_frost_shield", "files": ["own/sound/ossuary/cold_shell.wav"], "category": "weapon_fire", "volume": 0.98},
     {"id": "snd_shield_hold", "files": ["own/sound/ossuary/cold_block.wav"], "category": "weapon_hit", "volume": 1.12, "min_interval": 0.06, "max_instances": 3, "pitch_jitter": 0.05},
     {"id": "snd_shield_shatter", "files": ["own/sound/ossuary/cold_blast_break.wav"], "category": "weapon_hit", "volume": 1.1, "pitch": 0.9, "min_interval": 0.09, "max_instances": 2, "pitch_jitter": 0.05},
     {"id": "snd_spark_shield", "files": ["d2/sound/chargedbolt1.wav"], "category": "weapon_fire", "volume": 0.8, "pitch": 1.1},
-    {"id": "snd_parry", "files": ["d2/sound/lightning1.wav", "d2/sound/lightning2.wav", "d2/sound/lightning3.wav"], "category": "weapon_hit", "volume": 0.95, "pitch": 1.25, "min_interval": 0.07, "max_instances": 3, "pitch_jitter": 0.05},
+    // 방패가 울리는 소리는 적중음과 구분하고, 탄막을 연이어 받아칠 때 겹침을 제한한다.
+    {"id": "snd_parry", "files": ["own/sound/effects/electric_parry1.wav", "own/sound/effects/electric_parry2.wav", "own/sound/effects/electric_parry3.wav"], "category": "weapon_hit", "volume": 1.14, "min_interval": 0.07, "max_instances": 3, "pitch_jitter": 0.05, "avoid_repeat": true},
     // 메테오는 첫 샘플부터 낙하음을 재생한다. 착지에 맞춰 잦아들고 충돌음은 높낮이를 낮춘다.
     { "id": "snd_d2_meteor",        "files": ["own/sound/effects/meteorlaunch.wav"],  "category": "weapon_fire", "volume": 2.7 },
     { "id": "snd_d2_meteor_impact", "files": ["own/sound/effects/meteorimpact.wav"],  "category": "weapon_hit", "pitch": 0.85, "pitch_jitter": 0.05, "volume": 3.2 },
@@ -469,7 +470,6 @@
     { "id": "snd_grave_chain", "files": ["own/sound/effects/grave_chain.wav"], "category": "monster", "volume": 0.57, "min_interval": 0.49, "max_instances": 1, "pitch_jitter": 0.045 },
     { "id": "snd_bride_weep", "files": ["own/sound/effects/bride_weep.wav"], "category": "ambient", "volume": 0.41, "min_interval": 9, "max_instances": 1 },
     {"id": "snd_lava_ignition", "files": ["own/sound/effects/lava_ignition.wav"], "category": "weapon_hit", "volume": 0.68, "min_interval": 0.5, "max_instances": 1, "pitch_jitter": 0.05},
-    {"id": "snd_wall_arc", "files": ["own/sound/effects/wall_arc.wav"], "category": "weapon_hit", "volume": 0.58, "min_interval": 0.32, "max_instances": 1, "pitch_jitter": 0.05},
     {"id": "snd_morg_door", "files": ["own/sound/effects/morg_door.wav"], "category": "ambient", "volume": 0.95, "min_interval": 2, "max_instances": 1},
     { "id": "snd_rally_armor", "files": ["own/sound/effects/rally_armor.wav"], "category": "monster", "volume": 0.79, "min_interval": 0.55, "max_instances": 1, "pitch_jitter": 0.045 },
     { "id": "snd_grave_dig", "files": ["own/sound/effects/grave_dig.wav"], "category": "monster", "volume": 0.98, "pitch_jitter": 0.048, "min_interval": 0.18, "max_instances": 2 },

@@ -129,7 +129,7 @@ public enum CueKind : byte
     BurningFuse, GuardBlock, ZombieGrab, GraveFlight, LancePass, DevourHeal, DeathDefiance,
     ArkenEye, LarvaSpawn, RallyArmor,
     IsellaLock, GhoulPounce, GuardBreak, TendrilSweep, TendrilSnap, StaffArc, VeilVanish, VeilReturn, JudgmentDraw, IsellaDraw,
-    LavaIgnition, WallArc, MorgDoor,
+    LavaIgnition, MorgDoor,
     /// <summary>모르덴의 돌진길에서 독늪이 솟기 시작함 / 독늪을 디딘 한 걸음. Subject = EnemyDef, Pos = 발 자리.</summary>
     SwampRise, SwampStep,
     /// <summary>뿜어낸 알이 바닥에 떨어짐 / 알에서 벌레가 나오기 시작함 / 알이 맞았지만 버팀 / 깨기 전에 알이 터짐. Subject = 알 속 적의 EnemyDef.</summary>

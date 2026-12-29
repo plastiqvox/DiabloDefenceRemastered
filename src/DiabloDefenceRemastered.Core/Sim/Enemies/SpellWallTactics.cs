@@ -2,7 +2,7 @@ using DiabloDefenceRemastered.Core.Geometry;
 
 namespace DiabloDefenceRemastered.Core.Sim.Enemies;
 
-// 파이어 월·라이트닝 월은 지나갈 수 있는 위험 지대다. 방의 경로 격자나 실제 피해 판정을 바꾸지 않는다.
+// 파이어 월은 지나갈 수 있는 위험 지대다. 방의 경로 격자나 실제 피해 판정을 바꾸지 않는다.
 internal sealed class SpellWallTactics
 {
     private readonly List<Hazard> _cells = [];

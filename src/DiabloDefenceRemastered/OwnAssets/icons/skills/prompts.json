@@ -346,18 +346,6 @@
     "generator": "built-in imagegen"
   },
   {
-    "id": "lightning_wall",
-    "prompt_file": "D.txt",
-    "source": "D.png",
-    "crop": [
-      366,
-      366,
-      354,
-      354
-    ],
-    "generator": "built-in imagegen"
-  },
-  {
     "id": "lower_resist",
     "prompt_file": "C.txt",
     "source": "C.png",

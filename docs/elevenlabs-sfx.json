@@ -1287,11 +1287,6 @@
       "sha256": "d189a1429932378606080a06929419742dffacb1a4721e8f7b6345dc33eab0e2"
     },
     {
-      "path": "own/sound/effects/wall_arc.wav",
-      "generation_id": "H1v6Qop9V6xEUOHOy2AI",
-      "sha256": "e871d079bfc6d89bb533dc91fba7d225efd601354964708421797628031ef0f8"
-    },
-    {
       "path": "own/sound/effects/waypointignite2.wav",
       "generation_id": "v9JHxGmkRgWQeKAEhRpM",
       "sha256": "f07a4b87f43fa8ee8fb64c62a1df6d15aa78c27864e862999b52e2814a558269"

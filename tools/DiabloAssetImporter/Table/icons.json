@@ -37,7 +37,6 @@
     { "out": "d1/icons/frost_touch", "cel": "ctrlpan\\spelicon.cel", "width": 56, "layers": [ { "frame": 19 } ] },
     { "out": "d1/icons/shock", "cel": "ctrlpan\\spelicon.cel", "width": 56, "layers": [ { "frame": 28 } ] },
     // 디아1 주문 1묶음(2026-11-17) — 원작 SpellITbl 번호: 플레임 웨이브 14·인페르노 15·스톤 커스 8·블러드 스타 36.
-    // 라이트닝 월(원작 46)은 이 diabdat 의 46 이 빈 UI 칸(헬파이어 아이콘)이라 따로 만들지 않고 파이어 월 아이콘에 푸른 색조(weapons/lightning_wall.json)
     { "out": "d1/icons/flame_wave", "cel": "ctrlpan\\spelicon.cel", "width": 56, "layers": [ { "frame": 14 } ] },
     { "out": "d1/icons/inferno", "cel": "ctrlpan\\spelicon.cel", "width": 56, "layers": [ { "frame": 15 } ] },
     { "out": "d1/icons/stone_curse", "cel": "ctrlpan\\spelicon.cel", "width": 56, "layers": [ { "frame": 8 } ] },

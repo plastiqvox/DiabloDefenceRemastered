@@ -114,7 +114,7 @@
     { "id": "icon_coup_de_grace",   "source": "grid", "file": "d1/icons/coup_de_grace.png",   "sheet": [56, 56], "frame": [56, 56], "color_key": null, "origin": [28, 28] },
     { "id": "icon_frost_touch",     "source": "grid", "file": "d1/icons/frost_touch.png",     "sheet": [56, 56], "frame": [56, 56], "color_key": null, "origin": [28, 28] },
     { "id": "icon_shock",           "source": "grid", "file": "d1/icons/shock.png",           "sheet": [56, 56], "frame": [56, 56], "color_key": null, "origin": [28, 28] },
-    // 디아1 주문 1묶음 아이콘(2026-11-17 — Table/icons.json, 원작 번호). 라이트닝 월은 icon_fire_wall + 색조
+    // 디아1 주문 1묶음 아이콘(2026-11-17 — Table/icons.json, 원작 번호).
     { "id": "icon_flame_wave",      "source": "grid", "file": "d1/icons/flame_wave.png",      "sheet": [56, 56], "frame": [56, 56], "color_key": null, "origin": [28, 28] },
     { "id": "icon_inferno",         "source": "grid", "file": "d1/icons/inferno.png",         "sheet": [56, 56], "frame": [56, 56], "color_key": null, "origin": [28, 28] },
     { "id": "icon_stone_curse",     "source": "grid", "file": "d1/icons/stone_curse.png",     "sheet": [56, 56], "frame": [56, 56], "color_key": null, "origin": [28, 28] },

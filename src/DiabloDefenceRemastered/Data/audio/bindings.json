@@ -10,8 +10,8 @@
       "arcane_orbit":  { "fire": "snd_holybolt" },
       // 새 주문(2026-11-15). 가디언은 세울 때 한 번(포탑 불 탄은 맞음 소리 fx_fire_explosion 만)
       "lightning":       { "fire": "snd_lightning" },
-      "teleport":        { "fire": "snd_lightning" },
-      "chain_lightning": { "fire": "snd_lightning" },
+      "teleport":        { "fire": "snd_teleport" },
+      "chain_lightning": { "fire": "snd_chain_lightning" },
       "lightning_sentry": { "fire": "snd_cbolt" },   // 2026-12-24 — 세울 때. 쏠 때는 pj_sentry_bolt
       "frost_shield":     { "fire": "snd_frost_shield" },   // 2026-12-24 방패 — 켤 때. 막음·깨짐·받아침은 ui.shield_hold·shield_shatter·parry
       "lightning_shield": { "fire": "snd_spark_shield" },
@@ -23,7 +23,6 @@
       "flame_wave":      { "fire": "snd_flame_wave" },
       "inferno":         { "fire": "snd_d2_firecast", "loop": "snd_d2_infernoloop" },   // 2026-12-02 채널 — 누를 때 불 시전, 누르는 동안 인페르노 반복
       "blood_star":      { "fire": "snd_blood_star" },
-      "lightning_wall":  { "fire": "snd_lightning" },
       "stone_curse":     { "fire": "snd_stone_curse" },
       // 원소와 신성 주문
       "frozen_orb":      { "fire": "snd_d2_frozen_orb" },
@@ -322,7 +321,6 @@
       "grave_chain": "snd_grave_chain",
       "bride_weep": "snd_bride_weep",
       "lava_ignition": "snd_lava_ignition",
-      "wall_arc": "snd_wall_arc",
       "morg_door": "snd_morg_door",
       "rally_armor": "snd_rally_armor",
       "guard_break": "snd_guard_break",

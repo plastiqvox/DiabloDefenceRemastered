@@ -125,7 +125,6 @@ public sealed class SoundRouter(GameDefs defs)
             case CueKind.StrikeBurst: sound = Ui(cue.Pattern == "chilled" ? UiKeys.StrikeChilled : UiKeys.StrikeBurst); break;
             case CueKind.StrikeMelt: sound = Ui(cue.Pattern == "hasty" ? UiKeys.StrikeSnap : UiKeys.StrikeMelt); break;
             case CueKind.LavaIgnition: sound = Ui(UiKeys.LavaIgnition); break;
-            case CueKind.WallArc: sound = Ui(UiKeys.WallArc); break;
             case CueKind.MorgDoor: sound = Ui(UiKeys.MorgDoor); break;
             case CueKind.SwampRise: sound = Ui(UiKeys.SwampRise); break;
             case CueKind.SwampStep: sound = Ui(UiKeys.SwampStep); break;
@@ -594,7 +593,6 @@ public static class UiKeys
     public const string GraveChain = "grave_chain";
     public const string BrideWeep = "bride_weep";
     public const string LavaIgnition = "lava_ignition";
-    public const string WallArc = "wall_arc";
     public const string MorgDoor = "morg_door";
     /// <summary>모르덴의 돌진길에서 독늪이 솟음 · 독늪을 첨벙 디딤.</summary>
     public const string SwampRise = "swamp_rise";
@@ -712,7 +710,7 @@ public static class UiKeys
         StepLight, StepMedium, StepHeavy, StepWater, BreathLight, BreathHard,
         KnifeDraw, WallCrash, RallyCry, BellyRupture, TendrilSever, TendrilHit,
         BurningStep, BurningFuse, GuardBlock, ZombieGrab, GraveFlight, LancePass, DevourHeal, DeathDefiance,
-        LavaIgnition, WallArc, MorgDoor, SwampRise, SwampStep,
+        LavaIgnition, MorgDoor, SwampRise, SwampStep,
         ArkenShift, ArkenCharge, ArkenLaunch, TendrilPulse, ArkenEye, VenomSlosh, LarvaSpawn, LarvaCrawl, EggLand, EggHatch, EggHit, EggBurst, GraveChain, BrideWeep, RallyArmor,
         MordenSweep, MordenJump, MordenBrace, MordenRoar, MordenSpit, MordenGather, MordenCharge, MordenDive, MordenRise, MordenBreach, MordenPour,
         IsellaFan, IsellaRedraw, IsellaIncoming, IsellaVanish, IsellaFall, IsellaCut, IsellaLand, IsellaBurst, IsellaPhase,

@@ -145,7 +145,7 @@ public class RealAudioDataTests
             "$.sound_bindings.weapons.amplify_damage", "$.sound_bindings.weapons.arcane_orbit", "$.sound_bindings.weapons.ball_lightning", "$.sound_bindings.weapons.blessed_hammer", "$.sound_bindings.weapons.blizzard", "$.sound_bindings.weapons.blood_star", "$.sound_bindings.weapons.bone_spear", "$.sound_bindings.weapons.bone_spirit", "$.sound_bindings.weapons.chain_lightning", "$.sound_bindings.weapons.charged_bolt", "$.sound_bindings.weapons.corpse_explosion", "$.sound_bindings.weapons.cyclone_armor", "$.sound_bindings.weapons.decrepify",
             "$.sound_bindings.weapons.fire_wall", "$.sound_bindings.weapons.fireball", "$.sound_bindings.weapons.firebolt", "$.sound_bindings.weapons.flame_wave", "$.sound_bindings.weapons.freezing_strike", "$.sound_bindings.weapons.frost_nova", "$.sound_bindings.weapons.frost_shield", "$.sound_bindings.weapons.frozen_orb", "$.sound_bindings.weapons.glacial_spike", "$.sound_bindings.weapons.golem",
             "$.sound_bindings.weapons.hurricane", "$.sound_bindings.weapons.hydra", "$.sound_bindings.weapons.ice_blast", "$.sound_bindings.weapons.ice_bolt", "$.sound_bindings.weapons.inferno",
-            "$.sound_bindings.weapons.lightning", "$.sound_bindings.weapons.lightning_sentry", "$.sound_bindings.weapons.lightning_shield", "$.sound_bindings.weapons.lightning_wall", "$.sound_bindings.weapons.lower_resist", "$.sound_bindings.weapons.meteor", "$.sound_bindings.weapons.nova", "$.sound_bindings.weapons.poison_explosion", "$.sound_bindings.weapons.poison_nova",
+            "$.sound_bindings.weapons.lightning", "$.sound_bindings.weapons.lightning_sentry", "$.sound_bindings.weapons.lightning_shield", "$.sound_bindings.weapons.lower_resist", "$.sound_bindings.weapons.meteor", "$.sound_bindings.weapons.nova", "$.sound_bindings.weapons.poison_explosion", "$.sound_bindings.weapons.poison_nova",
             "$.sound_bindings.weapons.stone_curse", "$.sound_bindings.weapons.teeth", "$.sound_bindings.weapons.teleport", "$.sound_bindings.weapons.thunder_storm", "$.sound_bindings.weapons.tornado", "$.sound_bindings.weapons.twister", "$.sound_bindings.weapons.vortex", "$.sound_bindings.weapons.weaken",
         ];
         Assert.All(ctx.Errors, e => Assert.Equal(DataSeverity.Error, e.Severity));
@@ -320,7 +320,8 @@ public class RealAudioDataTests
         var b = defs.SoundBindings;
         foreach (var (spell, weapon) in b.Weapons)
         {
-            var dedicated = spell is "firebolt" or "fireball" or "ice_blast" or "frost_nova" or "glacial_spike" or "blizzard" or "meteor" or "frost_shield" or "freezing_strike";
+            var dedicated = spell is "lightning" or "teleport" or "chain_lightning"
+                or "firebolt" or "fireball" or "ice_blast" or "frost_nova" or "glacial_spike" or "blizzard" or "meteor" or "frost_shield" or "freezing_strike";
             Assert.All(defs.Sounds.Get(weapon.Fire!.Id).Files,
                 f => Assert.StartsWith(dedicated ? "own/sound/" : "d2/sound/", f));
         }
@@ -1051,7 +1052,6 @@ public class RealAudioDataTests
     [InlineData(CueKind.EggHit, "snd_egg_land")]
     [InlineData(CueKind.EggBurst, "snd_egg_burst")]
     [InlineData(CueKind.LavaIgnition, "snd_lava_ignition")]
-    [InlineData(CueKind.WallArc, "snd_wall_arc")]
     [InlineData(CueKind.MorgDoor, "snd_morg_door")]
     [InlineData(CueKind.SwampRise, "snd_swamp_rise")]
     [InlineData(CueKind.SwampStep, "snd_swamp_step")]
@@ -1271,7 +1271,7 @@ public class RealAudioDataTests
             .SelectMany(s => s.Files).Distinct()
             .Where(path => path.StartsWith("own/sound/", StringComparison.Ordinal)
                 && !path.StartsWith("own/sound/ossuary/", StringComparison.Ordinal));
-        Assert.Equal(312, index.Files.Count);
+        Assert.Equal(326, index.Files.Count);
         var all = SoundIndex.Merge(index, SoundIndex.Read(Path.Combine(root, "forest", "index.json")),
             SoundIndex.Read(Path.Combine(root, "shrine", "index.json")));
         Assert.All(paths, path => Assert.True(all.TryGet(path, out _), path));
@@ -1285,9 +1285,38 @@ public class RealAudioDataTests
     }
 
     [Fact]
-    public void Teleport_SharesClassicLightningSound()
+    public void ElectricSpells_KeepMovementShotsAndParryDistinct()
     {
-        var b = RealAudioDefs().SoundBindings.Weapons;
-        Assert.Equal(b["lightning"].Fire!.Id, b["teleport"].Fire!.Id);
+        var defs = RealAudioDefs();
+        var b = defs.SoundBindings;
+        var cues = new[]
+        {
+            (b.Weapons["teleport"].Fire!.Id, "warp"),
+            (b.Weapons["lightning"].Fire!.Id, "bolt"),
+            (b.Weapons["chain_lightning"].Fire!.Id, "chain"),
+            (b.Projectiles["pj_sentry_bolt"].Fire!.Id, "sentry"),
+            (b.Ui[UiKeys.Parry].Id, "parry")
+        };
+        foreach (var (id, name) in cues)
+        {
+            var sound = defs.Sounds.Get(id);
+            Assert.Equal(Enumerable.Range(1, 3).Select(i => $"own/sound/effects/electric_{name}{i}.wav"), sound.Files);
+            Assert.True(sound.AvoidRepeat);
+        }
+        Assert.Equal("snd_cbolt", b.Weapons["lightning_sentry"].Fire!.Id);
+        Assert.Equal("snd_elecimp", b.Effects["fx_lightning_arc_hit"].Id);
+    }
+
+    [Fact]
+    public void SentryShots_EndBeforeNextOrbEvenAtLowestPitch()
+    {
+        var defs = RealAudioDefs();
+        var shot = defs.Sounds.Get(defs.SoundBindings.Projectiles["pj_sentry_bolt"].Fire!.Id);
+        var index = SoundIndex.Read(Path.Combine(RealData.RepoRoot(), "src", "DiabloDefenceRemastered", "OwnAssets", "sound", "effects.json"));
+        foreach (var file in shot.Files)
+        {
+            Assert.True(index.TryGet(file, out var info));
+            Assert.True(info.DurationTicks(shot.Pitch * (1f - shot.PitchJitter)) < 0.26f * SoundMixer.TicksPerSecond);
+        }
     }
 }
