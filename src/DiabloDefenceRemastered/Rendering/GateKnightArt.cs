@@ -12,7 +12,7 @@ namespace DiabloDefenceRemastered.Rendering;
 
 /// <summary>
 /// 문지기 기사와 성문 앞의 석상(2026-12-27). 규칙이 읽는 것과 같은 자세(<see cref="GateKnightBody"/>)를 뼈로 풀어 칸 하나에 3D 로 그리고, 그 칸을 유닛 그림처럼 쓴다. 그래서 가림·그림자·방의 빛·테두리는 다른 적과 같다.
-/// 망토와 자락(<see cref="KnightCloth"/>), 촉수(<see cref="KnightLimbs"/>), 걸음(<see cref="KnightGait"/>)은 틱마다 풀고 화면은 두 틱 사이를 이어 그린다.
+/// 망토와 자락(<see cref="KnightCloth"/>), 목의 팔(<see cref="KnightArm"/>), 걸음(<see cref="KnightGait"/>)은 틱마다 풀고 화면은 두 틱 사이를 이어 그린다.
 /// 움직이지 않는 것(석상, 땅에 꽂힌 칼집, 다시 굳은 몸)은 한 번만 그려 둔다. 석상이 없는 스테이지에서는 아무것도 읽지 않는다.
 /// </summary>
 internal sealed class GateKnightArt : IDisposable
@@ -25,7 +25,7 @@ internal sealed class GateKnightArt : IDisposable
 
     /// <summary>칸의 크기와 발 자리(월드 px).</summary>
     private readonly record struct Frame(int Width, int Height, int FootX, int FootY);
-    private static readonly Frame Fighting = new(440, 324, 220, 206), Standing = new(136, 184, 68, 152), Springing = new(108, 104, 54, 80);
+    private static readonly Frame Fighting = new(440, 324, 220, 206), Standing = new(136, 184, 68, 152), Springing = new(116, 132, 58, 108);
 
     /// <summary>색과 면이 보는 쪽을 함께 받는 그림.</summary>
     private sealed class Plate(GraphicsDevice device, Frame frame, int scale, int cells = 1) : IDisposable
@@ -85,17 +85,18 @@ internal sealed class GateKnightArt : IDisposable
         public KnightMove Move;
         public KnightStance Stance;
         public GateKnightRig.Draw? Draw;
-        public (Vector3 At, Vector3 Turn) Neck;
         public bool Off;
+        public float Shed;                    // 투구가 벗겨질 때 몸의 돌림
     }
 
-    private readonly record struct Goal(Vector2 At, float Yaw, KnightMove Move, float T, float Stretch, bool Unhelmed, Vector2 Flinch = default);
+    private readonly record struct Goal(Vector2 At, float Yaw, KnightMove Move, float T, float Stretch, bool Unhelmed, Vector2 Flinch = default, Vector2 Watch = default, KnightEncoreCue Encore = default);
 
-    private sealed class Life(KnightCloth[] cloths, uint key)
+    private sealed class Life(KnightCloth[] cloths, KnightHand hand, uint key)
     {
         public readonly KnightCloth[] Cloths = cloths;
         public readonly KnightGait Gait = new();
-        public readonly KnightLimbs Limbs = new();
+        public readonly KnightArm Arm = new(hand);
+        public bool Scraped;                          // 이번에 긁은 자리의 돌을 이미 튀겼다
         public readonly uint Key = key;
         public Beat Was, Now;
         public KnightStance Held;
@@ -127,23 +128,21 @@ internal sealed class GateKnightArt : IDisposable
         public Piece BodyPiece, SheathPiece;
     }
 
-    private sealed class Spot(Vector2 at, int swell, uint seed)
+    private sealed class Spot(KnightHand hand, Vector2 at, int swell, uint seed)
     {
         public readonly Vector2 At = at;
         public readonly int Swell = swell;
         public int Spike = -1, Tick = swell;
-        public readonly KnightSpikes Body = new(StableHash.ToUnit(seed) * MathF.Tau);
+        public readonly KnightSpikes Body = new(hand, StableHash.ToUnit(seed) * MathF.Tau);
         public float Time(float tick) => Spike >= 0 ? (tick - Spike) * World.Dt : MathF.Min(-.03f, (tick - Swell) * World.Dt - GateKnightBody.SpikeSwell);
     }
 
     private readonly Effect _fx;
-    private readonly EffectParameter _bones, _rings, _frame, _unit, _stone, _shade, _dark;
+    private readonly EffectParameter _bones, _frame, _unit, _stone, _shade, _dark;
     private readonly string _assets;
     private readonly IAppLog _log;
     private readonly RasterizerState _outside = RasterizerState.CullClockwise, _inside = RasterizerState.CullCounterClockwise;
     private readonly XnaVector4[] _boneRows = new XnaVector4[KnightBones.Count * 3];
-    private readonly Vector4[] _ringRows = new Vector4[KnightLimb.Rings * 2];
-    private readonly XnaVector4[] _ringSent = new XnaVector4[KnightLimb.Rings * 2];
     private readonly KnightCapsule[] _capsules = new KnightCapsule[KnightCloth.BodyCount];
     private readonly List<Still> _stills = [];
     private readonly List<Spot> _spots = [];
@@ -153,7 +152,9 @@ internal sealed class GateKnightArt : IDisposable
     private GateKnightMesh? _mesh;
     private KnightCloth[]? _settled, _spare;
     private RenderTarget2D? _darkness;
-    private Plate? _springs;
+    private Plate? _springs, _helmPlate;
+    private (Vector2 At, float Yaw)? _helm;              // 벗겨져 땅에 남은 투구: 벗겨질 때의 발밑과 돌림
+    private Piece? _helmPiece;
     private World? _world;
     private Life? _life;
     private double _last = double.NaN;
@@ -165,7 +166,6 @@ internal sealed class GateKnightArt : IDisposable
     {
         (_fx, _assets, _log) = (fx, assets, log);
         _bones = fx.Parameters["Bones"];
-        _rings = fx.Parameters["Rings"];
         _frame = fx.Parameters["Frame"];
         _unit = fx.Parameters["Unit"];
         _stone = fx.Parameters["Stone"];
@@ -206,6 +206,7 @@ internal sealed class GateKnightArt : IDisposable
         Follow(f, fx, self);
         Spring(f, fx);
         foreach (var still in _stills) Stand(device, f, still);
+        Dropped(device, f);
         if (_spots.Count > 0) DrawSpots(device, f, alpha);
         if (_life is { } life) Show(device, f, life, alpha);
     }
@@ -239,6 +240,8 @@ internal sealed class GateKnightArt : IDisposable
         _cue = -1;
         _life?.Plate?.Dispose();
         _life = null;
+        _helmPlate?.Dispose();
+        (_helm, _helmPiece, _helmPlate) = (null, null, null);
         foreach (var still in _stills)
         {
             still.Body?.Dispose();
@@ -297,7 +300,8 @@ internal sealed class GateKnightArt : IDisposable
     {
         _scale = scale;
         _springs?.Dispose();
-        _springs = null;
+        _helmPlate?.Dispose();
+        (_springs, _helmPlate, _helmPiece) = (null, null, null);
         foreach (var still in _stills)
         {
             still.Body?.Dispose();
@@ -320,23 +324,63 @@ internal sealed class GateKnightArt : IDisposable
             if (_life?.Key != self.Id.Key)
             {
                 _life?.Plate?.Dispose();
-                _life = new Life(_mesh!.Weave(), self.Id.Key) { Look = Math.Max(0, _stills.FindIndex(s => s.Folk is not null && s.Folk == folk)) };
+                _life = new Life(_mesh!.Weave(), _mesh.Hand, self.Id.Key) { Look = Math.Max(0, _stills.FindIndex(s => s.Folk is not null && s.Folk == folk)) };
             }
             var action = self.Action;
             var move = action.Active ? (KnightMove)action.Stage : KnightMove.None;
             // 깨어나기 전의 한두 틱은 아직 석상이다.
             if (move == KnightMove.None && folk is { Woken: false } && _life.Now.Move is KnightMove.None or KnightMove.Statue && !_life.Set) move = KnightMove.Statue;
-            Advance(_life, new(self.Pos, GateKnightBody.Yaw(action.Active ? action.Dir : self.Facing), move, action.T, action.DashLength, GateKnight.Unhelmed(self), CryptCombatArt.Flinch(self, f.StageTick - 1)), f.StageTick);
+            var (encore, again) = action.Active && action.Sub == 1 ? GateKnightBody.Encore(move) : default;
+            Scrape(fx, action, move, encore, again, self.Pos, f.StageTick);
+            Advance(_life, new(self.Pos, GateKnightBody.Yaw(action.Active ? action.Dir : self.Facing), move, action.T, action.DashLength, GateKnight.Unhelmed(self), CryptCombatArt.Flinch(self, f.StageTick - 1), Ground(f.World.Hero.Pos - self.Pos), new(encore, action.T - again, Ground(action.Point))), f.StageTick);
             return;
         }
         for (var i = fx.CorpseCount - 1; i >= 0; i--)
         {
             ref readonly var c = ref fx.CorpseAt(i);
             if (c.Enemy.Id != GateKnight.Id) continue;
-            _life ??= new Life(_mesh!.Weave(), c.Id.Key) { Unhelmed = true };
+            _life ??= new Life(_mesh!.Weave(), _mesh.Hand, c.Id.Key) { Unhelmed = true };
             _life.Fallen = true;
-            Advance(_life, new(c.Pos, GateKnightBody.Yaw(c.Facing), KnightMove.Die, (f.StageTick - c.Tick) * World.Dt, 1f, _life.Unhelmed), f.StageTick);
+            Advance(_life, new(c.Pos, GateKnightBody.Yaw(c.Facing), KnightMove.Die, (f.StageTick - c.Tick) * World.Dt, 1f, _life.Unhelmed, Watch: Ground(f.World.Hero.Pos - c.Pos)), f.StageTick);
             return;
+        }
+    }
+
+    // 손톱이 바닥을 긁기 시작하면 그 길을 따라 잔돌이 밀려난다. 옆으로 쓸 때와 콤보 끝에 긁어 올릴 때가 같다.
+    private void Scrape(FxSystem fx, in ActionState action, KnightMove move, KnightEncore encore, float again, Vector2 foot, int tick)
+    {
+        bool rakes = encore == KnightEncore.Rake;
+        float from = rakes ? again : GateKnightBody.LashAt - .06f, span = rakes ? .115f : .19f;
+        if (!rakes && move != KnightMove.Sweep || action.T < from)
+        {
+            _life!.Scraped = false;
+            return;
+        }
+        if (_life!.Scraped) return;
+        _life.Scraped = true;
+        float turn = rakes ? GateKnightBody.RakeTurn(action.Point - foot, action.Dir) : 0f;
+        var dir = action.Dir;
+        var path = new (Vector2 Foot, Vector2 Dir, float Delay)[rakes ? 9 : 14];
+        for (var k = 0; k < path.Length; k++)
+        {
+            float s = span * k / (path.Length - 1);
+            var at = Nail(s);
+            // 돌은 손톱 앞에서 밀려난다. 손톱 밑에서 튀면 손이 바닥을 스치기만 한 것처럼 보인다
+            var push = Vector2.Normalize((Nail(s + .01f) - at) * new Vector2(1f, FacingMath.IsoYScale));
+            path[k] = (at + push * new Vector2(9f, 4.5f), push, s);
+        }
+        fx.Scrapes.Enqueue(new(path, tick));
+
+        Vector2 Nail(float s)
+        {
+            if (rakes)
+            {
+                var tip = GateKnightBody.Rake(s, turn);
+                return foot + GateKnightBody.Floor(new(tip.X, tip.Y), dir);
+            }
+            var (az, far) = GateKnightBody.Lash(from + s);
+            var at = GateKnightRig.Toward(az, 0f) * far;
+            return foot + GateKnightBody.Floor(new(at.X, at.Y), dir);
         }
     }
 
@@ -390,14 +434,17 @@ internal sealed class GateKnightArt : IDisposable
         }
         if (goal.Flinch != default && goal.Move is not (KnightMove.Statue or KnightMove.Wake or KnightMove.Unhelm or KnightMove.Die))
             GateKnightBody.Jolt(ref now.Stance, goal.Flinch, goal.Yaw, acting);
-        now.Neck = GateKnightBody.Neck(goal.Move, goal.T, goal.Stretch);
+        GateKnightBody.Heave(ref now.Stance, goal.Encore, goal.Encore.At - ground, goal.Yaw);
         now.Off = goal.Move == KnightMove.Unhelm ? goal.T >= GateKnightBody.BurstAt : goal.Unhelmed;
         life.Unhelmed = now.Off;
+        now.Shed = now.Off && was.Off ? was.Shed : goal.Yaw;
+        // 구르다 멎은 투구는 그 자리에 남는다
+        if (was.Move == KnightMove.Unhelm && was.Off && goal.Move != KnightMove.Unhelm) _helm = (was.At, was.Shed);
         life.Age = now.Off ? goal.Move == KnightMove.Unhelm ? goal.T - GateKnightBody.BurstAt : life.Age + dt : 0f;
 
         Span<KnightBone> bones = stackalloc KnightBone[KnightBones.Count];
         var root = KnightBone.Move(new(ground, 0f)) * KnightBone.Yaw(goal.Yaw);
-        Pose(now, root, bones, Loose(now));
+        Pose(now, root, bones);
         Scrape(life, bones[KnightBones.Sword].T, now);
         Tread(life, now);
         if (!life.Set)
@@ -421,8 +468,8 @@ internal sealed class GateKnightArt : IDisposable
         var wind = new Vector3(4f * MathF.Sin(now.Clock * 1.7f), 3f + 3f * MathF.Sin(now.Clock * 2.3f + 1f), 0f) * (1f - heavy);
         if (heavy < 1f)
             foreach (var cloth in life.Cloths) cloth.Step(bones, _capsules, root.Y, wind, dt, heavy);
-        if (now.Off) life.Limbs.Step(bones, goal.Yaw, goal.Move, goal.T, life.Age, now.Clock, Dry(now), dt);
-        else life.Limbs.Hide();
+        if (now.Off) life.Arm.Step(bones, ground, goal.Yaw, goal.Watch, goal.Move, goal.T, goal.Stretch, life.Age, now.Clock, dt, goal.Encore);
+        else life.Arm.Hide();
     }
 
     // 들렸던 발이 땅에 닿은 때를 적는다. 몸이 뒤집히는 공중제비는 내려찍는 소리가 대신한다.
@@ -501,12 +548,6 @@ internal sealed class GateKnightArt : IDisposable
         return s;
     }
 
-    private static float Loose(in Beat b) => b.Move switch
-    {
-        KnightMove.Unhelm => GateKnightBody.Ease(GateKnightBody.BurstAt + .9f, GateKnightBody.BurstAt + 1.8f, b.T),
-        KnightMove.Die => 1f - GateKnightBody.Ease(.2f, 1.2f, b.T),
-        _ => 1f,
-    };
     private static float Dry(in Beat b) => b.Move == KnightMove.Die ? GateKnightBody.Ease(.7f, 3.2f, b.T) : 0f;
     private static float Stony(in Beat b) => b.Move switch
     {
@@ -516,11 +557,13 @@ internal sealed class GateKnightArt : IDisposable
         _ => 0f,
     };
 
-    private static void Pose(in Beat b, in KnightBone root, Span<KnightBone> bones, float loose)
+    private static void Pose(in Beat b, in KnightBone root, Span<KnightBone> bones)
     {
         GateKnightRig.Solve(b.Stance, bones, b.Draw);
         foreach (ref var bone in bones) bone = root * bone;
-        if (b.Off) bones[KnightBones.Helm] = KnightLimbs.Helm(bones, b.Neck, b.Clock, loose);
+        ref var helm = ref bones[KnightBones.Helm];
+        if (b.Off) helm = KnightBone.Move(new(0f, 0f, -90f));
+        else if (b.Move == KnightMove.Unhelm) helm = KnightHelm.Knocked(helm, b.T);
     }
 
     /// <summary>두 틱 사이의 몸.</summary>
@@ -532,7 +575,6 @@ internal sealed class GateKnightArt : IDisposable
         o.Clock = float.Lerp(a.Clock, b.Clock, t);
         o.Stance = KnightStance.Mix(a.Stance, b.Stance, t);
         if (a.Move == b.Move && a.T <= b.T) o.T = float.Lerp(a.T, b.T, t);
-        if (a.Off == b.Off) o.Neck = (Vector3.Lerp(a.Neck.At, b.Neck.At, t), Vector3.Lerp(a.Neck.Turn, b.Neck.Turn, t));
         if (a.Draw is { } p && b.Draw is { } q)
             o.Draw = new(float.Lerp(p.Plant, q.Plant, t), q.Planted, float.Lerp(p.Along, q.Along, t), float.Lerp(p.Height, q.Height, t), float.Lerp(p.Join, q.Join, t));
         return o;
@@ -541,13 +583,13 @@ internal sealed class GateKnightArt : IDisposable
     /// <summary>월드 px → 땅에 붙은 모형 자리.</summary>
     private static Vector2 Ground(Vector2 at) => new(at.X / Unit, -at.Y * FacingMath.IsoYScale / Unit);
 
-    // 땅이 들썩이는 자리와 솟는 촉수
+    // 땅이 들썩이는 자리와 솟는 손
     private void Spring(WorldFrame f, FxSystem fx)
     {
         foreach (var cue in fx.KnightCues)
         {
             if (cue.Tick <= _cue) continue;
-            if (cue.Kind == CueKind.KnightSwell) _spots.Add(new Spot(cue.Pos, cue.Tick, StableHash.Of((uint)cue.Tick, (uint)(int)cue.Pos.X)));
+            if (cue.Kind == CueKind.KnightSwell) _spots.Add(new Spot(_mesh!.Hand, cue.Pos, cue.Tick, StableHash.Of((uint)cue.Tick, (uint)(int)cue.Pos.X)));
             else if (cue.Kind == CueKind.KnightSpike && _spots.FindLast(s => s.Spike < 0) is { } spot) spot.Spike = cue.Tick;
         }
         foreach (var cue in fx.KnightCues) _cue = Math.Max(_cue, cue.Tick);
@@ -614,6 +656,30 @@ internal sealed class GateKnightArt : IDisposable
         _pieces.Add(still.SheathPiece with { At = still.At + foot, Box = new(box.X0 - foot.X, box.Y0 - foot.Y, box.X1 - foot.X, box.Y1 - foot.Y) });
     }
 
+    // 벗겨져 땅에 남은 투구. 멎은 뒤로는 움직이지 않으므로 한 번만 그린다.
+    private void Dropped(GraphicsDevice device, WorldFrame f)
+    {
+        if (_helm is not { } helm) return;
+        var rest = KnightHelm.At(KnightHelm.Still, helm.Yaw);
+        var at = rest.T;
+        var foot = helm.At + GateKnightBody.Floor(new(at.X, at.Y), GateKnightBody.Look(helm.Yaw));
+        if (!Seen(f, foot, Springing)) return;
+        if (_helmPiece is null)
+        {
+            _helmPlate ??= new Plate(device, Springing, _scale);
+            var bone = KnightBone.Yaw(helm.Yaw) * KnightBone.Move(new(-at.X, -at.Y, 0f)) * rest;
+            Measure();
+            Lit(device);
+            Loose(device, bone, "ArmDepth");
+            _helmPlate.Begin(device);
+            _frame.SetValue(Where(Springing));
+            device.RasterizerState = _outside;
+            Loose(device, bone, "Arm");
+            _helmPiece = Cut(_helmPlate, 0, foot, caster: true);
+        }
+        _pieces.Add(_helmPiece.Value);
+    }
+
     private void Show(GraphicsDevice device, WorldFrame f, Life life, float alpha)
     {
         var body = Between(life.Was, life.Now, alpha);
@@ -630,23 +696,27 @@ internal sealed class GateKnightArt : IDisposable
         }
         life.Plate ??= new Plate(device, Fighting, _scale);
         Span<KnightBone> bones = stackalloc KnightBone[KnightBones.Count];
-        Pose(body, KnightBone.Yaw(body.Yaw), bones, Loose(body));
+        Pose(body, KnightBone.Yaw(body.Yaw), bones);
         var origin = new Vector3(Ground(body.At), 0f);
         bool sheath = body.Draw is { Planted: false };
         Measure();
         for (var k = 0; k < life.Cloths.Length; k++) Cover(_mesh!.Drape(k, life.Cloths[k], alpha, origin));
         Send(bones, nape: !body.Off, sheath);
         var limbs = body.Off ? life : null;
+        KnightBone? loose = body.Off && body.Move == KnightMove.Unhelm ? KnightBone.Yaw(body.Shed) * KnightHelm.At(body.T, body.Shed) : null;     // 떨어지는 투구
         Shadow(device, body: true, nape: !body.Off, sheath, cloth: true, limbs, alpha, origin);
+        if (loose is { } shaded) Loose(device, shaded, "ArmDepth");
         life.Plate.Begin(device);
         _frame.SetValue(Where(Fighting));
+        if (limbs is not null) Rows(bones);       // 그림자를 그리며 팔의 뼈로 덮였다
         float dry = Dry(body), stone = Stony(body);
-        Solids(device, new XnaVector4(stone, 1f, life.Look * 3.7f, dry), body.Clock, body: true, nape: !body.Off, sheath, cloth: true, gleam: GateKnightBody.Gleam(body.Move, body.T));
+        Solids(device, new XnaVector4(stone, 1f, life.Look * 3.7f, dry), body.Clock, body: true, nape: !body.Off, sheath, cloth: true);
         if (limbs is not null)
         {
-            device.RasterizerState = RasterizerState.CullNone;
-            foreach (var limb in life.Limbs.All) Limb(device, limb, alpha, origin, "Flesh", new XnaVector4(stone, 0f, 0f, dry));
+            device.RasterizerState = _outside;
+            Reach(device, life.Arm, alpha, origin, "Arm", new XnaVector4(stone, 0f, life.Look * 3.7f, dry));
         }
+        if (loose is { } falling) Loose(device, falling, "Arm");
         if (body.Move == KnightMove.Wake) Chips(device, body.T, life.Key);
         life.Shown = Cut(life.Plate, 0, body.At, caster: true) with
         {
@@ -699,11 +769,12 @@ internal sealed class GateKnightArt : IDisposable
             float t = spot.Time(spot.Tick - 1 + alpha);
             for (var j = 0; j < KnightSpikes.Stones; j++) stones[j] = spot.Body.Stone(j, t);
             device.RasterizerState = RasterizerState.CullNone;
-            Stones(device, stones, 0f);
-            foreach (var limb in spot.Body.All) Limb(device, limb, alpha, Vector3.Zero, "Flesh", default);
+            Stones(device, stones, .9f);      // 갓 깨져 뒤집힌 돌은 바닥보다 밝다
+            device.RasterizerState = _outside;
+            Reach(device, spot.Body.Arm, alpha, Vector3.Zero, "Arm", default);
             Measure();
             (_low, _high) = (new(-Springing.FootX, -Springing.FootY), new(Springing.Width - Springing.FootX, Springing.Height - Springing.FootY));
-            _pieces.Add(Cut(_springs, i, spot.At, caster: spot.Spike >= 0));
+            _pieces.Add(Cut(_springs, i, spot.At + new Vector2(0f, 3f), caster: spot.Spike >= 0));      // 그 자리에 선 상대의 다리보다 앞에 그린다
         }
     }
 
@@ -736,11 +807,11 @@ internal sealed class GateKnightArt : IDisposable
             for (var k = 0; k < _mesh!.Cloths; k++) _mesh.DrawCloth(device, k);
         }
         if (limbs is null) return;
-        foreach (var limb in limbs.Limbs.All) Limb(device, limb, alpha, origin, "FleshDepth", default);
+        Reach(device, limbs.Arm, alpha, origin, "ArmDepth", default);
     }
 
     // 바깥 면을 그린 뒤, 벌어진 갑옷 틈과 천 뒤로 보이는 안쪽 면을 어둡게 그린다.
-    private void Solids(GraphicsDevice device, XnaVector4 stone, float clock, bool body, bool nape, bool sheath, bool cloth, float gleam = 0f)
+    private void Solids(GraphicsDevice device, XnaVector4 stone, float clock, bool body, bool nape, bool sheath, bool cloth)
     {
         device.BlendState = BlendState.Opaque;
         device.DepthStencilState = DepthStencilState.Default;
@@ -748,7 +819,7 @@ internal sealed class GateKnightArt : IDisposable
         for (var side = 1; side >= -1; side -= 2)
         {
             device.RasterizerState = side > 0 ? _outside : _inside;
-            _unit.SetValue(new XnaVector4(Unit, clock, side, gleam));
+            _unit.SetValue(new XnaVector4(Unit, clock, side, 0f));
             Use("Body");
             if (body) _mesh!.DrawBody(device, nape, sheath);
             else if (sheath) _mesh!.DrawSheath(device);
@@ -758,21 +829,35 @@ internal sealed class GateKnightArt : IDisposable
         }
     }
 
-    private void Limb(GraphicsDevice device, KnightLimb limb, float mix, Vector3 origin, string technique, XnaVector4 stone)
+    // 목에서 나온 팔
+    private void Reach(GraphicsDevice device, KnightArm arm, float mix, Vector3 origin, string technique, XnaVector4 stone)
     {
-        if (!limb.Shown) return;
-        limb.Show(mix, origin, _ringRows);
-        for (var i = 0; i < _ringRows.Length; i++)
+        if (!arm.Shown) return;
+        Span<KnightBone> bones = stackalloc KnightBone[KnightBones.Count];
+        arm.Show(mix, origin, bones);
+        float cut = arm.Cut(mix);
+        for (var k = 0; k < KnightArm.Bones; k++)
         {
-            var r = _ringRows[i];
-            _ringSent[i] = new(r.X, r.Y, r.Z, r.W);
-            if ((i & 1) == 0) Cover(new(r.X, r.Y, r.Z), r.W);
+            var (low, high) = _mesh!.ArmBoxes[k];
+            if (k < KnightArm.Palm) low.X = MathF.Max(low.X, cut);
+            Cover((low, high), bones[k]);
         }
-        _rings.SetValue(_ringSent);
-        _unit.SetValue(new XnaVector4(Unit, 0f, 1f, limb.Seed));
+        Rows(bones);
+        _unit.SetValue(new XnaVector4(Unit, 0f, 1f, cut));
         _stone.SetValue(stone);
         Use(technique);
-        _mesh!.DrawTube(device);
+        _mesh!.DrawArm(device);
+    }
+
+    // 벗겨져 나간 투구
+    private void Loose(GraphicsDevice device, in KnightBone bone, string technique)
+    {
+        Cover(_mesh!.HelmBox, bone);
+        Rows([bone]);
+        _unit.SetValue(new XnaVector4(Unit, 0f, 1f, -90f));
+        _stone.SetValue(XnaVector4.Zero);
+        Use(technique);
+        _mesh.DrawHelm(device);
     }
 
     private void Stones(GraphicsDevice device, ReadOnlySpan<KnightBone> bones, float pale)
@@ -844,7 +929,7 @@ internal sealed class GateKnightArt : IDisposable
 
     // ── 끼워 넣기 ────────────────────────────────────────────
 
-    /// <summary>석상, 꽂힌 칼집, 솟는 촉수, 무릎 꿇고 굳은 몸. 발 자리로 가림 순서를 정해 유닛처럼 그린다.</summary>
+    /// <summary>석상, 꽂힌 칼집, 솟는 손, 벗겨진 투구, 무릎 꿇고 굳은 몸. 발 자리로 가림 순서를 정해 유닛처럼 그린다.</summary>
     public List<Piece> Pieces => _pieces;
     /// <summary>이번 프레임에 디딘 발의 자리. 발소리를 낸다.</summary>
     public IReadOnlyList<Vector2> Steps => _steps;
@@ -867,6 +952,7 @@ internal sealed class GateKnightArt : IDisposable
     public void Dispose()
     {
         _springs?.Dispose();
+        _helmPlate?.Dispose();
         _darkness?.Dispose();
         _life?.Plate?.Dispose();
         foreach (var still in _stills)

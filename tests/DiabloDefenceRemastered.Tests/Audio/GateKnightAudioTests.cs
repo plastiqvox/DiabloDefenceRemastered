@@ -31,7 +31,7 @@ public sealed class GateKnightAudioTests
                 if (cue.Subject is not EnemyDef { Id: "gate_knight" } || !router.TryCue(cue, world, out var request)) continue;
                 if (!request.Def.Id.StartsWith("snd_knight_", StringComparison.Ordinal)) continue;
                 Assert.Equal(cue.Pos, request.Pos);
-                bool fixedPosition = cue.Kind is CueKind.KnightSlam or CueKind.KnightSwell or CueKind.KnightSpike;
+                bool fixedPosition = cue.Kind is CueKind.KnightSlam or CueKind.KnightSwell or CueKind.KnightSpike or CueKind.KnightHelmet;
                 Assert.Equal(fixedPosition ? default : cue.Source, request.Source);
                 sounds.Add(request);
             }
@@ -76,9 +76,10 @@ public sealed class GateKnightAudioTests
     [InlineData(KnightMove.Triple, 2.7f, "swing swing swing cleave slam")]
     [InlineData(KnightMove.Flips, 3.2f, "cleave slam cleave slam cleave slam")]
     [InlineData(KnightMove.Stomp, 1f, "stomp swing")]
-    [InlineData(KnightMove.Sweep, 1.5f, "swing lash")]
-    [InlineData(KnightMove.Flail, 1.3f, "lash helm")]
-    [InlineData(KnightMove.Burrow, 3.2f, "slam swell spike swell spike swell spike swell spike")]
+    [InlineData(KnightMove.Sweep, 1.5f, "swing ready lash rake")]
+    [InlineData(KnightMove.Flail, 1.3f, "ready lash palm")]
+    [InlineData(KnightMove.Unhelm, 3.2f, "burst helm emerge")]
+    [InlineData(KnightMove.Burrow, 3.2f, "slam swell spike swell_next spike swell_next spike swell_next spike")]
     public void Move_PlaysItsOwnSoundsInOrder(KnightMove move, float seconds, string expected)
     {
         var world = AtGate();

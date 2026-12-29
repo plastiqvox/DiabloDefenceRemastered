@@ -333,12 +333,13 @@
       // 숲길: 길목이 덤불로 막힐 때·다시 열릴 때, 순례자가 돌아볼 때
       "forest_road_shut": "snd_road_shut", "forest_road_opened": "snd_road_opened", "forest_pilgrim_wake": "snd_pilgrim_wake",
       "forest_pilgrim_effort": "snd_pilgrim_effort", "forest_murmur": "snd_pilgrim_murmur",
-      // 문지기 기사: 석상이 갈라질 때, 칼을 뽑을 때, 칼이 지나갈 때, 땅을 칠 때, 투구가 떨어질 때, 촉수가 솟기 전과 솟을 때, 쇠 발을 디딜 때
+      // 문지기 기사: 석상이 갈라질 때, 칼을 뽑을 때, 칼이 지나갈 때, 땅을 칠 때, 목이 터질 때, 손이 솟기 전과 솟을 때, 쇠 발을 디딜 때, 벗겨진 투구가 떨어질 때, 목의 손이 치기 전 · 크게 칠 때 · 덧칠 때 · 긁을 때, 팔이 나올 때
       "knight_stir": "snd_knight_stir", "knight_draw": "snd_knight_draw", "knight_swing": "snd_knight_swing", "knight_slam": "snd_knight_slam",
       "knight_plant": "snd_knight_plant", "knight_drag": "snd_knight_drag", "knight_stomp": "snd_knight_stomp",
       "knight_thrust": "snd_knight_thrust", "knight_cleave": "snd_knight_cleave",
-      "knight_lash": "snd_knight_lash", "knight_helm": "snd_knight_helm",
-      "knight_burst": "snd_knight_burst", "knight_swell": "snd_knight_swell", "knight_spike": "snd_knight_spike", "knight_step": "snd_knight_step",
+      "knight_lash": "snd_knight_lash", "knight_lash_light": "snd_knight_lash_light", "knight_helm": "snd_knight_helm",
+      "knight_ready": "snd_knight_ready", "knight_palm": "snd_knight_palm", "knight_slap": "snd_knight_slap", "knight_rake": "snd_knight_rake", "knight_emerge": "snd_knight_emerge",
+      "knight_burst": "snd_knight_burst", "knight_swell": "snd_knight_swell", "knight_swell_next": "snd_knight_swell_next", "knight_spike": "snd_knight_spike", "knight_step": "snd_knight_step",
       "step_light": "snd_step_light",
       "step_medium": "snd_step_medium",
       "step_heavy": "snd_step_heavy",

@@ -1,4 +1,5 @@
 using DiabloDefenceRemastered.Core.Art;
+using DiabloDefenceRemastered.Core.Sim.Enemies.Parts;
 
 namespace DiabloDefenceRemastered.Core.Audio;
 
@@ -167,18 +168,23 @@ public sealed class SoundRouter(GameDefs defs)
             case CueKind.KnightThrust: sound = Ui(UiKeys.KnightThrust); break;
             case CueKind.KnightCleave: sound = Ui(UiKeys.KnightCleave); break;
             case CueKind.KnightDrag: sound = Ui(UiKeys.KnightDrag); break;
-            case CueKind.KnightLash: sound = Ui(UiKeys.KnightLash); break;
+            case CueKind.KnightLash: sound = Ui(cue.Pattern == nameof(KnightEncore.Slap) ? UiKeys.KnightLashLight : UiKeys.KnightLash); break;
+            case CueKind.KnightReady: sound = Ui(UiKeys.KnightReady); break;
+            case CueKind.KnightRake: sound = Ui(UiKeys.KnightRake); break;
+            case CueKind.KnightHelmet: sound = Ui(UiKeys.KnightHelm); break;
+            case CueKind.KnightEmerge: sound = Ui(UiKeys.KnightEmerge); break;
             case CueKind.KnightSlam:
                 sound = Ui(cue.Pattern switch
                 {
                     nameof(KnightMove.Wake) => UiKeys.KnightPlant,
                     nameof(KnightMove.Stomp) => UiKeys.KnightStomp,
-                    nameof(KnightMove.Flail) => UiKeys.KnightHelm,
+                    nameof(KnightMove.Flail) => UiKeys.KnightPalm,
+                    nameof(KnightEncore.Slap) => UiKeys.KnightSlap,
                     _ => UiKeys.KnightSlam,
                 });
                 break;
             case CueKind.KnightBurst: sound = Ui(UiKeys.KnightBurst); break;
-            case CueKind.KnightSwell: sound = Ui(UiKeys.KnightSwell); break;
+            case CueKind.KnightSwell: sound = Ui(cue.Pattern == GateKnight.Following ? UiKeys.KnightSwellNext : UiKeys.KnightSwell); break;
             case CueKind.KnightSpike: sound = Ui(UiKeys.KnightSpike); break;
             case CueKind.WeaponFired:
                 if (cue.Subject is WeaponDef w && b.Weapons.TryGetValue(w.Id, out var wf)) sound = Resolve(wf.Fire);
@@ -329,7 +335,7 @@ public sealed class SoundRouter(GameDefs defs)
             CueKind.StrikeReady or CueKind.StrikeCarry or CueKind.StrikeSwing or CueKind.StrikeMelt => EntityId.Hero,
             CueKind.WeaponFired or CueKind.ShieldHold or CueKind.ShieldShatter or CueKind.Parry or CueKind.HeroHurt or CueKind.HeroDied or CueKind.DeathDefiance => EntityId.Hero,
             CueKind.ProjectileLanded => default,   // 쏜 쪽이 아니라 떨어진 자리에서 난다
-            CueKind.KnightSlam or CueKind.KnightSwell or CueKind.KnightSpike => default,   // 지면의 소리는 기사를 따라가지 않는다
+            CueKind.KnightSlam or CueKind.KnightSwell or CueKind.KnightSpike or CueKind.KnightHelmet => default,   // 지면의 소리는 기사를 따라가지 않는다
             _ => cue.Source.IsHero ? default : cue.Source,
         };
         request = new SoundRequest(sound, cue.Tick, pos, category, limit,
@@ -635,12 +641,13 @@ public static class UiKeys
     /// <summary>길목의 덤불이 솟아 막음 · 도로 땅속으로 물러남 · 순례자가 돌아봄.</summary>
     public const string RoadShut = "forest_road_shut", RoadOpened = "forest_road_opened", PilgrimWake = "forest_pilgrim_wake";
     public const string PilgrimEffort = "forest_pilgrim_effort";
-    /// <summary>문지기 기사: 석상이 갈라짐 · 칼을 뽑음 · 칼이나 촉수가 바람을 가름 · 땅을 침 · 투구가 떨어지고 촉수가 나옴 · 땅이 들썩임 · 촉수가 솟음 · 쇠 발을 디딤(그림 쪽 시간표).</summary>
+    /// <summary>문지기 기사: 석상이 갈라짐 · 칼을 뽑음 · 칼이나 손이 바람을 가름 · 땅을 침 · 목이 터짐 · 땅이 들썩임 · 손이 솟음 · 쇠 발을 디딤(그림 쪽 시간표) · 손의 사슬이 당겨짐 · 손바닥이 크게 · 짧게 떨어짐 · 손톱이 긁음 · 팔이 펴져 나옴.</summary>
     public const string KnightStir = "knight_stir", KnightDraw = "knight_draw", KnightSwing = "knight_swing", KnightSlam = "knight_slam";
-    public const string KnightBurst = "knight_burst", KnightSwell = "knight_swell", KnightSpike = "knight_spike", KnightStep = "knight_step";
-    public const string KnightDrag = "knight_drag", KnightLash = "knight_lash", KnightPlant = "knight_plant";
+    public const string KnightBurst = "knight_burst", KnightSwell = "knight_swell", KnightSwellNext = "knight_swell_next", KnightSpike = "knight_spike", KnightStep = "knight_step";
+    public const string KnightDrag = "knight_drag", KnightLash = "knight_lash", KnightLashLight = "knight_lash_light", KnightPlant = "knight_plant";
     public const string KnightThrust = "knight_thrust", KnightCleave = "knight_cleave";
     public const string KnightStomp = "knight_stomp", KnightHelm = "knight_helm";
+    public const string KnightReady = "knight_ready", KnightPalm = "knight_palm", KnightSlap = "knight_slap", KnightRake = "knight_rake", KnightEmerge = "knight_emerge";
     public const string CryptDrip = "crypt_drip";
     public const string ForestWind = "forest_wind", ForestWood = "forest_wood", ForestLeaves = "forest_leaves";
     public const string ForestBrush = "forest_brush", ForestCrow = "forest_crow", ForestDrop = "forest_drop";
@@ -716,8 +723,9 @@ public static class UiKeys
         IsellaFan, IsellaRedraw, IsellaIncoming, IsellaVanish, IsellaFall, IsellaCut, IsellaLand, IsellaBurst, IsellaPhase,
         IsellaDraw, IsellaLock, GhoulPounce, GhoulStep, GhoulLeap, GuardBreak, TendrilSweep, TendrilSnap, StaffArc, VeilVanish, VeilReturn, JudgmentDraw,
         RoadShut, RoadOpened, PilgrimWake, PilgrimEffort,
-        KnightStir, KnightDraw, KnightSwing, KnightSlam, KnightBurst, KnightSwell, KnightSpike, KnightStep,
-        KnightDrag, KnightLash, KnightPlant, KnightStomp, KnightHelm,
+        KnightStir, KnightDraw, KnightSwing, KnightSlam, KnightBurst, KnightSwell, KnightSwellNext, KnightSpike, KnightStep,
+        KnightDrag, KnightLash, KnightLashLight, KnightPlant, KnightStomp, KnightHelm,
+        KnightReady, KnightPalm, KnightSlap, KnightRake, KnightEmerge,
         KnightThrust, KnightCleave,
         StrikeReady, StrikeCarry, StrikeStep, StrikeStomp, StrikeSwing, StrikeReturn, StrikeHeavy,
         StrikeWave, StrikeGale, StrikeHit, StrikeBurst, StrikeChilled, StrikeMelt, StrikeSnap,

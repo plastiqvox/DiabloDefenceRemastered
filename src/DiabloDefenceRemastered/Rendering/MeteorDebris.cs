@@ -102,10 +102,11 @@ internal sealed class MeteorDebris : IDisposable
     }
 
     /// <summary>지팡이에 찍힌 석판 조각. <paramref name="aim"/> = 휘두른 쪽(바닥 방향).</summary>
-    public void AddSlab(Vector2 foot, Vector2 aim, float radius, int tick, uint seed, ArenaGrid? arena, float glow = 0.55f)
+    /// <param name="clear">찍은 손이 덮은 반경(px). 돌이 그 바깥에서 둥글게 튄다. 가운데에서 튀면 착지 먼지가 손을 가린다.</param>
+    public void AddSlab(Vector2 foot, Vector2 aim, float radius, int tick, uint seed, ArenaGrid? arena, float glow = 0.55f, float clear = 0f)
     {
         if (_impacts.Count == MaxImpacts) _impacts.RemoveAt(0);
-        _impacts.Add(new Impact(foot, radius, tick, Chip(foot, aim, radius, seed, arena), Glow: glow, Pool: 0f));
+        _impacts.Add(new Impact(foot, radius, tick, Chip(foot, aim, radius, seed, arena, clear), Glow: glow, Pool: 0f));
     }
 
     /// <summary>달리는 균열이 지나는 순간마다 양옆으로 들썩이는 돌. <paramref name="speed"/> = 머리의 속도(px/초).</summary>
@@ -164,8 +165,8 @@ internal sealed class MeteorDebris : IDisposable
         _impacts.Add(new Impact(foot, 60f, tick, [.. pieces], Glow: 0.4f, Pool: 0f));
     }
 
-    /// <summary>틈의 가장자리에서 밀려나 구르는 잔돌. 자리마다 <c>Delay</c> 초 뒤에 떨어져 나온다.</summary>
-    public void AddSpill(IReadOnlyList<(Vector2 Foot, Vector2 Dir, float Delay)> holes, int tick, uint seed, ArenaGrid? arena)
+    /// <summary>틈의 가장자리에서 밀려나 구르는 잔돌. 자리마다 <c>Delay</c> 초 뒤부터 <paramref name="late"/> 초 안에 떨어져 나온다.</summary>
+    public void AddSpill(IReadOnlyList<(Vector2 Foot, Vector2 Dir, float Delay)> holes, int tick, uint seed, ArenaGrid? arena, float late = .30f)
     {
         if (_impacts.Count == MaxImpacts) _impacts.RemoveAt(0);
         const int each = 11;
@@ -182,18 +183,18 @@ internal sealed class MeteorDebris : IDisposable
             var piece = rubble
                 ? Launch(Size.Rubble, origin, angle, 1.3f + 1.5f * R(2), .13f + .10f * R(3), 5f + 13f * R(4), .10f, 0f, 9f, .9f + .5f * R(5), SlabHeat, SlabGravity, key, R(12), R(13), arena)
                 : Launch(Size.Chip, origin, angle, .5f + .7f * R(2), .14f + .20f * R(3), 6f + 26f * R(4) * R(11), .16f, 2.6f, 10f, .5f + .5f * R(5), SlabHeat, SlabGravity, key, R(12), R(13), arena);
-            pieces[i] = piece with { Delay = piece.Delay + delay + .30f * R(8) };
+            pieces[i] = piece with { Delay = piece.Delay + delay + late * R(8) };
         }
         _impacts.Add(new Impact(holes[0].Foot, 60f, tick, pieces, Glow: 0f, Pool: 0f));
     }
 
-    private static Piece[] Chip(Vector2 foot, Vector2 aim, float radius, uint seed, ArenaGrid? arena)
+    private static Piece[] Chip(Vector2 foot, Vector2 aim, float radius, uint seed, ArenaGrid? arena, float clear)
     {
         const int count = SlabChunks + SlabRubble + SlabChips;
         var pieces = new Piece[count];
         var main = MathF.Atan2(aim.Y, aim.X);
         // 앞과 양옆으로 갈라진 줄기. 자루가 있는 뒤쪽은 비운다.
-        float Lane(uint k) => main + (k - 1.5f + 0.7f * (StableHash.ToUnit(StableHash.Of(seed, k, 7u)) - 0.5f)) * 1.15f;
+        float Lane(uint k) => main + (k - 1.5f + 0.7f * (StableHash.ToUnit(StableHash.Of(seed, k, 7u)) - 0.5f)) * (clear > 0f ? MathF.Tau / SlabChunks : 1.15f);
         for (uint i = 0; i < count; i++)
         {
             var key = StableHash.Of(seed, i, 67u);
@@ -208,7 +209,8 @@ internal sealed class MeteorDebris : IDisposable
                 _ => (R(9) < 0.7f ? lane + (R(6) + R(10) - 1f) * 0.6f : R(6) * MathF.Tau, 0.55f + 0.95f * R(2) * R(2), 0.18f + 0.36f * R(3),
                     0.45f + 1.7f * R(4) * R(11), 0.30f, 2.6f, 10f, 0.65f + 1.1f * R(5)),
             };
-            pieces[i] = Launch(size, foot, angle, rad, flight, range * radius, hop, drag, friction, end, SlabHeat, SlabGravity, key, R(12), R(13), arena);
+            var rim = foot + new Vector2(MathF.Cos(angle), 0.5f * MathF.Sin(angle)) * clear;
+            pieces[i] = Launch(size, rim, angle, clear > 0f ? rad * 0.8f : rad, flight, range * radius, hop, drag, friction, end, SlabHeat, SlabGravity, key, R(12), R(13), arena);
         }
         return pieces;
     }

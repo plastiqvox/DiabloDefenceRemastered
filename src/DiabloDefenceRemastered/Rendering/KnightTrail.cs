@@ -77,7 +77,7 @@ internal sealed class KnightTrail(GraveSweep sweep, KnightSlash slash)
             Gleam(blow);
             Write(n, blow.On - .05f, blow.Off + .03f, move == KnightMove.Thrust && n == 0 ? Shape.Thrust : Shape.Cut, blow.Damage >= 1.3f);
         }
-        // 훑는 촉수는 쇳빛 없이 공기만 비튼다.
+        // 바닥을 쓰는 손은 쇳빛 없이 공기만 비튼다.
         if (move == KnightMove.Sweep) Write(7, GateKnightBody.LashAt - .09f, GateKnightBody.LashAt + .17f, Shape.Lash, false);
 
         void Write(int n, float on, float off, Shape shape, bool heavy)
