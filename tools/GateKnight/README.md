@@ -20,7 +20,8 @@ python tools/GateKnight/score.py src/DiabloDefenceRemastered.Core/Art/GateKnight
 - **피할 수 있게**: `aim`은 때리기 직전에 끝낸다. 그 뒤로는 몸이 굳어 있으므로 비켜나면 놓친다. 이 틈을 없애면 보고 피할 수 없다.
 - **스태미나**: 주인공은 구르기 세 번이면 스태미나가 바닥난다. 한 동작은 구르기 한두 번으로 피할 수 있어야 하고, 뒤에 숨 돌릴 틈이 있어야 한다. 되베기와 이어 치기의 확률은 `GateKnightParams`에 있다.
 - 다리 길이보다 멀리 디디면 발이 뜬다. 아래 미리보기의 `check`가 그런 때를 알려 준다.
-- `Enemies/GateKnightTests`가 칼 판정, 궤적과 칼날의 일치, 뼈와 촉수의 이상을 잡는다.
+- `Enemies/GateKnightTests`가 칼 판정, 궤적과 칼날의 일치, 뼈와 팔의 이상, 손끝과 규칙의 어긋남을 잡는다.
+- **손의 덧치기**: 콤보가 끝난 뒤 목의 손이 한 번 더 치는 때는 악보가 아니라 `GateKnightBody.Encore`에 있다. 칼이 마지막으로 닿는 때를 옮겼으면 이 표도 함께 옮긴다. 덧칠지 정하는 때(치기 0.52초 전)가 칼의 판정이 끝난 뒤라야 한다.
 
 ## 모형과 미리보기
 
@@ -36,6 +37,17 @@ python tools/GateKnight/score.py src/DiabloDefenceRemastered.Core/Art/GateKnight
 
 `model/`의 `acts.py`와 `moves.py`는 게임에 옮기기 전의 첫 동작이다. 지금 동작은 이 폴더의 `acts.py`에만 있다. `preview/`와 `arena/`의 프로젝트 파일은 빌드해 둔 게임 DLL과 저장소를 절대 경로로 가리키므로, 쓸 때 경로를 먼저 맞춘다.
 
+## 팔과 벗겨진 투구
+
+투구가 떨어진 뒤 목에서 나오는 팔과 바닥에 남는 투구는 거리장으로 빚는다. `numpy`, `numba`, `scikit-image`가 필요하다.
+
+```sh
+python tools/GateKnight/arm.py  src/DiabloDefenceRemastered/OwnAssets/monsters/gate_knight_arm.mesh
+python tools/GateKnight/helm.py src/DiabloDefenceRemastered/OwnAssets/monsters/gate_knight_helm.mesh
+```
+
+색과 그늘은 꼭짓점에 굽는다. 팔뼈의 차례는 `Core/Art/KnightArm.cs`와 같아야 한다. 움직임은 `KnightArm.cs`, 투구가 떨어지는 길은 `KnightHelm.cs`에 있다.
+
 ## 게임 파일
 
 `src/DiabloDefenceRemastered/OwnAssets/`에 둔다.
@@ -45,6 +57,8 @@ python tools/GateKnight/score.py src/DiabloDefenceRemastered.Core/Art/GateKnight
 | `monsters/gate_knight.mesh` | 갑옷 부품, 칼집, 천 세 장의 격자. gzip |
 | `monsters/gate_knight_color.png` | 색. 알파는 뚫린 자리(0)와 쇠의 매끈함(0.5~1) |
 | `monsters/gate_knight_shape.png` | 뼈를 기준으로 한 법선과 가려진 정도 |
+| `monsters/gate_knight_arm.mesh` | 목에서 나오는 팔과 쇠고랑, 사슬. gzip |
+| `monsters/gate_knight_helm.mesh` | 벗겨져 바닥에 남는 투구. gzip |
 | `monsters/gate_knight.png`, `.json` | 모형을 읽지 못할 때 대신 그리는 여덟 방향 정지 그림. 같은 모형에서 뽑았다 |
 | `ui/lore/gate_knight.png` | 도감 삽화. 원안 그대로다 |
 

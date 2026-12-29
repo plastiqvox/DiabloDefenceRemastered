@@ -488,6 +488,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
                 meteors.AddProjectile(projectile, _alphaInterp, _shaderLight is not null && _arena is not null);
                 _volumeFire?.AddMeteor(projectile, _alphaInterp);   // 꼬리 불씨·아지랑이 — 2026-12-02
             }
+        while (Fx.Scrapes.TryDequeue(out var scrape)) _meteors?.AddSpill(scrape.Path, scrape.Tick, StableHash.Of((uint)scrape.Tick), world.Arena, late: .05f);
         _meteors?.AddSlams(Fx.Effects, Fx.Knocks, (f.StageTick + _alphaInterp) * World.Dt, world.Arena, _shaderLight is not null && _arena is not null);
         _bladeWaves?.Update(f, _alphaInterp, _meteors);
         _cinders?.Update(f, _alphaInterp, _graveSweep.Slash);
@@ -2748,7 +2749,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         f.Shapes.Add(new ShapeDraw(h.Pages[page], part, dest, who.Pos, 1f, false, true, FogShape: true, Caster: true) { Lift = lift });
     }
 
-    // 성문 앞의 석상, 꽂힌 칼집, 솟는 촉수, 무릎 꿇고 굳은 기사
+    // 성문 앞의 석상, 꽂힌 칼집, 솟는 손, 무릎 꿇고 굳은 기사
     private void DrawStatue(SpriteBatch batch, WorldFrame f, in GateKnightArt.Piece piece)
     {
         var dest = piece.Dest(ArtScale.RoundToTarget(piece.At, _scale));

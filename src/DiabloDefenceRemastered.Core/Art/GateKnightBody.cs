@@ -15,9 +15,9 @@ public enum KnightMove : byte
     Cuts, Thrust, Late, Leap, Stomp, Triple,
     /// <summary>칼을 끌며 달려와 벤다 · 옆으로 빠지며 벤다.</summary>
     Rush, Slip,
-    /// <summary>투구가 떨어지고 촉수가 나온다.</summary>
+    /// <summary>투구가 떨어지고 팔이 나온다.</summary>
     Unhelm,
-    /// <summary>베고 촉수로 훑는다 · 땅에서 촉수가 솟는다 · 투구를 휘둘러 친다 · 공중제비를 세 번 잇는다.</summary>
+    /// <summary>베고 손으로 훑는다 · 땅에서 손이 솟는다 · 손바닥으로 내려친다 · 공중제비를 세 번 잇는다.</summary>
     Sweep, Burrow, Flail, Flips,
     Die,
 }
@@ -36,6 +36,21 @@ public readonly record struct KnightSlam(float T, float X, float Y, float Burst,
 /// <param name="Reach">멈춘 자리에서 칼이 닿는 거리의 안쪽(모형 단위).</param>
 public readonly record struct KnightGlide(float From, float To, float Way, float Reach, float Least, float Most);
 
+/// <summary>칼 콤보 끝에 목의 손이 덧치는 방법.</summary>
+public enum KnightEncore : byte
+{
+    None,
+    /// <summary>손바닥으로 상대가 선 자리를 내려친다.</summary>
+    Slap,
+    /// <summary>손톱으로 바닥을 긁으며 앞을 지나 올려 챈다.</summary>
+    Rake,
+}
+
+/// <summary>덧치는 손이 그림에 넘기는 것.</summary>
+/// <param name="Since">친 뒤 지난 시간(초, 치기 전이면 음수).</param>
+/// <param name="At">내려칠 자리나 긁을 쪽에 있는 상대의 자리(모형 바닥, 월드).</param>
+public readonly record struct KnightEncoreCue(KnightEncore Kind, float Since, Vector2 At);
+
 /// <summary>동작 하나의 악보. 도구가 만든 <see cref="GateKnightMoves"/> 에 담긴다.</summary>
 /// <param name="Keys">줄마다 자세의 수 하나: 이름과 <c>때:값</c> 들. 적지 않은 수는 겨눈 자세 그대로다.</param>
 /// <param name="Neck">떨어진 투구의 자리와 기울기.</param>
@@ -53,10 +68,12 @@ public static class GateKnightBody
     public const float Settle = .26f;
     /// <summary>칼집을 꽂는 때, 칼이 빠져나오는 때, 투구가 떨어지는 때(초).</summary>
     public const float PlantAt = 2f, DrawAt = 2.55f, BurstAt = 1.55f;
-    /// <summary>땅에서 솟는 첫 촉수의 때, 다음까지의 간격, 수, 땅이 들썩이기 시작하고 솟기까지, 솟아 있는 동안(초).</summary>
+    /// <summary>목의 테두리를 움켜쥔 손이 팔을 끌어내기 시작하는 때(초).</summary>
+    public const float EmergeAt = BurstAt + 1.10f;
+    /// <summary>땅에서 솟는 첫 손의 때, 다음까지의 간격, 수, 땅이 들썩이기 시작하고 솟기까지, 솟아 있는 동안(초).</summary>
     public const float SpikeAt = 1.5f, SpikeEvery = .5f, SpikeSwell = .5f, SpikeStay = 1f;
     public const int Spikes = 4;
-    /// <summary>촉수로 훑는 때와 투구가 떨어지는 때(초), 그 길이(모형 단위).</summary>
+    /// <summary>손으로 훑는 때와 손바닥이 닿는 때(초), 그 길이(모형 단위).</summary>
     public const float LashAt = 1.33f, FlailAt = 1.16f, LashReach = 15.5f;
 
     private const float DrawFrom = 1.5f, DrawTo = 3.12f, JoinAt = 2.72f;
@@ -107,7 +124,7 @@ public static class GateKnightBody
     private static readonly Track?[][] Tracks = new Track?[Moves][];
     private static readonly Track[]?[] Necks = new Track[]?[Moves];
     private static readonly Track DrawHeight = new([0f, 2.35f, 2.6f, 3f, 3.2f, 9f], [10.67f, 10.67f, 11.6f, 18.9f, 19.2f, 19.2f]);
-    /// <summary>투구가 목에서 나온 굵은 촉수에 꿰여 있는 자리(목 뿌리에서)와 기울기.</summary>
+    /// <summary>내려치는 손바닥의 길을 재는 자리(목 뿌리에서)와 기울기.</summary>
     private static readonly float[] NeckRest = [.55f, -1.9f, 3.5f, 16f, 0f, -6f];
 
     static GateKnightBody()
@@ -135,7 +152,7 @@ public static class GateKnightBody
             var rows = sheet.Neck.Split('|').Select(s => s.Split(' ', StringSplitOptions.RemoveEmptyEntries).Select(Number).ToArray()).ToArray();
             Necks[m] = [.. Enumerable.Range(1, 6).Select(c => new Track([.. rows.Select(r => r[0])], [.. rows.Select(r => r[c])]))];
         }
-        (ThrownNear, ThrownFar) = (Fall(ThrowLeast), Fall(1f));
+        (PalmNear, PalmFar) = (Fall(PalmLeast), Fall(1f));
 
         static Vector2 Fall(float stretch)
         {
@@ -146,15 +163,12 @@ public static class GateKnightBody
         }
     }
 
-    /// <summary>휘두르려고 당긴 투구의 쇠가 빛을 받는 정도. 당겨지며 차오르고 땅에 떨어지면 꺼진다.</summary>
-    public static float Gleam(KnightMove move, float t) => move == KnightMove.Flail ? Ease(.45f, .80f, t) * (1f - Ease(FlailAt, FlailAt + .25f, t)) : 0f;
+    // 가장 가까이 칠 때와 제 길이로 칠 때 손바닥이 떨어지는 자리. 그 사이는 배율에 곧게 비례한다.
+    private const float PalmLeast = .4f, PalmMost = 1.08f;
+    private static readonly Vector2 PalmNear, PalmFar;
 
-    // 가장 가까이 던질 때와 제 길이로 던질 때 투구가 떨어지는 자리. 그 사이는 배율에 곧게 비례한다.
-    private const float ThrowLeast = .4f, ThrowMost = 1.08f;
-    private static readonly Vector2 ThrownNear, ThrownFar;
-
-    /// <summary>던진 투구가 떨어지는 자리(그때의 발밑 기준, 모형 단위).</summary>
-    public static Vector2 Thrown(float stretch) => Vector2.Lerp(ThrownNear, ThrownFar, (stretch - ThrowLeast) / (1f - ThrowLeast));
+    /// <summary>크게 내려치는 손바닥이 떨어지는 자리(그때의 발밑 기준, 모형 단위).</summary>
+    public static Vector2 PalmAt(float stretch) => Vector2.Lerp(PalmNear, PalmFar, (stretch - PalmLeast) / (1f - PalmLeast));
 
     private static float Number(string s) => float.Parse(s, CultureInfo.InvariantCulture);
 
@@ -178,10 +192,10 @@ public static class GateKnightBody
     /// <summary>자세를 되찾기 전에 다음 동작으로 이을 수 있는 때(초). 0 이면 끝까지 되찾는다.</summary>
     public static float Chain(KnightMove move) => Sheets[(int)move]?.Chain ?? 0f;
 
-    /// <summary>맞는 동안. 훑는 촉수·솟는 촉수·투구는 자리를 따로 잰다.</summary>
+    /// <summary>맞는 동안. 훑는 손·솟는 손·내려치는 손바닥은 자리를 따로 잰다.</summary>
     public static ReadOnlySpan<KnightBlow> Blows(KnightMove move) => Sheets[(int)move]?.Blows;
 
-    /// <summary>칼이나 발, 촉수가 땅을 때리는 때와 자리(나아간 길은 빼지 않았다).</summary>
+    /// <summary>칼이나 발, 손이 땅을 때리는 때와 자리(나아간 길은 빼지 않았다).</summary>
     public static ReadOnlySpan<KnightSlam> Slams(KnightMove move) => Sheets[(int)move]?.Slams;
 
     /// <summary>그때 상대 쪽으로 돌아서는 빠르기(라디안/초). 때리기 직전에는 굳어 비켜난 상대를 놓친다.</summary>
@@ -202,17 +216,17 @@ public static class GateKnightBody
         return false;
     }
 
-    /// <summary>늘이고 줄일 수 있는 길의 배율. 칼끝이 상대에게 닿도록 고른다. 투구를 던질 때는 투구가 날아가는 길의 배율이다.</summary>
+    /// <summary>늘이고 줄일 수 있는 길의 배율. 칼끝이 상대에게 닿도록 고른다. 손바닥으로 내려칠 때는 손이 뻗는 길의 배율이다.</summary>
     public static float Stretch(KnightMove move, float distance)
     {
         if (move == KnightMove.Flail)
-            return Math.Clamp(MathX.Lerp(ThrowLeast, 1f, (distance / GateKnightRig.Unit - Way(move, FlailAt) + ThrownNear.Y) / (ThrownNear.Y - ThrownFar.Y)), ThrowLeast, ThrowMost);
+            return Math.Clamp(MathX.Lerp(PalmLeast, 1f, (distance / GateKnightRig.Unit - Way(move, FlailAt) + PalmNear.Y) / (PalmNear.Y - PalmFar.Y)), PalmLeast, PalmMost);
         if (Sheets[(int)move]?.Glide is not { Way: > 0f } glide) return 1f;
         return Math.Clamp((distance / GateKnightRig.Unit - glide.Reach) / glide.Way, glide.Least, glide.Most);
     }
 
-    // 던진 투구가 배율만큼 더 나가거나 덜 나가는 길(모형 단위)
-    private const float FlailFar = 20.5f;
+    // 내려치는 손이 배율만큼 더 나가거나 덜 나가는 길(모형 단위)
+    private const float PathFar = 20.5f;
 
     private static float Extra(KnightMove move, float t, float stretch)
     {
@@ -278,6 +292,16 @@ public static class GateKnightBody
         s[KnightStance.Kp] -= back * JoltHead;
         s[KnightStance.Kr] += left * JoltHead;
     }
+
+    /// <summary>덧치는 손바닥에 윗몸의 무게를 싣는다. 손을 들 때 조금 젖히고 내려칠 때 그쪽으로 숙인다. 칼은 이미 다 휘둘렀으므로 판정은 그대로다.</summary>
+    /// <param name="to">발밑에서 내려칠 자리까지(모형 바닥).</param>
+    public static void Heave(ref KnightStance s, in KnightEncoreCue encore, Vector2 to, float yaw)
+    {
+        if (encore.Kind != KnightEncore.Slap) return;
+        float t = encore.Since, bend = 22f * Ease(-.17f, .04f, t) * (1f - Ease(.30f, .72f, t)) - 9f * Ease(-.50f, -.26f, t) * (1f - Ease(-.18f, -.04f, t)), turn = MathF.Atan2(to.X, -to.Y) - yaw;
+        s[KnightStance.Cp] += bend * MathF.Cos(turn);
+        s[KnightStance.Cr] += bend * .7f * MathF.Sin(turn);
+    }
     private const float JoltChest = 1.5f, JoltHead = 2.4f;      // 1px 밀릴 때 젖히는 각(도)
 
     /// <summary>깨어나는 동안 칼집을 짚고 칼을 뽑는 손.</summary>
@@ -294,8 +318,8 @@ public static class GateKnightBody
     {
         if (Necks[(int)move] is not { } track) return (new(NeckRest[0], NeckRest[1], NeckRest[2]), new(NeckRest[3], NeckRest[4], NeckRest[5]));
         float ahead = track[1].At(t);
-        // 던진 투구가 멀리 뻗은 만큼만 줄이고 늘린다.
-        if (move == KnightMove.Flail) ahead -= (stretch - 1f) * FlailFar * Math.Clamp((-ahead - 4f) / 14f, 0f, 1f);
+        // 내려치는 손이 멀리 뻗은 만큼만 줄이고 늘린다.
+        if (move == KnightMove.Flail) ahead -= (stretch - 1f) * PathFar * Math.Clamp((-ahead - 4f) / 14f, 0f, 1f);
         return (new(track[0].At(t), ahead, track[2].At(t)), new(track[3].At(t), track[4].At(t), track[5].At(t)));
     }
 
@@ -414,7 +438,7 @@ public static class GateKnightBody
         return far;
     }
 
-    /// <summary>훑는 촉수가 향한 쪽(몸 기준 방위, 도)과 뻗은 길이(모형 단위).</summary>
+    /// <summary>훑는 손이 향한 쪽(몸 기준 방위, 도)과 뻗은 길이(모형 단위).</summary>
     public static (float Az, float Reach) Lash(float t)
     {
         float go = Ease(LashAt - .09f, LashAt + .16f, t);
@@ -422,7 +446,7 @@ public static class GateKnightBody
         return (75f - 155f * go, LashReach * open);
     }
 
-    /// <summary>훑는 촉수 다발이 <paramref name="hero"/> 의 몸을 지나갔는가.</summary>
+    /// <summary>훑는 손이 <paramref name="hero"/> 의 몸을 지나갔는가.</summary>
     public static bool LashTouches(float before, float now, Vector2 foot, Vector2 dir, Vector2 hero, float radius)
     {
         if (now < LashAt - .07f || before > LashAt + .15f) return false;
@@ -435,7 +459,69 @@ public static class GateKnightBody
         return false;
     }
 
-    /// <summary>k 번째 촉수가 솟는 때.</summary>
+    /// <summary>2페이즈에서 칼로 치는 동작을 다 마친 뒤 목의 손이 덧치는 것과 그 때(초). 칼을 휘두르고 끝나면 손바닥으로 내려치고, 칼이 땅에 박힌 채 끝나면 뽑는 동안 손이 긁어 올린다.
+    /// 공중제비 세 번 뒤에는 덧치지 않는다. 가장 길게 버틴 상대가 받는 가장 큰 틈이다.</summary>
+    public static (KnightEncore Kind, float At) Encore(KnightMove move) => move switch
+    {
+        KnightMove.Cuts => (KnightEncore.Slap, 2.02f),
+        KnightMove.Thrust => (KnightEncore.Slap, 2.76f),
+        KnightMove.Rush => (KnightEncore.Slap, 2.30f),
+        KnightMove.Slip => (KnightEncore.Slap, 1.38f),
+        KnightMove.Late => (KnightEncore.Slap, 2.56f),
+        KnightMove.Leap => (KnightEncore.Rake, 1.56f),
+        KnightMove.Triple => (KnightEncore.Rake, 3.13f),
+        _ => default,
+    };
+
+    /// <summary>덧치기를 할지 정하고 손을 들기 시작하는 때(치기 전 초), 내려칠 자리를 정하는 때(치기 전 초), 친 뒤 몸이 비어 있는 동안(초).</summary>
+    public const float EncoreLead = .52f, EncoreAim = .20f, EncoreRest = .60f;
+    /// <summary>내려치는 손바닥이 닿는 가장 가까운 거리와 먼 거리(모형 단위), 앞에서 벗어나도 되는 각(도). 팔은 목에서 나오므로 칼보다 넓게 친다.</summary>
+    public const float SlapNear = 4f, SlapReach = 20f, SlapWide = 115f;
+    /// <summary>긁어 올리는 동안(초)과 가장 멀리 닿는 거리(모형 단위), 앞에서 돌려 긁을 수 있는 각(도).</summary>
+    public const float RakeSpan = .21f, RakeReach = 18.7f, RakeWide = 90f;
+
+    // 치기 시작한 뒤 지난 때, 방위(도), 거리, 높이
+    private static readonly Track[] RakePath = Rows([-.09f, 0f, .045f, .075f, .105f, .135f, .165f, .21f, .285f, .40f],
+        [-104f, -96f, -62f, -34f, -10f, 10f, 27f, 44f, 58f, 64f], [12.1f, 13f, 14.8f, 16.6f, 18f, 18.7f, 18.5f, 16.2f, 12.1f, 10.4f], [.2f, .2f, .2f, .3f, .8f, 2.4f, 5.4f, 11f, 17f, 18.5f]);
+
+    private static Track[] Rows(float[] t, params float[][] rows) => [.. rows.Select(y => new Track(t, y))];
+
+    /// <summary>긁어 올리는 손끝의 자리(발밑 기준, 모형 단위).</summary>
+    /// <param name="s">치기 시작한 뒤 지난 시간(초).</param>
+    /// <param name="turn">긁는 길 전체를 돌린 각(도, <see cref="RakeTurn"/>).</param>
+    public static Vector3 Rake(float s, float turn)
+    {
+        var at = GateKnightRig.Toward(RakePath[0].At(s) + turn, 0f) * RakePath[1].At(s);
+        return new(at.X, at.Y, RakePath[2].At(s));
+    }
+
+    /// <summary>상대가 있는 쪽으로 긁는 길을 돌릴 각(도). 뛰어내려 찍은 뒤에는 상대가 대개 옆으로 비켜나 있다.</summary>
+    /// <param name="to">발밑에서 겨눈 자리까지(월드 px).</param>
+    public static float RakeTurn(Vector2 to, Vector2 dir) => Math.Clamp(KnightGait.Wrap(Yaw(to) - Yaw(dir)) * 180f / MathF.PI, -RakeWide, RakeWide);
+
+    /// <summary>긁어 올리는 팔이 <paramref name="hero"/> 의 몸을 지나갔는가. 머리 위로 올라간 손은 닿지 않는다.</summary>
+    public static bool RakeTouches(float before, float now, Vector2 foot, Vector2 dir, float turn, Vector2 hero, float radius)
+    {
+        if (now < 0f || before > RakeSpan) return false;
+        for (var i = 0; i <= 4; i++)
+        {
+            var tip = Rake(Math.Clamp(MathX.Lerp(before, now, i / 4f), 0f, RakeSpan), turn);
+            if (tip.Z < Tall && Near(hero - foot, Vector2.Zero, Floor(new(tip.X, tip.Y), dir)) < radius + 6f) return true;
+        }
+        return false;
+    }
+
+    /// <summary>그대로 서 있으면 긁어 올리는 팔에 맞는 자리인가. 닿지 않거나 등 뒤에 있는 상대에게는 긁지 않는다.</summary>
+    public static bool RakeCovers(Vector2 foot, Vector2 dir, Vector2 hero, float radius)
+    {
+        const int cuts = 8;
+        if (MathF.Abs(KnightGait.Wrap(Yaw(hero - foot) - Yaw(dir))) > (RakeWide + 15f) * MathF.PI / 180f) return false;
+        for (var i = 0; i < cuts; i++)
+            if (RakeTouches(RakeSpan * i / cuts, RakeSpan * (i + 1) / cuts, foot, dir, RakeTurn(hero - foot, dir), hero, radius)) return true;
+        return false;
+    }
+
+    /// <summary>k 번째 손이 솟는 때.</summary>
     public static float Spike(int k) => SpikeAt + k * SpikeEvery;
 
     public static float Ease(float a, float b, float t)

@@ -89,21 +89,12 @@ public sealed class GateKnightTests
     public void Body_StaysWhole_AndEndsUnwound(KnightMove move)
     {
         Span<KnightBone> bones = stackalloc KnightBone[KnightBones.Count];
-        var limbs = new KnightLimbs();
-        var rings = new Vector4[KnightLimb.Rings * 2];
         var length = GateKnightBody.Length(move);
         for (var t = 0f; t <= length; t += World.Dt)
         {
             GateKnightRig.Solve(GateKnightBody.Pose(move, t), bones, GateKnightBody.Drawing(move, t));
             bones[KnightBones.Helm] = KnightLimbs.Helm(bones, GateKnightBody.Neck(move, t), t, 1f);
             foreach (ref readonly var b in bones) Assert.True(float.IsFinite(b.T.LengthSquared() + b.X.LengthSquared() + b.Y.LengthSquared()), $"{move} {t:0.00}초의 뼈가 깨졌다");
-            limbs.Step(bones, 0f, move, t, t, t, 0f, World.Dt);
-            foreach (var limb in limbs.All)
-            {
-                if (!limb.Shown) continue;
-                limb.Show(1f, Vector3.Zero, rings);
-                Assert.All(rings, r => Assert.True(MathF.Abs(r.X) + MathF.Abs(r.Y) + MathF.Abs(r.Z) < 90f, $"{move} {t:0.00}초의 촉수가 {r} 로 튀었다"));
-            }
         }
         // 구르고 돈 몸은 바퀴를 채우고 끝나야 다음 자세로 되감기지 않는다.
         if (move == KnightMove.Die) return;
@@ -112,14 +103,149 @@ public sealed class GateKnightTests
     }
 
     [Fact]
-    public void ThrownHelmet_LandsWhereTheRuleSaysItDoes()
+    public void Rake_TouchesOnlyWhereTheHandPasses()
+    {
+        static bool Touched(Vector2 dir, Vector2 at)
+        {
+            for (var t = -World.Dt; t < GateKnightBody.RakeSpan; t += World.Dt)
+                if (GateKnightBody.RakeTouches(t, t + World.Dt, Vector2.Zero, dir, 0f, at, Radius)) return true;
+            return false;
+        }
+
+        const float reach = GateKnightBody.RakeReach * GateKnightRig.Unit;
+        for (var column = 0; column < 8; column++)
+        {
+            var ahead = FacingMath.FromColumn(column, 8);
+            foreach (var k in (float[])[.3f, .6f, .9f]) Assert.True(Touched(ahead, Ahead(ahead, reach * k)), $"{column} 쪽 앞의 {k} 거리를 지나지 않는다");
+            Assert.False(Touched(ahead, Ahead(-ahead, reach * .6f)), $"{column} 쪽에서 등 뒤를 긁었다");
+            for (var side = 0; side < 8; side++) Assert.False(Touched(ahead, Ahead(FacingMath.FromColumn(side, 8), reach + Radius + 14f)), "닿지 않을 자리를 긁었다");
+        }
+    }
+
+    // 덧치기를 시작했으면 가만히 선 상대는 맞는다. 헛손질이 뻔한 자리에서는 시작하지 않는다.
+    [Fact]
+    public void Rake_StartsOnlyWhereItWouldHit()
+    {
+        var ahead = FacingMath.FromColumn(0, 8);
+        Vector2 At(float az, float far) => GateKnightBody.Floor(new Vector2(GateKnightRig.Toward(az, 0f).X, GateKnightRig.Toward(az, 0f).Y) * far, ahead);
+        foreach (var far in (float[])[6f, 11f, 17f])
+            for (var az = -GateKnightBody.RakeWide; az <= GateKnightBody.RakeWide; az += 15f)
+                Assert.True(GateKnightBody.RakeCovers(Vector2.Zero, ahead, At(az, far), Radius), $"{az} 도 {far} 에서 긁지 않는다");
+        Assert.False(GateKnightBody.RakeCovers(Vector2.Zero, ahead, At(180f, 11f), Radius), "등 뒤를 헛긁는다");
+        for (var az = -180f; az < 180f; az += 30f) Assert.False(GateKnightBody.RakeCovers(Vector2.Zero, ahead, At(az, 24f), Radius), "닿지 않을 상대를 헛긁는다");
+    }
+
+    // 빚은 손과 크기가 비슷한 손. 손가락이 나란히 뻗어 있다.
+    private static KnightHand PlainHand()
+    {
+        var joints = new Vector3[5 * 4];
+        var axes = new Vector3[5 * 9];
+        for (var n = 0; n < 5; n++)
+        {
+            for (var k = 0; k < 4; k++) joints[n * 4 + k] = new(1.6f + k * .95f, (2 - n) * .4f, 0f);
+            for (var k = 0; k < 3; k++) (axes[n * 9 + k * 3], axes[n * 9 + k * 3 + 1], axes[n * 9 + k * 3 + 2]) = (Vector3.UnitX, Vector3.UnitY, Vector3.UnitZ);
+        }
+        return new(joints, axes);
+    }
+
+    // 목의 손은 용수철을 따라 늦게 온다. 판정이 서는 순간에 손이 그 자리에 와 있어야 한다.
+    [Theory]
+    [InlineData(KnightMove.Flail)]
+    [InlineData(KnightMove.Sweep)]
+    [InlineData(KnightMove.Cuts)]
+    [InlineData(KnightMove.Rush)]
+    [InlineData(KnightMove.Late)]
+    [InlineData(KnightMove.Leap)]
+    [InlineData(KnightMove.Triple)]
+    public void Hand_IsWhereTheRuleSaysItIs(KnightMove move)
+    {
+        Span<KnightBone> bones = stackalloc KnightBone[KnightBones.Count];
+        Span<KnightBone> hand = stackalloc KnightBone[KnightArm.Bones];
+        var arm = new KnightArm(PlainHand());
+        float clock = 0f;
+        for (var warm = 0; warm < 60; warm++, clock += World.Dt)
+        {
+            GateKnightRig.Solve(GateKnightBody.Pose(move, 0f), bones);
+            arm.Step(bones, Vector2.Zero, 0f, -Vector2.UnitY, move, 0f, 1f, 9f + clock, clock, World.Dt);
+        }
+        var checks = 0;
+        var (encore, again) = GateKnightBody.Encore(move);
+        var spot = new Vector2(3f, -11f);
+        for (var t = 0f; t < GateKnightBody.Length(move); t += World.Dt, clock += World.Dt)
+        {
+            GateKnightRig.Solve(GateKnightBody.Pose(move, t), bones);
+            arm.Step(bones, Vector2.Zero, 0f, -Vector2.UnitY, move, t, 1f, 9f + clock, clock, World.Dt, new(encore, t - again, spot));
+            arm.Show(1f, Vector3.Zero, hand);
+            var tip = hand[KnightArm.Finger + 8].At(new(KnightArm.Wrist + 4.45f, 0f, 0f));
+            if (move == KnightMove.Flail && MathF.Abs(t - GateKnightBody.FlailAt) < World.Dt * .6f || encore == KnightEncore.Slap && MathF.Abs(t - again) < World.Dt * .6f)
+            {
+                var palm = hand[KnightArm.Palm].At(new(KnightArm.Wrist + 1.6f, 0f, 0f));
+                Assert.InRange(Vector2.Distance(new(palm.X, palm.Y), encore == KnightEncore.Slap ? spot : GateKnightBody.PalmAt(1f)), 0f, 2.6f);
+                Assert.InRange(palm.Z, 0f, 3f);
+                checks++;
+            }
+            if (move == KnightMove.Sweep && t is > GateKnightBody.LashAt and < GateKnightBody.LashAt + .16f)
+            {
+                var (az, far) = GateKnightBody.Lash(t);
+                var at = GateKnightRig.Toward(az, 0f) * far;
+                Assert.InRange(Vector2.Distance(new(tip.X, tip.Y), new(at.X, at.Y)), 0f, 3f);
+                checks++;
+            }
+            if (encore == KnightEncore.Rake && t > again && t < again + GateKnightBody.RakeSpan)
+            {
+                Assert.InRange(Vector3.Distance(tip, GateKnightBody.Rake(t - again, MathF.Atan2(spot.X, -spot.Y) * 180f / MathF.PI)), 0f, 5f);
+                checks++;
+            }
+        }
+        Assert.True(checks > 0);
+    }
+
+    [Theory]
+    [MemberData(nameof(Everything))]
+    public void Hand_NeverBreaks(KnightMove move)
+    {
+        Span<KnightBone> bones = stackalloc KnightBone[KnightBones.Count];
+        Span<KnightBone> hand = stackalloc KnightBone[KnightArm.Bones];
+        var arm = new KnightArm(PlainHand());
+        for (float t = 0f, length = GateKnightBody.Length(move); t <= length; t += World.Dt)
+        {
+            GateKnightRig.Solve(GateKnightBody.Pose(move, t), bones);
+            float turn = t * 2f;      // 상대가 둘레를 돈다
+            arm.Step(bones, Vector2.Zero, 0f, new(MathF.Sin(turn), -MathF.Cos(turn)), move, t, 1f, move == KnightMove.Unhelm ? MathF.Max(0f, t - GateKnightBody.BurstAt) : 9f + t, t, World.Dt);
+            arm.Show(.5f, Vector3.Zero, hand);
+            foreach (ref readonly var b in hand[..KnightArm.Link])
+                Assert.True(b.At(new(KnightArm.Wrist, 0f, 0f)).Length() < 60f, $"{move} {t:0.00}초의 손이 튀었다");
+        }
+    }
+
+    [Fact]
+    public void FallenHelmet_ComesToRestOnTheGround()
+    {
+        foreach (var yaw in (float[])[0f, 1.2f, 3f, -2f])
+        {
+            var before = GateKnightBody.BurstAt;
+            var last = KnightHelm.At(before, yaw).T;
+            for (var t = before; t < KnightHelm.Still; t += World.Dt)
+            {
+                var at = KnightHelm.At(t, yaw).T;
+                Assert.InRange(Vector3.Distance(at, last), 0f, 1.2f);
+                Assert.True(at.Z > .5f, $"{t:0.00}초에 투구가 땅에 묻혔다");
+                last = at;
+            }
+            var (still, later) = (KnightHelm.At(KnightHelm.Still, yaw), KnightHelm.At(KnightHelm.Still + 1f, yaw));
+            Assert.InRange(Vector3.Distance(still.T, later.T), 0f, .05f);
+        }
+    }
+
+    [Fact]
+    public void GreatPalm_LandsWhereTheRuleSaysItDoes()
     {
         Span<KnightBone> bones = stackalloc KnightBone[KnightBones.Count];
         for (var stretch = .4f; stretch <= 1.08f; stretch += .08f)
         {
             GateKnightRig.Solve(GateKnightBody.Pose(KnightMove.Flail, GateKnightBody.FlailAt, stretch), bones);
             var helm = KnightLimbs.Helm(bones, GateKnightBody.Neck(KnightMove.Flail, GateKnightBody.FlailAt, stretch), 0f, 0f).At(KnightLimbs.HelmHeart);
-            Assert.InRange(Vector2.Distance(new(helm.X, helm.Y), GateKnightBody.Thrown(stretch)), 0f, .6f);
+            Assert.InRange(Vector2.Distance(new(helm.X, helm.Y), GateKnightBody.PalmAt(stretch)), 0f, .6f);
         }
     }
 
@@ -190,6 +316,46 @@ public sealed class GateKnightTests
         Assert.Equal(1, falls);
         Assert.True(later);
         Assert.True(GateKnight.Unhelmed(knight));
+    }
+
+    // 콤보 끝에 남아 있는 상대에게 손이 한 번 더 친다. 투구가 떨어지기 전에는 치지 않고, 덧친 뒤에는 다음 동작을 잇지 않고 틈을 준다.
+    [Fact]
+    public void Encore_FollowsWholeCombos_OnlyAfterTheHelmetFalls_AndLeavesAnOpening()
+    {
+        var seen = new HashSet<KnightEncore>();
+        for (var seed = 1ul; seed <= 4; seed++)
+        {
+            var w = Start(seed: seed).World;
+            var (_, knight) = Meet(w);
+            for (var i = 0; i < 60 * 25; i++)
+            {
+                Step(w);
+                Assert.False(knight.Action is { Active: true, Sub: 1 }, "투구를 쓴 채 손으로 쳤다");
+            }
+            knight.Hp = knight.MaxHp * .4f;
+            var (was, last, open) = ((KnightMove?)null, 0f, 0);
+            for (var i = 0; i < 60 * 60; i++)
+            {
+                Step(w);
+                if (knight.Action is { Active: true, Sub: 1 })
+                {
+                    var move = (KnightMove)knight.Action.Stage;
+                    var (kind, at) = GateKnightBody.Encore(move);
+                    Assert.True(GateKnight.Unhelmed(knight));
+                    Assert.NotEqual(KnightEncore.None, kind);
+                    if (kind == KnightEncore.Slap && knight.Action.T > at - .1f)
+                        Assert.InRange(((knight.Action.Point - knight.Pos) * new Vector2(1f, FacingMath.IsoYScale)).Length(), 0f, GateKnightBody.SlapReach * GateKnightRig.Unit + 12f);
+                    seen.Add(kind);
+                    (was, last, open) = (move, knight.Action.T, 0);
+                    continue;
+                }
+                if (was is not { } done) continue;
+                Assert.False(knight.Action.Active, $"{done} 뒤에 손으로 치고 곧바로 다음 동작을 이었다");
+                Assert.True(last > GateKnightBody.Encore(done).At + GateKnightBody.EncoreRest - World.Dt * 2f, $"{done} 의 덧치기가 {last:0.00}초에 끊겼다");
+                if (++open >= 12) was = null;
+            }
+        }
+        Assert.Equal(2, seen.Count);
     }
 
     // 기사에게서 그만큼 떨어진, 기사가 곧장 걸어올 수 있는 자리. 보는 쪽부터 찾는다.

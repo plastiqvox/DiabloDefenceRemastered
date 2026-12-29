@@ -800,6 +800,12 @@
       "channels": 1
     },
     {
+      "path": "own/sound/effects/knight_burst.wav",
+      "samples": 27342,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
       "path": "own/sound/effects/knight_cleave.wav",
       "samples": 37646,
       "rate": 44100,
@@ -820,6 +826,12 @@
     {
       "path": "own/sound/effects/knight_draw.wav",
       "samples": 40270,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/effects/knight_emerge.wav",
+      "samples": 39690,
       "rate": 44100,
       "channels": 1
     },
@@ -848,14 +860,44 @@
       "channels": 1
     },
     {
+      "path": "own/sound/effects/knight_lash_light.wav",
+      "samples": 27191,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/effects/knight_palm.wav",
+      "samples": 34398,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
       "path": "own/sound/effects/knight_plant.wav",
       "samples": 32116,
       "rate": 44100,
       "channels": 1
     },
     {
+      "path": "own/sound/effects/knight_rake.wav",
+      "samples": 18522,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/effects/knight_ready.wav",
+      "samples": 16758,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
       "path": "own/sound/effects/knight_slam.wav",
       "samples": 55986,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/effects/knight_slap.wav",
+      "samples": 19404,
       "rate": 44100,
       "channels": 1
     },
@@ -891,7 +933,13 @@
     },
     {
       "path": "own/sound/effects/knight_swell.wav",
-      "samples": 21949,
+      "samples": 19933,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/effects/knight_swell_next.wav",
+      "samples": 19624,
       "rate": 44100,
       "channels": 1
     },

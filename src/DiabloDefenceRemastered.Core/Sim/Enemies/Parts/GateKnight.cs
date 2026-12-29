@@ -12,6 +12,8 @@ public sealed record GateKnightParams
     /// <summary>첫 칼 뒤의 되베기를 잇는 확률. 늘 이으면 한 동작마다 두 번 굴러야 해서 스태미나가 남지 않는다.</summary>
     public float Follow { get; init; } = .35f;
     public float LaterFollow { get; init; } = .7f;
+    /// <summary>투구가 떨어진 뒤, 콤보를 다 마쳤는데 상대가 아직 손이 닿는 데 있으면 손으로 한 번 더 치는 확률. 끝난 줄 알고 바로 파고드는 상대를 잡는다.</summary>
+    public float Encore { get; init; } = .8f;
     /// <summary>한 동작을 마치고 다음 동작을 고르기까지(초). 투구가 떨어지기 전과 뒤. 성장하지 못한 주인공이 반격하고 스태미나를 되찾는 틈이다.</summary>
     public float Rest { get; init; } = 1.3f;
     public float LaterRest { get; init; } = .9f;
@@ -22,13 +24,13 @@ public sealed record GateKnightParams
 }
 
 /// <summary>
-/// 문지기 기사(2026-12-27). 성문 앞의 석상 하나가 깨어나 칼집을 땅에 꽂고 양손검으로 싸운다. 체력이 절반 아래로 내려가면 투구가 떨어지고 목에서 촉수가 나온다.
-/// 바닥에 표시를 그리지 않는다. 몸짓이 예고이고, 그림과 같은 표(<see cref="GateKnightBody"/>)의 칼날과 촉수가 실제로 몸을 지나가야 맞는다.
+/// 문지기 기사(2026-12-27). 성문 앞의 석상 하나가 깨어나 칼집을 땅에 꽂고 양손검으로 싸운다. 체력이 절반 아래로 내려가면 투구가 떨어지고 목에서 긴 팔이 나온다.
+/// 바닥에 표시를 그리지 않는다. 몸짓이 예고이고, 그림과 같은 표(<see cref="GateKnightBody"/>)의 칼날과 손이 실제로 몸을 지나가야 맞는다.
 /// 멀면 달려와 덮치고, 쉬는 동안에는 상대를 보며 옆으로 돈다. 가까이 붙으면 옆으로 빠지거나 뒤로 물러섰다가 파고든다. 때리기 직전에는 몸이 굳어 그때 비켜나면 놓친다.
 /// </summary>
 /// <remarks>
 /// 슬롯: <c>Fired</c> 깨어났다, <c>Cooldown</c> 쉬는 시간, <c>Pursued</c> 투구가 떨어졌다, <c>Counter</c> 지난 두 동작(아래 8비트가 마지막, 투구가 떨어진 것도 적어 그다음 첫 공격을 정한다)과 이어 가는 중인지(<see cref="Chaining"/>), 달리는 중인지(<see cref="Running"/>), 이은 수, <c>LastRanged</c> 왼쪽으로 돈다, <c>Timer</c> 도는 쪽을 바꾼 틱이나 투구가 떨어지기 시작한 틱.
-/// 행동: <c>Stage</c> 는 <see cref="KnightMove"/>(0 이면 길에서 상대를 기다린다), <c>DashLength</c> 는 뛰어드는 길이나 투구를 던지는 거리의 배율(옆으로 빠질 때는 부호가 쪽), <c>Count</c> 는 이미 맞힌 타격(비트), <c>Point</c> 는 다음 촉수가 솟을 자리다.
+/// 행동: <c>Stage</c> 는 <see cref="KnightMove"/>(0 이면 길에서 상대를 기다린다), <c>DashLength</c> 는 뛰어드는 길이나 손바닥으로 내려치는 거리의 배율(옆으로 빠질 때는 부호가 쪽), <c>Count</c> 는 이미 맞힌 타격(비트), <c>Point</c> 는 다음 손이 솟을 자리나 덧치는 손바닥이 떨어질 자리(긁을 때는 겨눈 상대의 자리), <c>Sub</c> 가 1 이면 콤보 끝에 손이 덧친다(<see cref="GateKnightBody.Encore"/>).
 /// </remarks>
 public sealed class GateKnight(GateKnightParams p) : IAbilityPart, IPositioningPart
 {
@@ -36,8 +38,12 @@ public sealed class GateKnight(GateKnightParams p) : IAbilityPart, IPositioningP
 
     /// <summary>쉬거나 걷는 동안 몸을 돌리는 빠르기(라디안/초).</summary>
     public const float TurnSpeed = 3.6f;
-    /// <summary>솟는 촉수와 떨어지는 투구가 닿는 반경(땅 기준 px).</summary>
+    /// <summary>솟는 손과 내려치는 손바닥이 닿는 반경(땅 기준 px).</summary>
     public const float SpikeRadius = 25f, FlailRadius = 27f;
+    /// <summary>콤보 끝에 덧치는 손바닥이 닿는 반경(땅 기준 px).</summary>
+    public const float SlapRadius = 24f;
+    /// <summary>손이 치기 전에 사슬이 당겨지는 소리가 나는 때(치기 전 초). 덧칠지 정한 뒤라야 하므로 <see cref="GateKnightBody.EncoreLead"/> 보다 짧다.</summary>
+    private const float ReadyLead = .45f;
     /// <summary>쉬는 동안 상대와 두는 거리(땅 기준 px).</summary>
     private const float Stand = 142f;
     /// <summary>이보다 멀면 달린다. 달리다가 이 안에 들면 다시 걷는다(땅 기준 px).</summary>
@@ -48,7 +54,7 @@ public sealed class GateKnight(GateKnightParams p) : IAbilityPart, IPositioningP
     private const float FledRest = .7f;
     /// <summary>헛친 뒤 상대가 이보다 멀어졌으면 자세를 되찾지 않고 바로 쫓는다(땅 기준 px).</summary>
     private const float Fled = 236f;
-    /// <summary>투구가 떨어진 뒤의 첫 공격은 늘 투구 휘두르기다. 상대가 이보다 가까우면 투구가 머리 위로 넘어가므로 베고 촉수로 훑는다(땅 기준 px).</summary>
+    /// <summary>투구가 떨어진 뒤의 첫 공격은 늘 손바닥 내려치기다. 상대가 이보다 가까우면 손이 머리 위로 넘어가므로 베고 손으로 훑는다(땅 기준 px).</summary>
     private const float FlailFrom = 104f;
     /// <summary>첫 공격이 닿는 데까지 다가가 보는 시간(초). 상대가 계속 달아나거나 다가갈 수 없는 자리에 있으면 평소처럼 고른다.</summary>
     private const float OpeningWait = 4f;
@@ -200,8 +206,16 @@ public sealed class GateKnight(GateKnightParams p) : IAbilityPart, IPositioningP
                 Cue(ctx, CueKind.KnightBurst, self.Pos);
                 ctx.World.Presentation.Shake(new ShakeEvent(ctx.Tick, 3f, .5f));
                 break;
+            case KnightMove.Unhelm when Passed(KnightHelm.LandAt):
+                Cue(ctx, CueKind.KnightHelmet, self.Pos + GateKnightBody.Floor(KnightHelm.Landed, action.Dir));
+                break;
+            case KnightMove.Unhelm when Passed(GateKnightBody.EmergeAt):
+                Cue(ctx, CueKind.KnightEmerge, self.Pos);
+                break;
             case KnightMove.Sweep:
+                if (Passed(GateKnightBody.LashAt - ReadyLead)) Cue(ctx, CueKind.KnightReady, self.Pos);
                 if (Passed(GateKnightBody.LashAt - .2f)) Cue(ctx, CueKind.KnightLash, self.Pos);
+                if (Passed(GateKnightBody.LashAt - .05f)) Cue(ctx, CueKind.KnightRake, self.Pos);
                 if (!action.Hit && GateKnightBody.LashTouches(before, now, self.Pos, action.Dir, ctx.HeroPos, Body(ctx)))
                 {
                     action.Hit = true;
@@ -209,6 +223,7 @@ public sealed class GateKnight(GateKnightParams p) : IAbilityPart, IPositioningP
                 }
                 break;
             case KnightMove.Flail:
+                if (Passed(GateKnightBody.FlailAt - ReadyLead)) Cue(ctx, CueKind.KnightReady, self.Pos);
                 if (Passed(GateKnightBody.FlailAt - .2f)) Cue(ctx, CueKind.KnightLash, self.Pos);
                 if (Passed(GateKnightBody.FlailAt) && Within(ctx, Landing(self.Pos, action), FlailRadius)) Hit(ctx, 1.3f, 24f);
                 break;
@@ -225,11 +240,12 @@ public sealed class GateKnight(GateKnightParams p) : IAbilityPart, IPositioningP
                     if (k + 1 < GateKnightBody.Spikes && Passed(at) || k == 0 && Passed(at - GateKnightBody.SpikeSwell))
                     {
                         action.Point = ctx.HeroPos;
-                        Cue(ctx, CueKind.KnightSwell, action.Point);
+                        Cue(ctx, CueKind.KnightSwell, action.Point, Passed(at) ? Following : null);
                     }
                 }
                 break;
         }
+        Encore(ctx, slot, ref action, move, before, now);
         // 상대가 되베기가 닿지 않는 데까지 벗어났으면 헛칼을 휘두르지 않는다.
         if (move is KnightMove.Cuts or KnightMove.Thrust or KnightMove.Late or KnightMove.Rush && Passed(blows[0].Off + .04f)
             && (ctx.Rng.NextFloat() >= (slot.Pursued ? p.LaterFollow : p.Follow) || Ground(ctx.HeroPos - self.Pos).Length() > GateKnightBody.Reach(move, 1) * GateKnightRig.Unit + 24f))
@@ -237,25 +253,67 @@ public sealed class GateKnight(GateKnightParams p) : IAbilityPart, IPositioningP
             slot.Cooldown = ctx.Cooldown(Rest(slot)) * ctx.Rng.Range(.75f, 1.25f);
             return ActionStatus.Done;
         }
-        if (Passed(GateKnightBody.Chain(move)) && slot.Counter / Chained < (slot.Pursued ? 2 : 1) && ctx.Rng.NextFloat() < (slot.Pursued ? p.LaterChain : p.Chain))
+        if (action.Sub == 0 && Passed(GateKnightBody.Chain(move)) && slot.Counter / Chained < (slot.Pursued ? 2 : 1) && ctx.Rng.NextFloat() < (slot.Pursued ? p.LaterChain : p.Chain))
         {
             slot.Counter |= Chaining;
             slot.Cooldown = 0f;
             return ActionStatus.Done;
         }
-        if (Passed(GateKnightBody.Chain(move)) && Ground(ctx.HeroPos - self.Pos).Length() > Fled)
+        if (action.Sub == 0 && Passed(GateKnightBody.Chain(move)) && Ground(ctx.HeroPos - self.Pos).Length() > Fled)
         {
             slot.Counter |= Running;
             slot.Cooldown = ctx.Cooldown(Rest(slot)) * FledRest;
             return ActionStatus.Done;
         }
-        if (now < GateKnightBody.Length(move)) return ActionStatus.Running;
+        if (now < GateKnightBody.Length(move) || action.Sub == 1 && now < GateKnightBody.Encore(move).At + GateKnightBody.EncoreRest) return ActionStatus.Running;
         slot.Fired = true;
         slot.Cooldown = move is KnightMove.Wake or KnightMove.Unhelm ? .3f : ctx.Cooldown(Rest(slot)) * ctx.Rng.Range(.75f, 1.25f);
         slot.LastRanged = ctx.Rng.NextFloat() < .5f;
         return ActionStatus.Done;
 
         bool Passed(float at) => before < at && now >= at;
+    }
+
+    // 칼 콤보를 다 마친 뒤 목의 손이 한 번 더 친다. 이어 갈지는 마지막 칼이 끝난 뒤에 정하므로, 물러난 상대에게는 치지 않는다. 덧친 뒤에는 다음 동작을 잇지 않고 비어 있다.
+    private void Encore(in EnemyCtx ctx, in PartSlot slot, ref ActionState action, KnightMove move, float before, float now)
+    {
+        if (!slot.Pursued || GateKnightBody.Encore(move) is not (not KnightEncore.None and var kind, var at)) return;
+        var self = ctx.Self;
+        if (Passed(at - GateKnightBody.EncoreLead))
+        {
+            var to = ctx.HeroPos - self.Pos;
+            bool near = kind == KnightEncore.Slap
+                ? Ground(to).Length() < GateKnightBody.SlapReach * GateKnightRig.Unit + 24f && Angle(action.Dir, to) * 180f / MathF.PI < GateKnightBody.SlapWide
+                : GateKnightBody.RakeCovers(self.Pos, action.Dir, ctx.HeroPos, Body(ctx));
+            if (near && ctx.Rng.NextFloat() < p.Encore) action.Sub = 1;
+        }
+        if (action.Sub != 1) return;
+        if (Passed(at - ReadyLead)) Cue(ctx, CueKind.KnightReady, self.Pos);
+        if (before < at - GateKnightBody.EncoreAim) action.Point = kind == KnightEncore.Slap ? Slapped(self.Pos, action.Dir, ctx.HeroPos) : ctx.HeroPos;
+        if (kind == KnightEncore.Slap)
+        {
+            if (Passed(at - .2f)) Cue(ctx, CueKind.KnightLash, self.Pos, nameof(KnightEncore.Slap));
+            if (!Passed(at)) return;
+            Slam(ctx, move, action.Point, 2f, nameof(KnightEncore.Slap));
+            if (Within(ctx, action.Point, SlapRadius)) Hit(ctx, .7f, 16f);
+            return;
+        }
+        if (Passed(at - .1f)) Cue(ctx, CueKind.KnightLash, self.Pos);
+        if (Passed(at)) Cue(ctx, CueKind.KnightRake, self.Pos);
+        if (action.Hit || !GateKnightBody.RakeTouches(before - at, now - at, self.Pos, action.Dir, GateKnightBody.RakeTurn(action.Point - self.Pos, action.Dir), ctx.HeroPos, Body(ctx))) return;
+        action.Hit = true;
+        Hit(ctx, .7f, 20f);
+
+        bool Passed(float t) => before < t && now >= t;
+    }
+
+    // 손바닥이 떨어질 자리. 상대가 선 곳이되 팔이 닿는 데까지다.
+    private static Vector2 Slapped(Vector2 foot, Vector2 dir, Vector2 hero)
+    {
+        var to = hero - foot;
+        float turn = Math.Clamp(KnightGait.Wrap(GateKnightBody.Yaw(to) - GateKnightBody.Yaw(dir)) * 180f / MathF.PI, -GateKnightBody.SlapWide, GateKnightBody.SlapWide);
+        var at = GateKnightRig.Toward(turn, 0f) * Math.Clamp(Ground(to).Length() / GateKnightRig.Unit, GateKnightBody.SlapNear, GateKnightBody.SlapReach);
+        return foot + GateKnightBody.Floor(new(at.X, at.Y), dir);
     }
 
     private float Rest(in PartSlot slot) => slot.Pursued ? p.LaterRest : p.Rest;
@@ -314,27 +372,28 @@ public sealed class GateKnight(GateKnightParams p) : IAbilityPart, IPositioningP
 
     public void Interrupt(in EnemyCtx ctx, ref PartSlot slot, ref ActionState action, InterruptReason why) { }
 
-    /// <summary>방금 땅이 울린 자리가 깨지는 넓이(px)와, 금이 보는 쪽으로 뻗는가. 발을 구르거나 촉수가 솟은 자리는 둥글다.</summary>
+    /// <summary>방금 땅이 울린 자리가 깨지는 넓이(px)와, 금이 보는 쪽으로 뻗는가. 발을 구르거나 손이 솟은 자리는 둥글다.</summary>
     public static (float Size, bool Points) Crater(in ActionState action)
     {
         var size = (Size: 22f, Points: false);
+        if (action.Sub == 1 && action.T >= GateKnightBody.Encore((KnightMove)action.Stage).At) return (26f, false);
         foreach (var slam in GateKnightBody.Slams((KnightMove)action.Stage))
             if (action.T >= slam.T) size = (slam.Crater, !slam.Round);
         return size;
     }
 
-    /// <summary>투구가 떨어지는 자리.</summary>
-    public static Vector2 Landing(Vector2 foot, in ActionState action) => foot + GateKnightBody.Floor(GateKnightBody.Thrown(action.DashLength), action.Dir);
+    /// <summary>크게 내려치는 손바닥이 떨어지는 자리.</summary>
+    public static Vector2 Landing(Vector2 foot, in ActionState action) => foot + GateKnightBody.Floor(GateKnightBody.PalmAt(action.DashLength), action.Dir);
 
     // 표의 자리는 동작을 시작한 곳에서 쟀다. 그때까지 나아간 길을 빼면 지금 발밑에서 잰 자리가 된다.
     private static Vector2 Spot(Vector2 foot, Vector2 dir, KnightMove move, float t, float x, float y, float stretch) => move == KnightMove.Flail
-        ? foot + GateKnightBody.Floor(GateKnightBody.Thrown(stretch), dir)
+        ? foot + GateKnightBody.Floor(GateKnightBody.PalmAt(stretch), dir)
         : foot + GateKnightBody.Floor(new(x, y + GateKnightBody.Way(move, t)), dir);
 
-    private static void Slam(in EnemyCtx ctx, KnightMove move, Vector2 at, float shake)
+    private static void Slam(in EnemyCtx ctx, KnightMove move, Vector2 at, float shake, string? pattern = null)
     {
         // 땅을 찍는 순간의 동작을 보존한다. 틱이 끝나면 이미 다음 동작으로 넘어갈 수 있다.
-        var pattern = move switch
+        pattern ??= move switch
         {
             KnightMove.Wake => nameof(KnightMove.Wake),
             KnightMove.Stomp => nameof(KnightMove.Stomp),
@@ -362,6 +421,9 @@ public sealed class GateKnight(GateKnightParams p) : IAbilityPart, IPositioningP
     }
 
     private static bool Within(in EnemyCtx ctx, Vector2 at, float radius) => Ground(ctx.HeroPos - at).Length() < radius + Body(ctx);
+
+    /// <summary>앞 손이 솟는 바로 그때 들썩이기 시작하는 자리. 두 소리가 한 덩어리로 들리지 않게 전조를 따로 고른다.</summary>
+    public const string Following = "following";
 
     private static void Cue(in EnemyCtx ctx, CueKind kind, Vector2 at, string? pattern = null) =>
         ctx.World.Presentation.Cue(new CueEvent(ctx.Tick, kind, at, ctx.Self.Def, ctx.Self.Id, pattern));
@@ -421,6 +483,17 @@ public sealed class GateKnight(GateKnightParams p) : IAbilityPart, IPositioningP
                 reach = far / Ground(MathX.NormalizeOr(hero - from, facing)).Length() + heroRadius;
             }
             if (follows) reach += 150f;
+            return true;
+        }
+        if (e.Action.Sub == 1 && GateKnightBody.Encore(move) is var (kind, at) && t < at + (kind == KnightEncore.Rake ? GateKnightBody.RakeSpan : 0f))
+        {
+            time = MathF.Max(0f, at - t);
+            if (kind == KnightEncore.Slap)
+            {
+                from = to = e.Action.Point;
+                reach = SlapRadius + heroRadius + (t < at - GateKnightBody.EncoreAim ? 150f : 0f);
+            }
+            else reach = GateKnightBody.RakeReach * GateKnightRig.Unit / Ground(MathX.NormalizeOr(hero - from, dir)).Length() + heroRadius;
             return true;
         }
         switch (move)
