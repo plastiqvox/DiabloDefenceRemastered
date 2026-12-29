@@ -154,6 +154,7 @@ public sealed class GateKnightTests
     [InlineData(KnightMove.Sweep)]
     [InlineData(KnightMove.Cuts)]
     [InlineData(KnightMove.Rush)]
+    [InlineData(KnightMove.Thrust)]
     [InlineData(KnightMove.Late)]
     public void Hand_IsWhereTheRuleSaysItIs(KnightMove move)
     {

@@ -459,12 +459,12 @@ public static class GateKnightBody
         return false;
     }
 
-    /// <summary>2페이즈에서 칼로 치는 동작을 다 마친 뒤 목의 손이 덧치는 것과 그 때(초). 칼을 휘두르고 끝나면 손바닥으로 내려치고, 떨어진 칼끝이 땅에 끌리며 끝나면 손이 긁어 올린다.
+    /// <summary>2페이즈에서 칼로 치는 동작을 다 마친 뒤 목의 손이 덧치는 것과 그 때(초). 베기와 달려들기, 옆으로 빠지기 뒤에는 손바닥으로 내려친다. 곧게 나가는 찌르기와 늦게 내려찍기는 상대가 대개 옆으로 비켜서 피하므로 손이 바닥을 옆으로 긁어 올린다.
     /// 공중제비로 내려찍은 뒤(<see cref="KnightMove.Leap"/>, <see cref="KnightMove.Triple"/>, <see cref="KnightMove.Flips"/>)에는 덧치지 않는다. 늘 상대가 때릴 차례다.</summary>
     public static (KnightEncore Kind, float At) Encore(KnightMove move) => move switch
     {
         KnightMove.Cuts => (KnightEncore.Slap, 2.02f),
-        KnightMove.Thrust => (KnightEncore.Slap, 2.76f),
+        KnightMove.Thrust => (KnightEncore.Rake, 2.76f),
         KnightMove.Rush => (KnightEncore.Slap, 2.30f),
         KnightMove.Slip => (KnightEncore.Slap, 1.38f),
         KnightMove.Late => (KnightEncore.Rake, 2.60f),
