@@ -446,6 +446,60 @@
       "channels": 1
     },
     {
+      "path": "own/sound/effects/fire_ball_burst1.wav",
+      "samples": 41454,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/effects/fire_ball_burst2.wav",
+      "samples": 41454,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/effects/fire_ball_burst3.wav",
+      "samples": 41454,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/effects/fire_ball_cast1.wav",
+      "samples": 31752,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/effects/fire_ball_cast2.wav",
+      "samples": 31752,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/effects/fire_ball_cast3.wav",
+      "samples": 31752,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/effects/fire_bolt_cast1.wav",
+      "samples": 21168,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/effects/fire_bolt_cast2.wav",
+      "samples": 21168,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/effects/fire_bolt_cast3.wav",
+      "samples": 21168,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
       "path": "own/sound/effects/firebolt1.wav",
       "samples": 122686,
       "rate": 44100,

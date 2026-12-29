@@ -320,7 +320,7 @@ public class RealAudioDataTests
         var b = defs.SoundBindings;
         foreach (var (spell, weapon) in b.Weapons)
         {
-            var dedicated = spell is "ice_blast" or "frost_nova" or "glacial_spike" or "blizzard" or "meteor" or "frost_shield" or "freezing_strike";
+            var dedicated = spell is "firebolt" or "fireball" or "ice_blast" or "frost_nova" or "glacial_spike" or "blizzard" or "meteor" or "frost_shield" or "freezing_strike";
             Assert.All(defs.Sounds.Get(weapon.Fire!.Id).Files,
                 f => Assert.StartsWith(dedicated ? "own/sound/" : "d2/sound/", f));
         }
@@ -336,23 +336,31 @@ public class RealAudioDataTests
     }
 
     [Fact]
-    public void Firebolt_RapidFireReleasesTailSlotsAndLeavesFireballIntact()
+    public void FireSpells_SeparateLaunchesAndBurstAndVaryConsecutiveShots()
     {
         var defs = RealAudioDefs();
-        var bolt = defs.Sounds.Get(defs.SoundBindings.Weapons["firebolt"].Fire!.Id);
-        var ball = defs.Sounds.Get(defs.SoundBindings.Weapons["fireball"].Fire!.Id);
-        Assert.Equal(ball.Files.ToArray(), bolt.Files.ToArray());
-        var mixer = AudioTestDefs.Mixer(seconds: 3, rules: defs.Rules.Audio);
-        mixer.Request(new SoundRequest(ball, 0));
-        Assert.Equal(180L, Assert.Single(mixer.Mix(0, AudioTestDefs.View)).EndTick);
-        string? previous = null;
-        for (var tick = 0; tick < 24 * 41; tick += 41)
+        var b = defs.SoundBindings;
+        var bolt = defs.Sounds.Get(b.Weapons["firebolt"].Fire!.Id);
+        var ball = defs.Sounds.Get(b.Weapons["fireball"].Fire!.Id);
+        var burst = defs.Sounds.Get(b.Effects["fx_fireball_explosion"].Id);
+        Assert.Equal("snd_firimp", b.Effects["fx_fire_explosion"].Id);
+        Assert.Equal("snd_firebolt_hit", b.Effects["fx_firebolt_hit"].Id);
+        Assert.Equal("snd_fireball_burst", burst.Id);
+        Assert.Equal((.07f, 3), (burst.MinInterval, burst.MaxInstances));
+        var index = SoundIndex.Read(Path.Combine(RealData.RepoRoot(), "src", "DiabloDefenceRemastered", "OwnAssets", "sound", "effects.json"));
+        foreach (var (sound, name, interval) in new[] { (bolt, "fire_bolt_cast", 39), (ball, "fire_ball_cast", 150), (burst, "fire_ball_burst", 150) })
         {
-            mixer.Request(new SoundRequest(bolt, tick));
-            var shot = Assert.Single(mixer.Mix(tick, AudioTestDefs.View));
-            Assert.Equal(57L, shot.EndTick - tick);
-            Assert.NotEqual(previous, shot.File);
-            previous = shot.File;
+            Assert.Equal(Enumerable.Range(1, 3).Select(i => $"own/sound/effects/{name}{i}.wav"), sound.Files);
+            var mixer = new SoundMixer(defs.Rules.Audio!, new SoundIndexDurations(index), 1);
+            string? previous = null;
+            for (var tick = 0; tick < 24 * interval; tick += interval)
+            {
+                mixer.Request(new SoundRequest(sound, tick));
+                var shot = Assert.Single(mixer.Mix(tick, AudioTestDefs.View));
+                Assert.InRange(shot.EndTick - tick, 1L, interval - 1L);
+                Assert.NotEqual(previous, shot.File);
+                previous = shot.File;
+            }
         }
     }
 
@@ -1263,7 +1271,7 @@ public class RealAudioDataTests
             .SelectMany(s => s.Files).Distinct()
             .Where(path => path.StartsWith("own/sound/", StringComparison.Ordinal)
                 && !path.StartsWith("own/sound/ossuary/", StringComparison.Ordinal));
-        Assert.Equal(303, index.Files.Count);
+        Assert.Equal(312, index.Files.Count);
         var all = SoundIndex.Merge(index, SoundIndex.Read(Path.Combine(root, "forest", "index.json")),
             SoundIndex.Read(Path.Combine(root, "shrine", "index.json")));
         Assert.All(paths, path => Assert.True(all.TryGet(path, out _), path));

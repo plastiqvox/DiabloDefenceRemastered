@@ -14,9 +14,9 @@
     {"id": "snd_passive_seal", "files": ["own/sound/ossuary/passive_seal1.wav", "own/sound/ossuary/passive_seal2.wav"], "category": "ui", "volume": 0.71},
     // 무기 발사(발동 한 번에 하나, 기획 12.7)
     {"id": "snd_cbolt", "files": ["d2/sound/chargedbolt1.wav"], "category": "weapon_fire"},
-    // 파이어 볼트는 타는 소리를 살린 채 0.75초부터 줄인다. 파이어 볼은 원래 길이와 재생 칸을 따로 유지한다.
-    {"id": "snd_fbolt", "files": ["d2/sound/firebolt1.wav", "d2/sound/firebolt2.wav", "d2/sound/firebolt3.wav"], "category": "weapon_fire", "envelope": {"fade_end": 0.95}, "max_instances": 4, "avoid_repeat": true},
-    {"id": "snd_fireball", "files": ["d2/sound/firebolt1.wav", "d2/sound/firebolt2.wav", "d2/sound/firebolt3.wav"], "category": "weapon_fire"},
+    // 파이어 볼트는 연사 사이에 불티가 꺼지고 파이어 볼은 굵은 불길이 남는다. 보스 화염탄과도 구별한다.
+    {"id": "snd_fbolt", "files": ["own/sound/effects/fire_bolt_cast1.wav", "own/sound/effects/fire_bolt_cast2.wav", "own/sound/effects/fire_bolt_cast3.wav"], "category": "weapon_fire", "max_instances": 4, "avoid_repeat": true},
+    {"id": "snd_fireball", "files": ["own/sound/effects/fire_ball_cast1.wav", "own/sound/effects/fire_ball_cast2.wav", "own/sound/effects/fire_ball_cast3.wav"], "category": "weapon_fire", "avoid_repeat": true},
     {"id": "snd_boss_fireball", "files": ["own/sound/effects/firebolt1.wav", "own/sound/effects/firebolt2.wav", "own/sound/effects/firebolt3.wav"], "category": "weapon_fire", "volume": 1.2},
     {"id": "snd_holybolt", "files": ["d2/sound/holybolt1.wav", "d2/sound/holybolt2.wav", "d2/sound/holybolt3.wav"], "category": "weapon_fire", "volume": 1.5},
     // 텔레포트는 라이트닝과 시전음을 공유한다.
@@ -97,7 +97,9 @@
     {"id": "snd_blood_star", "files": ["d2/sound/unholybolt1.wav", "d2/sound/unholybolt2.wav", "d2/sound/unholybolt3.wav"], "category": "weapon_fire"},
     // 화염과 전기 적중음.
     {"id": "snd_firimp", "files": ["d2/sound/largefireimpact1.wav", "d2/sound/largefireimpact2.wav", "d2/sound/largefireimpact3.wav"], "category": "weapon_hit", "pitch_jitter": 0.05},
-    // 파이어 볼트 적중. 파이어볼 폭발을 짧고 높게 줄여 발사음과 폭발 사이에 둔다.
+    // 파이어 볼은 한 번에 여러 발이 맞아도 폭발의 첫 타격이 뭉치지 않게 한다.
+    {"id": "snd_fireball_burst", "files": ["own/sound/effects/fire_ball_burst1.wav", "own/sound/effects/fire_ball_burst2.wav", "own/sound/effects/fire_ball_burst3.wav"], "category": "weapon_hit", "pitch_jitter": 0.05, "min_interval": 0.07, "max_instances": 3, "avoid_repeat": true},
+    // 파이어 볼트 적중은 기존 화염 적중음을 짧고 높게 잘라 쓴다.
     {"id": "snd_firebolt_hit", "files": ["own/sound/effects/largefireimpact1.wav", "own/sound/effects/largefireimpact2.wav", "own/sound/effects/largefireimpact3.wav"], "category": "weapon_hit", "volume": 0.6, "pitch": 1.35, "pitch_jitter": 0.05, "min_interval": 0.08, "max_instances": 3, "avoid_repeat": true, "envelope": {"fade_end": 0.24}},
     {"id": "snd_monster_fire_impact", "files": ["own/sound/effects/largefireimpact1.wav", "own/sound/effects/largefireimpact2.wav", "own/sound/effects/largefireimpact3.wav"], "category": "weapon_hit", "pitch_jitter": 0.05},
     {"id": "snd_elecimp", "files": ["d2/sound/zap1.wav", "d2/sound/zap2.wav", "d2/sound/zap3.wav"], "category": "weapon_hit", "pitch_jitter": 0.05},
