@@ -91,7 +91,13 @@ public sealed class RimLight : IDisposable
 
     public int Count => _targets.Count;
 
-    public void Clear() => _targets.Clear();
+    internal (Vector2 Floor, float GlowY, float Lift, float Heat)? Hearth;
+
+    public void Clear()
+    {
+        _targets.Clear();
+        Hearth = null;
+    }
 
     public void Add(Texture2D texture, Rectangle source, RectF dest, Vector2 foot, float alpha, Affliction status = default, bool hero = false)
     {
@@ -132,7 +138,7 @@ public sealed class RimLight : IDisposable
                 var (pos, radius, color, k, height, lantern) = lights[i];
                 var lh = height > 0f ? height : flatHeight;
                 var floor = new Vector2(pos.X - t.Foot.X, pos.Y - t.Foot.Y);
-                var v = 1f - new Vector3(floor.X, floor.Y, lh - chest).Length() / radius;
+                var v = 1f - new Vector3(floor.X, floor.Y * lights[i].FloorAspect, lh - chest).Length() / radius;
                 if (v <= 0f) continue;
                 if (!lantern) lit += v * v * k;
                 var dir = new Vector2(floor.X, floor.Y - lh + chest);
@@ -195,6 +201,22 @@ public sealed class RimLight : IDisposable
                 BatchX.Blit(batch, tex, t.Dest, t.Source, new Color(c.X, c.Y, c.Z, 1f));
             }
             if (!t.Hero) continue;
+            if (Hearth is { } fire)
+            {
+                var delta = fire.Floor - t.Foot;
+                var fall = 1f - (delta * new Vector2(1, 2)).Length() / 320f;
+                var dir = new Vector2(delta.X, fire.GlowY - (t.Foot.Y - fire.Lift - 42f));
+                if (fall > 0 && dir.LengthSquared() > 0.01f)
+                {
+                    dir = Vector2.Normalize(dir);
+                    var k = fall * fall * (0.29f + 0.14f * fire.Heat) * t.Alpha;
+                    _effect.CurrentTechnique = _effect.Techniques["Hearth"];
+                    p["LightDir"].SetValue(new XnaVector2(dir.X, dir.Y));
+                    p["Lift"].SetValue(fire.Lift);
+                    BatchX.Blit(batch, tex, t.Dest, t.Source, new Color(k, k * 0.43f, k * 0.14f, 1f));
+                    _effect.CurrentTechnique = rim;
+                }
+            }
             var goal = Fray ? Math.Clamp((lit - LiftFrom) / (LiftFull - LiftFrom), 0f, 1f) : 0f;
             var step = time - _liftAt;
             _lift = step is < 0f or > .5f ? goal : _lift + (goal - _lift) * (1f - MathF.Exp(-step / LiftTime));

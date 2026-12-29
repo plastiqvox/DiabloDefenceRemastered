@@ -285,6 +285,7 @@ public sealed class ShaderLight : IDisposable
             p["LightPos"]?.SetValue(new XnaVector2(pos.X, pos.Y));
             p["LightHeight"]?.SetValue(height);
             p["LightRadius"]?.SetValue(radius);
+            p["FloorAspect"]?.SetValue(light.FloorAspect);
             p["LightColor"]?.SetValue(new Microsoft.Xna.Framework.Vector3(color.R / 255f * k, color.G / 255f * k, color.B / 255f * k));
             BatchX.Blit(batch, pixel, rect, new Rectangle(0, 0, 1, 1), Color.White);
         }
@@ -355,7 +356,7 @@ public sealed class ShaderLight : IDisposable
     /// 벽 밑·모서리·기둥·석관 밑동의 바닥이 방 메시 높이 지도로 어두워지고, 방 메시는 바닥과 만나는 밑동만. 주문 빛 그림·바닥 예고 빛은 이 뒤에 더해 가리지 않는다.
     /// <see cref="Ao"/> 가 꺼졌거나 3D 방이 아니면(높이 지도 없음) 아무것도 안 한다.
     /// </summary>
-    public void AmbientOcclusion(SpriteBatch batch, Int2 lightSize, Matrix toLight, Vector2 camera, Vector2 viewSize, IsoMath iso, Texture2D pixel)
+    public void AmbientOcclusion(SpriteBatch batch, Int2 lightSize, Matrix toLight, Vector2 camera, Vector2 viewSize, IsoMath iso, Texture2D pixel, Vector2 hero)
     {
         var heights = Room?.Heights;
         if (!Ao || heights is null || GroundRT is null || _light.Techniques["Ao"] is not { } ao) return;
@@ -369,6 +370,7 @@ public sealed class ShaderLight : IDisposable
         p["GroundTexture"]?.SetValue(GroundRT);
         p["NormalTexture"]?.SetValue(NormalRT ?? GroundRT);
         p["AoStrength"]?.SetValue(AoStrength);
+        p["ShrineFoot"]?.SetValue(new Microsoft.Xna.Framework.Vector3(hero.X, hero.Y, Room?.Sky?.Valley is not null && NormalRT is not null ? 1f : 0f));
         p["AoWall"]?.SetValue(NormalRT is not null ? AoWall : 0f);
         p["AoWallHeight"]?.SetValue(AoWallHeight);
         p["AoTops"]?.SetValue(Room?.Sky is null ? 1f : 0f);   // 층이 진 바깥 바닥은 윗면이 곧 바닥이라 밑동처럼 어둡히지 않는다

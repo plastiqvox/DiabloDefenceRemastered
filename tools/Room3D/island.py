@@ -765,7 +765,7 @@ def brazier(x, y, z):
     items.append(('wild_core', t.obj('logs')))
     group(items, (x, y, z), 0)
     S.fires.append({'at': (x, y, z + 0.74), 'size': 1.28, 'haze': 0.35})
-    S.lamps.append({'at': (x, y - 0.50, z + 1.50), 'radius': 330, 'color': [255, 167, 102], 'power': 1.10, 'flicker': 0.22})
+    S.lamps.append({'at': (x, y - 0.50, z + 1.50), 'radius': 450, 'color': [255, 161, 92], 'power': 1.18, 'flicker': 0.18})
 
 
 brazier(*BRAZIER, 0.384)

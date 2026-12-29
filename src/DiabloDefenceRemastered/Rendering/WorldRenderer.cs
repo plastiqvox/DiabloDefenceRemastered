@@ -3618,6 +3618,8 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
             var color = Lerp(new Rgb(255, 119, 43), new Rgb(255, 170, 83), heat);
             f.ShortLights.Add(new PointLight(center, TorchLightRadius * (0.92f + heat * 0.14f), color, 0.64f + heat * 0.42f, lift + flameH * 0.2f));
         }
+        var shrine = room.Sky?.Valley is not null;
+        var forest = room.Sky?.Door;
         // 납골당 소품의 켜진 심지. 상인 문 뒤의 불빛은 문이 열려도 제외한다.
         for (var i = 0; i < room.Candles.Count; i++)
         {
@@ -3629,7 +3631,11 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
             if (BehindShopDoor(shopDoor, floor, pos)) continue;
             var depthY = h16 + 16f * (t.X + t.Y + 0.8165f * t.Z + TorchDepthBias);
             var glow = room.CandleGlows[i];
-            AddCandle(f, floor, pos, depthY, RoomCandleScale * (room.Sky?.Candle ?? 1f), RoomCandleLightRadius * MathF.Sqrt(glow), RoomCandleLightIntensity * glow);
+            // 문턱 촛불만 작게 줄인다. 전투 이펙트와 다른 방의 블룸은 그대로 둔다.
+            var threshold = forest is not null && Vector2.DistanceSquared(forest.At, new Vector2(t.X, t.Y)) < 16f;
+            AddCandle(f, floor, pos, depthY, RoomCandleScale * (room.Sky?.Candle ?? 1f) * (threshold ? 0.9f : 1f),
+                RoomCandleLightRadius * MathF.Sqrt(glow) * (shrine ? 1.22f : threshold ? 0.88f : 1f),
+                RoomCandleLightIntensity * glow, threshold ? 0.88f : 1f);
         }
         if (room.Sky is null) return;
         void AddLamp(RoomSky.Lamp lamp, float share)
@@ -3637,7 +3643,8 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
             var floor = new Vector2(32f * iso.N + 32f * (lamp.At.X - lamp.At.Y), h16 + 16f * (lamp.At.X + lamp.At.Y));
             var (r0, r1, r2, r3) = TorchSeeds(lamp.At);
             var (heat, _) = TorchMotion(time, r0, r1, r2, r3);
-            f.ShortLights.Add(new PointLight(floor, lamp.Radius, lamp.Color, lamp.Power * share * (1f - lamp.Flicker * (1f - heat)), 39.1918f * lamp.At.Z));
+            f.ShortLights.Add(new PointLight(floor, lamp.Radius, lamp.Color, lamp.Power * share * (1f - lamp.Flicker * (1f - heat)), 39.1918f * lamp.At.Z)
+                { FloorAspect = shrine ? 1.75f : 1f });
         }
         foreach (var lamp in room.Sky.Lamps) AddLamp(lamp, 1f);
         // 문 너머의 빛은 문이 열리는 만큼 새어 나온다
@@ -3652,8 +3659,11 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
             var (r0, r1, r2, r3) = TorchSeeds(fire.At);
             var (heat, lean) = TorchMotion(time, r0, r1, r2, r3);
             var height = (40f + 16f * heat + 4f * r2) * fire.Size;
-            _volumeFire?.AddBrazier(foot, new Vector2(43f * fire.Size, height), lean, r0, floor.Y, h16 + 16f * (fire.At.X + fire.At.Y + 0.8165f * fire.At.Z + TorchDepthBias), fire.Haze);
-            _torchFx?.Source(foot + new Vector2(lean * 2f, -height * 0.42f), scale: 0.62f * fire.Size);
+            _volumeFire?.AddBrazier(foot, new Vector2(43f * fire.Size, height), lean, r0, floor.Y, h16 + 16f * (fire.At.X + fire.At.Y + 0.8165f * fire.At.Z + TorchDepthBias), fire.Haze, shrine || forest is not null);
+            var spread = shrine ? new Vector2(10f, 7f) : forest is not null ? new Vector2(6f, 4f) : default;
+            _torchFx?.Source(foot + new Vector2(lean * 2f, -height * 0.42f), spread, (shrine ? 1.22f : forest is not null ? 1.62f : 0.62f) * fire.Size);
+            if (shrine && _rim is not null)
+                _rim.Hearth = (floor, foot.Y - height * 0.30f, f.HeroLift, heat);
         }
     }
 

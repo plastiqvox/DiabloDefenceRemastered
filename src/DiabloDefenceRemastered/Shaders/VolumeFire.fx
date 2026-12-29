@@ -321,7 +321,10 @@ float4 BrazierPS(VSOut i) : COLOR0
         float dark = smoothstep(0.06, 0.40, soot.r * 1.05 + soot.g * 0.46 - detail * 0.30) * smoothstep(0.08, 0.50, u);
         float a = smoothstep(0.04, 0.63, fuel) * smoothstep(-1.0, 2.0, h) * (1.0 - smoothstep(0.54, 1.0, u));
         float heat = saturate(0.45 + 0.52 * fuel - 0.36 * u + 0.66 * detail + 0.40 * soot.b - 0.40 * dark);
-        fire += (1.0 - fire.a) * float4(Blaze(heat), 1.0) * a * 0.68;
+        // 플레이 중 제사장 화로와 숲 쉼터 모닥불은 G=0. 숯 위 연료가 진한 갈래는 안쪽부터 희게 빛난다.
+        float core = (1 - i.Color.g) * smoothstep(0.32,0.86,fuel + detail*0.36 - u*0.72);
+        float3 glow = Blaze(heat) + float3(0.44,0.84,1.08)*core;
+        fire += (1.0 - fire.a) * float4(glow, 1.0) * a * 0.68;
     }
     return fire;
 }

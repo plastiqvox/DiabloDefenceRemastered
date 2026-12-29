@@ -289,6 +289,21 @@ float4 StatusLight(VSOut input, bool burning)
 float4 StatusPS(VSOut input) : COLOR0 { return StatusLight(input, false); }
 float4 SmoulderPS(VSOut input) : COLOR0 { return StatusLight(input, true); }
 
+// 화로를 향한 깃털과 어깨에 얇은 테보다 넓은 반사광을 얹는다.
+float Lift;
+float4 HearthPS(VSOut input) : COLOR0
+{
+    float2 off = LightDir * float2(ddx(input.Tex.x),ddy(input.Tex.y)) * RimPixels;
+    float4 g = tex2Dlod(GroundSampler, float4((input.World-Camera)/ViewSize,0,0));
+    if (g.a > 0.5 && GroundY(g) > FootY + 2) return 0;
+    float high = smoothstep(8,45,FootY-Lift-input.World.y);
+    float edge = 1 - 0.45*Body(input.Tex+off*2) - 0.35*Body(input.Tex+off*4) - 0.20*Body(input.Tex+off*7);
+    float fiber = tex2Dlod(SpriteSampler, float4(input.Tex,0,0)).g;
+    return float4(input.Color.rgb * Body(input.Tex) * high * (edge + fiber*0.54),0);
+}
+
+technique Hearth { pass P0 { VertexShader = compile VS_SHADERMODEL MainVS(); PixelShader = compile PS_SHADERMODEL HearthPS(); } };
+
 technique Rim
 {
     pass P0

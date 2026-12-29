@@ -27,6 +27,8 @@ public readonly record struct PointLight(Vector2 Pos, float Radius, Rgb Color, f
 {
     /// <summary>반사광 배율. 바닥을 훑고 지나가는 센 빛은 젖은 돌에 비친 자국이 하얗게 날아가 줄인다.</summary>
     public float Gloss { get; init; } = 1f;
+    /// <summary>등각 바닥에서 감쇠 거리를 잴 때 세로축에 곱하는 값.</summary>
+    public float FloorAspect { get; init; } = 1f;
 }
 
 /// <summary>
@@ -208,7 +210,7 @@ public sealed class LightRenderer : IDisposable
             }
             Put(ref n, LightKind.Point, pos, p.Radius, p.Color, LightMath.Intensity(w.Seed, p.Id, f.StageTick, p.Flicker, p.PulsePeriod, p.PulseAmount));
         }
-        foreach (var s in f.ShortLights) Put(ref n, LightKind.Short, s.Pos, s.Radius, s.Color, s.Intensity, s.Height, gloss: s.Gloss);
+        foreach (var s in f.ShortLights) Put(ref n, LightKind.Short, s.Pos, s.Radius, s.Color, s.Intensity, s.Height, gloss: s.Gloss, floorAspect: s.FloorAspect);
         LightCount = LightMath.Pick(_candidates.AsSpan(0, n), f.HeroDraw, _picked, _scratch);
         if (_shader is not null && arena is not null)
         {
@@ -233,13 +235,13 @@ public sealed class LightRenderer : IDisposable
             // 유닛 그림자: 빛 반대쪽 바닥의 빛을 깎는다(벽·유닛 픽셀은 바닥 y 버퍼로 뺌)
             _shader.DrawShadows(f.Shapes, _pickedLights.AsSpan(0, LightCount), LightSize, toLight, f.Camera, w.ViewSize);
             // 주변광 가림(설정 — 3D 방만): 바탕·빛·유닛 그림자에 곱함. 주문 빛 그림·바닥 예고 빛은 이 뒤라 가리지 않는다
-            _shader.AmbientOcclusion(batch, LightSize, toLight, f.Camera, w.ViewSize, arena.Iso, _prim.Pixel);
+            _shader.AmbientOcclusion(batch, LightSize, toLight, f.Camera, w.ViewSize, arena.Iso, _prim.Pixel, f.HeroDraw);
             if (DebugAo)
             {
                 AoDebug ??= Target(_device, LightSize);
                 _device.SetRenderTarget(AoDebug);
                 _device.Clear(Color.White);
-                _shader.AmbientOcclusion(batch, LightSize, toLight, f.Camera, w.ViewSize, arena.Iso, _prim.Pixel);
+                _shader.AmbientOcclusion(batch, LightSize, toLight, f.Camera, w.ViewSize, arena.Iso, _prim.Pixel, f.HeroDraw);
                 _device.SetRenderTarget(LightRT);
             }
         }
@@ -354,11 +356,11 @@ public sealed class LightRenderer : IDisposable
     /// <summary>등불 옆 방향(<c>HeroLantern.SideDir</c> 을 프레임마다 따라간 값 — 돌 때 빛이 튀지 않게).</summary>
     private Vector2 _lanternSide = new(1f, 0f);
 
-    private void Put(ref int n, LightKind kind, Vector2 pos, float radius, Rgb color, float intensity, float height = 0f, bool lantern = false, float gloss = 1f)
+    private void Put(ref int n, LightKind kind, Vector2 pos, float radius, Rgb color, float intensity, float height = 0f, bool lantern = false, float gloss = 1f, float floorAspect = 1f)
     {
         if (n >= _candidates.Length || radius <= 0f || intensity <= 0f) return;
         _candidates[n] = new LightCandidate(kind, pos);
-        _lights[n] = new PointLight(pos, radius, color, intensity, height, lantern) { Gloss = gloss };
+        _lights[n] = new PointLight(pos, radius, color, intensity, height, lantern) { Gloss = gloss, FloorAspect = floorAspect };
         n++;
     }
 
