@@ -214,7 +214,7 @@ public sealed class GateKnight(GateKnightParams p) : IAbilityPart, IPositioningP
                 break;
             case KnightMove.Sweep:
                 if (Passed(GateKnightBody.LashAt - ReadyLead)) Cue(ctx, CueKind.KnightReady, self.Pos);
-                if (Passed(GateKnightBody.LashAt - .2f)) Cue(ctx, CueKind.KnightLash, self.Pos);
+                if (Passed(GateKnightBody.LashAt - .2f)) Cue(ctx, CueKind.KnightLash, self.Pos, nameof(KnightMove.Sweep));
                 if (Passed(GateKnightBody.LashAt - .05f)) Cue(ctx, CueKind.KnightRake, self.Pos);
                 if (!action.Hit && GateKnightBody.LashTouches(before, now, self.Pos, action.Dir, ctx.HeroPos, Body(ctx)))
                 {
@@ -298,7 +298,7 @@ public sealed class GateKnight(GateKnightParams p) : IAbilityPart, IPositioningP
             if (Within(ctx, action.Point, SlapRadius)) Hit(ctx, .7f, 16f);
             return;
         }
-        if (Passed(at - .1f)) Cue(ctx, CueKind.KnightLash, self.Pos);
+        if (Passed(at - .1f)) Cue(ctx, CueKind.KnightLash, self.Pos, nameof(KnightEncore.Rake));
         if (Passed(at)) Cue(ctx, CueKind.KnightRake, self.Pos);
         if (action.Hit || !GateKnightBody.RakeTouches(before - at, now - at, self.Pos, action.Dir, GateKnightBody.RakeTurn(action.Point - self.Pos, action.Dir), ctx.HeroPos, Body(ctx))) return;
         action.Hit = true;
@@ -398,6 +398,7 @@ public sealed class GateKnight(GateKnightParams p) : IAbilityPart, IPositioningP
             KnightMove.Wake => nameof(KnightMove.Wake),
             KnightMove.Stomp => nameof(KnightMove.Stomp),
             KnightMove.Flail => nameof(KnightMove.Flail),
+            KnightMove.Burrow => nameof(KnightMove.Burrow),
             _ => null,
         };
         Cue(ctx, CueKind.KnightSlam, at, pattern);

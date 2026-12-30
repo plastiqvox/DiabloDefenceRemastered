@@ -25,12 +25,12 @@ internal sealed class GateKnightArt : IDisposable
 
     /// <summary>칸의 크기와 발 자리(월드 px).</summary>
     private readonly record struct Frame(int Width, int Height, int FootX, int FootY);
-    private static readonly Frame Fighting = new(440, 324, 220, 206), Standing = new(136, 184, 68, 152), Springing = new(116, 132, 58, 108);
+    private static readonly Frame Fighting = new(440, 324, 220, 206), Standing = new(136, 184, 68, 152), Springing = new(116, 132, 58, 108), Heaped = new(116, 104, 58, 66);
 
     /// <summary>색과 면이 보는 쪽을 함께 받는 그림.</summary>
     private sealed class Plate(GraphicsDevice device, Frame frame, int scale, int cells = 1) : IDisposable
     {
-        public readonly Frame Frame = frame;
+        public Frame Frame = frame;
         public readonly int Scale = scale;
         public readonly RenderTarget2D Color = Make(device, frame, scale, cells, DepthFormat.Depth24), Relief = Make(device, frame, scale, cells, DepthFormat.None);
         private readonly RenderTargetBinding[] _targets = new RenderTargetBinding[2];
@@ -70,8 +70,8 @@ internal sealed class GateKnightArt : IDisposable
         }
     }
 
-    /// <summary>유닛처럼 세워 그릴 것 하나.</summary>
-    public readonly record struct Piece(Texture2D Color, Texture2D Relief, Rectangle Source, RectF Box, Vector2 At, bool Caster, Soles? Feet = null)
+    /// <summary>유닛처럼 세워 그릴 것 하나. <paramref name="Reach"/> 면 팔이나 칼이 발보다 앞으로 뻗어 있어 땅의 자리를 화소마다 적는다(<see cref="ShaderLight.AddGround"/>).</summary>
+    public readonly record struct Piece(Texture2D Color, Texture2D Relief, Rectangle Source, RectF Box, Vector2 At, bool Caster, Soles? Feet = null, bool Reach = false)
     {
         /// <summary>발이 <paramref name="anchor"/> 에 놓일 때의 자리.</summary>
         public RectF Dest(Vector2 anchor) => new(anchor.X + Box.X0, anchor.Y + Box.Y0, anchor.X + Box.X1, anchor.Y + Box.Y1);
@@ -110,6 +110,7 @@ internal sealed class GateKnightArt : IDisposable
         public int NextSpark;
         public readonly bool[] Lifted = new bool[2];
         public Vector2 Tip;
+        public RectF? Hand;                           // 목에서 나온 손이 차지하는 자리(발 기준)
     }
 
     /// <summary>끌리는 칼끝이 돌바닥에서 튀긴 쇳가루 하나(월드 px, 난 때는 <see cref="Beat.Clock"/>).</summary>
@@ -142,6 +143,7 @@ internal sealed class GateKnightArt : IDisposable
     private readonly string _assets;
     private readonly IAppLog _log;
     private readonly RasterizerState _outside = RasterizerState.CullClockwise, _inside = RasterizerState.CullCounterClockwise;
+    private readonly BlendState _mute = new() { Name = "GateKnightDepth", ColorWriteChannels = ColorWriteChannels.None, ColorWriteChannels1 = ColorWriteChannels.None };
     private readonly XnaVector4[] _boneRows = new XnaVector4[KnightBones.Count * 3];
     private readonly KnightCapsule[] _capsules = new KnightCapsule[KnightCloth.BodyCount];
     private readonly List<Still> _stills = [];
@@ -152,7 +154,7 @@ internal sealed class GateKnightArt : IDisposable
     private GateKnightMesh? _mesh;
     private KnightCloth[]? _settled, _spare;
     private RenderTarget2D? _darkness;
-    private Plate? _springs, _helmPlate;
+    private Plate? _springs, _helmPlate, _mound;
     private (Vector2 At, float Yaw)? _helm;              // 벗겨져 땅에 남은 투구: 벗겨질 때의 발밑과 돌림
     private Piece? _helmPiece;
     private World? _world;
@@ -257,8 +259,9 @@ internal sealed class GateKnightArt : IDisposable
             }
         if (_stills.Count > 0) return;
         _springs?.Dispose();
+        _mound?.Dispose();
         _darkness?.Dispose();
-        (_springs, _darkness) = (null, null);
+        (_springs, _mound, _darkness) = (null, null, null);
     }
 
     // 석상이 있는 길에 들어서면 뒤에서 읽기 시작한다. 화면에 들어올 때까지 다 읽지 못했을 때만 기다린다.
@@ -301,7 +304,8 @@ internal sealed class GateKnightArt : IDisposable
         _scale = scale;
         _springs?.Dispose();
         _helmPlate?.Dispose();
-        (_springs, _helmPlate, _helmPiece) = (null, null, null);
+        _mound?.Dispose();
+        (_springs, _helmPlate, _mound, _helmPiece) = (null, null, null, null);
         foreach (var still in _stills)
         {
             still.Body?.Dispose();
@@ -714,14 +718,16 @@ internal sealed class GateKnightArt : IDisposable
         if (limbs is not null)
         {
             device.RasterizerState = _outside;
-            Reach(device, life.Arm, alpha, origin, "Arm", new XnaVector4(stone, 0f, life.Look * 3.7f, dry));
+            Reach(device, life.Arm, alpha, origin, "Arm", new XnaVector4(stone, Buried(body), life.Look * 3.7f, dry));
         }
+        life.Hand = limbs is not null ? Palm(life.Arm, alpha, origin) : null;
         if (loose is { } falling) Loose(device, falling, "Arm");
         if (body.Move == KnightMove.Wake) Chips(device, body.T, life.Key);
         life.Shown = Cut(life.Plate, 0, body.At, caster: true) with
         {
-            Feet = body.Move == KnightMove.Die || body.Stance[KnightStance.Fl] != 0f ? null : Contacts(bones)
+            Feet = body.Move == KnightMove.Die || body.Stance[KnightStance.Fl] != 0f ? null : Contacts(bones), Reach = true
         };
+        if (body.Move == KnightMove.Burrow && body.Off) Mound(device, life, body, bones, alpha, origin);
         if (body.Move != KnightMove.Die) return;
         _pieces.Add(life.Shown);
         life.Hard = life.Now.T > Hardened;       // 다 굳었다. 다시 그리지 않는다
@@ -754,6 +760,43 @@ internal sealed class GateKnightArt : IDisposable
         }
     }
 
+    // 손목을 묻은 흙의 높이. 그 밑은 그리지 않아야 대상 표시의 붉은 선이 땅속 손까지 두르지 않는다.
+    private static float Buried(in Beat body) => body.Move == KnightMove.Burrow ? .26f * GateKnightBody.Ease(.90f, 1f, body.T) * (1f - GateKnightBody.Ease(3.22f, 3.32f, body.T)) : 0f;
+
+    // 손목을 박은 자리에 밀려 올라온 흙과 돌. 쇠고랑의 밑을 덮는다.
+    // 몸과 한 칸에 그리면 보스의 테두리빛이 흙까지 두르므로 따로 그리고, 그 앞을 가리는 몸은 깊이만 남겨 파낸다.
+    private void Mound(GraphicsDevice device, Life life, in Beat body, ReadOnlySpan<KnightBone> pose, float alpha, Vector3 origin)
+    {
+        var foot = GateKnightBody.Floor(new(KnightArm.Planted.X, -KnightArm.Planted.Y), GateKnightBody.Look(body.Yaw));
+        int x = (int)foot.X, y = (int)foot.Y;
+        _mound ??= new Plate(device, Heaped, _scale);
+        _mound.Frame = Heaped with { FootX = Heaped.FootX - x, FootY = Heaped.FootY - y };
+        _mound.Begin(device);
+        _frame.SetValue(Where(_mound.Frame));
+        Rows(pose);
+        Solids(device, default, body.Clock, body: true, nape: false, sheath: false, cloth: true, _mute);
+        device.RasterizerState = _outside;
+        Reach(device, life.Arm, alpha, origin, "Arm", new XnaVector4(0f, Buried(body), 0f, 0f));
+        device.BlendState = BlendState.Opaque;
+        Measure();
+        Span<KnightBone> bones = stackalloc KnightBone[KnightBones.Count];
+        var at = KnightBone.Yaw(body.Yaw) * KnightBone.Move(new(KnightArm.Planted.X, -KnightArm.Planted.Y, 0f));
+        for (var set = 0; set < KnightMound.Sets; set++)
+        {
+            for (var j = 0; j < KnightSpikes.Stones; j++)
+            {
+                bones[j] = at * KnightMound.Stone(set, j, body.T, life.Key);
+                Cover(bones[j].T, 1.1f * bones[j].X.Length());
+            }
+            if (set == 0) Stones(device, bones, -.6f);
+            else Stones(device, bones, .9f, 1f);
+        }
+        // 기사가 등을 보여 손이 몸 뒤에 있을 때도 몸 다음에 그린다. RimLight.fx 는 2px 넘게 앞선 것만 가린다
+        var off = new Vector2(x, Math.Max(y, 4));
+        var piece = Cut(_mound, 0, body.At + off, caster: false);
+        _pieces.Add(piece with { Box = new(piece.Box.X0 - off.X, piece.Box.Y0 - off.Y, piece.Box.X1 - off.X, piece.Box.Y1 - off.Y) });
+    }
+
     private void DrawSpots(GraphicsDevice device, WorldFrame f, float alpha)
     {
         _springs ??= new Plate(device, Springing, _scale, Spots);
@@ -769,12 +812,16 @@ internal sealed class GateKnightArt : IDisposable
             float t = spot.Time(spot.Tick - 1 + alpha);
             for (var j = 0; j < KnightSpikes.Stones; j++) stones[j] = spot.Body.Stone(j, t);
             device.RasterizerState = RasterizerState.CullNone;
-            Stones(device, stones, .9f);      // 갓 깨져 뒤집힌 돌은 바닥보다 밝다
+            // 손이 솟고 나면 돌은 금세 젖은 흙빛으로 가라앉는다. 갓 들린 채로 두면 다음에 들썩이는 자리와 섞인다
+            float stale = GateKnightBody.Ease(.08f, .30f, t);
+            Stones(device, stones, float.Lerp(1.4f, -.7f, stale), 1f - stale);
             device.RasterizerState = _outside;
             Reach(device, spot.Body.Arm, alpha, Vector3.Zero, "Arm", default);
             Measure();
             (_low, _high) = (new(-Springing.FootX, -Springing.FootY), new(Springing.Width - Springing.FootX, Springing.Height - Springing.FootY));
-            _pieces.Add(Cut(_springs, i, spot.At + new Vector2(0f, 3f), caster: spot.Spike >= 0));      // 그 자리에 선 상대의 다리보다 앞에 그린다
+            // 그 자리에 선 상대의 다리보다 앞에 그린다. 들린 돌의 안쪽 틈은 발처럼 바닥을 눌러 어둡게 한다
+            float gap = KnightSpikes.Gap(t);
+            _pieces.Add(Cut(_springs, i, spot.At + new Vector2(0f, 3f), caster: spot.Spike >= 0) with { Feet = new(new(new(-13f, -3f), gap), new(new(13f, -3f), gap)) });
         }
     }
 
@@ -811,9 +858,9 @@ internal sealed class GateKnightArt : IDisposable
     }
 
     // 바깥 면을 그린 뒤, 벌어진 갑옷 틈과 천 뒤로 보이는 안쪽 면을 어둡게 그린다.
-    private void Solids(GraphicsDevice device, XnaVector4 stone, float clock, bool body, bool nape, bool sheath, bool cloth)
+    private void Solids(GraphicsDevice device, XnaVector4 stone, float clock, bool body, bool nape, bool sheath, bool cloth, BlendState? blend = null)
     {
-        device.BlendState = BlendState.Opaque;
+        device.BlendState = blend ?? BlendState.Opaque;
         device.DepthStencilState = DepthStencilState.Default;
         _stone.SetValue(stone);
         for (var side = 1; side >= -1; side -= 2)
@@ -849,6 +896,19 @@ internal sealed class GateKnightArt : IDisposable
         _mesh!.DrawArm(device);
     }
 
+    // 손만 차지하는 자리
+    private RectF Palm(KnightArm arm, float mix, Vector3 origin)
+    {
+        Span<KnightBone> bones = stackalloc KnightBone[KnightBones.Count];
+        arm.Show(mix, origin, bones);
+        var whole = (_low, _high);
+        Measure();
+        for (var k = KnightArm.Palm; k < KnightArm.Link; k++) Cover(_mesh!.ArmBoxes[k], bones[k]);
+        var box = new RectF(_low.X, _low.Y, _high.X, _high.Y);
+        (_low, _high) = whole;
+        return box;
+    }
+
     // 벗겨져 나간 투구
     private void Loose(GraphicsDevice device, in KnightBone bone, string technique)
     {
@@ -860,11 +920,11 @@ internal sealed class GateKnightArt : IDisposable
         _mesh.DrawHelm(device);
     }
 
-    private void Stones(GraphicsDevice device, ReadOnlySpan<KnightBone> bones, float pale)
+    private void Stones(GraphicsDevice device, ReadOnlySpan<KnightBone> bones, float pale, float torn = 0f)
     {
         Rows(bones);
         _unit.SetValue(new XnaVector4(Unit, 0f, 1f, 0f));
-        _stone.SetValue(new XnaVector4(pale, 0f, 0f, 0f));
+        _stone.SetValue(new XnaVector4(pale, torn, 0f, 0f));
         Use("Rock");
         _mesh!.DrawStones(device);
     }
@@ -949,10 +1009,15 @@ internal sealed class GateKnightArt : IDisposable
         return true;
     }
 
+    /// <summary>싸우는 기사의 목에서 나온 손의 자리. 기사의 발이 <paramref name="foot"/> 일 때다. 손이 없으면 없음.</summary>
+    public RectF? Hand(Vector2 foot) => _life is { Visible: true, Fallen: false, Hand: { } h } ? new(foot.X + h.X0, foot.Y + h.Y0, foot.X + h.X1, foot.Y + h.Y1) : null;
+
     public void Dispose()
     {
         _springs?.Dispose();
         _helmPlate?.Dispose();
+        _mound?.Dispose();
+        _mute.Dispose();
         _darkness?.Dispose();
         _life?.Plate?.Dispose();
         foreach (var still in _stills)

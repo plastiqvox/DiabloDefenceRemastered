@@ -287,7 +287,8 @@ def burrow():
         at(3.2, cp=27, hp=12, cr=0, cy=0, pz=-2.35),
         at(3.55, cp=14, pz=-1.5, ha=2, he=-36, be=-20, ry=2.0, rt=0), at(4.2, **GUARD)])
     a.neck = neck((0,), (.6, (0, .6, 3.4), (-14, 0, 0)), (1.05, (.4, -3.2, .2), (80, 0, 0)), (3.2, (.4, -3.2, .4), (76, 0, 0)), (4.0,))
-    return a.slam(.95, 0, -6., crater=20).aim((0, .8, 1.8))
+    # 땅은 칼끝이 아니라 손이 박히는 자리에서 갈라진다(KnightArm.Planted)
+    return a.slam(.95, 6.4, -5.4, crater=20, round_=True).aim((0, .8, 1.8))
 
 
 def flail():

@@ -187,13 +187,14 @@ float3 Light(float3 n, float3 at, float3 base, float metal, float rough, float a
     return lit + mirror * lerp(.6, 1.35, metal) + spark * 1.7;
 }
 
+// Relief.a: 이 점이 떠 있는 땅이 발보다 화면 아래로 얼마나 나와 있는가(1 = 발 자리, 512px 에서 0). 앞으로 뻗은 팔과 칼을 웅덩이가 덮지 않게 한다(GroundWrite.fx 의 Reach).
 struct Both { float4 Color : COLOR0; float4 Relief : COLOR1; };
-Both Paint(float3 c, float3 n, float metal)
+Both Paint(float3 c, float3 n, float metal, float3 at)
 {
     Both o;
     o.Color = float4(Tone(c), 1);
     n = dot(n, Eye) < 0 ? n - 2 * dot(n, Eye) * Eye : n;
-    o.Relief = float4(dot(n, Right) * .5 + .5, dot(n, Up) * .5 + .5, metal, 1);
+    o.Relief = float4(dot(n, Right) * .5 + .5, dot(n, Up) * .5 + .5, metal, 1) * (1 - clamp(-at.y * .5 * Unit.x, 0, 220) / 512);
     return o;
 }
 
@@ -231,7 +232,7 @@ Both SolidPS(VSOut i)
     clip(min(skin.a - .25, i.At.z + UNDER));
     float3 n = Turned(i, shape.xyz * 2 - 1) * Unit.z, base = ToLinear(skin.rgb), face = n;
     float ao = shape.a, smooth_ = saturate(skin.a * 2 - 1), crack, crust = Crust(i.Rest, crack), metal = saturate(smooth_ * 1.6);
-    if (Unit.z < 0) return Paint(Light(n, i.At, base * .5, 0, .95, .22) * lerp(1, .8, crust), n, 0);    // 안쪽은 늘 그늘이다
+    if (Unit.z < 0) return Paint(Light(n, i.At, base * .5, 0, .95, .22) * lerp(1, .8, crust), n, 0, i.At);    // 안쪽은 늘 그늘이다
     float3 c = Light(n, i.At, base, metal, lerp(.86, .36, smooth_), ao);
     if (crust > 0)
     {
@@ -239,7 +240,7 @@ Both SolidPS(VSOut i)
         metal *= 1 - crust;
     }
     c *= 1 - .88 * crack;
-    return Paint(c, lerp(n, face, crust), metal * .55);
+    return Paint(c, lerp(n, face, crust), metal * .55, i.At);
 }
 Both BodyPS(VSOut i) { return SolidPS(i); }
 
@@ -257,18 +258,18 @@ Both ClothPS(VSOut i)
     float3 c = Light(n, i.At, base, 0, .92, inside > 0 ? .55 : .9) + base * KeyColor * through * (1 - crust);
     if (crust > 0) c = lerp(c, Masonry(n, i.At, i.Rest, base, .85 - .4 * inside, face), crust);
     c *= 1 - .88 * crack;
-    return Paint(c, lerp(n, face, crust), 0);
+    return Paint(c, lerp(n, face, crust), 0, i.At);
 }
 
 // 창백하고 마른 살갗과 녹슨 쇠. 겉색과 틈의 그늘은 꼭짓점에 구워져 있고, 잔주름과 땀구멍만 여기서 얹는다.
 Both ArmPS(ArmOut i)
 {
-    clip(min(i.Rest.x - Unit.w, i.At.z + UNDER));
+    clip(min(i.Rest.x - Unit.w, i.At.z + UNDER - Stone.y));     // Stone.y = 손목을 묻은 흙의 높이
     float3 n = normalize(i.N.xyz), rest = i.Rest, face;
-    float iron = smoothstep(.2, .3, i.N.w), horn = saturate(i.N.w * 8) * (1 - iron), dry = Stone.w, ao = i.Color.a;
+    float iron = smoothstep(.2, .3, i.N.w), horn = saturate(i.N.w * 8) * (1 - iron), dry = Stone.w, ao = lerp(1, i.Color.a, .86);
     float3 long_ = rest * float3(1.8, 6, 6);
     float3 wrinkle = float3(Mottle(long_), Mottle(long_ + 13), Mottle(long_ + 29)) - .5, pore = float3(Mottle(rest * 23), Mottle(rest * 23 + 7), Mottle(rest * 23 + 17)) - .5;
-    n = normalize(n + (wrinkle * .24 + pore * .08) * (1 - horn * .8));
+    n = normalize(n + (wrinkle * .17 + pore * .08) * (1 - horn * .8));
     float3 base = ToLinear(i.Color.rgb) * lerp(1.05, 1.35, Mottle(rest * 4));
     // 잿빛 석상이나 촛불 앞에서도 손이 묻히거나 누렇게 보이지 않도록 살갗만 조금 밝고 차갑게 적는다
     base *= (Unit.w < -50 ? 1 : lerp(float3(1.06, 1.12, 1.20), 1, iron));
@@ -282,7 +283,7 @@ Both ArmPS(ArmOut i)
         float crack, crust = Crust(rest * float3(.8, 1, 1), crack);
         c = lerp(c, Masonry(n, i.At, rest, base * .4, ao, face), crust) * (1 - .88 * crack);
     }
-    return Paint(c, n, iron * .4);
+    return Paint(c, n, iron * .4, i.At);
 }
 
 Both RockPS(VSOut i)
@@ -293,8 +294,10 @@ Both RockPS(VSOut i)
     local = normalize(normalize(local) * (dot(local, round) < 0 ? -1 : 1) + round * .25);
     float3 n = Turned(i, normalize(local + (float3(Mottle(rest * 1.3), Mottle(rest * 1.3 + 9), Mottle(rest * 1.3 + 19)) - .5) * .9));
     float grain = Mottle(rest * 2.2 + 5);
-    float3 c = Light(n, i.At, lerp(float3(.040, .036, .032), float3(.115, .104, .090), grain) * (1 + .7 * Stone.x), 0, .95, .8);
-    return Paint(c, n, 0);
+    // 땅에서 갓 뜯겨 들린 돌(Stone.y): 볕을 받던 윗면은 바닥보다 밝고, 흙에 묻혀 있던 옆과 밑은 젖어 검다
+    float top = smoothstep(.20, .62, n.z), bare = lerp(1, lerp(.20, 1.55 * lerp(.42, 1.15, Mottle(rest * 3.7 + 2) * .55 + Mottle(rest * 9 + 4) * .45), top), Stone.y);
+    float3 c = Light(n, i.At + float3(0, 0, 1.0 * Stone.y * top), lerp(float3(.040, .036, .032), float3(.115, .104, .090), grain) * (1 + .7 * Stone.x) * bare, 0, .95, lerp(.8, lerp(.35, 1, top), Stone.y));
+    return Paint(c, n, 0, i.At);
 }
 
 technique Body { pass P0 { VertexShader = compile VS_SHADERMODEL BodyVS(); PixelShader = compile PS_SHADERMODEL BodyPS(); } }

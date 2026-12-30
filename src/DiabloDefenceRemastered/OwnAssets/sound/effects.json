@@ -818,6 +818,12 @@
       "channels": 1
     },
     {
+      "path": "own/sound/effects/knight_dig.wav",
+      "samples": 10584,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
       "path": "own/sound/effects/knight_drag.wav",
       "samples": 37075,
       "rate": 44100,
@@ -892,6 +898,12 @@
     {
       "path": "own/sound/effects/knight_slam.wav",
       "samples": 55986,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/effects/knight_slam2.wav",
+      "samples": 58016,
       "rate": 44100,
       "channels": 1
     },

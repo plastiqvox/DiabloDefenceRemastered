@@ -215,7 +215,7 @@ public sealed class FxSystem : IWorldBound
                 else if (_world?.Enemies.Get(cue.Source) is { } knight)
                 {
                     var (size, points) = GateKnight.Crater(knight.Action);
-                    float palm = cue.Pattern switch { nameof(KnightMove.Flail) => 27f, nameof(KnightEncore.Slap) => 23f, _ => 0f };
+                    float palm = cue.Pattern switch { nameof(KnightMove.Flail) => 27f, nameof(KnightEncore.Slap) => 23f, nameof(KnightMove.Burrow) => 25f, _ => 0f };
                     Knocks.Enqueue(new(cue.Pos, points ? knight.Action.Dir : Vector2.Zero, size, cue.Tick, palm));
                 }
             }

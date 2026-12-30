@@ -58,7 +58,7 @@ public sealed class ShaderLight : IDisposable
     public const float SliceWidth = 2f;
 
     /// <param name="Normal">구운 법선 그림(같은 자리·같은 원본 사각형 — 2026-11-22 3D 배경 A). null 이면 Unit에 따라 명암 기반 법선을 만들거나 그 픽셀을 지운다. 유닛이면 3D 로 그린 몸의 면 방향(<see cref="LiveHero.Relief"/>)이다.</param>
-    private readonly record struct GroundDraw(Texture2D Texture, Rectangle Source, RectF Dest, float GroundY, Texture2D? Normal = null, bool Unit = false, SpriteEffects Effects = SpriteEffects.None, Enemy? Enemy = null, bool Hero = false, bool Cloth = false, bool Flesh = false);
+    private readonly record struct GroundDraw(Texture2D Texture, Rectangle Source, RectF Dest, float GroundY, Texture2D? Normal = null, bool Unit = false, SpriteEffects Effects = SpriteEffects.None, Enemy? Enemy = null, bool Hero = false, bool Cloth = false, bool Flesh = false, bool Reach = false);
 
     /// <summary>법선 빛 세기·높이 0 인 빛을 볼 높이(월드 px)·배율 상한(2026-11-22 3D 배경 A).</summary>
     public const float NormalStrength = 1f, NormalHeight = 70f, NormalMax = 1.8f;
@@ -137,10 +137,10 @@ public sealed class ShaderLight : IDisposable
         _anyNormal = true;
     }
 
-    /// <summary>바닥 y 가 <paramref name="groundY"/> 인 그림 하나(유닛 — 발 y). <paramref name="cloth"/> = 적이 아닌 유닛도 해진 옷의 큰 주름만 요철로 읽는다. <paramref name="flesh"/> = 살(시체).</summary>
-    public void AddGround(Texture2D texture, Rectangle source, RectF dest, float groundY, Texture2D? normal = null, bool unit = false, SpriteEffects effects = SpriteEffects.None, Enemy? enemy = null, bool hero = false, bool cloth = false, bool flesh = false)
+    /// <summary>바닥 y 가 <paramref name="groundY"/> 인 그림 하나(유닛 — 발 y). <paramref name="cloth"/> = 적이 아닌 유닛도 해진 옷의 큰 주름만 요철로 읽는다. <paramref name="flesh"/> = 살(시체). <paramref name="reach"/> = <paramref name="normal"/> 의 A 에 땅이 발보다 앞으로 나온 거리가 적힌 몸.</summary>
+    public void AddGround(Texture2D texture, Rectangle source, RectF dest, float groundY, Texture2D? normal = null, bool unit = false, SpriteEffects effects = SpriteEffects.None, Enemy? enemy = null, bool hero = false, bool cloth = false, bool flesh = false, bool reach = false)
     {
-        _draws.Add(new GroundDraw(texture, source, dest, groundY, normal, unit, effects, enemy, hero, cloth, flesh));
+        _draws.Add(new GroundDraw(texture, source, dest, groundY, normal, unit, effects, enemy, hero, cloth, flesh, reach));
         if (normal is not null || unit) _anyNormal = true;
     }
 
@@ -193,9 +193,21 @@ public sealed class ShaderLight : IDisposable
         DrawRoom(RoomMeshRenderer.Pass.Ground, toTarget, targetSize, camera.Y);
         Growth?.DrawGrowthSurface(_device, "Ground");
         _ground.Parameters["MatrixTransform"]?.SetValue(toTarget * Ortho(targetSize));
-        batch.Begin(SpriteSortMode.Deferred, BlendState.Opaque, SamplerState.PointClamp, DepthStencilState.None, RasterizerState.CullNone, _ground);
-        foreach (var d in _draws) BatchX.Blit(batch, d.Texture, d.Dest, d.Source, Encode(d.GroundY - camera.Y), effects: d.Effects);
-        batch.End();
+        // 그림마다 다른 그림을 함께 읽는 것은 따로 묶는다. 겹친 차례는 그대로다
+        for (var i = 0; i < _draws.Count;)
+        {
+            var far = _draws[i].Reach ? _draws[i].Normal : null;
+            _ground.CurrentTechnique = _ground.Techniques[far is null ? "Ground" : "Reach"];
+            if (far is not null) _ground.Parameters["FarTexture"].SetValue(far);
+            batch.Begin(SpriteSortMode.Deferred, BlendState.Opaque, SamplerState.PointClamp, DepthStencilState.None, RasterizerState.CullNone, _ground);
+            do
+            {
+                var d = _draws[i++];
+                BatchX.Blit(batch, d.Texture, d.Dest, d.Source, Encode(d.GroundY - camera.Y), effects: d.Effects);
+            }
+            while (far is null && i < _draws.Count && _draws[i] is not { Reach: true, Normal: not null });
+            batch.End();
+        }
         Growth?.DrawBodyGround(batch, GroundRT);
         Staff?.DrawGround(batch, GroundRT);
     }

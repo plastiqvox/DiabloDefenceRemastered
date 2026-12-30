@@ -364,6 +364,8 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
     /// <summary>입장 연출과 시전 자세를 반영한 이번 프레임의 화면 방향.</summary>
     internal Vector2 HeroDrawFacing { get; private set; }
     internal RectF? BossScreenBounds { get; private set; }
+    /// <summary>보스의 몸 밖으로 길게 나온 손의 자리(문이 된 기사). 체력 막대가 손의 모양을 가리지 않게 한다.</summary>
+    internal RectF? BossHandBounds { get; private set; }
     internal RectF? HeroScreenBounds { get; private set; }
     internal List<RectF> VisibleBodies { get; } = [];
     internal List<EnemyPlate>? Nameplates { get; init; }
@@ -376,6 +378,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         ForestTakeoff = null;
         HeroDrawFacing = world.Hero.Facing;
         BossScreenBounds = null;
+        BossHandBounds = null;
         HeroScreenBounds = null;
         VisibleBodies.Clear();
         Nameplates?.Clear();
@@ -1504,9 +1507,10 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         if (def.Id == LarvaArt.EnemyId && _larva?.Apply(e, anchor, ref tex, ref src, ref dest, out var eggGlow) == true && eggGlow > 0f)
             _glows.Add(new GlowDraw(tex, src, dest, EggGlow, 0.42f * eggGlow * a));
         GateKnightArt.Soles? soles = null;
+        var reaches = false;
         if (def.Id == GateKnight.Id)
         {
-            _knight?.Apply(e, anchor, ref tex, ref src, ref dest, out relief, out soles);
+            reaches = _knight?.Apply(e, anchor, ref tex, ref src, ref dest, out relief, out soles) == true;
             _knight?.AddSparks(e, _graveSweep.Slash, a, _alphaInterp);
         }
         if (flinch != default && def.Rank == DefRank.Normal)
@@ -1558,6 +1562,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
             }
             if (def.ShowBossBar && (BossScreenBounds is null || def.Rank == DefRank.Boss))
                 BossScreenBounds = bounds;
+            if (reaches && _knight?.Hand(anchor) is { } hand) BossHandBounds = ScreenBounds(hand, f.Camera);
         }
         if (bride) DrawBride(batch, f, e, tex, src, dest, bodyTint, a, draw);
         else DrawUnit(batch, tex, src, dest, bodyTint, a, draw.Y);
@@ -1637,7 +1642,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         else if (charge.BodyGlow > 0f)
             _glows.Add(new GlowDraw(tex, src, dest, new Rgb(255, 174, 83), charge.BodyGlow * a));
         _rim?.Add(tex, new Rectangle(src.X0, src.Y0, src.Width, src.Height), dest, draw, a, status);
-        _shaderLight?.AddGround(tex, new Rectangle(src.X0, src.Y0, src.Width, src.Height), dest, floorY, relief, unit: true, enemy: e, cloth: pilgrim);
+        _shaderLight?.AddGround(tex, new Rectangle(src.X0, src.Y0, src.Width, src.Height), dest, floorY, relief, unit: true, enemy: e, cloth: pilgrim, reach: reaches);
         // 벽 뒤 윤곽(안개에 반 넘게 가린 적·맵 밖 입장 중인 적은 뺌)
         if (_arena is not null && a >= 0.5f && _arena.Iso.IsInsideMap(e.Pos))
             _outlines.Add(tex, new Rectangle(src.X0, src.Y0, src.Width, src.Height), dest, DrawOrder.UnitSortY(_arena.Table, _arena.Iso, draw), draw.Y, f.View,
@@ -2784,7 +2789,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
             KnightContact(piece.At, feet, 1f);
         }
         DrawUnit(batch, piece.Color, new RectI(part.X, part.Y, part.Right, part.Bottom), dest, Rgb.White, 1f, piece.At.Y);
-        _shaderLight?.AddGround(piece.Color, part, dest, piece.At.Y, piece.Relief, unit: true);
+        _shaderLight?.AddGround(piece.Color, part, dest, piece.At.Y, piece.Relief, unit: true, reach: piece.Reach);
         f.Shapes.Add(new ShapeDraw(piece.Color, part, dest, piece.At, 1f, false, true, FogShape: true, Caster: piece.Caster));
     }
 

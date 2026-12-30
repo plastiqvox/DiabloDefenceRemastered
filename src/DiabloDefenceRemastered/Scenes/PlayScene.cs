@@ -793,6 +793,7 @@ public sealed class PlayScene : IScene
         var shopOpen = world.Room?.Shop is { Open: true };
         _hud.Minimap.PlayerFacing = _renderer?.HeroDrawFacing ?? world.Hero.Facing;
         _hud.BossScreenBounds = _renderer?.BossScreenBounds;
+        _hud.BossHandBounds = _renderer?.BossHandBounds;
         _hud.HeroScreenBounds = _renderer?.HeroScreenBounds;
         _hud.VisibleBodies = _renderer?.VisibleBodies;
         _hud.Draw(c, rc, _session.Run, tips: _stack?.Top == this && _transitionAge < 0 && !_finished && !shopOpen);

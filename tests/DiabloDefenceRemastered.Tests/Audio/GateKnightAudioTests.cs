@@ -76,10 +76,10 @@ public sealed class GateKnightAudioTests
     [InlineData(KnightMove.Triple, 2.7f, "swing swing swing cleave slam")]
     [InlineData(KnightMove.Flips, 3.2f, "cleave slam cleave slam cleave slam")]
     [InlineData(KnightMove.Stomp, 1f, "stomp swing")]
-    [InlineData(KnightMove.Sweep, 1.5f, "swing ready lash rake")]
+    [InlineData(KnightMove.Sweep, 1.5f, "swing ready lash_light rake")]
     [InlineData(KnightMove.Flail, 1.3f, "ready lash palm")]
     [InlineData(KnightMove.Unhelm, 3.2f, "burst helm emerge")]
-    [InlineData(KnightMove.Burrow, 3.2f, "slam swell spike swell_next spike swell_next spike swell_next spike")]
+    [InlineData(KnightMove.Burrow, 3.2f, "dig swell spike swell_next spike swell_next spike swell_next spike")]
     public void Move_PlaysItsOwnSoundsInOrder(KnightMove move, float seconds, string expected)
     {
         var world = AtGate();
@@ -92,6 +92,22 @@ public sealed class GateKnightAudioTests
         knight.Action.Point = world.Hero.Pos;
         var sounds = Listen(world, seconds);
         Assert.Equal(expected.Split(' ').Select(key => "snd_knight_" + key), sounds.Select(s => s.Def.Id));
+    }
+
+    /// <summary>손바닥 덧치기에 맞은 틱의 신음만 물러선다. 다른 타격에 맞은 신음은 그대로다.</summary>
+    [Fact]
+    public void SlapHurt_StepsBackOnlyOnThatTick()
+    {
+        var world = AtGate();
+        var router = new SoundRouter(world.Defs);
+        float Hurt(int tick, string pattern)
+        {
+            Assert.True(router.TryCue(new CueEvent(tick, CueKind.KnightSlam, world.Hero.Pos, null, Pattern: pattern), world, out _));
+            Assert.True(router.TryCue(new CueEvent(tick, CueKind.HeroHurt, world.Hero.Pos, null), world, out var request));
+            return request.Level;
+        }
+        Assert.Equal(SoundRouter.SlapHurt, Hurt(100, nameof(KnightEncore.Slap)));
+        Assert.Equal(1f, Hurt(130, nameof(KnightMove.Flail)));
     }
 
     [Fact]

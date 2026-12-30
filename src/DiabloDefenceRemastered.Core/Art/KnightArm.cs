@@ -170,18 +170,21 @@ public sealed class KnightArm(KnightHand rest)
             {
                 // 벤 뒤 손을 어깨 바깥으로 높이 빼 활짝 펴 보였다가, 떨어뜨리며 손끝으로 바닥을 긁어 쓴다. 닿는 자리는 GateKnightBody.Lash 다.
                 // 낮게 빼 두면 기사가 이쪽을 볼 때 등 뒤에 숨어, 닿기 직전에야 손이 보인다.
+                // 높이 든 채로 두면 내려치기로 읽히므로, 떨어뜨리기 전에 손목을 눕혀 팔을 쓸어 갈 높이의 옆으로 뻗는다.
                 const float at = GateKnightBody.LashAt, lead = .024f;
-                float w = Ease(at - .60f, at - .40f, t) * (1f - Ease(at + .24f, at + .80f, t)), cock = Ease(at - .40f, at - .22f, t), drop = Ease(at - .22f, at - .08f, t), lift = Ease(at + .16f, at + .45f, t);
+                float w = Ease(at - .60f, at - .40f, t) * (1f - Ease(at + .24f, at + .80f, t)), cock = Ease(at - .40f, at - .22f, t), flat = Ease(at - .43f, at - .27f, t), drop = Ease(at - .22f, at - .08f, t), lift = Ease(at + .16f, at + .45f, t);
                 var (az, far) = GateKnightBody.Lash(t + lead);
                 float q = yaw + az * MathF.PI / 180f, r = MathF.Max(2.4f, far - 3.7f), s = yaw + (88f + 20f * cock) * MathF.PI / 180f;
                 Vector3 aside = new(MathF.Sin(s), -MathF.Cos(s), 0f);
-                var held = root + aside * (6.4f + .5f * cock) + up * (4.4f + .9f * cock);
+                // 옆이나 등을 보일 때는 벤 칼도 같은 쪽으로 뻗어 있다. 손을 칼보다 높고 멀리 들어 사이를 띄우고, 떨어질 때도 칼날을 따라 눕지 않게 위로 돌아 넘는다
+                float turned = Ease(-.45f, .35f, front.Y), away = turned * flat, over = 4f * turned * 4f * drop * (1f - drop);
+                var held = root + aside * (6.4f + 2.2f * flat + .5f * cock + 1.6f * away) + up * (4.4f - 3.4f * flat + 3.0f * away);
                 Vector3 toward = new(MathF.Sin(q), -MathF.Cos(q), 0f), along = Vector3.Cross(toward, up);
-                wrist = Vector3.Lerp(wrist, Vector3.Lerp(held, ground + toward * r + up * (2.35f + 2.4f * lift), drop), w);
-                reach = Vector3.Lerp(reach, Vector3.Lerp(Vector3.Normalize(aside * (.62f + .2f * cock) + up * .74f), Vector3.Normalize(toward - up * .34f - along * .25f), drop), w);
+                wrist = Vector3.Lerp(wrist, Vector3.Lerp(held, ground + toward * r + up * (2.35f + 2.4f * lift), drop) + up * over, w);
+                reach = Vector3.Lerp(reach, Vector3.Lerp(Vector3.Normalize(aside * (.62f + .36f * flat) + up * float.Lerp(.74f, -.10f, flat) - front * (.30f * flat)), Vector3.Normalize(toward - up * .34f - along * .25f), drop), w);
                 palm = Vector3.Lerp(palm, Vector3.Lerp(Plain(front, 1.1f), Vector3.Normalize(along - up * 1.2f), drop), w);
-                claw = KnightClaw.Mix(claw, KnightClaw.Mix(Splayed, new(10f, 40f, 32f, 13f, 0f), drop), w);
-                (length, arch) = (float.Lerp(RestOut, float.Lerp(RestOut + 1.4f, Over(root, ground + toward * (GateKnightBody.LashReach - 3.7f) + up * 2.35f), drop), w), w * drop);
+                claw = KnightClaw.Mix(claw, KnightClaw.Mix(KnightClaw.Mix(Splayed, new(-2f, 26f, 22f, 17f, -8f), flat), new(10f, 40f, 32f, 13f, 0f), drop), w);
+                (length, arch) = (float.Lerp(RestOut, float.Lerp(RestOut + 1.4f + 1.8f * away, Over(root, ground + toward * (GateKnightBody.LashReach - 3.7f) + up * 2.35f), drop), w), w * drop);
                 (pace, calm) = (float.Lerp(pace, float.Lerp(30f, 60f, drop), w), 1f - w);
                 break;
             }
@@ -196,7 +199,7 @@ public sealed class KnightArm(KnightHand rest)
                     press = MathF.Max(press, Ease(0f, .16f, s) * (1f - Ease(.22f, .48f, s)));
                 }
                 var over = root + up * 5.6f + beside * 2.6f + front * .8f;
-                var into = ground + front * 5.4f + beside * 6.4f - up * .75f;
+                var into = ground + front * Planted.Y + beside * Planted.X - up * .30f;
                 wrist = Vector3.Lerp(wrist, Vector3.Lerp(over, into, dive), hold);
                 reach = Vector3.Lerp(reach, Vector3.Lerp(Vector3.Normalize(front * .45f - up + beside * .15f), Vector3.Normalize(-up + beside * .12f), dive), hold);
                 palm = Vector3.Lerp(palm, -beside, hold);
@@ -216,15 +219,17 @@ public sealed class KnightArm(KnightHand rest)
                 wrist = Vector3.Lerp(wrist, root + look * (3.0f + .12f * MathF.Sin(t * 23f)) + up * (2.9f + .10f * MathF.Sin(t * 31f)), shake);
                 claw = KnightClaw.Mix(claw, new(66f, 74f, 48f, 0f, 40f), clutch);
                 claw = KnightClaw.Mix(claw, new(-4f, 20f + 5f * MathF.Sin(t * 19f), 14f, 16f, -6f), shake);
-                // 목에서 왼쪽 어깨 앞으로 넘어가 늘어진다. 곧장 떨어뜨리면 갑옷을 뚫고 겨드랑이에서 난 팔처럼 보인다
-                var down = ground + front * 6.2f + beside * 6.0f + up * .66f;
+                // 목에서 왼쪽 어깨 바깥으로 넘어가 늘어진다(성문 컷신의 그림과 같다). 곧장 떨어뜨리면 갑옷을 뚫고 겨드랑이에서 난 팔처럼 보이므로 어깨 갑옷보다 넓게 돌아 내려간다
+                var down = ground + front * 4.2f + beside * 8.4f + up * .66f;
                 wrist = Vector3.Lerp(wrist, down, fall);
-                reach = Vector3.Lerp(reach, Vector3.Normalize(front + beside * .55f), fall);
+                reach = Vector3.Lerp(reach, Vector3.Normalize(front * .75f + beside * .8f), fall);
                 palm = Vector3.Lerp(palm, up, fall);
-                fold = new(26f, 38f, 28f, 2f, 26f);
-                for (var n = 0; n < 5; n++) each[n] = Ease(0f, .30f, t - 2.30f - .13f * (n == 0 ? 4 : 4 - n));
+                // 힘이 빠진 손은 새끼손가락 쪽이 더 말리고 검지는 거의 펴져 있다. 다섯이 똑같이 굽으면 끝이 한데 뭉쳐 아직 쥐고 있는 것처럼 보인다
+                claw = KnightClaw.Mix(claw, new(-6f, 5f, 6f, 14f, -8f), fall);
+                fold = new(20f, 40f, 30f, 12f, 16f);
+                for (var n = 0; n < 5; n++) each[n] = (n == 0 ? .6f : .32f * n - .27f) * Ease(0f, .30f, t - 2.30f - .13f * (n == 0 ? 4 : 4 - n));
                 (length, arch) = (float.Lerp(float.Lerp(RestOut, Vector3.Distance(root, wrist) * 1.25f, last), Over(root, down), fall), fall);
-                (splay, slack) = (Vector3.Normalize(beside * .9f + front * .5f + up * .5f), .75f * fall);
+                (splay, slack) = (Vector3.Normalize(beside * .8f + front * .2f + up * .8f), .75f * fall);
                 (pace, calm) = (float.Lerp(pace, 40f, MathF.Max(clutch, fall)), (1f - last) * (1f - clutch));
                 break;
             }
@@ -250,11 +255,13 @@ public sealed class KnightArm(KnightHand rest)
         {
             // 낮게 떨어진 칼을 따라 몸을 숙인 사이, 손을 상대의 오른쪽으로 낮게 뺐다가 손톱으로 바닥을 긁으며 상대를 지나 왼쪽 위로 채 올린다. 닿는 자리는 GateKnightBody.Rake 다.
             const float lead = .024f;
-            float s = encore.Since, w = Ease(-.52f, -.28f, s) * (1f - Ease(.46f, .92f, s)), go = Ease(-.17f, -.05f, s), open = Ease(.11f, .24f, s), limp = Ease(.25f, .50f, s);
+            float s = encore.Since, w = Ease(-.52f, -.28f, s) * (1f - Ease(.32f, GateKnightBody.EncoreRest, s)), go = Ease(-.17f, -.05f, s), open = Ease(.11f, .24f, s), limp = Ease(.22f, .44f, s);
             var aimed = encore.At - foot;
             float turn = Math.Clamp(KnightGait.Wrap(MathF.Atan2(aimed.X, -aimed.Y) - yaw) * 180f / MathF.PI, -GateKnightBody.RakeWide, GateKnightBody.RakeWide);
-            var drawn = GateKnightRig.Toward(turn - 112f, 0f) * 13.6f;
-            var tip = Vector3.Lerp(new(drawn.X, drawn.Y, 5.4f), GateKnightBody.Rake(s + lead, turn), go);
+            // 빼 둔 손은 멈추지 않는다. 뒤로 더 당기며 내려앉는 사이 손가락이 갈고리로 오므라들고, 힘이 차면 잘게 떤다
+            float load = Ease(-.46f, -.15f, s), quake = Ease(-.34f, -.20f, s) * (1f - go);
+            var drawn = GateKnightRig.Toward(turn - 92f - 30f * load, 0f) * (13.2f + .8f * load);
+            var tip = Vector3.Lerp(new(drawn.X, drawn.Y, 9.2f - 4.6f * load + .14f * quake * MathF.Sin(s * 97f)), GateKnightBody.Rake(s + lead, turn), go);
             tip = ground + front * -tip.Y + beside * tip.X + up * tip.Z;
             var toward = Vector3.Normalize((tip - ground) with { Z = 0f });
             var along = Vector3.Cross(up, toward);
@@ -267,9 +274,10 @@ public sealed class KnightArm(KnightHand rest)
             aim = Vector3.Normalize(Vector3.Lerp(aim, toward * .55f - up * .85f, limp));
             reach = Vector3.Lerp(reach, aim, w);
             palm = Vector3.Lerp(palm, Vector3.Lerp(hollow, Vector3.Normalize(-toward - up * .5f), limp), w);
-            claw = KnightClaw.Mix(claw, KnightClaw.Mix(KnightClaw.Mix(new(6f, 26f, 20f, 20f, -6f), new(20f, 58f, 46f, 16f, 6f), go), new(-8f, 14f, 10f, 20f, -10f), open), w);
+            claw = KnightClaw.Mix(claw, KnightClaw.Mix(KnightClaw.Mix(KnightClaw.Mix(new(-10f, 8f, 6f, 24f, -16f), new(16f, 66f, 54f, 19f, 10f), load), new(20f, 58f, 46f, 16f, 6f), go), new(-8f, 14f, 10f, 20f, -10f), open), w);
             claw = KnightClaw.Mix(claw, new(20f, 34f, 26f, 5f, 16f), limp * w);
-            (length, arch) = (float.Lerp(length, Over(root, ground + toward * 15.2f + up * 2.4f), w), w * (1f - .5f * limp));
+            // 처지는 동안 남는 팔은 목 안으로 끌려 들어간다. 다 나온 채로 두면 고리처럼 접힌다
+            (length, arch) = (float.Lerp(length, float.Lerp(Over(root, ground + toward * 15.2f + up * 2.4f), MathF.Max(RestOut, Vector3.Distance(root, wrist) * 1.12f), Ease(.18f, .40f, s)), w), w * (1f - .7f * limp));
             // 거두는 팔은 팔꿈치를 화면에서 옆으로 보이는 쪽으로 벌린다. 위로 세운 채 접으면 두 토막이 겹쳐 기둥처럼 보인다
             splay = Vector3.Cross(Eye, wrist - root);
             splay = Vector3.Normalize(splay * (Vector3.Dot(splay, along * .5f + up) < 0f ? -1f : 1f) + up * .1f);
@@ -285,11 +293,12 @@ public sealed class KnightArm(KnightHand rest)
         _now.Up = collar;
         _now.Clock = clock;
         _now.Calm = calm;
-        _now.Arch = arch;
+        // 몸이 갑자기 다른 동작으로 넘어가도 나와 있던 팔은 한순간에 사라지지 않는다
+        _now.Arch = fresh ? arch : MathF.Max(arch, _was.Arch - 6f * dt);
         _now.Claw = claw;
         _now.Fold = fold;
         for (var n = 0; n < 5; n++) _now.Each[n] = each[n];
-        _now.Out = Math.Clamp(length, -6f, Wrist);
+        _now.Out = Math.Clamp(fresh ? length : MathF.Max(length, _was.Out - Withdraw * dt), -6f, Wrist);
         var side = Vector3.Normalize(bow);
         reach = Vector3.Normalize(reach + new Vector3(0f, 0f, 1e-4f));
         var spin = KnightBone.Frame(reach, Vector3.Cross(palm, reach) * -1f).Spin;
@@ -355,8 +364,12 @@ public sealed class KnightArm(KnightHand rest)
 
     /// <summary>치기 직전에 활짝 편 손.</summary>
     private static readonly KnightClaw Splayed = new(-14f, 3f, 2f, 25f, -20f);
+    /// <summary>손목을 땅에 박아 넣는 자리(몸의 왼쪽, 앞).</summary>
+    public static readonly Vector2 Planted = new(6.4f, 5.4f);
     /// <summary>평소 목 밖으로 나온 길이.</summary>
     private const float RestOut = 8.8f;
+    /// <summary>나온 팔이 목 안으로 들어가는 가장 빠른 빠르기(1초에).</summary>
+    private const float Withdraw = 46f;
     /// <summary>테두리를 움켜쥔 손목이 목 밖으로 나온 길이(안쪽이면 음수)와 앞으로 붙은 만큼, 손가락 뿌리를 굽힌 각.</summary>
     private const float GripOut = -1.0f, GripAhead = .35f, GripRoot = 74f;
     /// <summary>엄지부터 새끼까지, 테두리를 움켜쥐는 때(투구가 떨어진 뒤 초).</summary>
