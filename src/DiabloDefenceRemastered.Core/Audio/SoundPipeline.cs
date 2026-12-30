@@ -117,6 +117,7 @@ public sealed class SoundPipeline
         _forest.Reset();
         _shrine.Reset();
         _left = false;
+        (_lastStep, _stride) = (long.MinValue / 2, long.MaxValue);
         ForestOpening = false;
         _follow.Clear();   // 새 방의 좌표와 섞이지 않게 남은 소리는 마지막 자리에 둔다
         _mixer.ResetCooldowns();
@@ -184,20 +185,28 @@ public sealed class SoundPipeline
     {
         if (!_router.TryUi(key, out var r)) return false;
         bool step = key is UiKeys.StepLight or UiKeys.StepMedium or UiKeys.StepHeavy;
-        bool stone = step && world?.Stage?.Id == ShrineAmbience.Stage;
-        float level = step || key == UiKeys.ForestStep ? StepLevel(stone) : 1f;
+        bool cape = key is UiKeys.CapeSweep or UiKeys.CapeBrush or UiKeys.CapeRun or UiKeys.CapeWalk;
+        bool stone = (step || cape) && world?.Stage?.Id == ShrineAmbience.Stage;
+        // 망토는 발소리보다 앞서지 않는다. 숲길과 제사장의 발소리가 여린 만큼 함께 낮춘다
+        float level = step || key == UiKeys.ForestStep ? StepLevel(stone, now, world?.Hero.Anim.Clip == ClipKind.Run) : cape && (stone || world?.Stage?.Id == ForestAmbience.Stage) ? .595f : 1f;
         _mixer.Request(r with { Pos = pos, StoneStep = stone, Level = level });
         Flush(now, view, world);
         return true;
     }
 
     private bool _left;
+    private long _lastStep = long.MinValue / 2, _stride = long.MaxValue;
 
     // 두 발의 세기가 다르다. 같은 간격으로 똑같이 울리면 메트로놈처럼 들린다. 제사장에서는 곡의 여백에 발소리만 튀지 않게 낮춘다.
-    private float StepLevel(bool shrine)
+    // 짧게 왕복하거나 멈추며 고쳐 딛는 발은 앞 걸음에 바짝 붙는다. 둘이 똑같이 울리면 두 번씩 뭉쳐 들리므로 뒤의 것을 여리게 낸다.
+    private float StepLevel(bool shrine, long now, bool running)
     {
         _left = !_left;
-        return (_left ? 1f : .82f) * (shrine ? .595f : 1f);
+        long gap = now - _lastStep;
+        // 쉬었다 나선 첫 간격은 그 걸음의 가장 긴 보폭(옆 걷기 0.67초, 옆 달리기 0.33초)으로 본다
+        bool hasty = gap < .62f * Math.Min(_stride, running ? 20 : 40);
+        (_lastStep, _stride) = (now, gap);
+        return (_left ? 1f : .82f) * (hasty ? .55f : 1f) * (shrine ? .595f : 1f);
     }
 
     // 피할 틈이 짧은 일반 적의 예고. 이 순간에만 둘레를 비운다. 이어지는 달리기 소리까지 비우면 난전 내내 작아진다.

@@ -251,6 +251,7 @@ public class RealAudioDataTests
                 "snd_larva_bite" or "snd_larva_rear" or "snd_larva_death" or "snd_pilgrim_wake" => .06f,
                 "snd_grave_skull" or "snd_burning_step" or "snd_flippot" => .04f,
                 "snd_step_light" or "snd_step_medium" or "snd_step_heavy" => .04f,
+                "snd_cape_sweep" or "snd_cape_brush" or "snd_cape_run" or "snd_cape_walk" => .04f,
                 "snd_pilgrim_effort" or "snd_pilgrim_swing" or "snd_pilgrim_fire" or "snd_pilgrim_ice" or "snd_pilgrim_death" => .04f,
                 "snd_knight_swing" => .035f,
                 "snd_knight_slam" => .04f,
@@ -959,6 +960,30 @@ public class RealAudioDataTests
         Assert.Equal(.595f, shrine.First / Steps(ForestAmbience.Stage).First, 3);
     }
 
+    /// <summary>짧게 왕복하거나 멈추며 바짝 붙은 발은 여리게 낸다. 고르게 걷고 뛰는 걸음과 나서는 걸음은 그대로다.</summary>
+    [Theory]
+    [InlineData(ClipKind.Walk, new[] { 0, 28, 56, 84 }, "")]              // 위아래로 고르게 걷기
+    [InlineData(ClipKind.Walk, new[] { 0, 40, 80, 120 }, "")]             // 옆으로 고르게 걷기
+    [InlineData(ClipKind.Run, new[] { 0, 15, 30, 50, 70 }, "")]           // 위아래로 달리다 옆으로 달리기
+    [InlineData(ClipKind.Walk, new[] { 0, 19, 58, 79, 118, 139 }, "1,3,5")]   // 0.5초마다 좌우로 왕복
+    [InlineData(ClipKind.Run, new[] { 0, 15, 30, 34 }, "3")]              // 달리다 멈추기
+    [InlineData(ClipKind.Walk, new[] { 0, 28, 33 }, "2")]                 // 걷다 멈추기
+    public void Footsteps_SoftenTheHastyOne(ClipKind clip, int[] ticks, string soft)
+    {
+        var defs = RealArtDefs.Defs;
+        var w = new RunSession(defs, GameModules.CreateContext(),
+            new RunStart(7, defs.Stages.Get("stage_cathedral"), defs.HeroClasses.Get("sorcerer"), RunOptions.Default, 0)).World;
+        w.Hero.Anim.Play(clip, loop: true);
+        var sink = new AudioTestDefs.RecordingSink();
+        var pipeline = new SoundPipeline(defs, defs.Rules.Audio!, new AudioTestDefs.FakeDurations(.05), 2, false, sink);
+        foreach (int t in ticks) pipeline.PlayUiAt(UiKeys.StepMedium, w.Hero.Pos, 600 + t, w.ViewRect, w);
+        var plays = sink.Plays.Where(p => p.Def.Id == "snd_step_medium").ToArray();
+        Assert.Equal(ticks.Length, plays.Length);
+        // 두 발의 세기 차이(0.82)를 되돌려 견준다
+        var level = plays.Select((p, i) => p.Volume / (i % 2 == 0 ? 1f : .82f)).ToArray();
+        Assert.Equal(soft, string.Join(',', Enumerable.Range(0, level.Length).Where(i => level[i] < .7f * level[0])));
+    }
+
     /// <summary>구울의 돌진은 소리만으로 알아챌 수 있어야 한다: 으르렁 → 맨발로 달리는 소리 → 뛰어오르며 포효 → 접촉.</summary>
     [Fact]
     public void GhoulCharge_IsHeardFromGrowlToBareFeetToLeap()
@@ -1294,7 +1319,7 @@ public class RealAudioDataTests
             .SelectMany(s => s.Files).Distinct()
             .Where(path => path.StartsWith("own/sound/", StringComparison.Ordinal)
                 && !path.StartsWith("own/sound/ossuary/", StringComparison.Ordinal));
-        Assert.Equal(369, index.Files.Count);
+        Assert.Equal(385, index.Files.Count);
         var all = SoundIndex.Merge(index, SoundIndex.Read(Path.Combine(root, "forest", "index.json")),
             SoundIndex.Read(Path.Combine(root, "shrine", "index.json")));
         Assert.All(paths, path => Assert.True(all.TryGet(path, out _), path));

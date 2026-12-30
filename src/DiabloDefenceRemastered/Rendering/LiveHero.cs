@@ -299,6 +299,8 @@ internal sealed class LiveHero : IDisposable
     public bool Shown { get; private set; }
     /// <summary>걷고 뛰고 돌아서고 멈추며 디딘 걸음의 수(<see cref="HeroSteps.Falls"/>).</summary>
     public int Falls => _steps.Falls;
+    /// <summary>망토 끝단이 공기를 가르는 빠르기(<see cref="CapeCloth.Sweep"/>).</summary>
+    public float Sweep => _cape.Sweep;
     /// <summary>제자리에서 돌아서느라 몸을 낮춘 정도(0~1).</summary>
     public float PivotWeight => Shown ? _low : 0f;
 

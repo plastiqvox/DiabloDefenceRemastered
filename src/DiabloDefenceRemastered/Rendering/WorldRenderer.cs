@@ -221,6 +221,8 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
     internal Vector2? ForestTakeoff { get; private set; }
     /// <summary>보이는 3D 주인공이 지금까지 디딘 걸음의 수. 3D 몸을 그리지 않으면 null.</summary>
     internal int? HeroFalls => _liveHero is { Shown: true } body ? body.Falls : null;
+    /// <summary>그 몸의 망토 끝단이 공기를 가르는 빠르기(px/초).</summary>
+    internal float HeroCape => _liveHero?.Sweep ?? 0f;
     /// <summary>이번 프레임에 문지기 기사가 디딘 발.</summary>
     internal IReadOnlyList<Vector2> KnightSteps => _knight?.Steps ?? [];
     /// <summary>벽 없는 바깥 방(숲·섬)이면 낙수·사슬·거미줄·쥐 같은 실내 기척을 두지 않는다.</summary>

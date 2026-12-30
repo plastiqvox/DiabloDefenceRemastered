@@ -12,6 +12,7 @@ public sealed class CapeCloth
     private const float Gravity = 520f, Drag = 3.4f, Light = .84f;             // Light: 깃이라 가벼워 중력에서 덜어 내는 몫
     private const float Stretch = 2e-6f, Shear = 8e-5f, Bend = 4e-5f;          // 잡아당김·비틀림·접힘의 무름
     private const float Thick = .7f, Floor = .35f, TopSpeed = 300f;
+    private const float Hem = 34f;                                             // 이 아래를 끝단으로 본다
     private const float Loose = .6f, Rear = .9f;                               // 등 한가운데 긴 깃이 제 모양으로 돌아가려는 힘과 몸을 따라가는 몫에서 덜어 내는 몫
     private const float Catch = 14f, Kick = 70f;                               // 들리는 뒤꿈치에 걸린 자락이 올라가는 세기와, 그 뒤꿈치 빠르기의 끝(px/초)
     private const float MostTwist = .8f;                                       // 그림 속 몸이 먼저 돌았을 때 끝단이 남는 각의 끝(라디안)
@@ -68,6 +69,8 @@ public sealed class CapeCloth
     }
 
     public ReadOnlySpan<Vector3> Points => _x;
+    /// <summary>끝단이 공기를 가르는 빠르기(px/초). 아래쪽 자락의 평균이고 소리를 여기에 맞춘다(<see cref="Audio.CapeRustle"/>).</summary>
+    public float Sweep { get; private set; }
     public ReadOnlySpan<Vector3> Rest => _rest;
 
     private static float Smooth(float a, float b, float x) { x = Math.Clamp((x - a) / (b - a), 0f, 1f); return x * x * (3f - 2f * x); }
@@ -77,6 +80,7 @@ public sealed class CapeCloth
     {
         for (int i = 0; i < _x.Length; i++) _x[i] = body.Carry(_rest[i]);
         Array.Clear(_v);
+        Sweep = 0f;
     }
 
     /// <summary>몸이 <paramref name="angle"/>(라디안)만큼 돌았다. 천은 세상에 남으려 하므로 몸에서 보면 거꾸로 돈다.</summary>
@@ -181,6 +185,15 @@ public sealed class CapeCloth
         }
         if (wrap > 0f) Unwrap(to, wrap, pins);
         if (aloft > 0f) Hoist(to, aloft, pins);
+        float sum = 0f;
+        int low = 0;
+        for (int i = pins; i < _x.Length; i++)
+        {
+            if (_rest[i].Z > Hem) continue;
+            sum += _v[i].Length();
+            low++;
+        }
+        Sweep = low > 0 ? sum / low : 0f;
     }
 
     // 뛰다 돌아서면 맞바람이 잠깐 멎어 날리던 망토가 골반과 두 다리를 덮으며 처진다. 위에서부터 마디마다 뒤로 들어 이어 붙이므로 길이는 그대로다. 이미 더 들린 마디는 돌리지 않는다

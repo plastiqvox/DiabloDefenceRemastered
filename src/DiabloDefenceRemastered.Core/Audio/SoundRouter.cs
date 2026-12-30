@@ -681,6 +681,8 @@ public static class UiKeys
     public const string StepMedium = "step_medium";
     public const string StepHeavy = "step_heavy";
     public const string StepWater = "step_water";
+    /// <summary>주인공의 깃 망토: 크게 쓸고 지나감(뛰어나갈 때·돌아설 때) · 깃이 비벼지며 눕음(걸어 나설 때·멎을 때·쏠 때) · 뛰는 걸음과 걷는 걸음에 뒤따름(<see cref="CapeRustle"/>).</summary>
+    public const string CapeSweep = "cape_sweep", CapeBrush = "cape_brush", CapeRun = "cape_run", CapeWalk = "cape_walk";
     /// <summary>촛불 주술진 촛불 하나가 붙음 · 다 켜져 버프가 걸림 · 저주 불이 걸림(2026-12-06 — 그림 쪽이 촛불 수 바뀜을 잡음, 자리 있음).</summary>
     public const string LampCandle = "lamp_candle";
     public const string LampLit = "lamp_lit";
@@ -731,7 +733,7 @@ public static class UiKeys
         CryptDrip, TorchLow, CoffinKnock, LidKnock, BoneStep, ShardGain, PassiveSeal,
         ForestWind, ForestWood, ForestLeaves, ForestBrush, ForestCrow, ForestDrop, ForestStep, ForestMurmur, ForestSummon,
         ShrineWind, ShrineBrazier, ShrineGrate,
-        StepLight, StepMedium, StepHeavy, StepWater, BreathLight, BreathHard,
+        StepLight, StepMedium, StepHeavy, StepWater, CapeSweep, CapeBrush, CapeRun, CapeWalk, BreathLight, BreathHard,
         KnifeDraw, WallCrash, RallyCry, BellyRupture, TendrilSever, TendrilHit,
         BurningStep, BurningFuse, GuardBlock, ZombieGrab, GraveFlight, LancePass, DevourHeal, DeathDefiance,
         LavaIgnition, MorgDoor, SwampRise, SwampStep,

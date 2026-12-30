@@ -547,6 +547,15 @@
       "files": ["d2/sound/step_heavy1.wav", "d2/sound/step_heavy2.wav", "d2/sound/step_heavy3.wav", "d2/sound/step_heavy4.wav"] },
     { "id": "snd_step_water", "category": "ambient", "volume": 0.33,
       "files": ["own/sound/effects/step_water1.wav", "own/sound/effects/step_water2.wav", "own/sound/effects/step_water3.wav", "own/sound/effects/step_water4.wav"] },
+    // 주인공의 깃 망토. 파일은 모두 -24 dB 라 크기는 volume 이 정한다. 발소리(약 -28 dB)보다 앞서지 않는다.
+    { "id": "snd_cape_sweep", "category": "ambient", "volume": 0.56, "pitch_jitter": 0.04, "avoid_repeat": true, "max_instances": 1, "min_interval": 0.3,
+      "files": ["own/sound/effects/hero_cape_sweep1.wav", "own/sound/effects/hero_cape_sweep2.wav", "own/sound/effects/hero_cape_sweep3.wav", "own/sound/effects/hero_cape_sweep4.wav"] },
+    { "id": "snd_cape_brush", "category": "ambient", "volume": 0.36, "pitch_jitter": 0.04, "avoid_repeat": true, "max_instances": 1, "min_interval": 0.3,
+      "files": ["own/sound/effects/hero_cape_brush1.wav", "own/sound/effects/hero_cape_brush2.wav", "own/sound/effects/hero_cape_brush3.wav"] },
+    { "id": "snd_cape_run", "category": "ambient", "volume": 0.32, "pitch_jitter": 0.04, "avoid_repeat": true, "max_instances": 2,
+      "files": ["own/sound/effects/hero_cape_run1.wav", "own/sound/effects/hero_cape_run2.wav", "own/sound/effects/hero_cape_run3.wav", "own/sound/effects/hero_cape_run4.wav", "own/sound/effects/hero_cape_run5.wav"] },
+    { "id": "snd_cape_walk", "category": "ambient", "volume": 0.2, "pitch_jitter": 0.04, "avoid_repeat": true, "max_instances": 2,
+      "files": ["own/sound/effects/hero_cape_walk1.wav", "own/sound/effects/hero_cape_walk2.wav", "own/sound/effects/hero_cape_walk3.wav", "own/sound/effects/hero_cape_walk4.wav"] },
     // 무덤뒤짐이 모르그의 영어 인사 세 개 중 하나. ElevenLabs Nib 음성. 자막 길이는 own/sound/effects.json을 따른다.
     { "id": "snd_peddler_greet", "category": "ui",
       "files": ["own/sound/peddler_greet1.wav", "own/sound/peddler_greet2.wav", "own/sound/peddler_greet3.wav"],

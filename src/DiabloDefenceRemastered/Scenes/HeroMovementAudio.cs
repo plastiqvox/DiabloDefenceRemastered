@@ -14,6 +14,7 @@ internal sealed class HeroMovementAudio
     private readonly Random _ambient = new(1221);
     private int _nextKnock, _nextChains, _nextBones;
     private int? _falls;      // 지난 틱까지 보이는 몸이 디딘 걸음의 수
+    private CapeRustle _cape;
 
     public void Reset()
     {
@@ -21,6 +22,7 @@ internal sealed class HeroMovementAudio
         _falls = null;
         _footsteps.Reset();
         _breathing.Reset();
+        _cape.Reset();
     }
 
     public void Tick(World world, IAudioServices? audio, WorldRenderer? renderer)
@@ -57,6 +59,9 @@ internal sealed class HeroMovementAudio
         var falls = renderer?.HeroFalls;
         if (falls is not null) landed = _falls is { } last && last != falls;
         _falls = falls;
+        // 구르는 동안은 회피 소리에 천이 들어 있다
+        if (falls is not { } steps || hero.DashTime > 0f) _cape.Reset();
+        else if (_cape.Advance(renderer!.HeroCape, steps, walking, hero.Anim.Clip == ClipKind.Run) is { } rustle) audio.PlayAt(rustle, hero.Pos);
         if (!landed) return;
         var ground = world.Stage?.Id == ForestAmbience.Stage ? UiKeys.ForestStep
             : UiKeys.Step(Core.Sim.Items.HeroLook.BodyWeight(hero.Equipment, world.Defs));
