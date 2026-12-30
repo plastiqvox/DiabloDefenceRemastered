@@ -8,6 +8,7 @@ using Microsoft.Xna.Framework.Graphics;
 using Color = Microsoft.Xna.Framework.Color;
 using Matrix = Microsoft.Xna.Framework.Matrix;
 using Rectangle = Microsoft.Xna.Framework.Rectangle;
+using XnaVector3 = Microsoft.Xna.Framework.Vector3;
 
 namespace DiabloDefenceRemastered.Rendering;
 
@@ -58,6 +59,11 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
     private PoisonCloudArt? _poisonCloud;
     private RotAcidArt? _rotAcid;
     private LarvaArt? _larva;
+    private GateKnightArt? _knight;
+    private ArkenKingArt? _arken;
+    private MordenFleshArt? _morden;   // 주인은 ArtServices 다
+    private IsellaFleshArt? _isella;
+    private LiveHero? _liveHero;
     private readonly EnemyMagic _enemyMagic = new();
     private readonly LanternAura _lanternAura = new();
     private MeteorArt? _meteors;
@@ -76,6 +82,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
     /// <summary>블리자드 원화(2026-12-01 — 바닥 눈보라 + 떨어지는 얼음 조각, <see cref="BlizzardArt"/>). 못 읽으면 null(예전 흩뿌림 그림).</summary>
     private BlizzardArt? _blizzard;
     private IceCrystalArt? _iceCrystals;
+    private FrostBlade? _frostBlade;
     private readonly LootLightArt _lootLights = new();
     /// <summary>프로스트 노바의 바닥 서리. 셰이더가 없으면 김과 결정만 그린다.</summary>
     private FrostNovaArt? _frostNova;
@@ -113,12 +120,16 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
     private GroundGlowRenderer? _groundGlow;
     /// <summary>빛줄기·떠다니는 먼지(<c>VolumeLight.fx</c>, 2026-11-29). 못 읽으면 null.</summary>
     private LightShafts? _shafts;
+    private Moonlight? _moonlight;   // 바깥 방(숲·섬)의 달빛
+    private StillWater? _stillWater;   // 바깥 방의 고인 물
     /// <summary>바닥 안개(<c>VolumeLight.fx</c> GroundFog, 2026-11-29). 못 읽으면 null.</summary>
     private GroundFog? _groundFog;
     /// <summary>바닥 안개는 기본으로 끈다(2026-12-22 사용자 "바닥의 안개 없는게 나아보임"). 콘솔 <c>fog on</c> 으로만 켠다.</summary>
     private bool _groundFogEnabled;
     /// <summary>림라이트(<c>RimLight.fx</c>, 2026-11-29). 못 읽으면 null.</summary>
     private RimLight? _rim;
+    private ClearingShade _shade;
+    private (Texture2D Texture, RectI Source, RectF Dest)? _heroSprite;   // 이번 프레임에 그린 주인공. 앞의 적 너머로 다시 비출 때 쓴다
     /// <summary>열 왜곡·충격파(<c>Distortion.fx</c>, 2026-11-29). 못 읽으면 null.</summary>
     private Distortion? _distortion;
     /// <summary>냉기 김(2026-11-29 — 빙결 탄 꼬리·냉기 장판).</summary>
@@ -205,7 +216,23 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
     internal IReadOnlyList<Vector2> TorchSpots => _torchSpots;
     private readonly List<Vector2> _torchSpots = [];
 
-    internal Vector2? DripAt(Vector2 hero, float time) => _ambient?.DripAt(hero, time);
+    internal Vector2? DripAt(Vector2 hero, float time) => Outdoors ? null : _ambient?.DripAt(hero, time);
+    internal Vector2? ForestDrop { get; private set; }
+    internal Vector2? ForestTakeoff { get; private set; }
+    /// <summary>이번 프레임에 문지기 기사가 디딘 발.</summary>
+    internal IReadOnlyList<Vector2> KnightSteps => _knight?.Steps ?? [];
+    /// <summary>벽 없는 바깥 방(숲·섬)이면 낙수·사슬·거미줄·쥐 같은 실내 기척을 두지 않는다.</summary>
+    private bool Outdoors => _room?.Sky is not null;
+    /// <summary>은하수 배경을 쓰는 방에서 켜진 별자리 수.</summary>
+    internal int StarsLit { get; set; }
+
+    /// <summary>싸우지 않고 머무는 주민 하나: 그림 묶음(서기 반복), 발 자리(월드 px), 보는 쪽.</summary>
+    internal readonly record struct Resident(SpriteSetDef Set, Vector2 Pos, Vector2 Facing);
+    /// <summary>섬에 머무는 주민들. 충돌과 말 걸기는 장면이 맡고 여기서는 그리기만 한다.</summary>
+    internal List<Resident> Residents { get; } = [];
+    private readonly List<PilgrimArt.HeldBolt> _heldBolts = [];
+    /// <summary>싸우는 동안 길목을 막는 가시 울타리들. <c>World.Road</c> 의 구간마다 들어온 길목과 나가는 길목 둘씩이고, 문 앞의 마지막 구간에는 들어온 길목뿐이다.</summary>
+    internal List<BrierGate> RoomGates { get; } = [];
 
     internal bool OnBones(Vector2 pos)
     {
@@ -220,6 +247,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
 
     public bool InWater(Vector2 pos, float now)
     {
+        if (Outdoors) return _stillWater?.DepthAt(pos) > 0f;
         if (_puddles?.Contains(pos, now) == true) return true;
         if (_room is null || _arena is null) return false;
         var tile = _arena.Iso.ToTile(pos);
@@ -242,6 +270,13 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         _lampCandles.Clear();
         _lampPops.Clear();
         _lampSounds.Clear();
+        foreach (var gate in RoomGates) gate.Dispose();
+        RoomGates.Clear();
+        DoorAjar = 0f;
+        if (world.Road is { } road && world.Map is { } roadMap)
+            foreach (var leg in road.Legs)
+                foreach (var name in (ReadOnlySpan<string>)[leg.Def.In, leg.Def.Out])
+                    if (name.Length > 0) RoomGates.Add(new BrierGate(name, roadMap.AnchorsTile[name], roadMap.AnchorsTile[name + "_to"], 41 + RoomGates.Count));
         var art = Art;
         art.PreloadStage(world.Stage, world.HeroClass, HeroLook.Key(world.Hero.Equipment, world.Defs));
         // 3D 방 맵은 2D 바닥·기둥 그림 없이(메시가 그림). 셰이더를 못 띄운 것이 이미 드러났으면 2D 그림까지 — 첫 그리기에서 드러나면 그때 다시 읽는다(Draw)
@@ -276,14 +311,79 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         _footprints.Reset();
     }
 
+    private ForestLife? _forestLife;
+    private Func<int, int, bool>? _walkable;
+
+    /// <summary>바깥 방의 바람과 낙엽, 새와 하루살이. 풀은 가까운 이들의 발길에 헤쳐지고 까마귀는 주인공과 날아온 주문에 놀란다.</summary>
+    private void StirForest(GraphicsDevice device, RoomMeshRenderer renderer, RoomMesh room, IsoMath iso, WorldFrame f, Vector2 heroDraw)
+    {
+        var walkers = renderer.Walkers;
+        Array.Clear(walkers);
+        var at = iso.ToTile(heroDraw);
+        walkers[0] = new Microsoft.Xna.Framework.Vector4(at.Tx, at.Ty, 1f, 0f);
+        var n = 1;
+        foreach (var e in f.World.Enemies.Items)
+        {
+            if (n == walkers.Length) break;
+            if (!e.IsAlive || Vector2.DistanceSquared(e.Pos, f.World.Hero.Pos) > 700f * 700f) continue;
+            var t = iso.ToTile(Vector2.Lerp(e.PrevPos, e.Pos, _alphaInterp));
+            walkers[n++] = new Microsoft.Xna.Framework.Vector4(t.Tx, t.Ty, 0.8f, 0f);
+        }
+        Span<Vector2> alarms = stackalloc Vector2[8];
+        alarms[0] = new Vector2(at.Tx, at.Ty);
+        var a = 1;
+        foreach (var p in f.World.Projectiles.Items)
+        {
+            if (a == alarms.Length) break;
+            if (p.Removed) continue;
+            var t = iso.ToTile(p.Pos);
+            alarms[a++] = new Vector2(t.Tx, t.Ty);
+        }
+        renderer.Life = _forestLife ??= new ForestLife(Art.Store.AssetRoot);
+        _walkable ??= (x, y) => _world?.Arena?.IsWalkable(x, y) == true;
+        _forestLife.Update(device, room, iso, f.View, (f.StageTick + _alphaInterp) * World.Dt, alarms[..a], _walkable);
+        ForestTakeoff = _forestLife.Takeoff;
+    }
+
+    /// <summary>컷신에서 이미 밀어 둔 만큼(0~1). 판의 문은 여기서부터 열린다.</summary>
+    internal float DoorAjar { get; set; }
+
+    /// <summary>길목이 막히고 열린 틱을 울타리에, 문이 열리기 시작한 틱을 성문에 알린다.</summary>
+    private void TickRoomGates(World world)
+    {
+        if (world.Road is not { } road) return;
+        if (_room?.Door is { } door)
+            door.Turn = road.DoorTick < 0 ? 0f : SwingGate.Opening(MathF.Max(0f, world.Tick + _alphaInterp - road.DoorTick) * World.Dt, DoorAjar);
+        for (var i = 0; i < RoomGates.Count; i++)
+        {
+            var (gate, leg) = (RoomGates[i], road.Legs[i / 2]);
+            if (leg.OpenTick >= 0) gate.Open(leg.OpenTick * World.Dt);
+            else if (leg.ShutTick >= 0 && !gate.Blocks) gate.Close(leg.ShutTick * World.Dt);
+        }
+    }
+
     /// <summary>입장 연출과 시전 자세를 반영한 이번 프레임의 화면 방향.</summary>
     internal Vector2 HeroDrawFacing { get; private set; }
     internal RectF? BossScreenBounds { get; private set; }
+    /// <summary>보스의 얼굴이 화면에서 차지하는 자리. 아르켄 시험에서만 채운다.</summary>
+    internal RectF? BossFaceBounds { get; private set; }
+    /// <summary>보스의 몸 밖으로 길게 나온 손의 자리(문이 된 기사). 체력 막대가 손의 모양을 가리지 않게 한다.</summary>
+    internal RectF? BossHandBounds { get; private set; }
+    internal RectF? HeroScreenBounds { get; private set; }
+    internal List<RectF> VisibleBodies { get; } = [];
+    internal List<EnemyPlate>? Nameplates { get; init; }
+
+    private static RectF ScreenBounds(RectF dest, Vector2 camera) =>
+        new(dest.X0 - camera.X, dest.Y0 - camera.Y, dest.X1 - camera.X, dest.Y1 - camera.Y);
 
     public void Draw(World world, RenderContext rc, float alpha)
     {
+        ForestTakeoff = null;
         HeroDrawFacing = world.Hero.Facing;
-        BossScreenBounds = null;
+        BossScreenBounds = BossFaceBounds = BossHandBounds = null;
+        HeroScreenBounds = null;
+        VisibleBodies.Clear();
+        Nameplates?.Clear();
         var g = rc as GameRenderContext ?? throw new InvalidOperationException("WorldRenderer 는 RenderServices.CreateContext 의 맥락에서만 그린다");
         if (!ReferenceEquals(world, _world)) Attach(world);
         var device = g.Device;
@@ -296,7 +396,11 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         EnsureTargets(device, g.Primitives, s, world);
         var metricsBefore = device.Metrics.DrawCount;
         _alphaInterp = Math.Clamp(alpha, 0f, 1f);
+        float filmTime = Film?.Time(_alphaInterp) ?? 0f;
+        float gameLight = Film is null ? 1f : Film.AtGate ? 0f : AwakeningFilm.Handover(filmTime);
+        if (gameLight <= 0f && DrawFilm(g, filmTime, s)) return;
 
+        var f = _frame;
         // ── 카메라(7.2): 보간된 주인공, 생성 띠와 같은 함수, 타깃 픽셀로 내림, 흔들림은 정수 px ──
         var tick = world.Tick;
         var hero = world.Hero;
@@ -304,8 +408,10 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         if (world.HeroClass is { } lookClass && lookClass.Looks.TryGetValue(HeroLook.Key(hero.Equipment, world.Defs), out var lookSet) && lookSet.IsBound)
             Art.EnsureSet(lookSet.Def);   // 장비가 바뀐 벌은 그때 읽는다(2026-11-23 — 미리 읽기는 지금 벌만)
         _heroSet = world.HeroClass is { } heroClass ? HeroLookArt.Pick(heroClass, hero, world.Defs, SetDrawable) : null;
-        var focus = _app.Save.Settings.ScreenShake ? Fx.CameraFocus(heroDraw, tick + _alphaInterp) : heroDraw;
-        var view = CameraMath.ViewRect(focus, world.MapSize, world.ViewSize);
+        // 층이 진 방에서는 발이 올라선 만큼 카메라도 따라 올라간다
+        f.HeroLift = LiftAt(world, heroDraw);
+        var stand = heroDraw - new Vector2(0f, f.HeroLift);
+        var view = _app.Save.Settings.ScreenShake ? Fx.CameraView(world, stand, tick + _alphaInterp) : CameraMath.ViewRect(stand, world.MapSize, world.ViewSize);
         var camBase = ArtScale.FloorToTarget(view.Min, s);
         var shake = _app.Save.Settings.ScreenShake ? ShakeMath.Offset(world.Seed, tick, Fx.ShakePx(tick)) : Int2.Zero;
         var cam = camBase + new Vector2(shake.X, shake.Y);
@@ -314,14 +420,13 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         _emerge = Emerge(world, heroDraw);
         if (_emerge is { } emerging) heroDraw = emerging.Foot;
 
-        var f = _frame;
         f.World = world;
         f.Camera = cam;
         f.HeroDraw = heroDraw;
         f.StageTick = tick;
         Fx.Surface.Prepare(device, f, _alphaInterp, Fx.Effects);
         _thunder = ThunderStormNow(world, heroDraw, tick);   // 썬더 스톰 먹구름(2026-12-07) — 구름 그리기·번개 시작 자리가 같이 씀
-        f.Fog = !_app.Options.Reveal && world.Visibility.Enabled;
+        f.Fog = !_app.Options.Reveal && world.Visibility.Enabled && !Art.Outdoors(world.Map);   // 벽 없는 바깥은 시야 안개 대신 어둠이 끝을 가린다
         f.View = new RectF(cam.X, cam.Y, cam.X + world.ViewSize.X, cam.Y + world.ViewSize.Y);
         f.Shapes.Clear();
         f.HeroTip = HeroTip(world, heroDraw);
@@ -358,6 +463,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         _fireCast.Update(world, heroDraw, _alphaInterp);
         Fx.Particles.IceMeshes = _iceCrystals is not null && _room is not null;
         _iceCrystals?.Begin(_room is not null ? _arena?.Iso : null, (f.StageTick + _alphaInterp) * World.Dt);
+        _frostBlade?.Begin(_arena?.Iso, (f.StageTick + _alphaInterp) * World.Dt);
         _poisonCloud?.Begin(Art.Store.Load(PoisonCloudArt.TextureFile));
         _skillArt.Begin(prim, Art.Store.Load(OssuaryPose.Wounds));
         _rotAcid?.Begin();
@@ -370,17 +476,44 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         _blizzard?.Begin(Art.Store.Load(BlizzardArt.ShardFile), Art.Store.Load(BlizzardArt.GroundFile));
         _inferno?.Begin(Art.Store.Load(InfernoArt.TextureFile), world, _heroSet);
         _meteors?.Begin(prim.Pixel, Art.RockSurface);
+        // 주인공의 머리와 어깨, 쓰러지는 보스를 덮는 불과 연기를 걷는다.
+        _shade = new ClearingShade(Clearing.Hero(heroDraw - new Vector2(0f, f.HeroLift), !world.Hero.Dead),
+            Fx.Fallen is { } fell ? Clearing.Fallen(fell.At, fell.Height, (f.StageTick - fell.Tick + _alphaInterp) * World.Dt) : Struck(world, _alphaInterp));
+        if (_meteors is not null) _meteors.Shade = _shade;
+        if (_volumeFire is not null) _volumeFire.Shade = _shade;
+        if (_rim is not null)
+        {
+            _rim.Shade = _shade;
+            _rim.Fray = false;
+            foreach (var e in world.Enemies.Items) if (e.IsAlive && Vector2.DistanceSquared(e.Pos, heroDraw) < RimLight.FrayRange * RimLight.FrayRange) { _rim.Fray = true; break; }
+        }
         if (_meteors is { } meteors)
             foreach (var projectile in world.Projectiles.Items)
             {
                 meteors.AddProjectile(projectile, _alphaInterp, _shaderLight is not null && _arena is not null);
                 _volumeFire?.AddMeteor(projectile, _alphaInterp);   // 꼬리 불씨·아지랑이 — 2026-12-02
             }
-        _meteors?.AddSlams(Fx.Effects, (f.StageTick + _alphaInterp) * World.Dt, world.Arena, _shaderLight is not null && _arena is not null);
+        while (Fx.Scrapes.TryDequeue(out var scrape)) _meteors?.AddSpill(scrape.Path, scrape.Tick, StableHash.Of((uint)scrape.Tick), world.Arena, late: .05f);
+        _meteors?.AddSlams(Fx.Effects, Fx.Knocks, (f.StageTick + _alphaInterp) * World.Dt, world.Arena, _shaderLight is not null && _arena is not null);
         _bladeWaves?.Update(f, _alphaInterp, _meteors);
-        _cinders?.Update(f, _alphaInterp);
+        _cinders?.Update(f, _alphaInterp, _graveSweep.Slash);
+        if (_volumeFire is not null)
+            foreach (var omen in _cinders?.Omens ?? []) _volumeFire.Quench(omen.At, omen.Radius, omen.Level);
         _ringTex = prim.Ring;
         _larva?.Prepare(device, batch, f, Fx, _alphaInterp, s);
+        _knight?.Prepare(device, f, Fx, _alphaInterp, s);
+        _arken?.Prepare(device, world, Fx, s, _alphaInterp);
+        _arken?.Rend(_bladeWaves, _meteors, world.Arena);
+        _morden = Art.Morden(wake: MordenFleshArt.Present(world));
+        _morden?.Prepare(device, batch, f, Fx, _alphaInterp, s);
+        _isella = Art.Isella(wake: IsellaFleshArt.Present(world));
+        _isella?.Prepare(device, batch, f, Fx, _alphaInterp, s);
+        if (_liveHero is { } body && HeroFrame(world) is { } posed)
+            body.Prepare(device, batch, posed.Sprite.Action, posed.Dir, posed.Frame, Vector2.Lerp(world.Hero.PrevPos, world.Hero.Pos, _alphaInterp), (f.StageTick + _alphaInterp) * World.Dt, s, posed.Hit, posed.HitShare, _emerge is null ? HeroBlade.Sample(world.Hero, _alphaInterp, (f.StageTick + _alphaInterp) * World.Dt) : null,
+                _emerge is null && _room?.Sky?.Valley is not null && _arena is not null ? (_arena.Iso, f.HeroLift) : null,
+                _emerge is null && world.Hero.Anim.Clip == ClipKind.Walk
+                    ? (world.Hero.Anim.Time - (1f - _alphaInterp) * World.Dt * world.Hero.Anim.Rate, world.Hero.Facing, _heroSet!.BaseSpeed) : null, posed.Thrust);
+        if (_liveHero is { Shown: true } armed) _frostBlade?.Follow(f, armed, ArtScale.RoundToTarget(f.HeroDraw - new Vector2(0f, f.HeroLift), _scale), _alphaInterp);
 
         // ── 0~5층 ───────────────────────────────────────────────
         device.SetRenderTarget(_worldRT);
@@ -392,19 +525,27 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
             _arena.Prepare(f.View.Inflate(64));
         }
         _room = RoomDrawable && _arena is not null ? Art.RoomFor(world.Map) : null;   // 지금 방 하나만(방이 바뀌면 그때 읽음)
+        if (_arena is not null) _stillWater?.Attach(_room, _arena.Iso);
         // 기둥·석관 그림자(2026-11-29 — 셰이더 그림자만): 2D 맵은 칸 기둥 그림 실루엣. 3D 방은 빛 셰이더가 방 메시 높이 지도로 가린다(RoomHeightMap)
         if (_shaderLight is not null && _room is null) _arena?.AddShadowCasters(f.View, f.Shapes);
         // 주인공 앞을 가린 벽·기둥 걸러 내기(2026-11-24) — 설정 "가린 벽 반투명"일 때만(2026-11-27, 기본은 벽 불투명 + UnitOutlines 윤곽만)
-        _roomRenderer?.SetCutaway(_room is not null && _app.Save.Settings.SeeThroughWalls ? heroDraw : null, cam, s);
-        if (_roomRenderer is not null) _roomRenderer.SurfaceTime = (tick + _alphaInterp) * World.Dt;
+        _roomRenderer?.SetCutaway(_room is not null && _app.Save.Settings.SeeThroughWalls ? heroDraw : null, cam, s, f.HeroLift);
+        if (_roomRenderer is not null)
+        {
+            _roomRenderer.SurfaceTime = (tick + _alphaInterp) * World.Dt;
+            TickRoomGates(world);
+            _roomRenderer.View = f.View;
+            if (Outdoors && _room is not null && _arena is not null) StirForest(device, _roomRenderer, _room, _arena.Iso, f, heroDraw);
+        }
         _shafts?.SetVault(_room?.Floor ?? 0, (tick + _alphaInterp) * World.Dt);
+        if (_shafts is not null) (_shafts.Outdoors, _shafts.HeightMax, _shafts.Haze) = (Outdoors, _room?.HeightMax ?? RoomHeightMap.MaxZ, _room?.Sky?.Shafts ?? 1f);
         if (_shaderLight is not null) { _shaderLight.Room = _room; _shaderLight.RoomRenderer = _roomRenderer; if (_arena is not null) _shaderLight.RoomIso = _arena.Iso; }
         if (_shaderLight is not null) { _shaderLight.SoftShadows = _app.Save.Settings.SoftShadows; _shaderLight.Ao = _app.Save.Settings.AmbientOcclusion; }   // 설정 "조명"(2026-11-29) — 바로 적용
-        var hall = _room is not null && _arena is not null ? RoyalHall.Prepare(f, _arena.Iso, _alphaInterp, Fx) : null;
+        var hall = _room is not null && _arena is not null ? RoyalHall.Prepare(f, _arena.Iso, _alphaInterp, Fx, _arken?.Jolt ?? -1f, _arken?.Torn) : null;
         if (_room is not null) _roomRenderer!.SetRoyalHall(_room, hall);
         if (_room is not null && _arena is not null)
             _roomRenderer!.Draw(device, _room, RoomMeshRenderer.Pass.Color, toTarget * Matrix.CreateOrthographicOffCenter(0, _worldRT!.Width, _worldRT.Height, 0, 0, -1), _arena.Iso, cam.Y, hall?.SealRed ?? 0f);
-        _tendril.AddKing(f, hall, _alphaInterp);
+        if (_arken is null) _tendril.AddKing(f, hall, _alphaInterp);
         if (_arena is not null)
         {
             var target = new Int2(_worldRT!.Width, _worldRT.Height);
@@ -415,7 +556,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         var noShadow = _shaderLight?.NoShadowEffect(toTarget, new Int2(_worldRT!.Width, _worldRT.Height));
         if (_ambient is not null && world.Arena is { } grid && world.Map is { } map)
         {
-            if (_ambient.Setup(map, grid, _room?.Torches)) _app.Log.Info($"AMBIENT {_ambient.Summary} torches={_room?.Torches.Count ?? 0}");
+            if (_room?.Sky is { } sky ? _ambient.SetupOutdoors(map, grid, sky.Webs) : _ambient.Setup(map, grid, _room?.Torches)) _app.Log.Info($"AMBIENT {_ambient.Summary} torches={_room?.Torches.Count ?? 0}");
         }
         batch.Begin(SpriteSortMode.Deferred, BlendState.AlphaBlend, SamplerState.PointClamp, _room is not null ? DepthRead : null, null, noShadow, toTarget);
         if (_room is null)
@@ -460,10 +601,11 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
             batch.Begin(SpriteSortMode.Deferred, BlendState.AlphaBlend, SamplerState.PointClamp, _room is not null ? DepthRead : null, null, noShadow, toTarget);
         }
         DrawCorpses(batch, f, prim, noShadow, toTarget);
+        _arken?.Shade(batch, prim, f.World, _alphaInterp);
         DrawPickups(batch, f, prim);
         DrawLampStands(batch, f, prim);   // 방 등불 받침(2026-11-21 — 원작 큰 촛대, 바닥 조명을 받음) → 촛불 주술진(2026-12-04)
         DrawTorches(f, hall);
-        if (_ambient is not null && world.Arena is { } ambientGrid && world.Map is not null)
+        if (_ambient is not null && !Outdoors && world.Arena is { } ambientGrid && world.Map is not null)
         {
             // 방의 작은 생명감(2026-12-03): 빛 곱하기 앞이라 횃불·주문 빛이 닿는 곳에서만 보임
             _ambient.Draw(batch, prim.Light, prim.Ring, f.View, (f.StageTick + _alphaInterp) * World.Dt, _room is not null, ambientGrid, f.HeroDraw, Fx.Reactions);
@@ -512,7 +654,8 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
 
         // 천장 먼지·돌 부스러기(2026-11-30 — 큰 흔들림이 새로 걸린 순간): 빛 곱하기 앞이라 빛이 닿는 곳에서만 보임
         _frameImpact = NewImpactPx(tick);
-        _debris.Update(tick, Fx.ShakePx(tick), _frameImpact, _frameImpactPos, f.View, _debrisFloor ??= p => _arena?.Iso.IsInsideMap(p) ?? true);
+        // 천장이 없는 바깥에서는 아무리 울려도 먼지가 떨어지지 않는다.
+        _debris.Update(tick, Outdoors ? 0f : Fx.ShakePx(tick), Outdoors ? 0f : _frameImpact, _frameImpactPos, f.View, _debrisFloor ??= p => _arena?.Iso.IsInsideMap(p) ?? true);
         _debris.Draw(batch, toTarget, prim.Light, prim.Diamond, (f.StageTick + _alphaInterp) * World.Dt);
 
         // ── 셰이더 빛: 벽·유닛이 서 있는 바닥 y 버퍼(위에서 모은 그림을 같은 차례로) ───
@@ -539,6 +682,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         var vista = _room is not null && _arena is not null
             ? OssuaryVista.Prepare(f, _arena.Iso, Art, (tick + _alphaInterp) * World.Dt) : null;
         _light!.Glow = _groundGlow;
+        _light.Moon = _moonlight;
         // 예고 불빛을 바닥 면에 맞춤(2026-11-29 사용자 "스킬 붉은 궤적을 바닥 매쉬 면에 맞게"): 셰이더 빛의 바닥 y·법선 버퍼
         if (_groundGlow is not null)
             _groundGlow.Surface = _shaderLight?.GroundRT is { } glowGround
@@ -563,6 +707,8 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
             batch.End();
         }
 
+        if (_room is not null && Outdoors && _arena is not null) DrawOutdoorLight(batch, prim.Pixel, _room, _arena.Iso, f, toTarget);
+
         // 공중에 걸린 실은 벽면의 그림자와 법선을 받지 않고, 기둥 가림과 시야를 따른다.
         if (_room is not null && _ambient is not null && _shaderLight is not null)
             _ambient.Details.Draw(device, prim.Light, _shaderLight.NoShadowEffect(toTarget, new Int2(_worldRT!.Width, _worldRT.Height)),
@@ -578,6 +724,17 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
                 if (e.IsAlive) puddles.Observe(puddleTime, e.Pos, e.PrevPos);
             puddles.Draw(batch, prim.Pixel, _worldRT!, toTarget, _shaderLight?.GroundRT, cam, world.ViewSize, puddleTime);
         }
+        // 바깥 방의 고인 물: 빛 곱한 바닥이 비치고 하늘·나무·유닛·등불이 되비친다
+        ForestDrop = null;
+        if (_stillWater is not null && _hdr is not null && _room?.Sky?.Water is not null && _arena is not null && _shaderLight?.GroundRT is { } shoreGround)
+        {
+            var waterTime = (f.StageTick + _alphaInterp) * World.Dt;
+            _stillWater.Observe(waterTime, world.Hero.Pos, world.Hero.PrevPos);
+            foreach (var e in world.Enemies.Items)
+                if (e.IsAlive) _stillWater.Observe(waterTime, e.Pos, e.PrevPos);
+            _stillWater.Draw(batch, _hdr, _worldRT!, toTarget, _room, _arena.Iso, shoreGround, _light.LightRT, _light.PickedLights, ShaderLight.FlatLightHeight, cam, world.ViewSize, waterTime);
+            ForestDrop = _stillWater.Drop;
+        }
         // 바닥 안개(기본 끔, 콘솔 fog on) — 빛 곱한 뒤·빛줄기 앞, 색은 빛 지도라 횃불 둘레만 물듦
         if (_groundFogEnabled && _groundFog is not null && _shaderLight?.GroundRT is { } fogGround)
             _groundFog.Draw(batch, _worldRT!, _light.LightRT, cam, world.ViewSize, fogGround, prim.Pixel, (f.StageTick + _alphaInterp) * World.Dt, Fx.Surface);
@@ -588,11 +745,20 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
             var lights = _light.PickedLights;
             var shaftTime = (f.StageTick + _alphaInterp) * World.Dt;
             _shafts.DrawShafts(batch, _worldRT!, lights, cam, world.ViewSize, _arena.Iso, heightMap, _room.HeightCells, groundRt, prim.Pixel, shaftTime, ShaderLight.FlatLightHeight, _light.VisibilityMask);
+            _arken?.Shine.Draw(batch, toTarget, new Int2(_worldRT!.Width, _worldRT.Height), cam, world.ViewSize, groundRt, prim.Pixel, shaftTime);
             _shafts.DrawMotes(batch, toTarget, new Int2(_worldRT!.Width, _worldRT.Height), lights, cam, world.ViewSize, groundRt, shaftTime, ShaderLight.FlatLightHeight, Fx.Reactions);
         }
         // ── 표시 색 구간(2026-12-02, HdrScene.ToDisplay): 여기부터 7층 끝까지는 HDR 전처럼 표시 색 기준으로 그린다(선형 월드에 그대로 그리면 옅고 뿌옇고 블룸을 잃었다) ───
-        _hdr?.ToDisplay(batch, _worldRT!, _room is null ? null : _shaderLight?.NormalRT, _shaderLight?.GroundRT,
-            world.ViewSize, vista);
+        if (_hdr is not null && _arena is not null && _room?.Sky?.Valley is { } valley && _shaderLight is { NormalRT: { } valleyNormals, GroundRT: { } valleyGround })
+            _hdr.ToValleyDisplay(batch, _worldRT!, valleyNormals, valleyGround, world.ViewSize, valley, cam, _arena.Iso, (f.StageTick + _alphaInterp) * World.Dt);
+        else if (_hdr is not null && _arena is not null && _room?.Sky?.Stars is { } sea && _shaderLight is { NormalRT: { } voidNormals, GroundRT: { } voidGround })
+        {
+            sea.Lit = StarsLit;
+            _hdr.ToStarDisplay(batch, _worldRT!, voidNormals, voidGround, world.ViewSize, sea, cam, _arena.Iso, (f.StageTick + _alphaInterp) * World.Dt);
+        }
+        else
+            _hdr?.ToDisplay(batch, _worldRT!, _room is null ? null : _shaderLight?.NormalRT, _shaderLight?.GroundRT,
+                world.ViewSize, vista);
         // 고인 물의 반사광이 파편을 덮지 않게 물 위, 불길 아래에 합성한다.
         if (_room is not null && Fx.Reactions.Chips.Count > 0 && _blood is not null &&
             _shaderLight?.GroundRT is { } stoneGround && _shaderLight.NormalRT is { } stoneNormals)
@@ -650,7 +816,8 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         // 림라이트(2026-11-29 — 주인공·적의 빛 쪽 가장자리, 빛 지도 곱한 뒤라 어둠에 묻히지 않고 블룸과 함께 번짐)
         if (_rim is not null && _shaderLight?.GroundRT is { } rimGround)
             _rim.Draw(batch, toTarget, new Int2(_worldRT!.Width, _worldRT.Height), _light.PickedLights, cam, world.ViewSize, rimGround,
-                      ShaderLight.FlatLightHeight, (f.StageTick + _alphaInterp) * World.Dt);
+                      ShaderLight.FlatLightHeight, (f.StageTick + _alphaInterp) * World.Dt, !Art.Outdoors(world.Map),
+                      _room?.Sky?.Valley is null ? 0f : f.HeroLift);
 
         // ── 6층 뒤: 벽 뒤 유닛 윤곽선(빛에 어두워지지 않게 곱한 뒤, 발광 앞) ─────
         // 3D 방이면 방 메시 깊이로 가림 판정(2026-11-27) — 셰이더가 없으면 벽 칸 상자 깊이
@@ -727,6 +894,16 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         // 계단 줄이기(FXAA, 2026-11-29 — 월드 그림 마지막, UI 앞): 3D 방 테두리·패럴랙스 틈 가장자리의 계단
         if (gfx.Fxaa) _fxaa?.Apply(batch, _worldRT!);
 
+        if (Film is not null && gameLight < 1f)
+        {
+            device.SetRenderTarget(_worldRT);
+            batch.Begin(SpriteSortMode.Deferred, BlendState.AlphaBlend, SamplerState.PointClamp);
+            // 성문의 청회색 달빛을 남겼다가 숲의 등불 색으로 돌려준다.
+            var night = Color.Lerp(Color.Black, new Color(15, 32, 55), gameLight * .85f);
+            batch.Draw(prim.Pixel, new Rectangle(0, 0, _worldRT!.Width, _worldRT.Height), night * (1f - gameLight));
+            batch.End();
+        }
+
         // ── 디버그 화면(콘솔 view — 2026-12-03): 월드 그림을 버퍼로 덮거나(ao·light·normal·ground·height) 자리 표시를 겹친다(marks) ───
         if (_debugView != DebugViewMode.Off) DrawDebugView(batch, toTarget, prim);
 
@@ -742,7 +919,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         UpdateScreenEffects(world, tick);   // 그리기는 Present 의 출력 셰이더(색수차·붉은 비네트)
 
         // ── PresentRT 로: 정수 배율 점 확대 → 레터박스 선형 ──────────
-        Present(g, s);
+        Present(g, s, world.Stage?.Lighting.Grade ?? GradeDef.Default);
 
         // ── 9층 월드 UI(PresentRT 해상도) ──────────────────────────
         DrawWorldUi(rc, f, art);
@@ -750,6 +927,34 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         var field = world.Visibility;
         LastStats = new WorldDrawStats((int)(device.Metrics.DrawCount - metricsBefore), _light.LightCount, _enemiesDrawn, _enemiesHidden,
                                        CountInSight(field), field.ExploredCount);
+    }
+
+    private Cinema? _cinema;
+    private AwakeningFilm? _film;
+    public AwakeningFilm? Film
+    {
+        get => _film;
+        set
+        {
+            _film = value;
+            if (value is not null) return;
+            _cinema?.Dispose();
+            _cinema = null;
+        }
+    }
+
+    private bool DrawFilm(GameRenderContext g, float time, int scale)
+    {
+        _cinema ??= Cinema.TryLoad(g.Device, Art.Store.AssetRoot, _app.Log, Film!.AtGate);
+        if (_cinema is null)
+        {
+            Film = null;
+            return false;
+        }
+        _cinema.Draw(g.Batch, g.Primitives.Pixel, _worldRT!, time, _volumeFire);
+        _aberration = _vignette = 0f;
+        Present(g, scale, GradeDef.Default);   // 컷신은 원화 색 그대로라 장소의 색감을 입히지 않는다
+        return true;
     }
 
     private void EnsureTargets(GraphicsDevice device, Primitives prim, int s, World world)
@@ -773,12 +978,15 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
             _staff.Load(device);
             _shaderLight.Staff = _staff;
             _roomRenderer = RoomMeshRenderer.TryLoad(device, _app.Log);   // 실시간 3D 배경 시험판(2026-11-22)
+            if (_roomRenderer is not null) _roomRenderer.Gates = RoomGates;
             _shaderLight?.Attach(world.Arena);
             _hdr = HdrScene.TryLoad(device, _app.Log, _app.Options.Preview == "fireball") ?? throw new InvalidOperationException("HDR 필수 셰이더를 읽지 못했습니다. 로그를 확인하세요.");
             _blood = BloodPoolRenderer.TryLoad(device, _app.Log);
             _tilt = TiltShiftRenderer.TryLoad(device, _app.Log);
             _fxaa = FxaaRenderer.TryLoad(device, _app.Log);
             _shafts = LightShafts.TryLoad(device, _app.Log);
+            _moonlight = Moonlight.TryLoad(device, _app.Log);
+            _stillWater = StillWater.TryLoad(device, _app.Log);
             _groundFog = GroundFog.TryLoad(device, _app.Log);
             _distortion = Distortion.TryLoad(device, _app.Log);
             _mist = new FrostMist(device);
@@ -790,6 +998,10 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
             _poisonCloud = PoisonCloudArt.TryLoad(device, _app.Log);
             _rotAcid = RotAcidArt.TryLoad(device, _app.Log);
             _larva = LarvaArt.TryLoad(device, Art.Store.AssetRoot, _app.Log);
+            _knight = GateKnightArt.TryLoad(device, Art.Store.AssetRoot, _app.Log);
+            _arken = ArkenKingArt.TryLoad(device, Art.Store.AssetRoot, _app.Log);
+            _graveSweep.Load(device, _app.Log);
+            _liveHero = LiveHero.TryLoad(device, Art.Store.AssetRoot, _app.Log);
             _volumeFire = VolumeFireArt.TryLoad(device, _app.Log);
             _rim = RimLight.TryLoad(device, _app.Log, _volumeFire?.NoiseVolume);
             _tendril.Kindle(_volumeFire?.NoiseVolume);
@@ -811,6 +1023,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
             Fx.LavaImpactId = _volumeFire is not null ? FireballArt.ImpactId : null;
             _blizzard = BlizzardArt.TryLoad(device, _app.Log);
             _iceCrystals = IceCrystalArt.TryLoad(device, _app.Log);   // 얼음 투사체 3D 결정(2026-12-03)
+            if (_liveHero is not null) _frostBlade = FrostBlade.TryLoad(device, _app.Log);
             _frostNova = FrostNovaArt.TryLoad(device, _app.Log);
             _coldFog = ColdFog.TryLoad(device, _volumeFire?.NoiseVolume, _app.Log);
             _puddles = MeltPuddles.TryLoad(device, _app.Log);
@@ -833,7 +1046,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
 
     /// <summary>묶음의 클립 한 프레임을 그리고 사각형을 돌려준다(그림이 없으면 발 자리 십자 대신 작은 상자).</summary>
     private bool UnitFrame(SpriteSetDef set, ClipKind clip, in AnimClock anim, Vector2 facing, string variant, float scale, Vector2 foot,
-                           out SpriteHandle handle, out int page, out RectI src, out RectF dest, int frameOverride = 0)
+                           out SpriteHandle handle, out int page, out RectI src, out RectF dest, int frameOverride = 0, SpriteDef? pose = null)
     {
         handle = default;
         page = 0;
@@ -841,7 +1054,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         dest = default;
         var c = set.Clips.Get(clip) ?? set.Clips.Idle ?? set.Clips.Walk;
         if (c is null) return false;
-        var sprite = c.Sprite.Def;
+        var sprite = pose ?? c.Sprite.Def;
         if (!Art.TryGetSprite(sprite, variant, out handle)) return false;
         var ft = c.FrameTime ?? set.FrameTime;
         var frame1 = frameOverride >= 1 ? Math.Min(frameOverride, sprite.Frames) : anim.Frame(ft, sprite.Frames) + 1;
@@ -907,18 +1120,33 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
     private Vector2 _castFacing = new(0f, 1f);
 
     // 광원과 본체가 같은 칸을 읽어야 지팡이 보석과 주문 시작점이 분리되지 않는다.
-    private (SpriteDef Sprite, SpriteHandle Handle, int Dir, int Frame, Vector2 Facing, float Alpha)? HeroFrame(World w)
+    private (SpriteDef Sprite, SpriteHandle Handle, int Dir, int Frame, Vector2 Facing, float Alpha, int Hit, float HitShare, HeroBlend.Thrust Thrust)? HeroFrame(World w)
     {
         if (_heroSet is not { } set || HeroPose(w, set) is not { } pose) return null;
+        int hit = 0;
+        float hitShare = 0f;
+        HeroBlend.Thrust thrust = default;
         if (_emerge is null && set.Clips.Dash?.Sprite.Id == "staff_dash")
         {
             float tick = w.Tick + _alphaInterp;
-            var response = HeroResponse.Sample(w.Hero, tick, _castFacing);
-            var action = HeroAction.Sample(w.Hero, pose.Clip, pose.Frame, pose.Facing, tick, response);
+            HeroResponse? response, action;
+            if (_liveHero is not null)
+            {
+                // 3D 몸은 자세를 이어 가므로 사이 그림 대신 걸음의 시계를 그대로 보인다
+                var chosen = HeroBlend.Choose(w.Hero, pose.Clip, pose.Frame, pose.Facing, tick, _castFacing);
+                response = chosen.Action ? null : chosen.Extra;
+                action = chosen.Action ? chosen.Extra : null;
+                (pose.Facing, hit, hitShare, thrust) = (chosen.Facing, chosen.Hit, chosen.Share, chosen.Thrust);
+            }
+            else
+            {
+                response = HeroResponse.Sample(w.Hero, tick, _castFacing);
+                action = HeroAction.Sample(w.Hero, pose.Clip, pose.Frame, pose.Facing, tick, response);
+            }
             if ((action ?? response) is { } pick
                 && w.Defs.Sprites.TryGet(action.HasValue ? HeroAction.Sprite : HeroResponse.Sprite, out var extra)
                 && Art.TryGetSprite(extra, "", out var sheet))
-                return (extra, sheet, FacingMath.ToColumn(pick.Facing, extra.Directions), pick.Frame, pick.Facing, pose.Alpha);
+                return (extra, sheet, FacingMath.ToColumn(pick.Facing, extra.Directions), pick.Frame, pick.Facing, pose.Alpha, hit, hitShare, thrust);
         }
 
         var c = set.Clips.Get(pose.Clip) ?? set.Clips.Idle ?? set.Clips.Walk;
@@ -926,13 +1154,22 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         var sprite = c.Sprite.Def;
         var frame = pose.Frame >= 1 ? Math.Min(pose.Frame, sprite.Frames) : pose.Anim.Frame(c.FrameTime ?? set.FrameTime, sprite.Frames) + 1;
         var dir = sprite.Directions > 1 ? FacingMath.ToColumn(pose.Facing, sprite.Directions) : 0;
-        return (sprite, handle, dir, frame, pose.Facing, pose.Alpha);
+        return (sprite, handle, dir, frame, pose.Facing, pose.Alpha, hit, hitShare, default);
     }
 
     private Vector2? HeroTip(World w, Vector2 heroDraw)
     {
-        if (w.Hero.Dead || HeroFrame(w) is not { } f || f.Handle.Action is not { } action) return null;
-        return action.TryTip(f.Dir, f.Frame, out var tip) ? heroDraw + tip : null;
+        if (w.Hero.Dead || HeroFrame(w) is not { } f) return null;
+        if (_liveHero?.Tip(f.Sprite.Action, f.Dir, f.Frame, HeroBlade.Sample(w.Hero, _alphaInterp, (_frame.StageTick + _alphaInterp) * World.Dt)) is not { } tip && (f.Handle.Action is not { } action || !action.TryTip(f.Dir, f.Frame, out tip))) return null;
+        return heroDraw + tip - new Vector2(0f, _frame.HeroLift);
+    }
+
+    /// <summary>그 자리의 걷는 면 높이(월드 px). 평평한 방은 0.</summary>
+    private float LiftAt(World w, Vector2 pos)
+    {
+        if (!RoomDrawable || w.Arena is not { } grid || Art.RoomFor(w.Map) is not { } room) return 0f;
+        var tile = grid.Iso.ToTile(pos);
+        return (room.Walk?.At(tile) ?? room.Door?.Lift(tile.Tx, tile.Ty) ?? 0f) * RoomHeightMap.ZPx;
     }
 
     private void DrawHero(SpriteBatch batch, WorldFrame f)
@@ -944,7 +1181,17 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         var alpha = pose.Alpha;
         var h = pose.Handle;
         if (!Art.Source(pose.Sprite, h, pose.Dir, pose.Frame, out var page, out var src, out var dest,
-            ArtScale.RoundToTarget(f.HeroDraw, _scale), 1f)) return;
+            ArtScale.RoundToTarget(f.HeroDraw - new Vector2(0f, f.HeroLift), _scale), 1f)) return;
+        var tex = h.Pages[page];
+        _liveHero?.Apply(ArtScale.RoundToTarget(f.HeroDraw - new Vector2(0f, f.HeroLift), _scale), ref tex, ref src, ref dest);
+        if (alpha > 0.25f)
+        {
+            // 망토·지팡이 동작용 여백이 큰 그림 칸 대신 발과 몸 높이로 가림을 잰다.
+            var foot = f.HeroDraw - f.Camera - new Vector2(0, f.HeroLift);
+            var reach = set.BodyHeight * .6f;
+            HeroScreenBounds = new RectF(foot.X - reach, foot.Y - set.BodyHeight - 8, foot.X + reach, foot.Y + 10);
+            VisibleBodies.Add(HeroScreenBounds.Value);
+        }
         if (hero.DashTime > 0f && !hero.Dead)
         {
             var stride = hero.Pos - hero.PrevPos;
@@ -953,24 +1200,39 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
             {
                 var offset = stride * (i * 0.72f);
                 var trail = new RectF(dest.X0 - offset.X, dest.Y0 - offset.Y, dest.X1 - offset.X, dest.Y1 - offset.Y);
-                DrawUnit(batch, h.Pages[page], src, trail, Rgb.White, alpha * opacity * (4 - i) * 0.045f, f.HeroDraw.Y);
+                DrawUnit(batch, tex, src, trail, Rgb.White, alpha * opacity * (4 - i) * 0.045f, f.HeroDraw.Y);
             }
         }
-        DrawUnit(batch, h.Pages[page], src, dest, Rgb.White, alpha, f.HeroDraw.Y);
+        DrawUnit(batch, tex, src, dest, Rgb.White, alpha, f.HeroDraw.Y);
         if (alpha >= 1f)
         {
+            if (!hero.Dead) _heroSprite = (tex, src, dest);
             // 나타나는 중(반투명)에는 테두리·가림 버퍼·윤곽을 빼 포탈 막이 몸 위에 덮인다 — "포탈 안에 있다"
-            _rim?.Add(h.Pages[page], new Rectangle(src.X0, src.Y0, src.Width, src.Height), dest, f.HeroDraw, 1f);
-            _shaderLight?.AddGround(h.Pages[page], new Rectangle(src.X0, src.Y0, src.Width, src.Height), dest, f.HeroDraw.Y, unit: true, hero: true);
+            _rim?.Add(tex, new Rectangle(src.X0, src.Y0, src.Width, src.Height), dest, f.HeroDraw, 1f, hero: !hero.Dead);
+            _shaderLight?.AddGround(tex, new Rectangle(src.X0, src.Y0, src.Width, src.Height), dest, f.HeroDraw.Y, normal: _liveHero?.Relief, unit: true, hero: true);
             if (_arena is not null)
-                _outlines.Add(h.Pages[page], new Rectangle(src.X0, src.Y0, src.Width, src.Height), dest, DrawOrder.UnitSortY(_arena.Table, _arena.Iso, f.HeroDraw), f.HeroDraw.Y, f.View, UnitOutlines.Kind.Hero);
+                _outlines.Add(tex, new Rectangle(src.X0, src.Y0, src.Width, src.Height), dest, DrawOrder.UnitSortY(_arena.Table, _arena.Iso, f.HeroDraw), f.HeroDraw.Y, f.View, UnitOutlines.Kind.Hero,
+                              hero.Dead ? 0f : (_room?.Sky?.Valley is not null ? 29f : UnitOutlines.HeroClear) + f.HeroLift);
         }
-        var shape = new ShapeDraw(h.Pages[page], new Rectangle(src.X0, src.Y0, src.Width, src.Height), dest, f.HeroDraw, alpha, Forced: true, MinLight: !FrontWallCovers(dest), FogShape: false, Caster: !hero.Dead);
+        var shape = new ShapeDraw(tex, new Rectangle(src.X0, src.Y0, src.Width, src.Height), dest, f.HeroDraw, alpha, Forced: true, MinLight: !FrontWallCovers(dest), FogShape: false, Caster: !hero.Dead) { Lift = f.HeroLift };
         f.Shapes.Add(shape);
+        if (!hero.Dead && _room?.Sky?.Valley is not null && _liveHero is { Shown: true } walker && _lightTex is { } blot && _shaderLight is { } shadows)
+        {
+            var (right, left) = walker.Feet;
+            void Contact(LiveHero.Footing foot)
+            {
+                if (foot.Weight <= 0f) return;
+                shadows.AddDrop(blot, foot.Ground, new Vector2(12f, 5f), .64f * foot.Weight * alpha);
+                shadows.AddDrop(blot, foot.Ground, new Vector2(7f, 2.7f), .62f * foot.Weight * alpha);
+            }
+            Contact(right);
+            Contact(left);
+        }
+        else if (!hero.Dead) ForestContact(f.HeroDraw - new Vector2(0, f.HeroLift), 17f, alpha);
         if (_emerge is { Glow: > 0.01f } glowing)
         {
             // 포탈 빛을 두르고 나와 걸으며 식음
-            _glows.Add(new GlowDraw(h.Pages[page], src, dest, BlinkGlow, glowing.Glow * EmergeGlowAlpha));
+            _glows.Add(new GlowDraw(tex, src, dest, BlinkGlow, glowing.Glow * EmergeGlowAlpha));
             if (_lightTex is { } emergeLight)
             {
                 var c = f.HeroDraw + new Vector2(0f, -set.BodyHeight * CastHaloRise);
@@ -979,14 +1241,14 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
             }
             return;
         }
-        CastFrost(f, h.Pages[page], src, dest);
+        CastFrost(f, tex, src, dest);
         // 키 주문 시전(2026-11-15 사용자 결정 "강한 상위 마법일수록 모션이 크게"): 시전이 끝나 갈수록 몸 덧칠·둘레 빛이 차오르고,
         // 둘레 빛의 최대 크기는 시전 시간(센 주문일수록 김)에 비례 — 원소 색(불 주황·번개 파랑·그 밖 보라)
         if (!hero.Dead && hero.SpellCast > 0f && hero.SpellCastTotal > 0f)
         {
             var (color, p, size) = CastGlow(hero);
             var focusedCast = HasCastLight(hero);
-            if (!focusedCast) _glows.Add(new GlowDraw(h.Pages[page], src, dest, color, 0.08f + 0.2f * p));
+            if (!focusedCast) _glows.Add(new GlowDraw(tex, src, dest, color, 0.08f + 0.2f * p));
             if (!focusedCast && _lightTex is { } light)
             {
                 // 2026-11-29 사용자 "그림자가 발끝과 떨어져 공중부양한 느낌": 이 덧칠은 빛·그림자를 곱한 뒤 더해져 발 둘레 바닥의 등불 그림자를 지웠다 —
@@ -997,16 +1259,16 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
                 _additive.Add(new GlowDraw(light, new RectI(0, 0, light.Width, light.Height), new RectF(c.X - half, c.Y - half, c.X + half, c.Y + half), color, 0.2f + 0.35f * p));
             }
         }
-        else if (hero.HitFlashTime > 0f) _glows.Add(new GlowDraw(h.Pages[page], src, dest, HitTint, 0.25f * HitFade(hero.HitFlashTime)));
+        else if (hero.HitFlashTime > 0f) _glows.Add(new GlowDraw(tex, src, dest, HitTint, 0.25f * HitFade(hero.HitFlashTime)));
         // 수호자 보호막(2026-11-15): 금빛 덧칠
         // 사이클론 아머(2026-12-04)도 같은 막(Hero.Shield)이지만 금빛 대신 바람 띠(DrawLayer7)로 그린다
-        else if (!hero.Dead && hero.Shield > 0f && !Core.Sim.Weapons.WardPattern.Active(hero)) _glows.Add(new GlowDraw(h.Pages[page], src, dest, ShieldTint, 0.4f));
+        else if (!hero.Dead && hero.Shield > 0f && !Core.Sim.Weapons.WardPattern.Active(hero)) _glows.Add(new GlowDraw(tex, src, dest, ShieldTint, 0.4f));
         else if (!hero.Dead && hero.GrabTime > 0f)
-            _glows.Add(new GlowDraw(h.Pages[page], src, dest, new Rgb(207, 99, 54), .48f * MathF.Min(1f, hero.GrabTime * 4)));
+            _glows.Add(new GlowDraw(tex, src, dest, new Rgb(207, 99, 54), .48f * MathF.Min(1f, hero.GrabTime * 4)));
         // 냉기 둔화(2026-11-14, 기획 9.3): 둔화 동안 몸에 하늘색 덧칠 + 둘레 빛(붉은 옷 위에서도 보이게)
         else if (!hero.Dead && hero.ChillTime > 0f && f.World.Defs.Rules.Hero?.Chill is { } chill)
         {
-            _glows.Add(new GlowDraw(h.Pages[page], src, dest, chill.Tint, ChillGlowAlpha));
+            _glows.Add(new GlowDraw(tex, src, dest, chill.Tint, ChillGlowAlpha));
             if (_lightTex is { } light)
             {
                 // 시전 빛과 같이 가슴께·몸 높이 안(2026-11-29 — 발 둘레 바닥의 등불 그림자를 지우지 않게)
@@ -1032,6 +1294,15 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
     private static readonly Rgb BlinkGlow = new(150, 190, 255);
 
     /// <summary>띄우기 높이(월드 px — 몸 크기 비례). 떠 있는 시간 동안 반 사인으로 떴다 내려온다(뜬 순간·땅에 닿는 순간이 빠름).</summary>
+    // 방금 무거운 한 방에 밀린 보스. 없으면 걷을 것도 없다
+    private static Clearing Struck(World world, float interpolation)
+    {
+        foreach (var e in world.Enemies.Items)
+            if (e.FlinchHeavy && e.IsAlive && !e.Removed && e.Def.Rank != DefRank.Normal && (world.Tick - e.FlinchTick) * World.Dt < Clearing.StruckEnd)
+                return Clearing.Struck(e.Pos, e.CurrentSprites.BodyHeight * e.Def.Scale, (world.Tick - e.FlinchTick + interpolation) * World.Dt);
+        return default;
+    }
+
     private float LiftOffset(Enemy e)
     {
         if (e.LiftTime <= 0f || e.LiftTotal <= 0f) return 0f;
@@ -1134,6 +1405,10 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         else if (e.IsAlive && e.Action.Active && e.Anim.Clip == ClipKind.Attack &&
             e.Kit.Part(e.PhaseIdx, e.Action.PartIndex) is ChaseMelee { Maul: null, HalfArc: > 0 } melee)
             _graveSweep.Add(batch.GraphicsDevice, f, e, draw, a, _alphaInterp, melee: melee);
+        else if (PilgrimArt.Is(def) && Pilgrim.Strikes(e) && (PilgrimMove)e.Action.Stage == PilgrimMove.Swing)
+            _graveSweep.AddStaff(f, batch.GraphicsDevice, e, draw, a, _alphaInterp);
+        else if (def.Id == GateKnight.Id)
+            _graveSweep.Knight.Follow(f, e, draw, a, _alphaInterp);
         else if (e.IsAlive && e.Action.Active && def.Id == "gravedigger")
         {
             if (e.Action.Stage == Gravedigger.Dig)
@@ -1141,7 +1416,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
             else
                 _graveSweep.Add(batch.GraphicsDevice, f, e, draw, a, _alphaInterp);
         }
-        var isella = def.Id == "blackash";
+        var isella = def.Id == IsellaFleshArt.Boss;
         var warned = bossPattern?.Def.Telegraph?.Time ?? 0f;
         var aloft = def.Id == "rotfeast" ? MordenBody.Height(e) : isella ? IsellaBody.Height(e, warned) : 0f;
         if (isella) a *= IsellaBody.Solid(e, warned);
@@ -1167,14 +1442,27 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
             frame = 4;
             facing = e.Order.Dir;
         }
+        var pilgrim = PilgrimArt.Is(def);
+        var stance = pilgrim ? PilgrimArt.Pose(e) : null;
+        if (stance is { } held) frame = held.Frame;
         int phaseTick = Fx.RoyalPhase is { } phase && phase.Source == e.Id ? phase.Tick : -1;
         // EndTickSystem이 시계를 옮겼으므로 방금 처리한 발사·피격의 틱을 읽는다.
         var combat = CryptCombatArt.Sample(e, bossPattern, w.Tick - 1, phaseTick);
-        if (combat.Sheet == null && e.Beat.Kind is BodyCue.Stagger or BodyCue.Thaw)
+        // 돌진하는 왕은 꺾기 전에 몸부터 돌아선다. 제동하며 도는 자세는 그대로 둔다.
+        if (combat.Sheet == CryptSheet.King && combat.Direction == e.Action.Dir && RoyalRush.TryHeading(w, e, bossPattern, out var heading, out _))
+            combat = combat with { Direction = heading };
+        var flinch = CryptCombatArt.Flinch(e, w.Tick - 1);
+        // 비틀거린 기록은 다 지난 뒤에도 남아 있으므로, 새로 움찔하면 늘 그쪽을 먼저 그린다.
+        if (flinch == default && combat.Sheet == null && e.Beat.Kind is BodyCue.Stagger or BodyCue.Thaw)
             lifted += CryptCombatArt.Recoil(e, w.Tick - 1);
+        // 실시간 3D 보스는 발을 두고 상체부터 밀린다. 몸을 그릴 때 이미 기울였다(CryptCombatArt.Lean, GateKnightBody.Jolt).
+        else if (combat.Sheet == CryptSheet.Morden && _morden is not null || combat.Sheet == CryptSheet.Isella && _isella is not null) { }
+        else if (def.Id == GateKnight.Id) lifted += flinch * .3f;
+        else if (def.Rank != DefRank.Normal && flinch.Length() is > CryptCombatArt.FlatPush and var far) lifted += flinch * (CryptCombatArt.FlatPush / far);
+        else lifted += flinch;
         if (e.IsAlive && e.Beat.Kind == BodyCue.Thaw && e.FrozenTime <= 0)
             _iceCrystals?.Thaw(draw, (w.Tick - 1 - e.Beat.Tick + _alphaInterp) * World.Dt, def.Scale, a, e.Id.Key);
-        if (!UnitFrame(e.CurrentSprites, clip, e.Anim, facing, def.Variant, def.Scale, lifted, out var h, out var page, out var src, out var dest, frame)) return;
+        if (!UnitFrame(e.CurrentSprites, clip, e.Anim, facing, def.Variant, def.Scale, lifted, out var h, out var page, out var src, out var dest, frame, stance?.Sprite)) return;
         var tex = h.Pages[page];
         var pose = OssuaryPose.Living(e, bossPattern, charge.AirStep);
         var direction = e.Action.Dir;
@@ -1182,17 +1470,25 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         int cadence = pose < 0 && frame == 0 ? OssuaryCadence.Sample(e, clip) : -1;
         var marks = lifted;
         var floorY = draw.Y;
-        if (combat.Sheet is { } layout && Art.Store.Meta(layout.MetaFile) is { } meta &&
+        Texture2D? relief = null;
+        if (combat.Sheet == CryptSheet.Morden)
+        {
+            _morden?.Apply(e.Id.Key, anchor, def.Scale, ref tex, ref src, ref dest, ref relief);
+            pose = combat.Index;
+            marks += OssuaryPose.MarkOffset(combat) * def.Scale;
+            // 엎드리거나 짚은 손은 발보다 앞에 놓인다. 바닥의 독물이 그 위를 덮지 않게 한다.
+            floorY = MathF.Max(floorY, dest.Y1 - 2f);
+        }
+        else if (combat.Sheet == CryptSheet.Isella)
+        {
+            _isella?.Apply(e.Id.Key, anchor, def.Scale, ref tex, ref src, ref dest);
+            marks += OssuaryPose.MarkOffset(combat) * def.Scale;
+        }
+        else if (combat.Sheet is { } layout && Art.Store.Meta(layout.MetaFile) is { } meta &&
             meta.Actions["combat"].Rect(FacingMath.ToColumn(combat.Direction, 8), combat.Index + 1) is var rect &&
             Art.FloorSheet(layout.Page(rect.Page)) is { } combatSheet)
         {
             OssuaryPose.ApplyCombat(combatSheet, layout, rect, anchor, def.Scale, ref tex, ref src, ref dest);
-            if (layout == CryptSheet.Morden)
-            {
-                pose = combat.Index;
-                // 엎드리거나 짚은 손은 발보다 앞에 놓인다. 바닥의 독물이 그 위를 덮지 않게 한다.
-                floorY = MathF.Max(floorY, dest.Y1 - 2f);
-            }
             marks += OssuaryPose.MarkOffset(combat) * def.Scale;
             if (layout == CryptSheet.Combo)
                 _staff.Add(RoyalStaff.Clock(e.Action, bossPattern?.Def.Telegraph?.Time ?? 0f, (1f - _alphaInterp) * World.Dt),
@@ -1217,11 +1513,32 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         }
         if (def.Id == LarvaArt.EnemyId && _larva?.Apply(e, anchor, ref tex, ref src, ref dest, out var eggGlow) == true && eggGlow > 0f)
             _glows.Add(new GlowDraw(tex, src, dest, EggGlow, 0.42f * eggGlow * a));
+        if (def.Id == "skeleton_king") _arken?.Apply(anchor, ref tex, ref src, ref dest, ref relief);
+        GateKnightArt.Soles? soles = null;
+        var reaches = false;
+        if (def.Id == GateKnight.Id)
+        {
+            reaches = _knight?.Apply(e, anchor, ref tex, ref src, ref dest, out relief, out soles) == true;
+            _knight?.AddSparks(e, _graveSweep.Slash, a, _alphaInterp);
+        }
+        if (flinch != default && def.Rank == DefRank.Normal)
+        {
+            // 몸을 쓰는 모든 층이 이 자리를 함께 읽으므로 테두리 빛과 그림자도 같이 움츠러든다.
+            float crouch = CryptCombatArt.Crouch(flinch), wide = 1f + .5f * crouch;
+            dest = new RectF(anchor.X + (dest.X0 - anchor.X) * wide, anchor.Y + (dest.Y0 - anchor.Y) * (1f - crouch), anchor.X + (dest.X1 - anchor.X) * wide, dest.Y1);
+        }
+        if (e.Igniting)
+        {
+            var (wide, high) = IgnitionPose.Shape(e.Visual.Ignition);
+            float x = anchor.X + IgnitionPose.Shake(e.Visual.Ignition, w.Tick);
+            dest = new RectF(x + (dest.X0 - anchor.X) * wide, anchor.Y + (dest.Y0 - anchor.Y) * high, x + (dest.X1 - anchor.X) * wide, anchor.Y + (dest.Y1 - anchor.Y) * high);
+        }
         _enemiesDrawn++;
         // 냉기 몸 물들이기(2026-11-19 — 가산 덧칠만으로는 하얀 해골이 하얗게 날아가 얼어 보이지 않았다): 언 적은 몸 색 × 짙은 푸름, 둔화는 비율만큼 옅은 푸름
         var bodyTint = MonsterTint(e);
         if (e.FrozenTime > 0f) bodyTint = Mul(bodyTint, FrozenBody);
         else if (e.SlowTime > 0f) bodyTint = Mul(bodyTint, Lerp(Rgb.White, SlowBody, Math.Clamp(0.4f + e.SlowPct, 0.6f, 1f)));
+        if (e.Igniting) bodyTint = Mul(bodyTint, Lerp(Rgb.White, IgnitionChar, IgnitionPose.Char(e.Visual.Ignition)));
         // 광란에 든 이셀라의 불은 무기와 눈으로 옮겨 간다(CinderArt.Arm). 몸은 재처럼 식어 화상과 헷갈리지 않고, 움직이면 불빛 잔상이 뒤따른다.
         if (isella && e.IsAlive && CinderArt.Rage(e, bossPattern) is > 0f and var rage)
         {
@@ -1235,18 +1552,30 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         }
         var bride = def.Id == "mourning_bride" && e.IsAlive;
         var king = def.Id == "skeleton_king" && e.IsAlive;
-        if (king)
+        if (king && _arken is null)
         {
             _skillArt.Socket = _tendril.Attach(f, Art, e.CurrentSprites, def.Variant, facing, anchor, def.Scale, tex, src, bodyTint);
             _skillArt.Sever = _tendril.Sever;
         }
         if (e.Action.Stage == 1 && bossPattern is { Actions: [Tendril lash] })
             _graveSweep.AddLash(batch.GraphicsDevice, f, e, draw, a, e.Action.T + _alphaInterp * World.Dt, lash);
-        if (e.IsAlive && def.ShowBossBar && a > 0.25f && (BossScreenBounds is null || def.Rank == DefRank.Boss))
-            BossScreenBounds = new RectF(dest.X0 - f.Camera.X, dest.Y0 - f.Camera.Y,
-                dest.X1 - f.Camera.X, dest.Y1 - f.Camera.Y);
+        if (e.IsAlive && a > 0.25f)
+        {
+            var bounds = ScreenBounds(dest, f.Camera);
+            VisibleBodies.Add(bounds);
+            if (_room?.Sky?.Door is not null && aloft <= 0f && charge.Height <= 0f && LiftOffset(e) <= 0f)
+            {
+                if (soles is { } feet) KnightContact(draw, feet, a);
+                else if (def.Id != GateKnight.Id) ForestContact(draw, Math.Clamp(e.Radius * 1.55f, 13f, 22f), a);
+            }
+            if (def.ShowBossBar && (BossScreenBounds is null || def.Rank == DefRank.Boss))
+                BossScreenBounds = bounds;
+            if (king && _arken?.Face is { } face) BossFaceBounds = ScreenBounds(face, f.Camera);
+            if (reaches && _knight?.Hand(anchor) is { } hand) BossHandBounds = ScreenBounds(hand, f.Camera);
+        }
         if (bride) DrawBride(batch, f, e, tex, src, dest, bodyTint, a, draw);
         else DrawUnit(batch, tex, src, dest, bodyTint, a, draw.Y);
+        if (king) _arken?.Spray(batch, e, _room is null ? 0f : Math.Clamp(draw.Y / 4096f, 1e-5f, 1f), a, _alphaInterp);
         if (e.IsAlive)
             _skillArt.Draw(batch, f, e, marks, a, fogA, pose, bossPattern,
                 _room is null ? 0f : Math.Clamp(draw.Y / 4096f, 1e-5f, 1f));
@@ -1314,15 +1643,16 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
             var frost = e.FrozenTime > 0f ? 1f : Math.Min(0.85f, e.ColdStacks * 0.24f) * Math.Clamp(e.ColdTime * 4f, 0f, 1f);
             // 서리는 발에서 차오른다. 어깨의 혹까지 덮여야 촉수로 이어진다.
             if (king) frost = MathF.Min(1f, frost * 1.2f);
-            if (shock + burn + frost + charge.BodyGlow > 0f)
+            var fold = RimLight.Fold.Of(def.Id, def.Scale);
+            if (shock + burn + frost + charge.BodyGlow > 0f || fold.High > 0f)
                 status = new RimLight.Affliction(shock, burn, frost, StableHash.ToUnit(e.Id.Key), GhoulGlow: charge.BodyGlow,
                     BurnAnchor: burn > 0f ? anchor : null, BurnScale: BurnScale(def), Soot: BurnSoot(def), Flare: BurnFlare(def),
-                    Bare: king && e.TendrilExposed ? _skillArt.Socket : null);
+                    Bare: king && e.TendrilExposed ? _skillArt.Socket : null, Fold: fold);
         }
         else if (charge.BodyGlow > 0f)
             _glows.Add(new GlowDraw(tex, src, dest, new Rgb(255, 174, 83), charge.BodyGlow * a));
         _rim?.Add(tex, new Rectangle(src.X0, src.Y0, src.Width, src.Height), dest, draw, a, status);
-        _shaderLight?.AddGround(tex, new Rectangle(src.X0, src.Y0, src.Width, src.Height), dest, floorY, unit: true, enemy: e);
+        _shaderLight?.AddGround(tex, new Rectangle(src.X0, src.Y0, src.Width, src.Height), dest, floorY, relief, unit: true, enemy: e, cloth: pilgrim, reach: reaches);
         // 벽 뒤 윤곽(안개에 반 넘게 가린 적·맵 밖 입장 중인 적은 뺌)
         if (_arena is not null && a >= 0.5f && _arena.Iso.IsInsideMap(e.Pos))
             _outlines.Add(tex, new Rectangle(src.X0, src.Y0, src.Width, src.Height), dest, DrawOrder.UnitSortY(_arena.Table, _arena.Iso, draw), draw.Y, f.View,
@@ -1414,6 +1744,8 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
     }
 
     private static readonly Rgb AshBody = new(196, 182, 184);
+    // 점화하며 웅크린 몸. 가슴 불빛과 견주어 뼈의 윤곽이 검게 보인다.
+    private static readonly Rgb IgnitionChar = new(104, 78, 74);
 
     /// <summary>화상이 끝날 때 불길과 검댕이 0.5초에 걸쳐 가신다.</summary>
     private static float BurnFade(float time) => Math.Clamp(time * 2f, 0f, 1f);
@@ -1576,6 +1908,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
             if (t.Effect?.Procedural == GhoulChargeArt.EyeEffect) continue;
             // 보스의 비폭발 예고는 실제 준비 동작에서만 그린다. 순간이동과 취소된 패턴에는 위험 원을 남기지 않는다.
             if (t.BossWarning && t.Blast.Radius <= 0f) continue;
+            if ((t.Sprout || t.Gate) && _arken is not null) continue;      // 갈라지는 금은 ArkenSprouts 가 그린다
             if (AshRainArt.TryGet(t, _alphaInterp, out var arrow)) _enemyMagic.AddRainArrow(f, arrow);
             var color = t.Tint == default ? new Rgb(255, 40, 40) : t.Tint;
             if (GraveArt.IsThrow(t))
@@ -1675,25 +2008,27 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
                 DrawShatter(batch, f, c, fogA, prim);
                 continue;
             }
+            if (_knight?.Keeps(c) == true) continue;     // 무릎 꿇고 굳은 채 서 있다(DrawStatue)
             var clip = set.Clips.Die;
             if (clip is null) continue;
-            var anim = new AnimClock { Clip = ClipKind.Die, Time = (f.StageTick - c.Tick) * World.Dt, Rate = 1f, Loop = false };
+            // 뒤로 무너지는 빠르기만 시체마다 조금 다르다. 큰 적은 소리와 연출이 그림의 박자에 맞춰져 있어 그대로 둔다.
+            var fallTime = clip.Sprite.Def.Frames * (clip.FrameTime ?? set.FrameTime);
+            var pace = c.Enemy.Rank == DefRank.Normal ? CorpsePace.Of(c.Id.Key) : 1f;
+            var age0 = (f.StageTick - c.Tick) * World.Dt;
+            var anim = new AnimClock { Clip = ClipKind.Die, Time = CorpsePace.At(age0, fallTime, pace), Rate = 1f, Loop = false };
             var foot = c.Pos;
             if (!UnitFrame(set, ClipKind.Die, anim, c.Facing, c.Variant, c.Scale, foot, out var h, out var page, out var src, out var dest)) continue;
             var a = fogA * Math.Clamp(c.Alpha <= 0f ? 1f : c.Alpha, 0f, 1f);
             var tint = c.Tint == default ? Rgb.White : c.Tint;
-            var elapsed = anim.Time + _alphaInterp * World.Dt;
+            var elapsed = age0 + _alphaInterp * World.Dt;
             var corpseTex = h.Pages[page];
-            if (c.Enemy.Id is "rotfeast" or "blackash")
-            {
-                var (body, die) = c.Enemy.Id == "rotfeast" ? (CryptSheet.Morden, MordenBody.Die) : (CryptSheet.Isella, IsellaBody.Die);
-                if (Art.Store.Meta(body.MetaFile) is { } meta &&
-                    meta.Actions["combat"].Rect(FacingMath.ToColumn(c.Facing, 8), die.At(elapsed) + 1) is var rect &&
-                    Art.FloorSheet(body.Page(rect.Page)) is { } sheet)
-                    OssuaryPose.ApplyCombat(sheet, body, rect, c.Pos, c.Scale, ref corpseTex, ref src, ref dest);
-            }
-            var fallTime = clip.Sprite.Def.Frames * (clip.FrameTime ?? set.FrameTime);
-            if (LieDown(c, elapsed, ref corpseTex, ref src, ref dest)) fallTime = (c.PoseTo - c.PoseFrom + 1) * ZombieBody.FrameTime;
+            Texture2D? relief = null;
+            if (c.Enemy.Id == MordenFleshArt.Boss) _morden?.Apply(c.Id.Key, foot, c.Scale, ref corpseTex, ref src, ref dest, ref relief);
+            else if (c.Enemy.Id == IsellaFleshArt.Boss) _isella?.Apply(c.Id.Key, foot, c.Scale, ref corpseTex, ref src, ref dest);
+            else if (c.Enemy.Id == "skeleton_king") _arken?.Apply(foot, ref corpseTex, ref src, ref dest, ref relief);
+            var lie = (c.PoseTo - c.PoseFrom + 1) * ZombieBody.FrameTime;
+            if (LieDown(c, CorpsePace.At(elapsed, lie, pace), ref corpseTex, ref src, ref dest)) fallTime = lie;
+            fallTime = CorpsePace.End(fallTime, pace);
             var larva = false;
             if (c.Enemy.Id == LarvaArt.EnemyId && _larva is not null)
             {
@@ -1734,7 +2069,14 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
                 var flesh = c.Enemy.Bleeds;
                 var k = Math.Clamp((elapsed - 1.5f) / (flesh ? 17f : 28f), 0f, 1f);
                 var aged = flesh ? new Rgb(153, 177, 172) : new Rgb(212, 193, 151);
-                tint = Mul(tint, Lerp(Rgb.White, aged, k * k * (3f - 2f * k)));
+                k = k * k * (3f - 2f * k);
+                // 바닥에 누운 뒤에는 천천히 가라앉아 산 적과 헷갈리지 않는다. 쓰러지는 동안에는 바뀌지 않는다.
+                if (c.Enemy.Rank == DefRank.Normal)
+                {
+                    var q = Math.Clamp((elapsed - fallTime) / CorpseSettleTime, 0f, 1f);
+                    tint = Mul(tint, Lerp(Lerp(Rgb.White, new Rgb(150, 163, 170), q * q * (3f - 2f * q)), Mul(aged, new Rgb(178, 184, 188)), k));
+                }
+                else tint = Mul(tint, Lerp(Rgb.White, aged, k));
             }
             var front = default(Microsoft.Xna.Framework.Vector4);
             if (c.Mark == DeathMark.Burnt)
@@ -1754,7 +2096,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
                     var status = new RimLight.Affliction(0f, 1f, 0f, StableHash.ToUnit(c.Id.Key), BurnAnchor: foot,
                         BurnScale: BurnScale(c.Enemy), Soot: BurnSoot(c.Enemy) * (1f - dark * dark), Flare: BurnFlare(c.Enemy));
                     _rim?.Add(corpseTex, new Rectangle(src.X0, src.Y0, src.Width, src.Height), dest, c.Pos, a * ebb, status);
-                    if (c.Enemy.Id == "skeleton_king") _tendril.Status = status with { Burn = ebb };
+                    if (c.Enemy.Id == "skeleton_king" && _arken?.Body is null) _tendril.Status = status with { Burn = ebb };
                     AddBurnLight(f, c.Pos, c.Enemy.Radius ?? 8f, a * ebb * (0.4f + 0.6f * BurnFlare(c.Enemy)), c.Id.Slot);
                 }
                 if (age > crumble0 && c.Enemy.Rank == DefRank.Normal)
@@ -1774,7 +2116,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
             // 누운 뒤에만 몸 윤곽을 따라 짧은 접촉 그림자. 재로 잘린 부분과 시야 알파도 그대로 따른다.
             if (_room is not null && _shaderLight is { Ao: true })
             {
-                var settled = Math.Clamp((anim.Time - fallTime + (clip.FrameTime ?? set.FrameTime)) * 6f, 0f, 1f);
+                var settled = Math.Clamp((age0 - fallTime + (clip.FrameTime ?? set.FrameTime)) * 6f, 0f, 1f);
                 if (settled > 0f)
                 {
                     var d = Math.Clamp(c.Scale, 0.75f, 2f);
@@ -1789,12 +2131,12 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
             DrawUnit(batch, corpseTex, src, dest, tint, a);
             var corpseSrc = new Rectangle(src.X0, src.Y0, src.Width, src.Height);
             // 시체는 바닥으로 쳐서 돌바닥의 결과 젖은 반사를 받는다. 모르덴은 서서 무너지고 누워도 높이가 있어, 그대로 두면 바닥이 몸에 비쳐 유령처럼 보인다.
-            if (c.Enemy.Id is "rotfeast" or "blackash" || _bladeWaves?.Covers(c.Pos, c.Tick * World.Dt) == true)
-                _shaderLight?.AddGround(corpseTex, corpseSrc, dest, c.Pos.Y, unit: true);
+            if (c.Enemy.Id is "rotfeast" or "blackash" || c.Enemy.Id == "skeleton_king" && _arken?.Body is not null || _bladeWaves?.Covers(c.Pos, c.Tick * World.Dt) == true)
+                _shaderLight?.AddGround(corpseTex, corpseSrc, dest, c.Pos.Y, relief, unit: true, flesh: relief is not null);
             f.Shapes.Add(new ShapeDraw(corpseTex, corpseSrc, dest, c.Pos, a * (1f - front.Z), false, false, FogShape: true));
             // 시체는 바닥과 같은 빛을 받는다. 숨진 순간 갑자기 어두워지지 않도록 적의 최소 밝기를 쓰러지는 동안 서서히 뺀다.
             var dim = 1f - MathF.Min(1f, elapsed / CorpseDimTime);
-            if (c.Enemy.Id == "skeleton_king") _tendril.Attach(f, Art, set, c.Variant, c.Facing, foot, c.Scale, corpseTex, src, tint, MathF.Min(dim, .99f));
+            if (c.Enemy.Id == "skeleton_king" && _arken?.Body is null) _tendril.Attach(f, Art, set, c.Variant, c.Facing, foot, c.Scale, corpseTex, src, tint, MathF.Min(dim, .99f));
             if (dim > 0f)
                 f.Shapes.Add(new ShapeDraw(corpseTex, corpseSrc, dest, c.Pos, a * (1f - front.Z) * dim, false, true, FogShape: false, Enemy: true));
         }
@@ -1834,6 +2176,8 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
 
     /// <summary>시체에서 적의 최소 밝기를 빼는 시간(초).</summary>
     private const float CorpseDimTime = 1.2f;
+    /// <summary>다 쓰러진 몸이 주변 돌바닥만큼 가라앉기까지(초).</summary>
+    private const float CorpseSettleTime = 1.6f;
 
     /// <summary>타 죽은 시체 색(그을림)·그을는 시간·잔불과 연기가 오르는 시간(초).</summary>
     private static readonly Rgb CharredTint = new(62, 48, 40);
@@ -2286,11 +2630,23 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
             var sort = _arena is null ? shopSpot.Y : DrawOrder.UnitSortY(_arena.Table, _arena.Iso, shopSpot);
             _items.Add(new DrawItem(MathF.Max(sort, doorY), int.MaxValue, DrawKind.Merchant, 0));
         }
+        for (var i = 0; i < Residents.Count; i++)
+            _items.Add(new DrawItem(_arena is null ? Residents[i].Pos.Y : DrawOrder.UnitSortY(_arena.Table, _arena.Iso, Residents[i].Pos), int.MaxValue - 2 - i, DrawKind.Resident, i));
+        for (var i = 0; i < (_knight?.Pieces.Count ?? 0); i++)
+            _items.Add(new DrawItem(_arena is null ? _knight!.Pieces[i].At.Y : DrawOrder.UnitSortY(_arena.Table, _arena.Iso, _knight!.Pieces[i].At), int.MinValue + 1 + i, DrawKind.Statue, i));
+        for (var i = 0; i < (_arken?.Pieces.Count ?? 0); i++)
+            _items.Add(new DrawItem(_arena is null ? _arken!.Pieces[i].At.Y : DrawOrder.UnitSortY(_arena.Table, _arena.Iso, _arken!.Pieces[i].At), int.MinValue + 1 + i, DrawKind.Statue, -1 - i));
         CollectGrates(f);
         System.Runtime.InteropServices.CollectionsMarshal.AsSpan(_items).Sort(DrawItem.Comparer.Compare);
 
+        _heroSprite = null;
+        var veiled = false;
+        var through = Clearing.HeroThrough;
         foreach (var it in _items)
         {
+            if (it.Kind == DrawKind.Enemy) veiled |= _heroSprite is not null && Clearing.Veils(f.HeroDraw, enemies[it.Index].Pos);
+            else if (it.Kind == DrawKind.Statue && it.Index < 0 && _arken!.Sheer(-1 - it.Index)) (veiled, through) = (veiled || _heroSprite is not null, _heroSprite is not null ? .86f : through);   // 닫히는 문짝은 크고 어두워, 너머의 주인공을 더 또렷이 비춘다
+            else ShowVeiled();   // 창살이나 문은 주인공을 그대로 가린다
             switch (it.Kind)
             {
                 case DrawKind.Hero: DrawHero(batch, f); break;
@@ -2300,12 +2656,24 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
                     else DrawShopDoor(batch, f, prim);
                     break;
                 case DrawKind.Grate: DrawGrate(batch, it, _grateDraws); break;
+                case DrawKind.Resident: DrawResident(batch, f, Residents[it.Index]); break;
+                case DrawKind.Statue: DrawStatue(batch, f, it.Index < 0 ? _arken!.Pieces[-1 - it.Index] : _knight!.Pieces[it.Index]); break;
                 default:
                     // 벽은 늘 불투명(2026-11-13 — 가려진 유닛은 UnitOutlines 윤곽선)
                     _arena!.DrawItem(batch, it.Index, prim, 1f);
                     if (_shaderLight is not null) _arena.AddGround(_shaderLight, it.Index);
                     break;
             }
+        }
+        ShowVeiled();
+        CollectEscorts(f);
+        _graveSweep.Knight.Show(f, (f.StageTick + _alphaInterp) * World.Dt);
+
+        // 앞을 막아선 적 너머로 주인공을 옅게 한 번 더 그린다. 가리지 않은 자리는 같은 그림이 겹쳐 그대로 보이고, 벽은 깊이 검사로 계속 가린다.
+        void ShowVeiled()
+        {
+            if (veiled && _room is not null && _heroSprite is { } h) DrawUnit(batch, h.Texture, h.Source, h.Dest, Rgb.White, through, f.HeroDraw.Y);
+            if (_heroSprite is not null) (veiled, _heroSprite) = (false, null);
         }
     }
 
@@ -2397,6 +2765,74 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         BatchX.Blit(batch, prim.Pixel, new RectF(p.X - 8, p.Y - 38, p.X + 9, p.Y), px, new Rgb(58, 66, 54).ToXna(fogA), depth);           // 구부정한 몸
         Disc(batch, prim.Circle, p - new Vector2(-6f, 40f), new Vector2(14f, 13f), new Rgb(104, 112, 90).ToXna(fogA), depth);          // 앞으로 내민 머리
         Disc(batch, prim.Circle, p - new Vector2(10f, 20f), new Vector2(7f, 7f), new Rgb(240, 190, 90).ToXna(fogA), depth);            // 허리 등불
+    }
+
+    private void DrawResident(SpriteBatch batch, WorldFrame f, Resident who)
+    {
+        if (who.Set.Clips.Idle is not { } clip || clip.Sprite.Def is not { } sprite || !Art.TryGetSprite(sprite, "", out var h)) return;
+        var lift = LiftAt(f.World, who.Pos);
+        var frame = 1 + (int)((f.World.Tick + _alphaInterp) * World.Dt / MathF.Max(1e-3f, clip.FrameTime ?? who.Set.FrameTime)) % Math.Max(1, sprite.Frames);
+        var dir = sprite.Directions > 1 ? FacingMath.ToColumn(who.Facing, sprite.Directions) : 0;
+        if (!Art.Source(sprite, h, dir, frame, out var page, out var src, out var dest, ArtScale.RoundToTarget(who.Pos - new Vector2(0f, lift), _scale), 1f)) return;
+        if (dest.X1 < f.View.X0 || dest.X0 > f.View.X1 || dest.Y1 < f.View.Y0 || dest.Y0 > f.View.Y1) return;
+        var part = new Rectangle(src.X0, src.Y0, src.Width, src.Height);
+        DrawUnit(batch, h.Pages[page], src, dest, Rgb.White, 1f, who.Pos.Y);
+        _shaderLight?.AddGround(h.Pages[page], part, dest, who.Pos.Y, unit: true);
+        f.Shapes.Add(new ShapeDraw(h.Pages[page], part, dest, who.Pos, 1f, false, true, FogShape: true, Caster: true) { Lift = lift });
+    }
+
+    // 아르켄의 유령 호위대. 방패 해골의 그림을 푸른 빛으로 겹치고, 달릴 때는 지나온 자리에 옅은 꼬리를 남긴다.
+    private void CollectEscorts(WorldFrame f)
+    {
+        foreach (var (at, much) in _arken?.Gleams ?? []) f.ShortLights.Add(new PointLight(at, 96f, new Rgb(255, 176, 84), .85f * much, 44f));
+        _arken?.Shine.Lights(f.ShortLights);
+        if (_arken is not { Escorts.Count: > 0 } || !f.World.Defs.Enemies.TryGet("skeleton_guard", out var guard)) return;
+        float tick = f.World.Tick - 1 + _alphaInterp;
+        foreach (var line in _arken.Escorts)
+        {
+            var way = MathX.NormalizeOr(new(line.Axis.X, line.Axis.Y / FacingMath.IsoYScale), Vector2.UnitX);
+            float run = line.Go == 0 ? 0f : Math.Clamp((tick - line.Go) * World.Dt / .2f, 0f, 1f), clock = MathF.Max(0f, line.Go == 0 ? 0f : (tick - line.Go) * World.Dt) * 1.9f;
+            ArkenCourtArt.Ghosts(line, tick, (at, much, rank, seed) =>
+            {
+                var anim = new AnimClock { Clip = ClipKind.Walk, Time = clock + StableHash.ToUnit(seed) * .5f, Rate = 1f, Loop = true };
+                for (var i = run > 0f ? 1 : 0; i >= 0; i--)
+                {
+                    var foot = at - way * (17f * i * run) + new Vector2(0f, 9f * (1f - much));
+                    if (!UnitFrame(guard.Sprites.Def, ClipKind.Walk, anim, way, guard.Variant, guard.Scale * 1.12f, foot, out var h, out var page, out var src, out var dest)) return;
+                    _glows.Add(new GlowDraw(h.Pages[page], src, dest, i == 0 ? new Rgb(66, 156, 240) : new Rgb(28, 88, 184), much * (i == 0 ? .92f : .4f)));
+                }
+                if (rank == 0) f.ShortLights.Add(new PointLight(at, 74f, new Rgb(96, 164, 232), .42f * much, 20f));
+            });
+        }
+    }
+
+    // 긴 등불 그림자와 별개로 발에 가까운 흙만 눌러 준다. 수면과 포석 위에서도 같은 크기를 쓴다.
+    private void ForestContact(Vector2 at, float width, float alpha)
+    {
+        if (_room?.Sky?.Door is null || _lightTex is not { } blot || _shaderLight is null) return;
+        _shaderLight.AddDrop(blot, at, new Vector2(width, width * 0.44f), 0.58f * alpha);
+        _shaderLight.AddDrop(blot, at, new Vector2(width * 0.63f, width * 0.22f), 0.56f * alpha);
+    }
+
+    private void KnightContact(Vector2 at, GateKnightArt.Soles feet, float alpha)
+    {
+        if (feet.Right.Weight > 0f) ForestContact(at + feet.Right.Offset, 15f, alpha * feet.Right.Weight);
+        if (feet.Left.Weight > 0f) ForestContact(at + feet.Left.Offset, 15f, alpha * feet.Left.Weight);
+    }
+
+    // 성문 앞의 석상, 꽂힌 칼집, 솟는 손, 무릎 꿇고 굳은 기사
+    private void DrawStatue(SpriteBatch batch, WorldFrame f, in GateKnightArt.Piece piece)
+    {
+        var dest = piece.Dest(ArtScale.RoundToTarget(piece.At, _scale));
+        var part = piece.Source;
+        if (piece.Feet is { } feet)
+        {
+            VisibleBodies.Add(ScreenBounds(dest, f.Camera));
+            KnightContact(piece.At, feet, 1f);
+        }
+        DrawUnit(batch, piece.Color, new RectI(part.X, part.Y, part.Right, part.Bottom), dest, Rgb.White, 1f, piece.At.Y);
+        _shaderLight?.AddGround(piece.Color, part, dest, piece.At.Y, piece.Relief, unit: true, reach: piece.Reach);
+        f.Shapes.Add(new ShapeDraw(piece.Color, part, dest, piece.At, 1f, false, true, FogShape: true, Caster: piece.Caster));
     }
 
     /// <summary>행상 문 그림 정의 ID. 북서 벽에서는 좌우 반전한다.</summary>
@@ -2852,6 +3288,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
     {
         var detonationGain = DetonationLightGain(f);
         _iceCrystals?.AddLights(f.ShortLights);
+        _frostBlade?.AddLights(f);
         _blizzard?.AddLights(f);   // 블리자드 원화 조각마다 작은 푸른 빛(2026-12-01)
         _meteors?.AddLights(f);
         _bladeWaves?.AddLights(f, _alphaInterp);
@@ -2949,13 +3386,14 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
             f.ShortLights.Add(new PointLight(dbg.Pos, 48f * dl.RadiusMul, dl.Color, k));
             PortalLight(f, dl.Color, dbg.Pos, 1f, k);
         }
-        _fireCast.Collect(f, _volumeFire);
+        _fireCast.Collect(f, _volumeFire, _liveHero?.PivotWeight ?? 0f);
         LightningCastArt.AddLight(f, _heroSet, (f.StageTick - 1 + _alphaInterp) * World.Dt);
         if (Art.Store.Load(LightningCastRibbon.MaterialFile) is not null)
             Fx.LightningBolts.AddLights(f, (f.StageTick - 1 + _alphaInterp) * World.Dt);
         Fx.LightningSentry.AddLights(f, (f.StageTick - 1 + _alphaInterp) * World.Dt);
         Fx.FrostShield.AddLights(f, (f.StageTick - 1 + _alphaInterp) * World.Dt);
         Fx.SparkShield.AddLights(f, (f.StageTick - 1 + _alphaInterp) * World.Dt);
+        GateKnightArt.AddLights(f, _alphaInterp);
         // 불·전기·냉기는 전용 시전 효과가 비춘다. 나머지 원소는 기존 시전 점 빛을 사용한다.
         if (f.World.Hero is { Dead: false, SpellCast: > 0f, SpellCastTotal: > 0f } caster)
         {
@@ -2970,6 +3408,33 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
             var focusedCast = HasCastLight(f.World.Hero);
             if (!focusedCast) f.ShortLights.Add(new PointLight(Vector2.Lerp(f.World.Hero.PrevPos, f.World.Hero.Pos, _alphaInterp), 60f + 50f * aura.Strength,
                                              Particles.CastColor(aura.Element), (0.3f + 0.9f * aura.Strength) * flicker, 35f));
+        }
+        // 순례자의 손끝과 등짐에서 타는 불. 불꽃은 그림에 있고 여기서는 둘레를 비추기만 한다.
+        _heldBolts.Clear();
+        foreach (var e in f.World.Enemies.Items)
+        {
+            if (!e.IsAlive || !PilgrimArt.Is(e.Def)) continue;
+            var foot = Vector2.Lerp(e.PrevPos, e.Pos, _alphaInterp);
+            AddBodyFlame(foot, e.Id.Slot, PilgrimArt.Glow(e.Def), e.Def);
+            if (PilgrimArt.Held(e, foot, (_alphaInterp - 1f) * World.Dt) is { } bolt) _heldBolts.Add(bolt);
+        }
+        for (var i = 0; i < Fx.CorpseCount; i++)
+        {
+            ref readonly var c = ref Fx.CorpseAt(i);
+            if (PilgrimArt.Is(c.Enemy)) AddBodyFlame(c.Pos, c.Id.Slot, PilgrimArt.Glow(c.Enemy, (f.StageTick - c.Tick + _alphaInterp) * World.Dt), c.Enemy);
+        }
+        void AddBodyFlame(Vector2 foot, int seed, float glow, EnemyDef who)
+        {
+            if (glow <= 0.01f) return;
+            var (a, b, c, d) = TorchSeeds(new(seed + 1f, 7f, 0f));
+            var (heat, _) = TorchMotion((f.StageTick + _alphaInterp) * World.Dt, a, b, c, d);
+            f.ShortLights.Add(new PointLight(foot, 84f * (0.92f + heat * 0.14f), Lerp(TorchLight, LampLight, heat), 0.55f * (0.75f + 0.25f * heat) * glow, who.Sprites.Def.BodyHeight + 14f));
+        }
+        // 순례자가 촉수 끝에 모으는 볼트. 불은 갈라진 끝 사이의 작은 불꽃이고, 얼음 결정은 투사체와 함께 그린다.
+        foreach (var held in _heldBolts)
+        {
+            if (held.Cold) f.ShortLights.Add(new PointLight(held.Foot, 40f + 36f * held.Charge, IceCrystalArt.RootColor, 0.60f * held.Charge, held.Height + 5f));
+            else AddCandle(f, new Vector2(held.Foot.X, held.Depth), new Vector2(held.Foot.X, held.Foot.Y - held.Height - 1f), held.Depth, 0.35f + 1.05f * held.Charge, 44f + 48f * held.Charge, 0.75f * held.Charge, Math.Clamp(held.Charge * 4f, 0f, 1f));
         }
         // 날아가는 투사체 빛(2026-11-13): 바닥 자리 위 light.height 에 뜬 점 빛 — 셰이더 빛이 3D 거리로 바닥·벽에 비춘다
         foreach (var p in f.World.Projectiles.Items)
@@ -3038,9 +3503,10 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         foreach (var e in f.World.Enemies.Items)
         {
             if (!e.IsAlive || (e.Def.Light ?? AffixLight(f.World, e) ?? RankLight(f.World, e)) is not { } el) continue;
-            var heat = e.Visual.Ignition * e.Visual.Ignition;
+            // 점화하면 바닥을 비추던 불빛이 먼저 꺼지듯 줄었다가 몸과 함께 밝아진다.
+            float heat = IgnitionPose.Heat(e.Visual.Ignition), dim = e.Igniting ? IgnitionPose.Char(e.Visual.Ignition) : 0f;
             var gain = e.Def.Id == "burning_dead" ? float.Lerp(1f, detonationGain, DetonationOverlap(f, e.Pos)) : 1f;
-            f.ShortLights.Add(new PointLight(Vector2.Lerp(e.PrevPos, e.Pos, _alphaInterp), el.Radius, el.Color, el.Intensity * gain * (1f + 0.55f * heat), el.Height - 20f * heat));
+            f.ShortLights.Add(new PointLight(Vector2.Lerp(e.PrevPos, e.Pos, _alphaInterp), el.Radius, el.Color, el.Intensity * gain * (1f - 0.6f * dim + 0.75f * heat), el.Height - 20f * heat));
         }
         // 입자 빛(2026-11-17 사용자 요청 "맞아서 생기는 폭발 파티클도 광원으로"): 불티·빛점·전기 줄기마다 작은 빛을 그림 모양 빛 RT 에 —
         // 점 빛 상한과 따로라 수백 개도 가볍다. 꼬리는 이번에 미리 내 둔다(7층은 같은 틱이라 다시 내지 않음)
@@ -3226,6 +3692,8 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
             var color = Lerp(new Rgb(255, 119, 43), new Rgb(255, 170, 83), heat);
             f.ShortLights.Add(new PointLight(center, TorchLightRadius * (0.92f + heat * 0.14f), color, 0.64f + heat * 0.42f, lift + flameH * 0.2f));
         }
+        var shrine = room.Sky?.Valley is not null;
+        var forest = room.Sky?.Door;
         // 납골당 소품의 켜진 심지. 상인 문 뒤의 불빛은 문이 열려도 제외한다.
         for (var i = 0; i < room.Candles.Count; i++)
         {
@@ -3236,8 +3704,49 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
             if (pos.X < f.View.X0 - 64f || pos.X > f.View.X1 + 64f || pos.Y < f.View.Y0 - 64f || pos.Y > f.View.Y1 + 64f) continue;
             if (BehindShopDoor(shopDoor, floor, pos)) continue;
             var depthY = h16 + 16f * (t.X + t.Y + 0.8165f * t.Z + TorchDepthBias);
-            AddCandle(f, floor, pos, depthY, RoomCandleScale, RoomCandleLightRadius, RoomCandleLightIntensity);
+            var glow = room.CandleGlows[i];
+            // 문턱 촛불만 작게 줄인다. 전투 이펙트와 다른 방의 블룸은 그대로 둔다.
+            var threshold = forest is not null && Vector2.DistanceSquared(forest.At, new Vector2(t.X, t.Y)) < 16f;
+            AddCandle(f, floor, pos, depthY, RoomCandleScale * (room.Sky?.Candle ?? 1f) * (threshold ? 0.9f : 1f),
+                RoomCandleLightRadius * MathF.Sqrt(glow) * (shrine ? 1.22f : threshold ? 0.88f : 1f),
+                RoomCandleLightIntensity * glow, threshold ? 0.88f : 1f);
         }
+        if (room.Sky is null) return;
+        void AddLamp(RoomSky.Lamp lamp, float share)
+        {
+            var floor = new Vector2(32f * iso.N + 32f * (lamp.At.X - lamp.At.Y), h16 + 16f * (lamp.At.X + lamp.At.Y));
+            var (r0, r1, r2, r3) = TorchSeeds(lamp.At);
+            var (heat, _) = TorchMotion(time, r0, r1, r2, r3);
+            f.ShortLights.Add(new PointLight(floor, lamp.Radius, lamp.Color, lamp.Power * share * (1f - lamp.Flicker * (1f - heat)), 39.1918f * lamp.At.Z)
+                { FloorAspect = shrine ? 1.75f : 1f });
+        }
+        foreach (var lamp in room.Sky.Lamps) AddLamp(lamp, 1f);
+        // 문 너머의 빛은 문이 열리는 만큼 새어 나온다
+        if (room.Door is { Ajar: > 0f and var ajar })
+            foreach (var lamp in room.Sky.Door!.Lamps) AddLamp(lamp, ajar);
+        foreach (var fire in room.Sky.Fires)
+        {
+            var floor = new Vector2(32f * iso.N + 32f * (fire.At.X - fire.At.Y), h16 + 16f * (fire.At.X + fire.At.Y));
+            var foot = floor - new Vector2(0f, 39.1918f * fire.At.Z);
+            if (foot.X < f.View.X0 - 64f || foot.X > f.View.X1 + 64f || foot.Y < f.View.Y0 - 64f || foot.Y > f.View.Y1 + 64f) continue;
+            _torchSpots.Add(floor);
+            var (r0, r1, r2, r3) = TorchSeeds(fire.At);
+            var (heat, lean) = TorchMotion(time, r0, r1, r2, r3);
+            var height = (40f + 16f * heat + 4f * r2) * fire.Size;
+            _volumeFire?.AddBrazier(foot, new Vector2(43f * fire.Size, height), lean, r0, floor.Y, h16 + 16f * (fire.At.X + fire.At.Y + 0.8165f * fire.At.Z + TorchDepthBias), fire.Haze, shrine || forest is not null);
+            var spread = shrine ? new Vector2(10f, 7f) : forest is not null ? new Vector2(6f, 4f) : default;
+            _torchFx?.Source(foot + new Vector2(lean * 2f, -height * 0.42f), spread, (shrine ? 1.22f : forest is not null ? 1.62f : 0.62f) * fire.Size);
+            if (shrine && _rim is not null)
+                _rim.Hearth = (floor, foot.Y - height * 0.30f, f.HeroLift, heat);
+        }
+    }
+
+    /// <summary>바깥 방: 가지 사이로 떨어지는 빛줄기와 스스로 빛나는 면을 빛 곱한 월드에 더한다.</summary>
+    private void DrawOutdoorLight(SpriteBatch batch, Texture2D pixel, RoomMesh room, IsoMath iso, WorldFrame f, Matrix toTarget)
+    {
+        if (_shaderLight?.GroundRT is not { } ground || _shaderLight.NormalRT is not { } normals) return;
+        _moonlight?.Air(batch, pixel, _worldRT!, room, iso, f.Camera, f.World.ViewSize, ground, normals, (f.StageTick + _alphaInterp) * World.Dt);
+        _roomRenderer!.DrawGlow(batch.GraphicsDevice, room, toTarget * Matrix.CreateOrthographicOffCenter(0, _worldRT!.Width, _worldRT.Height, 0, 0, -1), iso, DepthRead, _ => 1f);
     }
 
     /// <summary>방 촛불 불꽃 배율(주술진 촛불 판 크기 대비 — 방 초가 더 가늘다)·바닥 빛 반경·세기.</summary>
@@ -3252,6 +3761,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         lean = Math.Clamp(lean + Fx.Reactions.Gust(floor, (f.StageTick + _alphaInterp) * World.Dt).X, -1f, 1f);
         var size = new Vector2(9f, 14f + heat * 5f + d * 2f) * scale;
         _volumeFire?.AddCandle(wick, size, lean, a, floor.Y, depthY, alpha);
+        if (radius <= 0f || intensity <= 0f) return;
         var lift = floor.Y - wick.Y + size.Y * 0.26f;
         var center = new Vector2(wick.X + lean * scale * 0.55f, floor.Y);
         f.ShortLights.Add(new PointLight(center, radius * (0.92f + heat * 0.14f), Lerp(TorchLight, LampLight, heat),
@@ -3758,20 +4268,22 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
     private void DrawIgnition(Enemy e, Vector2 foot, Texture2D spark, float alpha)
     {
         var t = e.Visual.Ignition;
-        var chest = foot - Vector2.UnitY * (OssuaryPose.IgnitionHeight(t) * e.Def.Scale);
+        var chest = foot - Vector2.UnitY * (OssuaryPose.IgnitionHeight(t) * IgnitionPose.Shape(t).High * e.Def.Scale);
         var src = new RectI(0, 0, spark.Width, spark.Height);
         void Ember(Vector2 p, float r, Rgb color, float intensity) =>
             _additive.Add(new GlowDraw(spark, src, new RectF(p.X - r, p.Y - r, p.X + r, p.Y + r), color, alpha * intensity));
 
-        Ember(chest, 16f + 12f * t, new Rgb(255, 74, 10), 0.45f + 0.48f * t);
-        Ember(chest, 4f + 10f * t * t, new Rgb(255, 226, 130), t);
+        // 가슴의 빛은 웅크리는 동안 작게 뭉쳤다가 몸을 펴며 갈비뼈 밖으로 번진다. 작게 두어야 두개골과 팔이 빛에 묻히지 않는다.
+        float heat = IgnitionPose.Heat(t), gather = Math.Clamp(t / IgnitionPose.Low, 0f, 1f);
+        Ember(chest, float.Lerp(24f, 11f, gather) + 24f * heat, new Rgb(255, 74, 10), 0.55f + 0.4f * gather);
+        Ember(chest, 3f + 5f * gather + 9f * heat, new Rgb(255, 226, 150), 0.35f + 0.65f * gather);
         var phase = StableHash.ToUnit(e.Id.Key) * MathF.Tau;
         for (var i = 0; i < 16; i++)
         {
             var u = Math.Clamp((t - (i % 4) * 0.075f) / 0.78f, 0f, 1f);
             if (u <= 0f || u >= 1f) continue;
             var angle = phase + i * 2.4f + u * 3.4f;
-            var r = (32f + i % 5 * 3f) * (1f - u * u);
+            var r = (40f + i % 5 * 4f) * (1f - u * u);
             var p = Vector2.Lerp(foot, chest, u) + new Vector2(MathF.Cos(angle), MathF.Sin(angle) * 0.5f) * r;
             Ember(p, 2.2f + i % 3, new Rgb(255, 170, 48), MathF.Sin(u * MathF.PI));
         }
@@ -4264,11 +4776,14 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
             var fxNow = (f.StageTick + _alphaInterp) * World.Dt;
             foreach (var fx in Fx.Effects) _iceCrystals.AddBurst(fx.Event, fxNow - fx.Event.Tick * World.Dt);
             _iceCrystals.AddStanding(w.Nav);
-            foreach (var wave in _frostNova?.Waves ?? []) _iceCrystals.AddNova(wave);
+            foreach (var held in _heldBolts)
+                if (held.Cold) _iceCrystals.AddHeld(new Vector2(held.Foot.X, held.Depth), held.Height + held.Depth - held.Foot.Y, held.Dir, held.Charge, held.Age, held.Seed);
+            foreach (var wave in _frostNova?.Waves ?? []) _iceCrystals.AddNova(wave, w.Enemies.Items);
             foreach (var (at, r, strength) in _iceCrystals.Roots)
                 _additive.Add(new GlowDraw(prim.Light, lightSrc, new RectF(at.X - r, at.Y - r * 0.5f, at.X + r, at.Y + r * 0.5f),
                     IceCrystalArt.RootColor, strength));
         }
+        _frostBlade?.Build(f, _room is not null ? _iceCrystals : null, Fx.Impacts.Cuts);
         Fx.FrostShield.Track(w, f.HeroDraw, (f.StageTick - 1 + _alphaInterp) * World.Dt);
         Fx.SparkShield.Track(w, f.HeroDraw, (f.StageTick - 1 + _alphaInterp) * World.Dt);
         Fx.FrostShield.BuildFrost(_iceCrystals, w);
@@ -4317,7 +4832,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
             var reach = MathF.Max(10f, p.Def.Radius * 2.2f) * (p.Scale > 0f ? p.Scale : 1f);
             Crackle(c, reach, StableHash.Of((uint)f.StageTick, (uint)p.Id.Slot, (uint)p.Id.Gen), 2, pl.Color, 0.8f);
         }
-        // 번개 장판(라이트닝 월) 기둥마다 지지직 하나
+        // 번개 장판 기둥마다 지지직 하나
         foreach (var hz in w.Hazards.Items)
         {
             if (hz.Removed || hz.Effect?.Light is not { Fx: LightFx.Arcs } hl) continue;
@@ -4422,7 +4937,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
             BatchX.Centered(batch, prim.Light, shot.Foot, new Vector2(44, 21), Color.Black * .64f);
         foreach (var fx in Fx.Effects)
             if (fx.Event.Def.Procedural is GraveArt.Impact or GraveArt.SkullImpact)
-                GraveArt.Burst(batch, prim, earth, fx.Event, (f.StageTick - fx.Event.Tick + _alphaInterp) * World.Dt);
+                GraveArt.Burst(batch, prim, earth, fx.Event, (f.StageTick - fx.Event.Tick + _alphaInterp) * World.Dt, _arken is null ? null : _arken.Veil);
         // 예고 테두리 한 번 더(2px 선) — 벽 위에서도 범위가 보이게(7.3). 불빛 셰이더가 있으면 경계의 잉걸과 불꽃이 대신한다(2026-11-15 "그림판으로 그린 느낌")
         if (_groundGlow is null)
         foreach (var t in f.GroundLights)
@@ -4467,9 +4982,11 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         _inferno?.Draw(batch, toTarget, new Int2(_worldRT.Width, _worldRT.Height));
         _meteors?.DrawAir(batch, toTarget, new Int2(_worldRT.Width, _worldRT.Height), _room is not null ? _arena?.Iso : null, _room is not null ? DepthRead : null,
             (f.StageTick + _alphaInterp) * World.Dt, _shaderLight?.GroundRT, _light?.LightRT, f.Camera, w.ViewSize, f.HeroDraw, Art.RockSurface);
+        _graveSweep.Slash.Draw(batch, toTarget, _worldRT, ribbonDepth is not null ? _arena?.Iso : null);   // 불길과 튀는 돌도 문지기 기사의 궤적에 꺾여 비친다
         _blizzard?.DrawShards(batch, toTarget, new Int2(_worldRT.Width, _worldRT.Height), _room is not null ? _arena?.Iso : null, _room is not null ? DepthRead : null,
             _worldRT, prim.Pixel, _shaderLight?.GroundRT, f.Camera, w.ViewSize, (f.StageTick + _alphaInterp) * World.Dt);   // 3D 결정 굴절·바닥 서리(2026-12-02)
         _iceCrystals?.Draw(batch, _worldRT, toTarget, _room is not null ? DepthRead : null, _shaderLight?.GroundRT, _coldFog?.Field, f.Camera, w.ViewSize);   // 얼음 탄·솟은 결정
+        _frostBlade?.Draw(batch, _worldRT, toTarget, _room is not null ? DepthRead : null, _shaderLight?.GroundRT, f.Camera, w.ViewSize);   // 얼음 검과 냉기 궤적
         if (_iceCrystals is not null) _coldFog?.DrawVapors(_iceCrystals.Vapors, _worldRT!, toTarget, _shaderLight?.GroundRT, f.Camera, w.ViewSize, (f.StageTick + _alphaInterp) * World.Dt);   // 가시 몸의 김
 
         // 바닥에서 올라오는 예고 불빛(2026-11-15 "바닥에서 붉은 불빛이 나는 느낌으로") — 빛 곱하기 뒤 가산이라 밝은 바닥 위에서도 보이고, 블룸이 번지게 한다
@@ -4585,7 +5102,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
 
     // ── PresentRT 로 ──────────────────────────────────────────
 
-    private void Present(GameRenderContext g, int s)
+    private void Present(GameRenderContext g, int s, GradeDef tone)
     {
         var device = g.Device;
         var present = new Int2(g.PresentSize.X, g.PresentSize.Y);
@@ -4616,10 +5133,10 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
             var p = fx.Parameters;
             p["MatrixTransform"]?.SetValue(Matrix.CreateOrthographicOffCenter(0, vp.Width, vp.Height, 0, 0, -1));
             p["Gamma"]?.SetValue(MathF.Pow(BrightnessGammaStep, brightness));
-            p["ShadowTint"]?.SetValue(GradeShadow);
-            p["HighTint"]?.SetValue(GradeHigh);
-            p["Saturation"]?.SetValue(GradeSaturation);
-            p["Contrast"]?.SetValue(GradeContrast);
+            p["ShadowTint"]?.SetValue(new XnaVector3(tone.Shadow.X, tone.Shadow.Y, tone.Shadow.Z));
+            p["HighTint"]?.SetValue(new XnaVector3(tone.High.X, tone.High.Y, tone.High.Z));
+            p["Saturation"]?.SetValue(tone.Saturation);
+            p["Contrast"]?.SetValue(tone.Contrast);
             p["PixelSize"]?.SetValue(new XnaVector2(box.Width, box.Height));
             p["Seed"]?.SetValue((float)(_gradeFrame = (_gradeFrame + 1) % 997));
             p["Grain"]?.SetValue(_app.Save.Settings.FilmGrain ? FilmGrainStrength : 0f);
@@ -4640,12 +5157,6 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
     /// </summary>
     public const int BrightnessBase = -1;
 
-    /// <summary>
-    /// 색 보정(2026-11-30 사용자 "그래픽 좋게 — 추천대로", <c>Brightness.fx</c> ②): 그늘 곱은 푸르스름, 밝은 곳 곱은 따뜻하게(검정은 그대로) — 횃불 주황과 그늘 푸름이 갈려 보임.
-    /// 채도·대비는 조금만(어두운 게임이라 대비를 올리면 그늘이 뭉갠다).
-    /// </summary>
-    private static readonly Microsoft.Xna.Framework.Vector3 GradeShadow = new(0.84f, 0.99f, 1.18f), GradeHigh = new(1.07f, 1.035f, 0.90f);
-    private const float GradeSaturation = 1.11f, GradeContrast = 0.15f;
     /// <summary>필름 그레인 세기(밝기 0..1 기준 잡음 폭 — 중간 밝기에서 이것 × 약 1).</summary>
     private const float FilmGrainStrength = 0.035f;
     /// <summary>그레인·디더링 잡음 씨앗(프레임마다 — 멈춤 화면에서도 잡음이 흐른다).</summary>
@@ -4759,6 +5270,8 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
                 if (!n.ToHero && f.Fog)
                     a *= w.Enemies.TryGet(n.Target, out var e) ? FogMath.EnemyAlpha(w, e, f.StageTick, f.HeroDraw, e.Pos)
                                                                 : FogMath.PosAlpha(w.Visibility, n.Pos, f.StageTick, f.HeroDraw);
+                if (Fx.Fallen is { } fell && !n.ToHero && n.Target != fell.Id && _shade.Fallen.Holds(n.Pos) && f.StageTick - fell.Tick < Clearing.FallKeep * World.TicksPerSecond)
+                    a *= Clearing.NumberAlpha(f.StageTick - fell.Tick + _alphaInterp);
                 if (a <= 0f) continue;
                 var text = n.Value.ToString(CultureInfo.InvariantCulture);
                 // 치명(2026-11-15 사용자 결정 "크리티컬 데미지는 글씨를 좀 더 굵고 크게"): 18 → 24, 처음 9틱(0.15초) 1.4배에서 줄어드는 튐,
@@ -4795,15 +5308,12 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
             var (name, line2) = Core.Sim.Enemies.UniqueNames.Plate(w, e);
             if (string.IsNullOrEmpty(name)) continue;
             var color = e.Rank == EnemyRank.Unique ? new Rgb(230, 190, 80) : new Rgb(110, 150, 255);
-            var p = draw - f.Camera - new Vector2(0, e.BodyTop > 0 ? e.BodyTop + 8 : 84);
-            if (line2 is not null)
-            {
-                p.Y -= 12f;
-                var m2 = _ui.MeasureText(line2, 10f);
-                _ui.Text(line2, new Vector2(p.X - m2.X * 0.5f, p.Y + 14f), 10f, NamePlateAffixColor, a);
-            }
-            var m = _ui.MeasureText(name, 12f);
-            _ui.Text(name, new Vector2(p.X - m.X * 0.5f, p.Y), 12f, color, a);
+            // 전투에서는 이번 프레임의 HUD 자리가 정해진 뒤 그린다. 미리보기에는 HUD가 없다.
+            var foot = draw - f.Camera - new Vector2(0, LiftOffset(e) + GhoulChargeArt.Sample(e).Height * e.Def.Scale);
+            var height = e.CurrentSprites.BodyHeight * e.Def.Scale;
+            var plate = new EnemyPlate(e.Id, foot, height > 0 ? height : 76, name, line2, color, NamePlateAffixColor, a);
+            if (Nameplates is not null) Nameplates.Add(plate);
+            else plate.Draw(_ui, null);
         }
         // 주인공 발밑 체력·마나 막대는 2026-11-29 뺐다(사용자 "캐릭터 하단에 체력, 마나바는 제거해도 될 듯" — 왼쪽 아래 구슬이 같은 값)
         // 골렘 발밑 체력 막대(2026-11-18 골렘 정식 아군 — 적 근접·탄이 깎는다). 32×4, 녹색
@@ -4843,6 +5353,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
             if (p.Removed || (p.Reward is null && p.Def.Kind != PickupKind.Chest)) continue;
             var pos = Vector2.Lerp(p.PrevPos, p.Pos, _alphaInterp);
             var fogA = f.Fog ? FogMath.PosAlpha(w.Visibility, pos, f.StageTick, f.HeroDraw) : 1f;
+            if (Fx.Fallen is { } fell && _shade.Fallen.Holds(pos)) fogA *= Clearing.LabelAlpha((f.StageTick - fell.Tick + _alphaInterp) * World.Dt);
             if (fogA <= 0f) continue;
             var icons = RewardOsd.Icons(p, w);
             if (icons.Count == 0) continue;
@@ -4897,6 +5408,9 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
 
     public void Dispose()
     {
+        // 월드 셰이더가 쓰던 s0~s6을 비운다. 타이틀 효과가 방의 밉맵 질감을 복원하면 새 글꼴이 네모로 그려진다.
+        if (_app.Render is GameRenderContext render)
+            for (var i = 0; i <= 6; i++) render.Device.Textures[i] = null;
         _worldRT?.Dispose();
         _upRT?.Dispose();
         _light?.Dispose();
@@ -4913,6 +5427,9 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         _poisonCloud?.Dispose();
         _rotAcid?.Dispose();
         _larva?.Dispose();
+        _knight?.Dispose();
+        _arken?.Dispose();
+        _liveHero?.Dispose();
         _enemyMagic.Dispose();
         _lanternAura.Dispose();
         _meteors?.Dispose();
@@ -4928,6 +5445,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         _portal?.Dispose();
         _blizzard?.Dispose();
         _iceCrystals?.Dispose();
+        _frostBlade?.Dispose();
         _lootLights.Dispose();
         _frostNova?.Dispose();
         Fx.Surface.Dispose();
@@ -4940,6 +5458,10 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         _fxaa?.Dispose();
         _groundGlow?.Dispose();
         _shafts?.Dispose();
+        _moonlight?.Dispose();
+        _stillWater?.Dispose();
+        _forestLife?.Dispose();
+        _cinema?.Dispose();
         _groundFog?.Dispose();
         _rim?.Dispose();
         _distortion?.Dispose();

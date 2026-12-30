@@ -1,5 +1,5 @@
 // 직접 만든 아이템 그림(원작 아님). 1배 = OwnAssets/items, 4배 = OwnAssets/remaster/own/items(overlay-own.json — 리마스터 그림 켬이면 렌더 배율에 맞춰 줄여 읽음).
-// dark_shard(2026-11-29): 영구 재화 "영혼의 파편" 그림 — 보랏빛 영혼 결정 원화 OwnAssets/ui/dark-shard.png(1254², 프롬프트 dark-shard.prompt.txt)를 64²·256² 로 줄임.
+// dark_shard(2026-12-28 다시 그림): 영구 재화 "어둠 파편" 그림 — 주인공 지팡이의 보석과 같은 모양. 원화 OwnAssets/ui/dark-shard.png(1024², 프롬프트 dark-shard.prompt.txt)를 64²·256² 로 줄임.
 // 쓰는 곳: 방 보상 물체 obj_shards(바닥 — pickups.json floor), 문 위 보상 아이콘 reward_shards, 마을 재화 아이콘(rules/meta.json currency). origin = 파편 밑동(바닥에 닿는 점)
 // loot_*(2026-12-23): 바닥에 떨어지는 물약·엘릭서·마법서·금화·보급 상자와 그 아이콘. tools/LootModels 가 3D 모델을 게임 카메라 각도로 구워 한 장(loot.png)에 묶는다. 떨어지는 동작은 60fps, 마지막 프레임 = 놓인 모습.
 //   금화의 directions 는 방향이 아니라 변형 수(같은 더미가 나란히 놓이지 않게 획득물마다 고름 — PickupArt.Variant). origin = 바닥에 닿는 점

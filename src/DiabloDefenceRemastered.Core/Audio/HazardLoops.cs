@@ -16,6 +16,8 @@ public sealed class HazardLoops(SoundRouter router)
     private readonly Dictionary<string, float> _gain = new(StringComparer.Ordinal);
     private readonly Dictionary<string, (float Sum, float Weight)> _sides = new(StringComparer.Ordinal);
     private readonly Dictionary<string, float> _pan = new(StringComparer.Ordinal);
+    private float _windGain = 1f;
+    private float _cliffGain = 1f;
 
     /// <summary>켜 둔 반복 소리의 크기 배율(0..1 — 거리·남은 시간에 따른 감쇠가 없으면 1).</summary>
     public float Gain(string soundId) => _gain.TryGetValue(soundId, out var g) ? g : 1f;
@@ -38,13 +40,30 @@ public sealed class HazardLoops(SoundRouter router)
     /// <summary>
     /// 월드의 장판으로 켤 반복 소리를 다시 센다. 새로 켤 것은 <paramref name="started"/>(장판 저장소 순서), 끌 것은 <paramref name="stopped"/>(소리 ID 서수 순)에 더한다.
     /// </summary>
-    public void Update(World world, List<SoundDef> started, List<SoundDef> stopped, IReadOnlyList<Vector2>? torches = null)
+    public void Update(World world, List<SoundDef> started, List<SoundDef> stopped, IReadOnlyList<Vector2>? torches = null, float gateWind = 0f)
     {
         var side = router.Defs.Rules.Audio?.Pan ?? 0f;
         var loops = router.Defs.SoundBindings.HazardLoops;
         _want.Clear();
         _gain.Clear();
         _sides.Clear();
+        // 숲 바람은 싸움 중 약 5dB 낮춘다. 길목이 열려도 처음부터 다시 틀지 않는다.
+        var shrine = world.Stage?.Id == ShrineAmbience.Stage;
+        if (world.Stage?.Id == ForestAmbience.Stage && gateWind < 1f && router.Ui(UiKeys.ForestWind) is { } wind)
+        {
+            _windGain = SoundFollow.Approach(_windGain, ForestAmbience.Gain(world));
+            _gain[wind.Id] = _windGain * MathF.Sqrt(1f - gateWind);
+            _want.Add(wind.Id);
+            if (_active.TryAdd(wind.Id, wind)) started.Add(wind);
+        }
+        // 두 바람의 전력을 맞춰 넘긴다. 컷신을 건너뛰어도 남은 크기에서 이어 간다.
+        if ((shrine || gateWind > 0f) && router.Ui(UiKeys.ShrineWind) is { } cliff)
+        {
+            _cliffGain = shrine ? SoundFollow.Approach(_cliffGain, ShrineAmbience.WindGain(world)) : MathF.Sqrt(gateWind);
+            _gain[cliff.Id] = _cliffGain;
+            _want.Add(cliff.Id);
+            if (_active.TryAdd(cliff.Id, cliff)) started.Add(cliff);
+        }
         if (loops.Count > 0)
         {
             var hero = world.Hero.Pos;
@@ -73,13 +92,14 @@ public sealed class HazardLoops(SoundRouter router)
         }
         // 켜진 횃불 중 가장 가까운 하나의 크기로만 재생한다. 경계에서 살짝 멀어져도 재시작하지 않는다.
         var torchDistance = float.PositiveInfinity;
+        float FireDistance(Vector2 at) => shrine ? SoundMixer.GroundDistance(world.Hero.Pos, at) : Vector2.Distance(world.Hero.Pos, at);
         if (torches is not null)
-            foreach (var t in torches) torchDistance = MathF.Min(torchDistance, Vector2.Distance(world.Hero.Pos, t));
-        if (router.Ui(UiKeys.TorchLow) is { HearRadius: { } radius } torch &&
+            foreach (var t in torches) torchDistance = MathF.Min(torchDistance, FireDistance(t));
+        if (router.Ui(shrine ? UiKeys.ShrineBrazier : UiKeys.TorchLow) is { HearRadius: { } radius } torch &&
             torchDistance < radius + (_active.ContainsKey(torch.Id) ? 32f : 0f))
         {
             _gain[torch.Id] = GainAt(torchDistance, radius);
-            foreach (var t in torches!) Side(torch.Id, t, GainAt(Vector2.Distance(world.Hero.Pos, t), radius));
+            foreach (var t in torches!) Side(torch.Id, t, GainAt(FireDistance(t), radius));
             _want.Add(torch.Id);
             if (!_active.ContainsKey(torch.Id))
             {
@@ -120,11 +140,16 @@ public sealed class HazardLoops(SoundRouter router)
         }
     }
 
-    /// <summary>모두 끈다(새 월드를 받을 때 — 옛 월드의 장판에 묶인 반복). 끈 것은 <paramref name="stopped"/> 에.</summary>
-    public void Clear(List<SoundDef> stopped)
+    /// <summary>옛 월드 반복을 끈다. 성문에서 제사장으로 넘어갈 때만 절벽 바람을 유지한다.</summary>
+    public void Clear(List<SoundDef> stopped, bool keepCliffWind = false)
     {
+        SoundDef? carry = null;
+        if (keepCliffWind && router.Ui(UiKeys.ShrineWind) is { } cliff) _active.Remove(cliff.Id, out carry);
         stopped.AddRange(_active.Values);
         _active.Clear();
+        if (carry is not null) _active.Add(carry.Id, carry);
+        else _cliffGain = 1f;
+        _windGain = 1f;
         _pan.Clear();
     }
 }

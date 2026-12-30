@@ -55,18 +55,19 @@ public sealed class Stage1ScenarioTests(ITestOutputHelper output)
     public void Room_visit_mode_touches_every_inner_room()
     {
         var defs = Wp4Data.Defs;
-        var r = ActRunner.Run(defs, "stage_cathedral", 3, visit: AutoplayVisit.Rooms, modules: Modules, act: NoMerchants(defs.Stages.Get("stage_cathedral")));
+        // 실제 맵에는 안쪽 방(room_ 기준점)이 없다(2026-12-26 보스 방을 튼 뒤). 안쪽 방이 넷인 합성 방 맵 ④ 를 일반 방으로 쓴다
+        var map = TestDefs.RoomMapExample();
+        var act = NoMerchants(defs.Stages.Get("stage_cathedral"));
+        act = act with { RoomMaps = act.RoomMaps with { Normal = [DefRef<MapDef>.To(map)] } };
+        var r = ActRunner.Run(defs, "stage_cathedral", 3, visit: AutoplayVisit.Rooms, modules: Modules, act: act);
         foreach (var s in r.Policy.RoomStats)
             output.WriteLine($"VISITS map={s.MapId} room={s.RoomId} visits={s.Visits} skips={s.Skips} inside_s={s.TicksInside * World.Dt:0.0}");
         Assert.Equal(RunOutcome.Victory, r.Outcome);
         Assert.Empty(r.Policy.DoorSkips);
-        // 방 맵 풀이 작은 방 다섯(기획 v0.9 V2)이라 판마다 맵이 다르다 — 이 판에서 실제로 돈 맵의 안쪽 방(room_ 기준점)을 모두 한 번 이상 들른다
-        var expected = r.Run.Rooms.Select(x => x.MapId).Distinct()
-            .SelectMany(m => defs.Maps.Get(m).AnchorsTile.Keys.Where(k => k.StartsWith("room_", StringComparison.Ordinal)).Select(k => (Map: m, Room: k)))
-            .ToList();
-        Assert.NotEmpty(expected);
-        foreach (var (map, id) in expected)
-            Assert.True(r.Policy.RoomStats.Where(s => s.RoomId == id && s.MapId.StartsWith(map, StringComparison.Ordinal)).Sum(s => s.Visits) >= 1, $"{map} 의 {id} 를 들르지 않았다");
+        var rooms = map.AnchorsTile.Keys.Where(k => k.StartsWith("room_", StringComparison.Ordinal)).ToList();
+        Assert.Equal(4, rooms.Count);
+        foreach (var id in rooms)
+            Assert.True(r.Policy.RoomStats.Where(s => s.RoomId == id && s.MapId == map.Id).Sum(s => s.Visits) >= 1, $"{id} 를 들르지 않았다");
     }
 
     /// <summary>

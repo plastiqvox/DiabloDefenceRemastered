@@ -1,4 +1,5 @@
 ﻿using DiabloDefenceRemastered.Core.Defs;
+using DiabloDefenceRemastered.Core.Sim.Enemies.Parts;
 using DiabloDefenceRemastered.Loading;
 using DiabloDefenceRemastered.Rendering;
 using DiabloDefenceRemastered.UI;
@@ -12,7 +13,7 @@ public sealed class LoreOverlay(GameFlow flow) : IScene
     private static readonly RectF Plate = new(250, 119, 527, 462);
     private static readonly RectF Gallery = new(60, 15, 900, 485);
     private static readonly IReadOnlyList<LoreChapter> Chapters = MonsterLore.Chapters;
-    private static RectF Tab(int i) => new(130 + i * 175, 66, 303 + i * 175, 98);
+    private static RectF Tab(int i) => new(65 + i * 166, 66, 229 + i * 166, 98);
     private static RectF Row(int i) => new(59, 128 + i * 25, 223, 153 + i * 25);
 
     private readonly int[] _pages = new int[Chapters.Count];
@@ -145,7 +146,7 @@ public sealed class LoreOverlay(GameFlow flow) : IScene
                 Ui.Rule(c, tab.X0, tab.X1, tab.Y1, Theme.Gold);
                 Ui.Stud(c, tab.Center.X, tab.Y1, Theme.Focus);
             }
-            Ui.Centered(c, $"{i + 1}장  {Chapters[i].Name}", tab.Center.X, 72, 15,
+            Ui.Centered(c, $"{(i == 0 ? "서장" : $"{i}장")}  {Chapters[i].Name}", tab.Center.X, 72, 15,
                 active || Hover(tab) ? Theme.Focus : Theme.TextDim);
         }
     }
@@ -167,7 +168,8 @@ public sealed class LoreOverlay(GameFlow flow) : IScene
             }
             var boss = def.Rank != DefRank.Normal;
             c.Text($"{i + 1:00}", new(row.X0 + 11, row.Y0 + 5), 12, current ? Theme.Focus : Theme.Brass);
-            var label = boss ? def.Name[(def.Name.LastIndexOf(' ') + 1)..] : def.Name;
+            // 보스는 칭호를 떼고 이름만 적는다. '문이 된 기사'는 이름이 따로 없으므로 그대로 둔다.
+            var label = boss && def.Id != GateKnight.Id && def.Name.AsSpan().Count(' ') > 1 ? def.Name[(def.Name.LastIndexOf(' ') + 1)..] : def.Name;
             c.Text(label, new(row.X0 + 40, row.Y0 + 4), 14, current || Hover(row) ? Theme.Focus : boss ? Theme.Gold : Theme.Text);
         }
 
@@ -178,12 +180,15 @@ public sealed class LoreOverlay(GameFlow flow) : IScene
         c.Text(enemy.Name, new(554, 151), 23, Theme.Focus);
         Ui.Rule(c, 555, 811, 193, Theme.Brass);
         Ui.Stud(c, 555, 193, Theme.Brass);
-        for (var i = 0; i < entry.Lines.Length; i++)
-            c.Text(entry.Lines[i], new(555, 210 + i * 25), 16, Theme.Text);
-        Ui.Right(c, $"—  {entry.Source}", 798, 317, 13, Theme.Brass);
+        var y = 208;
+        foreach (var line in entry.Lines)
+        {
+            c.Text(line, new(555, y), 16, Theme.Text);
+            y += line.Length > 0 ? 24 : 12;
+        }
         Ui.Rule(c, 555, 811, 348, Theme.Brass);
         c.Text("전투 요령", new(555, 365), 14, Theme.Brass);
-        var y = 389;
+        y = 389;
         foreach (var line in _tactic ??= Ui.Wrap(c, entry.Tactic, 14, 245))
         {
             c.Text(line, new(555, y), 14, Theme.Text);

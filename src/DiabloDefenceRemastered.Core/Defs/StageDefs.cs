@@ -17,6 +17,8 @@ public sealed record StageDef : IDef
     public IReadOnlyList<RoomDef> Rooms { get; init; } = [];
     /// <summary>방 종류별 맵 풀(v0.7). 고르기는 <c>RunPlanner</c>(3.6).</summary>
     public RoomMapPoolDef RoomMaps { get; init; } = new();
+    /// <summary>있으면 액트가 아니라 걸어서 지나는 길이다. 방은 <see cref="RoomKind.Passage"/> 하나이고 액트 사슬(<see cref="NextAct"/>)에 들지 않는다.</summary>
+    public RoadDef? Road { get; init; }
     /// <summary>문 보상 가중·1번 방 보상·금화 배율(v0.7, 6.18).</summary>
     public StageRewardsDef Rewards { get; init; } = new();
     /// <summary>
@@ -56,6 +58,8 @@ public sealed record RoomMapPoolDef
     public IReadOnlyList<DefRef<MapDef>> Elite { get; init; } = [];
     /// <summary>보스 방 맵 하나. <c>slice</c> 판(단계 1)은 없다.</summary>
     public DefRef<MapDef>? Boss { get; init; }
+    /// <summary>길 스테이지의 맵 하나(<see cref="StageDef.Road"/>).</summary>
+    public DefRef<MapDef>? Passage { get; init; }
 }
 
 /// <summary>문 보상(v0.7, 6.12·6.18).</summary>
@@ -120,6 +124,23 @@ public sealed record LightingDef
     public float? EnemyMinLight { get; init; }
     /// <summary>점 빛(MVP 두 스테이지는 비어 있음). 정의 순서 그대로 <c>World.Lighting</c> 에 실린다.</summary>
     public IReadOnlyList<PointLightDef> Lights { get; init; } = [];
+    /// <summary>이 장소의 색감. 표시 전용이라 시뮬레이션과 <c>light_change</c> 는 모른다.</summary>
+    public GradeDef Grade { get; init; } = GradeDef.Default;
+}
+
+/// <summary>
+/// 장소별 색 보정(2026-12-28 사용자 "장소마다 색감을 다르게", 그리기는 <c>Brightness.fx</c> ②). 적지 않은 값은 모든 장소가 함께 쓰던 2026-11-30 값이다.
+/// 그늘 곱은 어둡고 차가운 곳에, 밝은 곳 곱은 따뜻한 빛에 걸린다. 검정과 흰색은 그대로다.
+/// </summary>
+public sealed record GradeDef
+{
+    public static GradeDef Default { get; } = new();
+
+    public Vector3 Shadow { get; init; } = new(0.84f, 0.99f, 1.18f);
+    public Vector3 High { get; init; } = new(1.07f, 1.035f, 0.90f);
+    public float Saturation { get; init; } = 1.11f;
+    /// <summary>0 = 그대로. 어두운 게임이라 크게 올리면 그늘이 뭉갠다.</summary>
+    public float Contrast { get; init; } = 0.15f;
 }
 
 /// <summary>

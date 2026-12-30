@@ -16,6 +16,21 @@ public class SoundShapingTests
         return pcm;
     }
 
+    [Fact]
+    public void OneShots_ShortenBothChannelsTogetherAndLiftQuietDrawSafely()
+    {
+        var raw = Wave(Rate, 200, .1, channels: 2);
+        var cut = SoundShaping.Prepare(raw, Rate, 2, envelope: new(.5f, 0));
+        Assert.Equal(Rate, cut.Length);
+        Assert.Equal(raw[..(Rate / 3)], cut[..(Rate / 3)]);
+        Assert.Equal(0, cut[^1]);
+        Assert.Equal(0, cut[^2]);
+        var draw = SoundShaping.Prepare(raw, Rate, 2, envelope: new(0, .82f));
+        Assert.InRange(draw.Max(), 26860, 26880);
+        var silent = new short[Rate];
+        Assert.Equal(silent, SoundShaping.Prepare(silent, Rate, 1, envelope: new(0, .82f)));
+    }
+
     [Theory]
     [InlineData(1)]
     [InlineData(2)]
@@ -86,7 +101,7 @@ public class SoundShapingTests
                 var raw = wav.ToPcm16();
                 foreach (var tone in new[] { RoomTone.Dry, RoomTone.Stone, RoomTone.BehindWall })
                 {
-                    var pcm = SoundShaping.Prepare(raw, wav.Rate, wav.Channels, sound.Start, tone, sound.SoftenClicks);
+                    var pcm = SoundShaping.Prepare(raw, wav.Rate, wav.Channels, sound.Start, tone, sound.SoftenClicks, envelope: sound.Envelope);
                     Assert.True(Math.Abs((int)pcm[0]) <= 110 && Math.Abs((int)pcm[^1]) <= 330, $"{file} {tone}: 시작 {pcm[0]}, 끝 {pcm[^1]}");
                 }
                 checkedFiles++;

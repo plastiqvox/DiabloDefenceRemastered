@@ -216,8 +216,12 @@ internal static class DataRules
         private void Stage(StageDef s)
         {
             Light(s);
-            Rooms(s);
-            Intervals(s);
+            if (s.Road is { } road) Road(s, road);
+            else
+            {
+                Rooms(s);
+                Intervals(s);
+            }
             foreach (var b in s.Requires)
                 if (b == ContentBundle.Hfvoice) Err("stages", s.Id, ".requires", "requires 에 hfvoice 는 쓰지 않는다(13.5-20)");
         }
@@ -233,11 +237,75 @@ internal static class DataRules
             Check(s.Lighting.HeroLight.Radius, ".lighting.hero_light.radius");
             if (s.Lighting.HeroLight.DrawScale is < 0.5f or > 1f)
                 Err("stages", s.Id, ".lighting.hero_light.draw_scale", $"{s.Id}: 그리는 빛 배율 {s.Lighting.HeroLight.DrawScale} 가 0.5~1 밖이다");
+            // 색감이 이보다 치우치면 예고 바닥의 빨강과 주문 색을 알아보기 어렵다.
+            var grade = s.Lighting.Grade;
+            foreach (var (tint, sub) in new[] { (grade.Shadow, "shadow"), (grade.High, "high") })
+                if (MathF.Min(tint.X, MathF.Min(tint.Y, tint.Z)) < 0.5f || MathF.Max(tint.X, MathF.Max(tint.Y, tint.Z)) > 1.5f)
+                    Err("stages", s.Id, $".lighting.grade.{sub}", $"{s.Id}: 색 보정 곱 {tint} 가 0.5~1.5 밖이다");
+            if (grade.Saturation is < 0.5f or > 1.5f) Err("stages", s.Id, ".lighting.grade.saturation", $"{s.Id}: 채도 {grade.Saturation} 가 0.5~1.5 밖이다");
+            if (grade.Contrast is < 0f or > 0.5f) Err("stages", s.Id, ".lighting.grade.contrast", $"{s.Id}: 대비 {grade.Contrast} 가 0~0.5 밖이다");
             for (var i = 0; i < s.Events.Count; i++)
                 if (s.Events[i].Params is LightChangeParams lc)
                     for (var j = 0; j < lc.Set.Count; j++)
                         if (lc.Set[j].Path == "hero_light.radius" && lc.Set[j].Value.Length > 0)
                             Check(lc.Set[j].Value[0], $".events[{i}].set[{j}]");
+        }
+
+        /// <summary>길 스테이지: 방은 길 하나뿐이고, 길목·무리·끝의 자리가 모두 그 맵에 있어야 한다. 액트 사슬에는 들지 않는다.</summary>
+        private void Road(StageDef s, RoadDef road)
+        {
+            if (s.Rooms.Count != 1 || s.Rooms[0].Kind != RoomKind.Passage) Err("stages", s.Id, ".rooms", "길 스테이지의 방은 passage 하나여야 한다");
+            if (s.SpawnIntervals.Count > 0) Err("stages", s.Id, ".spawn_intervals", "길 스테이지에는 생성 구간을 두지 않는다");
+            if (s.NextAct is not null) Err("stages", s.Id, ".next_act", "길 스테이지는 액트 사슬에 들지 않는다");
+            if (road.Legs.Count == 0 && road.Door is { At.Length: > 0 }) Err("stages", s.Id, ".road.legs", "닫힌 문을 열 싸움이 없다");
+            if (road.Legs.Count > 0 && road.Door is { At.Length: 0 }) Err("stages", s.Id, ".road.door.at", "싸움이 끝나야 열리는 문에 닫힌 선이 없다");
+            if (road.Spell is { IsBound: true } spell && spell.Def.ManaCost <= 0f) Err("stages", s.Id, ".road.spell", $"{spell.Id} 는 키로 쏘는 주문이 아니다");
+            if (s.RoomMaps.Passage is not { } map)
+            {
+                Err("stages", s.Id, ".room_maps.passage", "길 맵이 없다");
+                return;
+            }
+            if (!map.IsBound) return;
+            void Anchor(string? name, string at)
+            {
+                if (string.IsNullOrEmpty(name) || !map.Def.AnchorsTile.ContainsKey(name)) Err("stages", s.Id, ".road" + at, $"맵 {map.Id} 에 자리 '{name}' 이 없다");
+            }
+            if (road.Start is not null) Anchor(road.Start, ".start");
+            if (road.Altar is not null) Anchor(road.Altar, ".altar");
+            if (road.Legs.Count > 0) Anchor(road.End, ".end");
+            if (road.Door is { } door)
+            {
+                foreach (var line in door.At.Length == 0 ? (string[])[door.Sill] : [door.At, door.Sill])
+                {
+                    Anchor(line, ".door");
+                    Anchor(line + "_to", ".door");
+                }
+            }
+            for (var i = 0; i < road.Gifts.Count; i++) Anchor(road.Gifts[i].At, $".gifts[{i}]");
+            for (var i = 0; i < road.Legs.Count; i++)
+            {
+                var leg = road.Legs[i];
+                var at = $".legs[{i}]";
+                // 나가는 길목은 길의 끝에 있는 구간만 비울 수 있다.
+                foreach (var gate in leg.Out.Length == 0 && i == road.Legs.Count - 1 ? (string[])[leg.In] : [leg.In, leg.Out])
+                {
+                    Anchor(gate, at);
+                    Anchor(gate + "_to", at);
+                }
+                if (leg.Wake is not null) Anchor(leg.Wake, at + ".wake");
+                if (leg.Folk.Count == 0) Err("stages", s.Id, ".road" + at + ".folk", "구간에 머무는 적이 없다");
+                for (var k = 0; k < leg.Folk.Count; k++)
+                {
+                    Anchor(leg.Folk[k].At, $"{at}.folk[{k}]");
+                    Anchor(leg.Folk[k].At + "_to", $"{at}.folk[{k}]");
+                    if (leg.Folk[k].Again is { } again) Anchor(again, $"{at}.folk[{k}].again");
+                }
+                foreach (var statue in leg.Statues)
+                {
+                    Anchor(statue, at + ".statues");
+                    Anchor(statue + "_to", at + ".statues");
+                }
+            }
         }
 
         /// <summary>13.5-23 ①②.</summary>
@@ -249,6 +317,7 @@ internal static class DataRules
                 Err("stages", s.Id, ".rooms", "방 순번 표(rooms)가 비었다(13.5-23 ①)");
                 return;
             }
+            if (rooms.Any(r => r.Kind == RoomKind.Passage)) Err("stages", s.Id, ".rooms", "passage 방은 길 스테이지(road)에만 둔다");
             var normals = rooms.Count(r => r.Kind == RoomKind.Normal);
             if (!s.Slice && (normals < 6 || normals > 8)) Err("stages", s.Id, ".rooms", $"일반 방이 {normals}개다(6~8, 13.5-23 ①)");
             if (rooms[0].Kind != RoomKind.Normal) Err("stages", s.Id, ".rooms[0].kind", "1번 방은 일반 방이어야 한다(13.5-23 ①)");
@@ -657,12 +726,12 @@ internal static class DataRules
             static bool LookKey(string key) => key.Length == 2 && "lmh".Contains(key[0]) && "nut".Contains(key[1]);
         }
 
-        /// <summary>뿌리 액트(아무도 next_act 로 가리키지 않는 액트)부터 사슬 길이의 최댓값.</summary>
+        /// <summary>뿌리 액트(아무도 next_act 로 가리키지 않는 액트)부터 사슬 길이의 최댓값. 길 스테이지는 액트가 아니다.</summary>
         private int ActCount()
         {
             var pointed = new HashSet<string>(defs.Stages.All.Where(s => s.NextAct is not null).Select(s => s.NextAct!.Id), StringComparer.Ordinal);
             var best = 0;
-            foreach (var root in defs.Stages.All.Where(s => !pointed.Contains(s.Id)))
+            foreach (var root in defs.Stages.All.Where(s => s.Road is null && !pointed.Contains(s.Id)))
             {
                 var n = 0;
                 var seen = new HashSet<string>(StringComparer.Ordinal);

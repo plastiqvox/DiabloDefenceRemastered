@@ -3,14 +3,17 @@ using DiabloDefenceRemastered.Core.Save;
 namespace DiabloDefenceRemastered.App;
 
 /// <summary>
-/// 저장 서비스 (설계서 8.3, 계약 <see cref="ISaveService"/>, WP7). 본문은 Core <see cref="SaveBook"/> 이고, 여기서는 위치와 계약 형 옮기기만 한다.
+/// 저장 서비스 (설계서 8.3, 계약 <see cref="ISaveService"/>, WP7). 본문은 Core <see cref="SaveShelf"/>(슬롯)와 <see cref="SaveBook"/>(슬롯 하나)이고, 여기서는 위치와 계약 형 옮기기만 한다.
 /// 위치: <c>--save-dir</c> 또는 <c>%LOCALAPPDATA%\DiabloDefenceRemastered</c>. 개발 옵션 실행인데 <c>--save-dir</c> 가 없으면 메모리에만(읽지도 쓰지도 않음).
 /// </summary>
 public sealed class SaveStore : ISaveService
 {
-    private readonly SaveBook _book;
+    private readonly SaveShelf _shelf;
 
-    private SaveStore(SaveBook book) => _book = book;
+    private SaveStore(SaveShelf shelf) => _shelf = shelf;
+
+    /// <summary>지금 하는 슬롯의 진행.</summary>
+    private SaveBook Book => _shelf.Book;
 
     /// <summary>사용자 저장 폴더(<c>%LOCALAPPDATA%\DiabloDefenceRemastered</c>).</summary>
     public static string UserDir => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "DiabloDefenceRemastered");
@@ -22,21 +25,19 @@ public sealed class SaveStore : ISaveService
         if (protect)
         {
             log.Info("SAVE memory_only=1 (개발 옵션 실행 — 사용자 저장을 읽지도 쓰지도 않는다)");
-            return new SaveStore(SaveBook.InMemory(defs, log.Info));
+            return new SaveStore(SaveShelf.InMemory(defs, () => DateTimeOffset.UtcNow, log.Info));
         }
         var dir = saveDir ?? UserDir;
-        var book = SaveBook.Open(dir, defs, log.Info);
-        log.Info($"SAVE dir=\"{dir}\" read_only={(book.ReadOnly ? 1 : 0)}");
-        return new SaveStore(book);
+        var shelf = SaveShelf.Open(dir, defs, () => DateTimeOffset.UtcNow, log.Info);
+        log.Info($"SAVE dir=\"{dir}\" read_only={(shelf.Common.ReadOnly ? 1 : 0)}");
+        return new SaveStore(shelf);
     }
-
-    public SaveBook Book => _book;
 
     public GameSettings Settings
     {
         get
         {
-            var s = _book.Settings;
+            var s = _shelf.Common.Settings;
             return new GameSettings
             {
                 Fullscreen = s.Fullscreen,
@@ -63,10 +64,10 @@ public sealed class SaveStore : ISaveService
         }
     }
 
-    public int TotalGold => _book.TotalGold;
-    public string? LastHero => _book.LastHero;
+    public int TotalGold => Book.TotalGold;
+    public string? LastHero => Book.LastHero;
 
-    public void SaveSettings(GameSettings settings) => _book.SaveSettings(new SettingsData
+    public void SaveSettings(GameSettings settings) => _shelf.Common.SaveSettings(new SettingsData
     {
         Fullscreen = settings.Fullscreen,
         ScreenShake = settings.ScreenShake,
@@ -90,30 +91,42 @@ public sealed class SaveStore : ISaveService
         VoiceVolume = settings.VoiceVolume,
     });
 
-    public void RecordResult(RunResult result) => _book.RecordResult(new RunResultData(
+    public void RecordResult(RunResult result) => Book.RecordResult(new RunResultData(
         result.StartActId, result.HeroClassId, result.Victory, result.Reached, result.ReachedActId, result.RunTime, result.Level, result.Kills, result.Gold));
 
-    public void SetLastHero(string heroClassId) => _book.SetLastHero(heroClassId);
+    public void SetLastHero(string heroClassId) => Book.SetLastHero(heroClassId);
 
-    public int MetaShards => _book.MetaShards;
-    public int ActClears(string actId) => _book.ActClears(actId);
-    public bool AnyRunEnded => _book.AnyRecord;
-    public IReadOnlyDictionary<string, int> MetaRanks => _book.MetaRanks;
-    public void AddMetaShards(int amount) => _book.AddMetaShards(amount);
-    public void SetMeta(IReadOnlyDictionary<string, int> ranks, int shards) => _book.SetMeta(ranks, shards);
-    public IReadOnlyCollection<string> Milestones => _book.Milestones;
-    public WeaponDef[] PendingSpells => _book.PendingSpells;
-    public bool ChooseSpell(string id) => _book.ChooseSpell(id);
-    public bool ResetProgression() => _book.ResetProgression();
-    public RunEndSaved RecordRunEnd(int shards, string? clearedActId, IReadOnlyList<string>? milestones = null) => _book.RecordRunEnd(shards, clearedActId, milestones);
+    public int MetaShards => Book.MetaShards;
+    public int ActClears(string actId) => Book.ActClears(actId);
+    public bool AnyRunEnded => Book.AnyRecord;
+    public IReadOnlyDictionary<string, int> MetaRanks => Book.MetaRanks;
+    public void AddMetaShards(int amount) => Book.AddMetaShards(amount);
+    public void SetMeta(IReadOnlyDictionary<string, int> ranks, int shards) => Book.SetMeta(ranks, shards);
+    public IReadOnlyCollection<string> Milestones => Book.Milestones;
+    public WeaponDef[] PendingSpells => Book.PendingSpells;
+    public bool ChooseSpell(string id) => Book.ChooseSpell(id);
+    public bool ResetProgression() => Book.ResetProgression();
+    public RunEndSaved RecordRunEnd(int shards, string? clearedActId, IReadOnlyList<string>? milestones = null, FallenData? fallen = null) =>
+        Book.RecordRunEnd(shards, clearedActId, milestones, fallen);
 
     public RunRecord? BestRecord(string startActId, string heroClassId) =>
-        _book.BestRecord(startActId, heroClassId) is { } r ? new RunRecord(r.BestDepth, r.Victory, r.BestTime, r.Level, r.Kills) : null;
+        Book.BestRecord(startActId, heroClassId) is { } r ? new RunRecord(r.BestDepth, r.Victory, r.BestTime, r.Level, r.Kills) : null;
 
-    public RunSnapshotInfo? PeekRun() =>
-        _book.PeekRun() is { } s ? new RunSnapshotInfo(s.NextActId, s.NextActNumber, s.HeroClassId) : null;
+    public IReadOnlyList<SlotInfo> Slots => _shelf.Slots;
+    public int? ActiveSlot => _shelf.Active;
+    public int? LatestSlot => _shelf.Latest;
+    public void Create(int slot) => _shelf.Create(slot);
+    public bool Select(int slot) => _shelf.Select(slot);
+    public void Delete(int slot) => _shelf.Delete(slot);
 
-    public RunSnapshot? TakeRun() => _book.TakeRun();
-    public void SaveRun(RunSnapshot snapshot) => _book.SaveRun(snapshot);
-    public void DiscardRun() => _book.DiscardRun();
+    public PlaceData Place => Book.Place;
+    public StageDef? Hub => Book.Hub;
+    public void SavePlace(PlaceData place, int seconds) => _shelf.SavePlace(place, seconds);
+    public void AddPlayTime(int seconds) => _shelf.Touch(seconds);
+
+    public bool HasRun => Book.HasRun;
+    public RunSnapshot? PeekRun() => Book.PeekRun();
+    public void SaveRun(RunSnapshot snapshot, int seconds) => _shelf.SaveRun(snapshot, seconds);
+    public void DiscardRun() => Book.DiscardRun();
+    public void RejectRun(string why) => Book.RejectRun(why);
 }

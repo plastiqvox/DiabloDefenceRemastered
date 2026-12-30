@@ -34,8 +34,26 @@ public readonly struct EnemyCtx(World world, Enemy self)
             return dd <= TauntRadius * TauntRadius && dd < Vector2.DistanceSquared(self.Pos, world.Hero.Pos) ? d : null;
         }
     }
-    /// <summary>주인공에게 또렷이 보임(6.6 — 몸 위 끝까지, 시야가 꺼진 월드면 늘 참).</summary>
-    public bool SeenClearly => world.Visibility.IsClearlyVisible(self.Pos, self.BodyTop);
+    /// <summary>
+    /// 주인공을 겨눌 수 있음. 일반 적은 주인공에게 또렷이 보일 때만이다(6.6 — 몸 위 끝까지, 시야가 꺼진 월드면 늘 참).
+    /// 중간 보스와 보스는 방 전체를 본다(2026-12-26 사용자 "보스는 전맵을 다 본다고 생각하고"). 등불 밖에서도 늘 그려지므로 몰래 시작하는 공격은 없다.
+    /// </summary>
+    public bool SeenClearly => self.Def.Rank != DefRank.Normal || world.Visibility.IsClearlyVisible(self.Pos, self.BodyTop);
+
+    /// <summary>곧게 쏘는 공격이 통함. 방 전체를 보는 보스도 벽 너머나 화면 밖에서는 쏘지 않고 다가온다.</summary>
+    public bool ShotOpen => self.Def.Rank == DefRank.Normal ? SeenClearly
+        : world.Visibility.InView(self.Pos, self.BodyTop * .5f) && world.Nav.ProjectileLineClear(self.Pos, HeroPos);
+
+    /// <summary>주인공을 쫓는 걸음의 배율. 보스(<c>hurry</c>)는 떨어져 있거나 벽을 돌아가야 하면 재촉한다.</summary>
+    public float Pace
+    {
+        get
+        {
+            if (self.Def.Hurry is not { } hurry) return 1f;
+            if (!world.Nav.ProjectileLineClear(self.Pos, HeroPos)) return hurry.SpeedMul;
+            return float.Lerp(1f, hurry.SpeedMul, Math.Clamp((DistToHero - hurry.From) / MathF.Max(1f, hurry.Full - hurry.From), 0f, 1f));
+        }
+    }
     public RandomStream Rng => world.Rng.Ai;
     public SpriteSetDef Sprites => self.Def.Sprites.Def;
 

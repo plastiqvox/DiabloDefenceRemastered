@@ -398,6 +398,42 @@
       ]
     },
     {
+      "id": "skill_icon_freezing_strike",
+      "source": "grid",
+      "file": "own/icons/skills/freezing_strike.png",
+      "sheet": [
+        56,
+        56
+      ],
+      "frame": [
+        56,
+        56
+      ],
+      "color_key": null,
+      "origin": [
+        28,
+        28
+      ]
+    },
+    {
+      "id": "skill_icon_freezing_strike_swing",
+      "source": "grid",
+      "file": "own/icons/skills/freezing_strike_swing.png",
+      "sheet": [
+        56,
+        56
+      ],
+      "frame": [
+        56,
+        56
+      ],
+      "color_key": null,
+      "origin": [
+        28,
+        28
+      ]
+    },
+    {
       "id": "skill_icon_glacial_spike",
       "source": "grid",
       "file": "own/icons/skills/glacial_spike.png",
@@ -527,24 +563,6 @@
       "id": "skill_icon_lightning",
       "source": "grid",
       "file": "own/icons/skills/lightning.png",
-      "sheet": [
-        56,
-        56
-      ],
-      "frame": [
-        56,
-        56
-      ],
-      "color_key": null,
-      "origin": [
-        28,
-        28
-      ]
-    },
-    {
-      "id": "skill_icon_lightning_wall",
-      "source": "grid",
-      "file": "own/icons/skills/lightning_wall.png",
       "sheet": [
         56,
         56

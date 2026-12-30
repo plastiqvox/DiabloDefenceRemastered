@@ -244,6 +244,7 @@ internal static class Build
             return;
         }
         if (hero.SpellCastSlot == t.Slot) WeaponsSystem.CancelCast(hero);
+        if (hero.Weapons[t.Slot].Def is { Strike: true }) HeroStrike.Drop(world, hero);
         hero.Weapons[t.Slot] = new WeaponSlot { MaxedAtTick = -1 };
         var shots = world.Projectiles.Items;
         for (var i = 0; i < shots.Length; i++)

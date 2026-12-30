@@ -4,8 +4,11 @@
 {
   "rules": {
     "audio": {
-      "voices": 24, "same_sound": 3, "min_interval": 0.05, "monster_hit_interval": 0.08,
-      "monster_death": { "voices": 4, "same_kind_interval": 0.1 },
+      "voices": 24, "same_sound": 3, "min_interval": 0.05, "monster_hit_interval": 0.12,
+      // same_kind_interval: 같은 음원을 쓰는 적끼리 센다(해골류는 모두 한 종).
+      "monster_death": { "voices": 3, "same_kind_interval": 0.16 },
+      // 몬스터가 맞고 죽는 소리가 짧은 사이에 free 번 넘게 나면 그 뒤로 step 씩 여려진다. 한두 마리의 소리는 그대로다. 쌓인 수는 fade 초에 걸쳐 e 분의 1로 준다.
+      "crowd": { "free": 2, "step": 0.11, "floor": 0.55, "fade": 0.45 },
       "offscreen_margin": 100, "pan": 0.5,
       "defaults": { "master": 0.8, "sfx": 0.8, "music": 0.6, "voice": 0.8 },
       "music_fade": 0.5, "voice_duck": { "to": 0.5, "time": 2.0 }, "pause_music": 0.5,
@@ -17,7 +20,7 @@
         { "id": "boss_voice",  "volume": 1.0, "yield": 0.0, "send": 0.0, "offscreen": true },
         { "id": "hero",        "volume": 1.0, "yield": 0.2, "send": 0.35, "offscreen": true },
         { "id": "ui",          "volume": 0.7, "yield": 0.2, "send": 0.0, "offscreen": true },
-        { "id": "boss",        "volume": 0.8, "yield": 0.4, "send": 0.6, "offscreen": true },
+        { "id": "boss",        "volume": 1.2, "yield": 0.25, "send": 0.6, "offscreen": true },
         { "id": "weapon_fire", "volume": 0.6, "yield": 0.6, "send": 0.45, "offscreen": true },
         { "id": "weapon_hit",  "volume": 0.5, "yield": 0.8, "send": 0.6, "offscreen": false },
         { "id": "monster",     "volume": 0.5, "yield": 0.8, "send": 0.6, "offscreen": false },

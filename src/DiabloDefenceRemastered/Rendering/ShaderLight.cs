@@ -57,8 +57,8 @@ public sealed class ShaderLight : IDisposable
     /// <summary>벽 바닥선 조각 폭(월드 px).</summary>
     public const float SliceWidth = 2f;
 
-    /// <param name="Normal">구운 법선 그림(같은 자리·같은 원본 사각형 — 2026-11-22 3D 배경 A). null 이면 Unit에 따라 명암 기반 법선을 만들거나 그 픽셀을 지운다.</param>
-    private readonly record struct GroundDraw(Texture2D Texture, Rectangle Source, RectF Dest, float GroundY, Texture2D? Normal = null, bool Unit = false, SpriteEffects Effects = SpriteEffects.None, Enemy? Enemy = null, bool Hero = false);
+    /// <param name="Normal">구운 법선 그림(같은 자리·같은 원본 사각형 — 2026-11-22 3D 배경 A). null 이면 Unit에 따라 명암 기반 법선을 만들거나 그 픽셀을 지운다. 유닛이면 3D 로 그린 몸의 면 방향(<see cref="LiveHero.Relief"/>)이다.</param>
+    private readonly record struct GroundDraw(Texture2D Texture, Rectangle Source, RectF Dest, float GroundY, Texture2D? Normal = null, bool Unit = false, SpriteEffects Effects = SpriteEffects.None, Enemy? Enemy = null, bool Hero = false, bool Cloth = false, bool Flesh = false, bool Reach = false);
 
     /// <summary>법선 빛 세기·높이 0 인 빛을 볼 높이(월드 px)·배율 상한(2026-11-22 3D 배경 A).</summary>
     public const float NormalStrength = 1f, NormalHeight = 70f, NormalMax = 1.8f;
@@ -137,10 +137,10 @@ public sealed class ShaderLight : IDisposable
         _anyNormal = true;
     }
 
-    /// <summary>바닥 y 가 <paramref name="groundY"/> 인 그림 하나(유닛 — 발 y).</summary>
-    public void AddGround(Texture2D texture, Rectangle source, RectF dest, float groundY, Texture2D? normal = null, bool unit = false, SpriteEffects effects = SpriteEffects.None, Enemy? enemy = null, bool hero = false)
+    /// <summary>바닥 y 가 <paramref name="groundY"/> 인 그림 하나(유닛 — 발 y). <paramref name="cloth"/> = 적이 아닌 유닛도 해진 옷의 큰 주름만 요철로 읽는다. <paramref name="flesh"/> = 살(시체). <paramref name="reach"/> = <paramref name="normal"/> 의 A 에 땅이 발보다 앞으로 나온 거리가 적힌 몸.</summary>
+    public void AddGround(Texture2D texture, Rectangle source, RectF dest, float groundY, Texture2D? normal = null, bool unit = false, SpriteEffects effects = SpriteEffects.None, Enemy? enemy = null, bool hero = false, bool cloth = false, bool flesh = false, bool reach = false)
     {
-        _draws.Add(new GroundDraw(texture, source, dest, groundY, normal, unit, effects, enemy, hero));
+        _draws.Add(new GroundDraw(texture, source, dest, groundY, normal, unit, effects, enemy, hero, cloth, flesh, reach));
         if (normal is not null || unit) _anyNormal = true;
     }
 
@@ -193,9 +193,21 @@ public sealed class ShaderLight : IDisposable
         DrawRoom(RoomMeshRenderer.Pass.Ground, toTarget, targetSize, camera.Y);
         Growth?.DrawGrowthSurface(_device, "Ground");
         _ground.Parameters["MatrixTransform"]?.SetValue(toTarget * Ortho(targetSize));
-        batch.Begin(SpriteSortMode.Deferred, BlendState.Opaque, SamplerState.PointClamp, DepthStencilState.None, RasterizerState.CullNone, _ground);
-        foreach (var d in _draws) BatchX.Blit(batch, d.Texture, d.Dest, d.Source, Encode(d.GroundY - camera.Y), effects: d.Effects);
-        batch.End();
+        // 그림마다 다른 그림을 함께 읽는 것은 따로 묶는다. 겹친 차례는 그대로다
+        for (var i = 0; i < _draws.Count;)
+        {
+            var far = _draws[i].Reach ? _draws[i].Normal : null;
+            _ground.CurrentTechnique = _ground.Techniques[far is null ? "Ground" : "Reach"];
+            if (far is not null) _ground.Parameters["FarTexture"].SetValue(far);
+            batch.Begin(SpriteSortMode.Deferred, BlendState.Opaque, SamplerState.PointClamp, DepthStencilState.None, RasterizerState.CullNone, _ground);
+            do
+            {
+                var d = _draws[i++];
+                BatchX.Blit(batch, d.Texture, d.Dest, d.Source, Encode(d.GroundY - camera.Y), effects: d.Effects);
+            }
+            while (far is null && i < _draws.Count && _draws[i] is not { Reach: true, Normal: not null });
+            batch.End();
+        }
         Growth?.DrawBodyGround(batch, GroundRT);
         Staff?.DrawGround(batch, GroundRT);
     }
@@ -225,19 +237,20 @@ public sealed class ShaderLight : IDisposable
         batch.Begin(SpriteSortMode.Immediate, BlendState.Opaque, SamplerState.PointClamp, DepthStencilState.None, RasterizerState.CullNone, _normalWrite);
         foreach (var d in _draws)
         {
-            _normalWrite.CurrentTechnique = d.Normal is not null ? write : d.Unit ? _normalWrite.Techniques["Unit"] : erase;
+            _normalWrite.CurrentTechnique = d.Unit ? _normalWrite.Techniques[d.Normal is null ? "Unit" : "Body"] : d.Normal is not null ? write : erase;
             _normalWrite.Parameters["FrameUV"]?.SetValue(new Microsoft.Xna.Framework.Vector4(d.Source.Left / (float)d.Texture.Width, d.Source.Top / (float)d.Texture.Height, d.Source.Right / (float)d.Texture.Width, d.Source.Bottom / (float)d.Texture.Height));
             _normalWrite.Parameters["Texel"]?.SetValue(new XnaVector2(1f / d.Texture.Width, 1f / d.Texture.Height));
             if (d.Unit)
             {
+                if (d.Normal is not null) _normalWrite.Parameters["BodyTexture"]?.SetValue(d.Normal);
                 // xy = 월드 3px에 해당하는 UV, z = 재질, w = 개체별 마모도.
-                _normalWrite.Parameters["UnitSurface"]?.SetValue(d.Enemy is not null || d.Hero
+                _normalWrite.Parameters["UnitSurface"]?.SetValue(d.Enemy is not null || d.Hero || d.Cloth || d.Flesh
                     ? new Microsoft.Xna.Framework.Vector4(3f * d.Source.Width / Math.Max(1f, d.Dest.Width) / d.Texture.Width,
                         3f * d.Source.Height / Math.Max(1f, d.Dest.Height) / d.Texture.Height,
-                        d.Hero ? 5f : Material(d.Enemy!.Def), d.Hero ? 0f : Wear(d.Enemy!))
+                        d.Hero ? 5f : d.Enemy is { } foe ? Material(foe.Def) : d.Flesh ? FleshMaterial : ClothMaterial, d.Enemy is { } worn ? Wear(worn) : 0f)
                     : Microsoft.Xna.Framework.Vector4.Zero);
             }
-            BatchX.Blit(batch, d.Normal ?? d.Texture, d.Dest, d.Source, Color.White, effects: d.Effects);
+            BatchX.Blit(batch, d.Unit ? d.Texture : d.Normal ?? d.Texture, d.Dest, d.Source, Color.White, effects: d.Effects);
         }
         batch.End();
         Growth?.DrawBodyNormal(_device);
@@ -256,7 +269,7 @@ public sealed class ShaderLight : IDisposable
         // 가림 지도: 3D 방이면 방 메시 높이 지도(2026-11-29 벽·기둥·석관 실시간 그림자 — 빛줄기 높이와 견줌), 아니면 칸 시야 막힘 지도(막힌 칸은 늘 가림)
         var heights = Room?.Heights;
         p["Iso"]?.SetValue(new Microsoft.Xna.Framework.Vector4(32f * iso.N, iso.H + 16f, iso.N, heights is not null ? Room!.HeightCells : iso.N));
-        p["OccHeight"]?.SetValue(heights is not null ? RoomHeightMap.MaxZ * RoomHeightMap.ZPx : 0f);
+        p["OccHeight"]?.SetValue(heights is not null ? (Room?.HeightMax ?? RoomHeightMap.MaxZ) * RoomHeightMap.ZPx : 0f);
         p["OccFlatHeight"]?.SetValue(FlatLightHeight);
         p["OccSoft"]?.SetValue(OccSoft);
         p["ShadowSoft"]?.SetValue(SoftShadows ? SoftLightRadius : 0f);
@@ -278,12 +291,13 @@ public sealed class ShaderLight : IDisposable
             var (pos, radius, color, k, height, lantern) = light;
             p["ShadowStrength"]?.SetValue(lantern ? LanternShadowStrength : ShadowStrength);
             p["SpecLight"]?.SetValue(lantern ? LanternSpecular : light.Gloss);
-            var rect = new RectF(pos.X - radius, pos.Y - radius - LiftMargin, pos.X + radius, pos.Y + radius + 8f);
+            var rect = new RectF(pos.X - radius, pos.Y - radius - MathF.Max(LiftMargin, height + 40f), pos.X + radius, pos.Y + radius + 8f);
             p["RectMin"]?.SetValue(new XnaVector2(rect.X0, rect.Y0));
             p["RectSize"]?.SetValue(new XnaVector2(rect.Width, rect.Height));
             p["LightPos"]?.SetValue(new XnaVector2(pos.X, pos.Y));
             p["LightHeight"]?.SetValue(height);
             p["LightRadius"]?.SetValue(radius);
+            p["FloorAspect"]?.SetValue(light.FloorAspect);
             p["LightColor"]?.SetValue(new Microsoft.Xna.Framework.Vector3(color.R / 255f * k, color.G / 255f * k, color.B / 255f * k));
             BatchX.Blit(batch, pixel, rect, new Rectangle(0, 0, 1, 1), Color.White);
         }
@@ -319,7 +333,7 @@ public sealed class ShaderLight : IDisposable
         p["Camera"]?.SetValue(new XnaVector2(camera.X, camera.Y));
         p["ViewSize"]?.SetValue(new XnaVector2(viewSize.X, viewSize.Y));
         p["Iso"]?.SetValue(new Microsoft.Xna.Framework.Vector4(32f * iso.N, iso.H + 16f, iso.N, Room.HeightCells));
-        p["OccHeight"]?.SetValue(RoomHeightMap.MaxZ * RoomHeightMap.ZPx);
+        p["OccHeight"]?.SetValue((Room?.HeightMax ?? RoomHeightMap.MaxZ) * RoomHeightMap.ZPx);
         p["OccTexture"]?.SetValue(heights);
         p["GroundTexture"]?.SetValue(GroundRT);
         p["AlbedoTexture"]?.SetValue(albedo);
@@ -354,7 +368,7 @@ public sealed class ShaderLight : IDisposable
     /// 벽 밑·모서리·기둥·석관 밑동의 바닥이 방 메시 높이 지도로 어두워지고, 방 메시는 바닥과 만나는 밑동만. 주문 빛 그림·바닥 예고 빛은 이 뒤에 더해 가리지 않는다.
     /// <see cref="Ao"/> 가 꺼졌거나 3D 방이 아니면(높이 지도 없음) 아무것도 안 한다.
     /// </summary>
-    public void AmbientOcclusion(SpriteBatch batch, Int2 lightSize, Matrix toLight, Vector2 camera, Vector2 viewSize, IsoMath iso, Texture2D pixel)
+    public void AmbientOcclusion(SpriteBatch batch, Int2 lightSize, Matrix toLight, Vector2 camera, Vector2 viewSize, IsoMath iso, Texture2D pixel, Vector2 hero)
     {
         var heights = Room?.Heights;
         if (!Ao || heights is null || GroundRT is null || _light.Techniques["Ao"] is not { } ao) return;
@@ -363,13 +377,15 @@ public sealed class ShaderLight : IDisposable
         p["Camera"]?.SetValue(new XnaVector2(camera.X, camera.Y));
         p["ViewSize"]?.SetValue(new XnaVector2(viewSize.X, viewSize.Y));
         p["Iso"]?.SetValue(new Microsoft.Xna.Framework.Vector4(32f * iso.N, iso.H + 16f, iso.N, Room!.HeightCells));
-        p["OccHeight"]?.SetValue(RoomHeightMap.MaxZ * RoomHeightMap.ZPx);
+        p["OccHeight"]?.SetValue((Room?.HeightMax ?? RoomHeightMap.MaxZ) * RoomHeightMap.ZPx);
         p["OccTexture"]?.SetValue(heights);
         p["GroundTexture"]?.SetValue(GroundRT);
         p["NormalTexture"]?.SetValue(NormalRT ?? GroundRT);
         p["AoStrength"]?.SetValue(AoStrength);
+        p["ShrineFoot"]?.SetValue(new Microsoft.Xna.Framework.Vector3(hero.X, hero.Y, Room?.Sky?.Valley is not null && NormalRT is not null ? 1f : 0f));
         p["AoWall"]?.SetValue(NormalRT is not null ? AoWall : 0f);
         p["AoWallHeight"]?.SetValue(AoWallHeight);
+        p["AoTops"]?.SetValue(Room?.Sky is null ? 1f : 0f);   // 층이 진 바깥 바닥은 윗면이 곧 바닥이라 밑동처럼 어둡히지 않는다
         p["AoWide"]?.SetValue(AoWide);
         p["AoCorner"]?.SetValue(NormalRT is not null ? AoCorner : 0f);
         var rect = new RectF(camera.X, camera.Y, camera.X + viewSize.X, camera.Y + viewSize.Y);
@@ -387,12 +403,16 @@ public sealed class ShaderLight : IDisposable
     /// <summary>그림자 진하기 상한(빛이 발밑에 가장 셀 때).</summary>
     public const float ShadowMaxAlpha = 0.6f;
 
+    /// <summary>빛을 먹는 낡은 옷(<c>NormalWrite.fx</c> UnitSurface.z).</summary>
+    private const float ClothMaterial = 4f;
+    private const float FleshMaterial = 1f;
+
     // 방어력은 좀비에게도 있으므로 갑옷 여부를 방어력만으로 정하지 않는다.
     private static float Material(EnemyDef def) => def.Id switch
     {
-        "mourning_bride" => 4f,
+        "mourning_bride" => ClothMaterial,
         "skeleton_captain" or "skeleton_king" => 3f,
-        _ => def.Bleeds ? 1f : 2f,
+        _ => def.Bleeds ? FleshMaterial : 2f,
     };
 
     internal static float Wear(Enemy enemy) => StableHash.ToUnit(StableHash.Of(enemy.Id.Key, (uint)enemy.SpawnTick));
@@ -511,8 +531,8 @@ public sealed class ShaderLight : IDisposable
 
     /// <summary>
     /// 지금 걸린 <c>LightRT</c> 에 유닛 그림자를 깎는다(<c>UnitShadow.fx</c>): 그림자를 드리우는 모양(<see cref="ShapeDraw.Caster"/>)마다
-    /// 발밑에 가장 세게 닿는 빛 <see cref="ShadowLightsPerUnit"/> 개의 반대쪽으로 눕힌 실루엣. 발밑 동그란 접지 그림자는 2026-11-29 뺐다
-    /// (사용자 "아래 동그란 그림자는 없어도 되지 않나" — 등불 그림자가 생겨 겹쳐 보였다).
+    /// 발밑에 가장 세게 닿는 빛 <see cref="ShadowLightsPerUnit"/> 개의 반대쪽으로 눕힌 실루엣.
+    /// 숲길은 발바닥에 밀착한 짧은 그림자만 <see cref="AddDrop"/>으로 더한다.
     /// 실루엣: 그림 픽셀 (x, y) → 발 F + 가로 축 × (x − F.x) + 빛 반대 방향 × (F.y − y) × 길이 배율 — 바닥 공간(세로 ×2)에서 계산해 화면으로 되돌린다.
     /// 길이 배율 = 바닥 거리 / 빛 높이(0.3~1.5), 진하기 = 발밑 빛 세기(감쇠 × 밝기) × 0.75(상한 <see cref="ShadowMaxAlpha"/>) × 모양 알파.
     /// </summary>
@@ -526,6 +546,7 @@ public sealed class ShaderLight : IDisposable
         {
             if (!s.Caster || s.Alpha <= 0f) continue;
             var foot = s.Foot;
+            var raised = s with { Foot = foot - new Vector2(0f, s.Lift) };   // 그림자는 올라선 바닥에 눕힌다
 
             var n = 0;
             for (var i = 0; i < lights.Length; i++)
@@ -545,8 +566,8 @@ public sealed class ShaderLight : IDisposable
                 var l = lights[best[k].I];
                 var v = foot - l.Pos;
                 var g = new Vector2(v.X, v.Y * 2f);                               // 바닥 공간(아이소 세로 ×2)
-                var len = Math.Clamp(g.Length() / (l.Height > 0f ? l.Height : FlatLightHeight), 0.3f, 1.5f);
-                AddSilhouette(s, g, len, MathF.Min(ShadowMaxAlpha, best[k].C * 0.75f) * s.Alpha);
+                var len = Math.Clamp(g.Length() / (l.Height > 0f ? MathF.Max(24f, l.Height - s.Lift) : FlatLightHeight), 0.3f, 1.5f);
+                AddSilhouette(raised, g, len, MathF.Min(ShadowMaxAlpha, best[k].C * 0.75f) * s.Alpha);
             }
             // 주인공 자신의 허리 등불 그림자(2026-11-29 사용자 "주인공도 내 허리 등불에 의해 그림자가 생기게"): 등불이 몸 바로 옆이라 거리 ÷ 높이로는 길이가 0 에 가깝다 —
             // 등불 반대쪽으로 고정 길이·진하기(HeroLantern.SelfShadowLength·SelfShadowAlpha)로 눕힌다. 다른 유닛 계산(Contribution)에서는 그대로 뺀다
@@ -556,7 +577,7 @@ public sealed class ShaderLight : IDisposable
                 var v = foot - l.Pos;
                 var g = new Vector2(v.X, v.Y * 2f);
                 if (g.LengthSquared() < 1f || Vector2.Distance(foot, l.Pos) >= HeroLantern.SelfRadius) continue;
-                AddSilhouette(s, g, HeroLantern.SelfShadowLength, HeroLantern.SelfShadowAlpha * s.Alpha);
+                AddSilhouette(raised, g, HeroLantern.SelfShadowLength, HeroLantern.SelfShadowAlpha * s.Alpha);
             }
         }
         AddDropQuads();
@@ -566,6 +587,8 @@ public sealed class ShaderLight : IDisposable
         p["Camera"]?.SetValue(new XnaVector2(camera.X, camera.Y));
         p["ViewSize"]?.SetValue(new XnaVector2(viewSize.X, viewSize.Y));
         p["GroundTexture"]?.SetValue(GroundRT);
+        p["NormalTexture"]?.SetValue(NormalRT ?? GroundRT);
+        p["Raised"]?.SetValue((Room?.Walk is not null || Room?.Sky?.Door is not null) && NormalRT is not null ? 1f : 0f);
         _device.BlendState = Darken;
         _device.DepthStencilState = DepthStencilState.None;
         _device.RasterizerState = RasterizerState.CullNone;

@@ -25,7 +25,7 @@ public static class WindowControl
         if (OperatingSystem.IsWindows() && Environment.GetEnvironmentVariable(DirectInputVar) is null)
             Environment.SetEnvironmentVariable(DirectInputVar, "0");
         if (o.EffectiveBackground) Environment.SetEnvironmentVariable(NoActivationVar, "1");
-        if (o.NullAudioDevice) Environment.SetEnvironmentVariable(OpenAlDriversVar, "null");
+        if (o.NullAudioDevice || o.SoundDevice is { } device && device != "default" && !Audio.OutputDevice.Exists(device)) Environment.SetEnvironmentVariable(OpenAlDriversVar, "null");
     }
 
     /// <summary>장치 초기화 실패 뒤 다시 만들 때(7.9 — R21): 출력 없는 OpenAL 장치로. 이미 그렇다면 false.</summary>

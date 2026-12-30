@@ -132,14 +132,23 @@ public sealed class VisibilityField
     {
         if (!Enabled) return true;
         var r = Radius - Rules!.Edge;
-        if (r < 0f || Vector2.DistanceSquared(pos, HeroPos) > r * r) return false;
-        var inset = Rules.ViewInset;
+        if (r < 0f || Vector2.DistanceSquared(pos, HeroPos) > r * r || !InView(pos, top)) return false;
+        var c = _iso.CellOf(pos);
+        return InSight(c.X, c.Y);
+    }
+
+    /// <summary>
+    /// 화면 안: 발 pos 와 (pos.x, pos.y − top) 이 둘 다 <see cref="ViewRect"/> 를 view_inset 만큼 줄인 사각형 안(경계 포함). 빛과 벽은 보지 않는다.
+    /// 어둠 속에서도 늘 그려지는 보스가 화면 밖에서 쏘지 않게 하는 데 쓴다.
+    /// </summary>
+    public bool InView(Vector2 pos, float top)
+    {
+        if (!Enabled) return true;
+        var inset = Rules!.ViewInset;
         float x0 = ViewRect.X0 + inset, x1 = ViewRect.X1 - inset, y0 = ViewRect.Y0 + inset, y1 = ViewRect.Y1 - inset;
         if (pos.X < x0 || pos.X > x1 || pos.Y < y0 || pos.Y > y1) return false;
         var head = pos.Y - top;
-        if (head < y0 || head > y1) return false;
-        var c = _iso.CellOf(pos);
-        return InSight(c.X, c.Y);
+        return head >= y0 && head <= y1;
     }
 
     /// <summary>
@@ -147,15 +156,19 @@ public sealed class VisibilityField
     /// = min(R − edge, 그 방향 반직선이 안쪽 사각형(위 변은 top 만큼 아래로)을 나가는 거리), 0 이상. <c>kite</c> 띠 당기기(6.6).
     /// 방향이 0 이면 R − edge.
     /// </summary>
-    public float ClearReach(Vector2 dir, float top)
+    public float ClearReach(Vector2 dir, float top) =>
+        Enabled ? MathF.Max(0f, MathF.Min(Radius - Rules!.Edge, ViewReach(dir, top))) : float.PositiveInfinity;
+
+    /// <summary><see cref="ClearReach"/> 에서 빛을 뺀 것: 그 방향으로 <see cref="InView"/> 를 지키는 가장 먼 거리. 방향이 0 이면 +∞.</summary>
+    public float ViewReach(Vector2 dir, float top)
     {
-        if (!Enabled) return float.PositiveInfinity;
-        var reach = Radius - Rules!.Edge;
+        var reach = float.PositiveInfinity;
+        if (!Enabled) return reach;
         var len = dir.Length();
         if (len > 1e-6f)
         {
             var d = dir / len;
-            var inset = Rules.ViewInset;
+            var inset = Rules!.ViewInset;
             float x0 = ViewRect.X0 + inset, x1 = ViewRect.X1 - inset, y0 = ViewRect.Y0 + inset + top, y1 = ViewRect.Y1 - inset;
             if (d.X > 0f) reach = MathF.Min(reach, (x1 - HeroPos.X) / d.X);
             else if (d.X < 0f) reach = MathF.Min(reach, (x0 - HeroPos.X) / d.X);

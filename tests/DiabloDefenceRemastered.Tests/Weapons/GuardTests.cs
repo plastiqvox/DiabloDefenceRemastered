@@ -126,7 +126,11 @@ public class GuardTests
         for (var i = 0; i < hits; i++)
         {
             Assert.True(HeroGuard.Holding(t.Hero), $"{i}번째 전에 꺼짐");
+            t.World.Presentation.Clear();
             Assert.InRange(Hit(t, 40f), 0f, bare * (1f - Value(Frost, "guard_reduction", level)) + 1f);
+            var guard = Assert.Single(t.World.Presentation.Cues.AsSpan().ToArray(),
+                c => c.Kind is CueKind.ShieldHold or CueKind.ShieldShatter);
+            Assert.Equal(i + 1 == hits ? CueKind.ShieldShatter : CueKind.ShieldHold, guard.Kind);
         }
         Assert.False(HeroGuard.Holding(t.Hero));
         Assert.True(t.Hero.FrostGuard.Shattered);

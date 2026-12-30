@@ -17,6 +17,11 @@ public static class DashBody
     public static float Length(float baseline, float distance, float overrun) =>
         overrun > 0f ? MathF.Max(baseline, MathF.Min(distance, 450f) + overrun) : baseline;
 
+    /// <summary>다음 걸음에도 표적을 따라 꺾을 수 있는지. 남은 각을 다 썼거나 마지막 1/4이거나 표적을 스쳤으면 그대로 곧게 간다.</summary>
+    public static bool Turning(in EnemyCtx ctx, in ActionState action, float speed) =>
+        action.DashTurnLeft > 0f && !action.Hit && action.T < action.DashLength * .75f / speed &&
+        Vector2.Dot(action.Dir, ctx.HeroPos - ctx.Self.Pos) > ctx.Contact + Slack;
+
     // 초반에 꺾지 않은 만큼 중반에도 선회할 수 있다. 마지막 1/4과 접촉 뒤에는 남은 각도를 쓰지 않는다.
     private static void Steer(in EnemyCtx ctx, ref ActionState action, float speed, float degreesPerSecond)
     {
@@ -209,7 +214,14 @@ public sealed class Dash(DashParams p) : IEnemyAction, IDamageInfo
         action.T = 0f;
         action.Dir = MathX.NormalizeOr(action.Dir, ctx.DirToHero);
         action.Point = ctx.Self.Pos;
+        StartRun(ctx, ref action);
+    }
+
+    private void StartRun(in EnemyCtx ctx, ref ActionState action)
+    {
         DashBody.Start(ctx, ref action, p.EndSlam is null ? p.TurnDegrees : 0f);
+        if (ctx.Self.Def.Id is "rotfeast" or "skeleton_king")
+            ctx.World.Presentation.Cue(new CueEvent(ctx.Tick, ctx.Self.Def.Id == "rotfeast" ? CueKind.MordenCharge : CueKind.ArkenLaunch, ctx.Self.Pos, ctx.Self.Def, ctx.Self.Id));
     }
 
     public ActionStatus Tick(in EnemyCtx ctx, ref ActionState action)
@@ -243,7 +255,7 @@ public sealed class Dash(DashParams p) : IEnemyAction, IDamageInfo
             action.Sub = 1;
             action.T = 0f;
             action.Point = self.Pos;
-            DashBody.Start(ctx, ref action, p.EndSlam is null ? p.TurnDegrees : 0f);
+            StartRun(ctx, ref action);
             return ActionStatus.Running;
         }
 
@@ -265,7 +277,7 @@ public sealed class Dash(DashParams p) : IEnemyAction, IDamageInfo
             action.Sub = WindingUp;
             action.T = 0f;
             self.Intent = p.FollowUpBrace > 0f ? MoveIntent.Hold : MoveIntent.Straight(action.Dir, LeapSpeed(self, action) / MathF.Max(1f, self.MoveSpeed));
-            ctx.PlayClip(ClipKind.Attack);
+            ctx.PlayClip(ClipKind.Attack, pattern: self.Def.Id == "rotfeast" ? "belly_flop" : null);
             var fall = LandingPoint(ctx, action);
             ctx.World.Spawner.SpawnTelegraph(new TelegraphSpawn(null, TelegraphShape.Circle, fall, fall,
                 p.FollowUp!.Radius ?? 0f, p.FollowUpTime, Faction.Enemy, self.Id));

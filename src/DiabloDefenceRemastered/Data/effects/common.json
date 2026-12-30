@@ -43,6 +43,10 @@
     { "id": "fx_grave_earth", "procedural": "grave_earth", "blend": "alpha",
       "light": { "fx": "dust", "color": [202, 152, 96], "radius_mul": 1.35, "duration": 0.22 },
       "shake": { "px": 1, "duration": 0.09 } },
+    // 모르덴의 맨주먹과 도약은 같은 돌가루를 튀기되 무덤지기의 삽과 다른 소리를 낸다.
+    { "id": "fx_morden_slam", "procedural": "grave_earth", "blend": "alpha",
+      "light": { "fx": "dust", "color": [202, 152, 96], "radius_mul": 1.35, "duration": 0.22 },
+      "shake": { "px": 1, "duration": 0.09 } },
     // 도끼 해골의 막타가 찍은 자리. 무덤지기와 같은 흙과 돌 조각을 작게 튀긴다.
     { "id": "fx_axe_chop", "procedural": "grave_earth", "blend": "alpha", "alpha": 0.4,
       "light": { "fx": "dust", "color": [196, 176, 150], "radius_mul": 1.0, "duration": 0.14, "intensity": 0.26 },
@@ -62,7 +66,7 @@
     // 시전마다 이어진 한 줄의 입체 불길. 광원은 지면 길이에 맞춰 분포한다.
     { "id": "fx_fire_wall", "procedural": "fire_wall", "loop": true,
       "light": { "fx": "embers", "color": [255, 135, 52], "radius_mul": 3.0, "intensity": 0.68 } },
-    // 디아1 주문 1묶음(2026-11-17): 라이트닝 월 장판 하나 = 번개 기둥(lghning 반복, 가산 + 푸른 빛), 블러드 스타 터짐 flareexp, 스톤 커스 = 큰 폭발 bigexp 를 잿빛으로(원작은 투사체 그림 없이 적이 굳음)
+    // 디아1 주문 1묶음(2026-11-17): 블러드 스타 터짐 flareexp, 스톤 커스 = 큰 폭발 bigexp 를 잿빛으로(원작은 투사체 그림 없이 적이 굳음)
     // 디아2 주문(2026-11-17): 프로즌 오브 터짐·얼음 조각 맞음(같은 그림 작게), 메테오 터짐·바닥 불(장판 — 반복)
     // 냉기 그림 색조 [100,170,255](2026-11-18 사용자 "빙결은 더 푸르게 — 흰색이라 전기 마법과 구분이 안 됨"): 원본 얼음 그림이 거의 흰색이라 가산이면 번개처럼 보였다. 냉기 투사체(얼음 화살·프로스트 노바·프로즌 오브)도 같은 색
     { "id": "fx_iceorb_explode", "sprite": "d2_iceorbexplode", "frames": [1, 18], "loop": false, "frame_time": 0.04, "scale": 0.7, "tint": [100, 170, 255], "blend": "additive",
@@ -98,6 +102,9 @@
       "scatter": { "per_radius": 22, "min": 4 }, "light": { "fx": "frost", "color": [95, 170, 210], "radius_mul": 1.4, "intensity": 0.12 } },
     { "id": "fx_glacial_explode", "sprite": "d2_freezeexplode", "frames": [1, 15], "loop": false, "frame_time": 0.035, "fit_radius": 80, "tint": [100, 170, 255], "blend": "additive",
       "light": { "fx": "frost", "color": [120, 195, 235], "radius_mul": 2.5, "duration": 0.4 } },
+    // 프리징 스트라이크(2026-12-27): 언 적을 쳐서 얼음이 터짐 — 코드 그림(IceCrystalArt 의 가시·조각·서리)
+    { "id": "fx_freezing_strike", "procedural": "freezing_strike", "fit_radius": 74, "tint": [105, 200, 235],
+      "light": { "fx": "frost", "color": [95, 190, 230], "radius_mul": 2.6, "intensity": 0.9, "duration": 0.42 }, "shake": { "px": 2.5, "duration": 0.13 } },
     // 노바 직격과 공용 빙결 발동(fx_frostnova_hit)을 분리한다.
     { "id": "fx_frost_nova_impact", "procedural": "frost_nova_impact", "scale": 0.55,
       "light": { "fx": "frost", "color": [125, 205, 255], "radius_mul": 2.0, "intensity": 0.48, "duration": 0.22 } },
@@ -135,8 +142,6 @@
     { "id": "fx_curse_weaken",    "sprite": "d2_curseweaken",    "frames": [1, 24], "loop": true, "frame_time": 0.06, "blend": "additive", "light": { "fx": "none", "color": [200, 80, 200], "radius_mul": 1.0 } },
     { "id": "fx_curse_decrepify", "sprite": "d2_cursedecrepify", "frames": [1, 24], "loop": true, "frame_time": 0.06, "blend": "additive", "light": { "fx": "none", "color": [200, 80, 200], "radius_mul": 1.0 } },
     { "id": "fx_curse_lowerres",  "sprite": "d2_curselowerres",  "frames": [1, 29], "loop": true, "frame_time": 0.06, "blend": "additive", "light": { "fx": "none", "color": [200, 80, 200], "radius_mul": 1.0 } },
-    { "id": "fx_lightning_wall", "sprite": "lghning", "frames": [1, 8], "loop": true, "frame_time": 0.05,
-      "scale": 0.7, "blend": "additive", "light": { "fx": "arcs", "color": [150, 190, 255], "radius_mul": 3.0 } },
     { "id": "fx_blood_star_hit", "sprite": "flareexp", "frames": [1, 7], "loop": false, "frame_time": 0.05, "scale": 0.6, "blend": "additive",
       "light": { "fx": "embers", "color": [255, 70, 60], "radius_mul": 3.0, "duration": 0.3 } },
     { "id": "fx_stone_curse", "sprite": "bigexp", "frames": [1, 16], "loop": false, "frame_time": 0.04,
@@ -161,6 +166,11 @@
       "light": { "fx": "wind", "color": [230, 215, 190], "radius": 45, "intensity": 0.3, "height": 30 } },
     { "id": "pj_mourning_shard", "radius": 4, "speed": 180, "range": 335, "blocked_by_obstacles": true, "pierce": 1,
       "light": { "fx": "wind", "color": [108, 220, 191], "radius": 58, "intensity": 0.45, "height": 30 } },
+    // 순례자의 볼트(2026-12-26). 주인공의 파이어 볼트·아이스 볼트와 같은 그림을 쓰되, 걸어서 피할 수 있게 훨씬 느리다.
+    { "id": "pj_pilgrim_fire", "radius": 5, "speed": 170, "range": 340, "blocked_by_obstacles": true, "pierce": 1, "hit_effect": "fx_firebolt_hit",
+      "light": { "fx": "none", "color": [255, 139, 48], "radius": 92, "intensity": 0.68, "height": 31 } },
+    { "id": "pj_pilgrim_ice", "scale": 0.7, "radius": 5, "speed": 170, "range": 340, "blocked_by_obstacles": true, "pierce": 1, "hit_effect": "fx_ice_hit",
+      "light": { "fx": "frost", "color": [125, 198, 235], "radius": 76, "intensity": 0.6, "height": 31 } },
     // 일반 불화살은 블랙애시의 전용 불화살과 별개다.
     { "id": "pj_fire_arrow", "sprite": "farrow", "scale": 0.9, "blend": "alpha",
       "radius": 5, "speed": 240, "range": 380, "blocked_by_obstacles": true, "pierce": 1, "hit_effect": "fx_spark",

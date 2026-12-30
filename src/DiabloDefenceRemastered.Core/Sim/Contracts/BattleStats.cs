@@ -17,6 +17,15 @@ public sealed partial class RunStats
     public int LongestSafeTicks { get; set; }
     public int CombatTicks { get; set; }
 
+    /// <summary>지금 값을 그대로 떼어 둔 사본(방 입구 저장).</summary>
+    internal RunStats Copy()
+    {
+        var copy = (RunStats)MemberwiseClone();
+        copy.DamageByWeapon = [.. DamageByWeapon];
+        copy.Spells = [.. Spells];
+        return copy;
+    }
+
     // 방을 넘기거나 계단에서 저장할 때는 대시 판정이 이어지지 않는다.
     private int _lastDodged;
 

@@ -96,6 +96,9 @@ public interface IDamageInfo
 
 public enum PairOrder : byte { Normal, SecondFirst, DeferredFirst }
 
+/// <summary>순서의 칸 대신 쓰는 공격: 없음, 따라붙는 돌진, 원거리 대체.</summary>
+public enum SequenceStead : byte { None, Pursuit, Ranged }
+
 /// <summary>부품 슬롯 하나(적마다 12칸).</summary>
 public struct PartSlot
 {
@@ -104,8 +107,28 @@ public struct PartSlot
     public int Counter;
     public bool Fired;
     public bool LastRanged;
+    /// <summary>이 칸 앞에서 이미 따라붙는 돌진을 썼다.</summary>
+    public bool Pursued;
+    public SequenceStead Stead;
     public PairOrder Pair;
     public EntityId Ref;
+    /// <summary><c>arken_king</c>: 몇 번째 페이즈(0부터), 촉수가 처져 있음, 빈틈에 쌓인 피해와 지난번에 본 체력, 싸움을 시작할 때의 체력.</summary>
+    public byte Form;
+    public bool Limp;
+    public float Wound, Seen, Start;
+    /// <summary><c>arken_king</c>: 왕의 동작과 따로 도는 것들의 때(틱) — 다음 촉수가 솟을 때와 이번 줄에 남은 수, 다음 호위가 일어날 때.</summary>
+    public int NextJab, NextRise;
+    public byte JabsLeft;
+    /// <summary><c>arken_king</c>: 이때부터 다시 땅속으로 다닐 수 있다(틱). 3페이즈에서는 문빛을 다시 쓸 수 있는 때다.</summary>
+    public int NextSink;
+    public bool Field;
+    /// <summary><c>arken_king</c>: 왕이 불러낸 문과 유령 호위대. 처음 부를 때 만든다.</summary>
+    public Parts.ArkenCourt? Court;
+    /// <summary><c>arken_king</c>: 마법 뒤로 걸어 들어와 칠 동작(없으면 0)과, 그때까지 닿지 못하면 그만두는 때(틱).</summary>
+    public byte Next;
+    public int NextBy;
+    /// <summary><c>arken_king</c>: 왕이 제 가슴을 붙드는 것을 이미 보였다. 싸움에 한 번뿐이다.</summary>
+    public bool Held;
 }
 
 /// <summary>적마다 부품 슬롯 12칸(정의 부품 + 모든 페이즈 패턴의 합집합 + 접두사 부품).</summary>

@@ -88,7 +88,7 @@ public static class MetaProgress
         return list;
     }
 
-    /// <summary>이정표가 여는 것 한 줄(결과 화면 "새로 열림"): <c>서클 4 주문 · 비전 구체 · 마을 2계층</c>.</summary>
+    /// <summary>이정표가 여는 것 한 줄(결과 화면 "새로 열림"): <c>서클 4 주문 · 비전 구체 · 제단 2계층</c>.</summary>
     public static string Opens(GameDefs defs, MetaMilestoneDef m)
     {
         var parts = new List<string>();
@@ -107,7 +107,7 @@ public static class MetaProgress
         }
         if (defs.Rules.Meta is { } meta)
             foreach (var t in meta.Tiers)
-                if (t.Milestone == m.Id) parts.Add($"마을 {t.Tier}계층");
+                if (t.Milestone == m.Id) parts.Add($"제단 {t.Tier}계층");
         return string.Join(" · ", parts);
     }
 

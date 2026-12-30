@@ -6,14 +6,15 @@ using DiabloDefenceRemastered.Core.Sim.Run;
 namespace DiabloDefenceRemastered.Core.Save;
 
 /// <summary>
-/// 저장 본문 (설계서 8.3, WP7): <c>save.json</c>(기록·금화·설정·마지막 직업)과 <c>run.json</c>(계단 저장 칸 하나). 파일 위치는 게임 쪽(<c>SaveStore</c>)이 정해 넘긴다.
+/// 저장 본문 (설계서 8.3, WP7): <c>save.json</c>(기록·금화·설정·마지막 직업)과 <c>run.json</c>(멈춘 판 하나). 파일 위치는 게임 쪽(<c>SaveStore</c>)이 정해 넘긴다.
+/// 슬롯마다 하나씩 있다(<see cref="SaveShelf"/>).
 /// <list type="bullet">
 /// <item>폴더가 null(<see cref="InMemory"/>) — 개발 옵션 실행인데 <c>--save-dir</c> 가 없음: 읽지도 쓰지도 않고 기본값으로 메모리에만(9절 "사용자 데이터 보호").</item>
 /// <item>읽기 규칙(v0.7.1): 모르는 키 무시, 기록 한 줄(직업 하나)이 깨지면 그 줄만 버림, 금화·설정은 기록이 깨져도 남김,
 /// <c>version</c> 이 지금보다 높으면 읽기 전용(쓰기는 메모리에만), JSON 이 깨지면 <c>save.json.bad</c> 로 옮기고 기본값.</item>
 /// <item>깊이: 액트가 지금 사슬에 없거나 <c>rooms_hash</c> 가 지금 표와 다르면 깊이만 비운다(나머지 기록은 남김).</item>
 /// <item>쓰기: 임시 파일 → 바꿔치기.</item>
-/// <item>계단 저장(v0.8): <c>{ "version": 1, "run": &lt;RunSnapshot&gt; }</c>. 꺼내기(<see cref="TakeRun"/>)는 읽는 순간 파일을 지운다. 깨진 JSON·<c>required</c> 빠짐은 <c>run.json.bad</c>.</item>
+/// <item>멈춘 판(v0.8): <c>{ "version": 1, "run": &lt;RunSnapshot&gt; }</c>. 방에 들어설 때마다 덮어쓰고 판이 끝나면 지운다(2026-12-28). 깨진 JSON·<c>required</c> 빠짐·정의 불일치는 <c>run.json.bad</c>(<see cref="RejectRun"/>).</item>
 /// </list>
 /// 로그는 <paramref name="log"/> 로 한 줄씩(<c>SAVE …</c>).
 /// </summary>
@@ -22,7 +23,7 @@ public sealed class SaveBook
     public const string SaveFileName = "save.json";
     public const string RunFileName = "run.json";
     public const string BadSuffix = ".bad";
-    /// <summary>계단 저장 파일의 감싸개 판.</summary>
+    /// <summary>멈춘 판 파일의 감싸개 판.</summary>
     public const int RunFileVersion = 1;
 
     private readonly string? _dir;
@@ -109,7 +110,7 @@ public sealed class SaveBook
     /// <summary>주문 선택권과 선택한 주문도 이정표에 포함된다. 기록, 금화와 설정은 보존한다.</summary>
     public bool ResetProgression()
     {
-        if (ReadOnly || PeekRun() is not null) return false;
+        if (ReadOnly || HasRun) return false;
         var previous = _data;
         var fresh = new SaveData();
         _data = previous with
@@ -151,7 +152,8 @@ public sealed class SaveBook
     /// 돌려주는 값: 몇 번째 클리어(못 이겼으면 0)·덩이·파일에 남았는가(읽기 전용 저장이면 거짓 — 메모리 저장은 참).
     /// </summary>
     /// <remarks>2026-12-04: <paramref name="milestones"/> = 이 판이 넘은 해금 이정표(<c>MetaProgress.Reached</c>) — 넘은 판 수를 세고, 처음 넘은 것을 돌려준다(같이 한 번에 씀).</remarks>
-    public RunEndSaved RecordRunEnd(int shards, string? clearedActId, IReadOnlyList<string>? milestones = null)
+    /// <remarks>2026-12-26: <paramref name="fallen"/> = 죽은 판 한 줄. 죽음을 세고 최근 <see cref="SaveData.FallenLimit"/>개만 남긴다(같이 한 번에 씀).</remarks>
+    public RunEndSaved RecordRunEnd(int shards, string? clearedActId, IReadOnlyList<string>? milestones = null, FallenData? fallen = null)
     {
         var fresh = new List<string>();
         var bossShards = 0;
@@ -186,6 +188,11 @@ public sealed class SaveBook
             bonus = _defs.Stages.TryGet(clearedActId, out var act) ? act.Rewards.ClearShardsFor(nth) : 0;
         }
         _data = _data with { ActClears = clears, Milestones = passed, MetaShards = _data.MetaShards + Math.Max(0, shards) + bonus + bossShards };
+        if (fallen is not null)
+        {
+            var deaths = _data.Deaths + 1;
+            _data = _data with { Deaths = deaths, Fallen = [.. _data.Fallen.TakeLast(SaveData.FallenLimit - 1), fallen with { Nth = deaths }] };
+        }
         Write();
         return new RunEndSaved(nth, bonus, !ReadOnly, fresh.Count > 0 ? fresh : null, bossShards);
     }
@@ -260,9 +267,36 @@ public sealed class SaveBook
     private RunDepth? DepthOf(DepthData? d) =>
         d is null || !_defs.Stages.TryGet(d.Act, out var act) ? null : new RunDepth(RunPlanner.ActNumber(_defs, act), d.Room);
 
-    // ── 계단 저장 ─────────────────────────────────────────
+    // ── 멈춘 자리 ─────────────────────────────────────────
 
-    /// <summary>타이틀 이어 하기 한 줄용. 없거나 읽을 수 없으면 null(파일은 건드리지 않음).</summary>
+    /// <summary>
+    /// 이야기에서 멈춘 자리. 자리를 남긴 적이 없는 저장이면, 끝낸 판이 있거나 튜토리얼을 마친 사람은 제사장(문이 액트로 이어지는 길)에서, 아니면 숲길 처음부터 시작한다.
+    /// </summary>
+    public PlaceData Place => _data.Place is { } p && _defs.Stages.TryGet(p.Stage, out var stage) && stage.Road is not null ? p
+        : new PlaceData { Stage = (_data.TutorialDone ? Hub : First)?.Id ?? "", Awake = _data.TutorialDone, Returned = _data.TutorialDone };
+
+    /// <summary>이야기가 시작되는 길. 다른 길의 문이 가리키지 않는 첫 길 스테이지다.</summary>
+    private StageDef? First => _defs.Stages.All.FirstOrDefault(s => s.Road is not null && !_defs.Stages.All.Any(o => o.Road?.Door?.To.Id == s.Id));
+    /// <summary>납골당으로 내려가는 문이 있는 곳(제사장).</summary>
+    public StageDef? Hub => _defs.Stages.All.FirstOrDefault(s => s.Road?.Door?.To is { IsBound: true, Def.Road: null });
+
+    /// <summary>멈춘 자리를 남긴다. 제사장에 닿으면 튜토리얼을 마친 것이다. <paramref name="seconds"/> = 지난 저장 뒤로 플레이한 시간.</summary>
+    public void SavePlace(PlaceData place, int seconds, DateTimeOffset now)
+    {
+        _data = _data with { Place = place, TutorialDone = _data.TutorialDone || place.Stage == Hub?.Id };
+        Touch(seconds, now);
+    }
+
+    /// <summary>플레이한 시간을 더하고 마지막으로 한 때를 남긴다.</summary>
+    public void Touch(int seconds, DateTimeOffset now)
+    {
+        _data = _data with { PlaySeconds = _data.PlaySeconds + Math.Max(0, seconds), LastPlayed = now };
+        Write();
+    }
+
+    // ── 멈춘 판 ───────────────────────────────────────────
+
+    /// <summary>납골당 안에서 멈춘 판. 없거나 읽을 수 없으면 null(파일은 건드리지 않음).</summary>
     public RunSnapshot? PeekRun()
     {
         if (RunPath is not { } path || !File.Exists(path)) return null;
@@ -276,58 +310,37 @@ public sealed class SaveBook
         }
     }
 
-    /// <summary>
-    /// 이어 하기를 고른 순간: 읽고 <b>바로 지운다</b>. 없으면 null. JSON 이 깨졌거나 <c>required</c> 가 빠졌으면 <c>run.json.bad</c> 로 옮기고 null.
-    /// 정의 불일치(<c>Format</c> 다름 포함)는 <c>RunSession</c> 이어 하기 생성자가 낸다 — 이때도 파일은 이미 지워졌다.
-    /// </summary>
-    public RunSnapshot? TakeRun()
+    /// <summary>멈춘 판 파일이 있는가(읽을 수 없어도 참).</summary>
+    public bool HasRun => RunPath is { } path && File.Exists(path);
+
+    /// <summary>이을 수 없는 판(깨진 파일·정의 불일치)을 <c>run.json.bad</c> 로 치운다.</summary>
+    public void RejectRun(string why)
     {
-        if (RunPath is not { } path || !File.Exists(path)) return null;
-        string text;
-        try
-        {
-            text = File.ReadAllText(path);
-        }
-        catch (IOException ex)
-        {
-            _log($"SAVE run.json 을 읽지 못했다: {ex.Message}");
-            return null;
-        }
-        try
-        {
-            var snap = ParseRun(text);
-            File.Delete(path);
-            _log($"SAVE run.json 을 꺼냈다(지움) next_act={snap.NextActId}");
-            return snap;
-        }
-        catch (Exception ex) when (ex is JsonException or InvalidOperationException or NotSupportedException)
-        {
-            MoveBad(path);
-            _log($"SAVE run.json 이 깨져 {RunFileName}{BadSuffix} 로 옮겼다: {ex.Message}");
-            return null;
-        }
+        if (RunPath is not { } path || !File.Exists(path)) return;
+        MoveBad(path);
+        _log($"SAVE run.json 을 이을 수 없어 {RunFileName}{BadSuffix} 로 옮겼다: {why}");
     }
 
-    /// <summary>계단 저장 쓰기(있던 저장은 덮음). 메모리 전용이면 쓰지 않는다.</summary>
+    /// <summary>멈춘 판 쓰기(있던 것은 덮음). 메모리 전용·읽기 전용이면 쓰지 않는다.</summary>
     public void SaveRun(RunSnapshot snapshot)
     {
         ArgumentNullException.ThrowIfNull(snapshot);
-        if (RunPath is not { } path) return;
+        if (RunPath is not { } path || ReadOnly) return;
         var root = new JsonObject
         {
             ["version"] = RunFileVersion,
             ["run"] = JsonNode.Parse(snapshot.ToJson()),
         };
         WriteAtomic(path, root.ToJsonString());
-        _log($"SAVE run.json 을 썼다 next_act={snapshot.NextActId}");
+        _log($"SAVE run.json 을 썼다 act={snapshot.NextActId} room={(snapshot.Room is { } r ? r.Index + 1 : 1)}");
     }
 
-    /// <summary>새 게임으로 이어 할 판을 버린다(기록하지 않음).</summary>
+    /// <summary>끝난 판을 지운다. 죽은 판은 되돌릴 수 없다.</summary>
     public void DiscardRun()
     {
-        if (RunPath is not { } path || !File.Exists(path)) return;
+        if (RunPath is not { } path || ReadOnly || !File.Exists(path)) return;
         File.Delete(path);
-        _log("SAVE run.json 을 버렸다");
+        _log("SAVE run.json 을 지웠다");
     }
 
     private static RunSnapshot ParseRun(string text)
@@ -343,11 +356,11 @@ public sealed class SaveBook
         return RunSnapshot.FromJson(run.ToJsonString());
     }
 
-    /// <summary>RunSnapshot 생성자 인자의 JSON 이름(snake_case) — 모두 있어야 한다.</summary>
+    /// <summary>RunSnapshot 생성자 인자의 JSON 이름(snake_case) — 기본값이 있는 것 말고는 모두 있어야 한다.</summary>
     private static readonly string[] SnapshotKeys =
     [
         .. typeof(RunSnapshot).GetConstructors().OrderByDescending(c => c.GetParameters().Length).First().GetParameters()
-            .Select(p => JsonNamingPolicy.SnakeCaseLower.ConvertName(p.Name!)),
+            .Where(p => !p.HasDefaultValue).Select(p => JsonNamingPolicy.SnakeCaseLower.ConvertName(p.Name!)),
     ];
 
     // ── save.json 읽기·쓰기 ─────────────────────────────────
@@ -410,6 +423,14 @@ public sealed class SaveBook
                 records[actId] = map;
             }
 
+        var fallen = new List<FallenData>();
+        if (root["fallen"] is JsonArray fa)
+            foreach (var node in fa)
+            {
+                try { if (node?.Deserialize<FallenData>(SaveData.ReadOptions) is { } f) fallen.Add(f); }
+                catch (JsonException ex) { _log($"SAVE 죽은 판 한 줄이 깨져 버렸다: {ex.Message}"); }
+            }
+
         var ranks = ReadRanks(root["meta_ranks"]);
         var shards = Math.Max(0, Int(root, "meta_shards") ?? 0);
         if (version < 5)
@@ -427,10 +448,27 @@ public sealed class SaveBook
             MetaRanks = ranks,
             ActClears = ReadRanks(root["act_clears"]),   // 판 2(2026-11-18) — 판 1 저장에는 없음 = 빈 표
             Milestones = ReadRanks(root["milestones"]),   // 판 3(2026-12-04) — 앞 판 저장에는 없음 = 빈 표
+            // 판 6(2026-12-26) — 앞 판 저장에는 없음 = 0·빈 목록. 이미 끝난 판이 있으면 튜토리얼을 다시 시키지 않는다
+            Deaths = Math.Max(fallen.Count, Int(root, "deaths") ?? 0),
+            Fallen = [.. fallen.TakeLast(SaveData.FallenLimit)],
+            TutorialDone = records.Count > 0 || root["tutorial_done"] is JsonValue td && td.TryGetValue<bool>(out var done) && done,
+            Place = ReadPlace(root["place"]),   // 판 7(2026-12-28)
+            LastPlayed = root["last_played"] is JsonValue lp && lp.TryGetValue<DateTimeOffset>(out var played) ? played : null,
+            PlaySeconds = Math.Max(0, Int(root, "play_seconds") ?? 0),
             LastHero = root["last_hero"] is JsonValue lh && lh.TryGetValue<string>(out var s) ? s : null,
             Settings = settings,
             Records = Freeze(records),
         };
+    }
+
+    private PlaceData? ReadPlace(JsonNode? node)
+    {
+        try { return node?.Deserialize<PlaceData>(SaveData.ReadOptions); }
+        catch (JsonException ex)
+        {
+            _log($"SAVE 멈춘 자리가 깨져 버렸다: {ex.Message}");
+            return null;
+        }
     }
 
     private bool DepthStillValid(DepthData d, out string why)

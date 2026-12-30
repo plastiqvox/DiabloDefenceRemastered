@@ -8,6 +8,7 @@ namespace DiabloDefenceRemastered.UI;
 public static class RoomPathArt
 {
     private const float Step = 31f;
+    internal const float RowHeight = 33f;
     private static readonly Rgb Brass = new(185, 153, 99), Ink = new(17, 15, 17), Future = new(150, 143, 132);
 
     public static RectF Box(int index, int count, float y)
@@ -59,7 +60,7 @@ public static class RoomPathArt
                 Shape(c, center + new Vector2(5f, 6f), Brass, 1f, [new(0, 0), new(1.5f, 1.5f), new(4, -1), new(4.8f, -0.2f), new(1.5f, 3), new(-0.8f, 0.8f)]);
             }
         }
-        return cells.Count > 0 ? y + 33f : y;
+        return cells.Count > 0 ? y + RowHeight : y;
     }
 
     public static SkillTip Tip(AppServices app, RoomStripCell cell)

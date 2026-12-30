@@ -67,7 +67,7 @@ public sealed class MusicPlayer : IDisposable
         if (!_choice.TryChange(key, out var music, out var line, out var warning))
         {
             if (warning is not null) _log.Warn(warning);
-            return;   // 같은 곡 — 이어 틂
+            return;   // 같은 곡 — 이어 틂. 끈 채로 또 부르면 그대로 조용하다
         }
         _log.Info(line!);
         if (_muted) return;
@@ -77,8 +77,9 @@ public sealed class MusicPlayer : IDisposable
         _fading = _current;
         _current = null;
         _fadeStart = now.Value;
-        _pending = music!;
-        StartRead(music!.File);
+        _pending = music;
+        if (music is null) return;   // 음악 없는 스테이지: 옛 곡만 줄여 끈다
+        StartRead(music.File);
         TrimReads(music.File);
     }
 
@@ -100,7 +101,7 @@ public sealed class MusicPlayer : IDisposable
             }
             else
             {
-                fading.Volume = Mixed(fadeLeft, now);
+                fading.Volume = Mixed(fading, fadeLeft, now);
             }
         }
 
@@ -110,10 +111,10 @@ public sealed class MusicPlayer : IDisposable
             _pending = null;
             var song = read.Status == TaskStatus.RanToCompletion ? read.Result : null;
             if (song is null) _log.Warn($"AUDIO 곡 파일을 읽지 못했다: {next.File}");
-            else _current = Create(next, song);
+            else _current = Create(next, song, now);
         }
 
-        if (_current is { } cur) cur.Volume = Mixed(1f, now);
+        if (_current is { } cur) cur.Volume = Mixed(cur, 1f, now);
     }
 
     public void AddLevels()
@@ -147,7 +148,7 @@ public sealed class MusicPlayer : IDisposable
         _fading = _current = null;
     }
 
-    private Track? Create(MusicDef music, Song song)
+    private Track? Create(MusicDef music, Song song, AppTick now)
     {
         try
         {
@@ -159,7 +160,7 @@ public sealed class MusicPlayer : IDisposable
             instance.Play();
             DeviceSource.Prepare(instance);
             AudioTape.Active?.Start(instance, Path.Combine(_root, music.File), 0f, 0f, 0f, 0f, music.Loop);
-            return new Track(effect, instance, new LevelCursor(music.File, song.Levels, looped: music.Loop, mono: false));
+            return new Track(effect, instance, new LevelCursor(music.File, song.Levels, looped: music.Loop, mono: false), music.Volume, now.Value, Ticks(music.FadeIn));
         }
         catch (Exception ex) when (ex is ArgumentException or InvalidOperationException or NotSupportedException or InstancePlayLimitException or NoAudioHardwareException)
         {
@@ -168,9 +169,9 @@ public sealed class MusicPlayer : IDisposable
         }
     }
 
-    private float Mixed(float fade, AppTick now)
+    private float Mixed(Track track, float fade, AppTick now)
     {
-        var v = _volume * fade;
+        var v = MathF.Min(1f, _volume * track.Gain) * fade * track.Rise(now);
         if (now.Value < _duckUntil) v *= _rules.VoiceDuck.To;
         if (_paused) v *= _rules.PauseMusic;
         return Math.Clamp(v, 0f, 1f);
@@ -206,12 +207,22 @@ public sealed class MusicPlayer : IDisposable
 
     private sealed record Song(byte[] Bytes, LevelEnvelope Levels);
 
-    private sealed class Track(SoundEffect effect, SoundEffectInstance instance, LevelCursor levels) : IDisposable
+    private sealed class Track(SoundEffect effect, SoundEffectInstance instance, LevelCursor levels, float gain, long startTick, long riseTicks) : IDisposable
     {
+        /// <summary>곡마다 정한 배율(<see cref="MusicDef.Volume"/>).</summary>
+        public float Gain => gain;
         public SoundEffectInstance Instance { get; } = instance;
         public LevelCursor Levels { get; } = levels;
         /// <summary>설정·페이드·덕킹까지 반영한 음량(합 조절 전).</summary>
         public float Volume { get; set; }
+
+        /// <summary>켤 때 커지는 정도(0~1, <see cref="MusicDef.FadeIn"/>). 곡을 만든 프레임이 늦어 틱을 몇 개 건너뛰어도 튀지 않게 처음은 완만하다.</summary>
+        public float Rise(AppTick now)
+        {
+            if (riseTicks <= 0) return 1f;
+            var t = Math.Clamp((now.Value - startTick) / (float)riseTicks, 0f, 1f);
+            return t * t * (3f - 2f * t);
+        }
 
         public void Dispose()
         {

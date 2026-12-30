@@ -64,6 +64,10 @@ public sealed record WeaponDef : IDef
     [JsonIgnore]
     public bool Guard => Pattern is "frost_shield" or "spark_shield";
 
+    /// <summary>프리징 스트라이크(2026-12-27): 처음 누르면 검을 들고, 든 동안 같은 키가 한 번씩 휘두르기가 된다(<c>HeroStrike</c>).</summary>
+    [JsonIgnore]
+    public bool Strike => Pattern is "strike";
+
     [PartKind(PartKind.Targeting)]
     public PartDef? Targeting { get; init; }
     public DefRef<ProjectileDef>? Projectile { get; init; }

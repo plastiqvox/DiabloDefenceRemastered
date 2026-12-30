@@ -56,6 +56,8 @@ public sealed record SpriteSetDef : IDef
     /// <summary>이 묶음에 쓰는 원작 TRN 변종 이름(<c>""</c> = 원색). 적 정의의 <c>variant</c> 는 이 안에 있어야 한다.</summary>
     public IReadOnlyList<string> Variants { get; init; } = [""];
     public required ClipSetDef Clips { get; init; }
+    /// <summary>클립 말고 이 몸이 더 쓰는 몸짓 그림(지켜봄·엎드림·비틀거림 등). 어느 장을 그릴지는 그 몸의 코드가 정하고, 여기 적은 그림은 묶음과 함께 읽힌다.</summary>
+    public IReadOnlyList<DefRef<SpriteDef>> Poses { get; init; } = [];
 }
 
 /// <summary>

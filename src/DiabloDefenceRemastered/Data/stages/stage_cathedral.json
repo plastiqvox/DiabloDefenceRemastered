@@ -1,13 +1,13 @@
 // 스테이지 1 = 액트 1 대성당 — 단계 2 전체 판 (설계서 6.12, 기획 2.5·10.3·14.1 단계 2). 소유 WP4. 단계 1 slice 판은 지웠다(두 판을 같이 두지 않는다).
 // 방 아홉: 1~4 일반, 5 정예(로트피스트), 6 일반, 7 정예(블랙애시), 8 일반, 9 보스(해골왕 — 맵 cathedral_arena). 마지막 액트라 해골왕 처치 = 승리(계단·next_act 는 단계 3).
-// 일반·정예 방은 8개 맵 덱을 섞어 쓴다. 동시 최대는 맵 넓이 배율을 곱한다.
+// 일반 방은 8개 맵 덱을 섞어 쓴다. 중간 보스 방은 안쪽 벽이 없는 cathedral_court 하나다(2026-12-26 사용자 "보스 맵은 개활지에서"). 동시 최대는 맵 넓이 배율을 곱한다.
 // 2번 방 궁수는 행진으로 처음 만난다. 5·7번 방은 중간 보스의 공격과 겹치는 지원 병종을 줄인다.
 // 문 보상 가중은 기획 11.4(v0.9 — 회복 문 15·상인 8·8·6), 1번 방 보상 = 마법서 고정, 정예·보스 방 앞 문은 덤 보상(같은 가중 — 3.6 ③).
 {
   "stages": [
     { "id": "stage_cathedral", "name": "납골당",
       "room_maps": { "normal": ["cathedral_room_a", "cathedral_room_b", "cathedral_room_c", "cathedral_room_d", "cathedral_room_e", "cathedral_room_f", "cathedral_room_g", "cathedral_room_h"],
-                     "elite":  ["cathedral_room_a", "cathedral_room_b", "cathedral_room_c", "cathedral_room_d", "cathedral_room_e", "cathedral_room_f", "cathedral_room_g", "cathedral_room_h"],
+                     "elite":  ["cathedral_court"],
                      "boss": "cathedral_arena" },
       "rooms": [
         { "kind": "normal", "from": "00:00", "to": "01:00", "number": 1, "floor": 1 },
@@ -30,7 +30,10 @@
                    "room_shards": { "base": 2, "per_room": 1, "elite_mul": 1, "boss_mul": 1 }, "clear_shards": [200, 40, 15] },
       "lighting": { "ambient": [200, 200, 215], "darkness": 0.87,     // 2026-11-13 사용자 요청 "더 어둡게"·"아직도 환하다" — 0.5 → 0.72(주변 밝기 0.39 → 0.22). 2026-11-15 "좀더 시야를 좁게 어둡게" — 0.72 → 0.82(0.22 → 0.14), 다시 "좀더 시야 좁게하고 어둡게" 0.87(0.10)
                     "hero_light": { "color": [255, 240, 220], "radius": 300, "draw_scale": 0.8 },   // 2026-11-29 사용자 "시야도 300 으로 바꾸자 기본은" 380 → 300(그리는 빛 240, 원거리 적 띠 220~320 은 그대로 — 사용자 결정). draw_scale 0.8(2026-11-15 "시야 좁게" — 그리는 빛만 304px, 판정 380 그대로). 시야 반경(10.7) — 2026-11-13 사용자 요청 "시야를 줄여" 420 → 380(검사 하한 13.5-15 — 원거리 적 kite 띠 + 여유가 빛 안이어야 함)
-                    "unit_min_light": 0.6, "enemy_min_light": 0.35, "lights": [] },   // 2026-12-22 적만 0.6 → 0.35, 시체는 하한 없음(어둠 속에서 평평하게 떠 보임)
+                    "unit_min_light": 0.6, "enemy_min_light": 0.35,
+                    // 색이 빠진 잿빛 황토(2026-12-28 장소별 색감)
+                    "grade": { "shadow": [1.00, 0.97, 0.88], "high": [1.08, 1.00, 0.84], "saturation": 0.86, "contrast": 0.24 },
+                    "lights": [] },   // 2026-12-22 적만 0.6 → 0.35, 시체는 하한 없음(어둠 속에서 평평하게 떠 보임)
       // 적 성장(2026-11-15 사용자 결정 "방 순번 + 액트 배율"): 방마다 체력 +8%·피해 +4%(방 9 = 체력 ×1.64·피해 ×1.32 — 처음 +15%·+7% 는 자동 조작이 2~4번 방에서 죽어 낮춤).
       // hp[0]·damage[0] = 액트 배율(액트 1 = 1, 액트가 바뀔 때 크게 — 밸런스 방향 2026-11-15).
       // 방 안 시간 성장(hp[1]·damage[1])은 room_* 가 있으면 쓰지 않는다 — 방 없는 월드(개발 아레나)만
@@ -76,8 +79,8 @@
         { "at": "09:25", "type": "ring", "enemy": "zombie", "count": 12, "radius": 420 },
         { "at": "09:30", "type": "banner", "text": "땅이 울린다…", "duration": 3, "shake": { "px": 1, "duration": 30 } },
         { "at": "10:00", "type": "boss", "enemy": "skeleton_king", "at_entry": "gate_ne" },
-        { "at": "10:40", "type": "room_supply", "anchor": "room_blood", "pickup": "healing_potion" },
-        { "at": "12:40", "type": "room_supply", "anchor": "room_blood", "pickup": "magnet_rune" },
-        { "at": "13:40", "type": "room_supply", "anchor": "room_grate", "pickup": "healing_potion" } ] }
+        { "at": "10:40", "type": "room_supply", "anchor": "supply_west", "pickup": "healing_potion" },
+        { "at": "12:40", "type": "room_supply", "anchor": "supply_west", "pickup": "magnet_rune" },
+        { "at": "13:40", "type": "room_supply", "anchor": "supply_east", "pickup": "healing_potion" } ] }
   ]
 }

@@ -148,7 +148,8 @@ public sealed class ShopService(World world) : IShop
         Wallet.TrySpend(world, c.Price);
         HeroEquipment.Equip(world, slot, item);
         shop.Cards[card] = c with { Bought = true };
-        world.Presentation.Cue(new CueEvent(world.Tick, CueKind.ShopBuy, world.Hero.Pos, world.Defs.ItemBases.Get(item.BaseId)));
+        world.Presentation.Cue(new CueEvent(world.Tick, CueKind.ShopBuy, world.Hero.Pos, world.Defs.ItemBases.Get(item.BaseId),
+            Pattern: item is { Prefix: not null, Suffix: not null } ? "double_affix" : null));
     }
 
     /// <summary>페핀 카드 하나: 주머니 +1·빠른 물약 +1·채우기(칸 가득), 그 뒤 세 카드의 값·다 올림을 지금 물약 칸 상태로 다시.</summary>

@@ -29,6 +29,7 @@ public sealed class ChestOverlay(GameFlow flow, World world) : IScene
         var progression = world.Progression ?? throw new InvalidOperationException("성장 모듈(IProgression)이 없는 월드에서 상자 창");
         _reward = progression.OpenChest();
         _openTick = flow.Now.Value;
+        flow.Shade.Cover(_openTick, .45f);
         flow.LogScene("Chest");
         flow.App.Audio?.PlayUi("chest_open");
     }
@@ -56,6 +57,7 @@ public sealed class ChestOverlay(GameFlow flow, World world) : IScene
     {
         _done = true;
         flow.App.Audio?.PlayUi("menu_select");
+        flow.Shade.Uncover(flow.Now.Value);
         _stack?.Pop();
     }
 
@@ -63,7 +65,7 @@ public sealed class ChestOverlay(GameFlow flow, World world) : IScene
     {
         if (flow.Canvas is not { } c) return;
         c.Begin(rc);
-        Ui.Dim(c, 0.45f);
+        Ui.Dim(c, flow.Shade.Depth(flow.Now.Value));
         Ui.Centered(c, "상자", Theme.Width / 2, 120, Theme.TitleText, Theme.Gold);
         var t = Math.Clamp(Age / (float)OpenTicks, 0f, 1f);
         var items = _reward.Items;
@@ -84,6 +86,7 @@ public sealed class ChestOverlay(GameFlow flow, World world) : IScene
             c.Text(line, new Vector2(r.X0 + 64, r.Y0 + 18), Theme.BodyText, item.Kind == ChestItemKind.Evolution ? Theme.Gold : Theme.Text, appear);
         }
         if (t >= 1f) Ui.HintCentered(c, "[Enter] 계속", Theme.Width / 2, Theme.Height - 60, Theme.BodyText, Theme.TextDim);
+        PlayScene.DrawSubtitle(c, flow.App.Audio?.Subtitle, Theme.Height - 22);
         c.End();
     }
 }

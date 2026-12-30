@@ -1,6 +1,10 @@
 namespace DiabloDefenceRemastered.Core.Defs;
 
-public sealed record DialogueCaption(float At, string Text);
+/// <summary>PhaseAfter는 현재 문장을 마치고 페이즈 대사로 넘어갈 수 있는 원음 기준 시각(초).</summary>
+public sealed record DialogueCaption(float At, string Text, float? PhaseAfter = null);
+
+/// <summary>단발음의 재생 끝(앞을 자른 뒤 초)과 최대 진폭. 0인 항목은 원음을 유지한다.</summary>
+public readonly record struct SoundEnvelope(float FadeEnd, float TargetPeak);
 
 // 소리 데이터 (설계서 6.15, 계약 WP1b, 데이터·검사기·재생은 WP8). 시뮬레이션(Core Sim/)은 이 형들을 쓰지 않는다 —
 // 시뮬레이션은 신호(CueEvent)만 내고, 게임 AudioSystem 이 연결 표로 소리를 고른다(7.9).
@@ -14,6 +18,8 @@ public sealed record SoundDef : IDef
     public required string Id { get; init; }
     /// <summary>여럿이면 무작위(게임 쪽 난수 — 시뮬레이션 난수와 따로).</summary>
     public IReadOnlyList<string> Files { get; init; } = [];
+    /// <summary>파일이 여럿이면 직전에 실제로 재생된 파일을 다음 추첨에서 뺀다.</summary>
+    public bool AvoidRepeat { get; init; }
     /// <summary>재생 파일 경로별 한국어 자막. 파일 순서가 바뀌어도 대사와 함께 간다.</summary>
     public IReadOnlyDictionary<string, string>? Subtitles { get; init; }
     public IReadOnlyList<DialogueCaption> Captions { get; init; } = [];
@@ -41,9 +47,10 @@ public sealed record SoundDef : IDef
     /// 최고조가 착지 뒤에 와 충돌음을 덮었다 — 앞을 잘라 끝이 착지와 맞게 한다. 길이 계산(<c>SoundMixer</c>)도 그만큼 줄인다.
     /// </summary>
     public float Start { get; init; }
+    public SoundEnvelope Envelope { get; init; }
     /// <summary>
     /// 장판 반복 소리의 들리는 거리(월드 px, 2026-12-02 사용자 "파이어월 주변에 가면 불 타는 소리"): 있으면 주인공과 가장 가까운 장판 가장자리 사이 거리가
-    /// 0 이면 다 들리고 이 거리에서 0(부드럽게). 없으면 거리에 따라 줄이지 않는다(<c>HazardLoops</c>).
+    /// 0 이면 다 들리고 이 거리에서 0(부드럽게). 숲길의 단발 환경음은 소리가 난 지점부터 바닥 거리로 잰다.
     /// </summary>
     public float? HearRadius { get; init; }
     /// <summary>녹음에 박힌 짧은 '딱' 소리를 읽을 때 누른다(<see cref="Audio.ClickSoftener"/>). 원본 파일은 바꾸지 않는다.</summary>
@@ -58,6 +65,10 @@ public sealed record MusicDef : IDef
     public required string Id { get; init; }
     public required string File { get; init; }
     public bool Loop { get; init; } = true;
+    /// <summary>켤 때 이만큼(초)에 걸쳐 커진다. 0 이면 처음부터 제 음량. 반복점을 맞추느라 파형 중간에서 시작하는 곡은 바로 켜면 톡 튄다.</summary>
+    public float FadeIn { get; init; }
+    /// <summary>설정 음량에 곱하는 이 곡만의 배율. 효과음 없이 홀로 들리는 곡을 싸우는 장면만큼 들리게 키운다. 곱한 값은 1을 넘지 않는다.</summary>
+    public float Volume { get; init; } = 1f;
     /// <summary>이 곡이 쓰는 자원 묶음(v0.6, 6.15·6.17 — 헬파이어 음악은 <c>hfmusic</c>). 음악은 꺼지지 않고 <see cref="Fallback"/> 으로 바뀐다.</summary>
     public IReadOnlyList<ContentBundle> Requires { get; init; } = [];
     /// <summary>
@@ -155,6 +166,7 @@ public sealed record AudioRulesDef
     public float MinInterval { get; init; } = 0.05f;
     public float MonsterHitInterval { get; init; } = 0.08f;
     public MonsterDeathAudioDef MonsterDeath { get; init; } = new();
+    public CrowdAudioDef Crowd { get; init; } = new();
     /// <summary>화면 밖 판정 때 시야를 넓히는 값(px).</summary>
     public float OffscreenMargin { get; init; } = 100f;
     public float Pan { get; init; } = 0.5f;
@@ -198,6 +210,18 @@ public sealed record MonsterDeathAudioDef
 {
     public int Voices { get; init; } = 4;
     public float SameKindInterval { get; init; } = 0.1f;
+}
+
+/// <summary>몬스터가 맞고 죽는 소리가 몰릴 때 뒤의 것을 여리게 하는 규칙. 음량을 한꺼번에 낮추면 한 마리를 잡을 때도 힘이 빠져서 몰린 정도로만 줄인다.</summary>
+public sealed record CrowdAudioDef
+{
+    /// <summary>이만큼은 줄이지 않는다.</summary>
+    public float Free { get; init; } = 2f;
+    /// <summary>넘은 하나마다 줄이는 몫. 0 이면 쓰지 않는다.</summary>
+    public float Step { get; init; }
+    public float Floor { get; init; } = 0.55f;
+    /// <summary>쌓인 수가 e 분의 1로 줄어드는 시간(초).</summary>
+    public float Fade { get; init; } = 0.45f;
 }
 
 /// <summary>저장 파일에 음량이 없을 때의 기본값(0~1).</summary>

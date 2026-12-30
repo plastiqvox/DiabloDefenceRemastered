@@ -5,10 +5,10 @@ namespace DiabloDefenceRemastered.Scenes;
 
 /// <summary>
 /// 직업 고르기 (설계서 8.1 — 직업 단계 WP9, 기획 4.5·12.5). 카드(정의 순서): 아이콘(없으면 칸만)·이름·설명, 꺼진 직업은 어둡게 + 빠진 MPQ 이름.
-/// ←→ 와 Enter, 1~4, 클릭으로 고른다. 고른 직업으로 <c>SetLastHero</c> 를 쓰고(<c>PlayScene</c> 이 판 시작 때) 바로 판을 연다. Esc 는 타이틀로.
+/// ←→ 와 Enter, 1~4, 클릭으로 고른다. 고른 직업으로 <c>SetLastHero</c> 를 쓰고(<c>PlayScene</c> 이 판 시작 때) <paramref name="start"/> 가 만든 장면을 연다. Esc 는 타이틀로.
 /// 처음 포커스는 <see cref="GameFlow.ResolveHero"/>(저장의 마지막 직업).
 /// </summary>
-public sealed class HeroSelectScene(GameFlow flow) : IScene
+public sealed class HeroSelectScene(GameFlow flow, Func<HeroClassDef, IScene> start) : IScene
 {
     public const float CardWidth = 200f;
     public const float CardHeight = 260f;
@@ -79,7 +79,7 @@ public sealed class HeroSelectScene(GameFlow flow) : IScene
         }
         flow.App.Audio?.PlayUi("menu_select");
         flow.App.Save.SetLastHero(hero.Id);
-        _stack?.Replace(TitleScene.StartRun(flow, hero));
+        _stack?.Replace(start(hero));
     }
 
     private static RectF CardRect(int i, int n)

@@ -26,6 +26,7 @@ public sealed class HeroControlSystem : ISimSystem
             hero.Intent = MoveIntent.Hold;
             hero.DashTime = 0f;
             hero.Sprinting = false;
+            Weapons.HeroStrike.Drop(world, hero);
             Animate(world, hero, ClipKind.Die, loop: false);
             return;
         }
@@ -62,6 +63,17 @@ public sealed class HeroControlSystem : ISimSystem
             return;
         }
 
+        // 얼음 검을 휘두르는 중(2026-12-27 프리징 스트라이크): 이동 입력 대신 벤 쪽으로 몸을 실어 내딛는다
+        if (Weapons.HeroStrike.Swinging(hero) && world.Outcome == RunOutcome.Running)
+        {
+            var step = Weapons.HeroStrike.Step(hero);
+            hero.Facing = hero.Strike.Dir;
+            hero.MoveSpeed = step / World.Dt;
+            hero.Intent = step > 1e-4f ? MoveIntent.Heading(hero.Strike.Dir) : MoveIntent.Hold;
+            Animate(world, hero, ClipKind.Attack, loop: false);
+            return;
+        }
+
         var move = world.Outcome == RunOutcome.Running ? world.Command.Move : Vector2.Zero;
         var len = move.Length();
         // 채널 주문 중 서 있으면: 줄기 쪽을 보고 그 주문의 시전 그림을 되풀이(걸으면 아래 걷기 — 이동 방향이 곧 줄기 방향).
@@ -76,6 +88,7 @@ public sealed class HeroControlSystem : ISimSystem
         }
         if (len > 1e-3f)
         {
+            Weapons.HeroStrike.End(hero);
             var dir = move / len;
             if ((world.Command.Buttons & CommandButtons.Sprint) != 0 && !hero.Exhausted && hero.Stamina > 0f
                 && hero.ChannelSlot < 0 && hero.KnockbackTime <= 0f && world.Defs.Rules.Hero?.Blink is { } rules)
@@ -86,7 +99,10 @@ public sealed class HeroControlSystem : ISimSystem
             var gait = hero.Sprinting ? ClipKind.Run : ClipKind.Walk;
             hero.Footwork = Art.HeroFootwork.Next(hero, gait, dir, world.Tick);
             hero.Facing = dir;
-            hero.Intent = MoveIntent.Heading(dir, MathF.Min(1f, len));
+            var pace = MathF.Min(1f, len);
+            if (world.Map?.Id == "isle" && world.Arena is { } grid)
+                pace *= ShrineStairs.At(ShrineStairs.Floor(grid.Iso, hero.Pos)).Speed(dir);
+            hero.Intent = MoveIntent.Heading(dir, pace);
             Animate(world, hero, gait, loop: true);
         }
         else
@@ -103,13 +119,23 @@ public sealed class HeroControlSystem : ISimSystem
     /// <summary>클립 고르기·진행. 고른 직업의 그림 묶음이 없으면(시험 월드) 클립 이름만 바꾼다.</summary>
     private static void Animate(World world, Hero hero, ClipKind clip, bool loop, float fitSeconds = 0f)
     {
-        if (hero.Anim.Clip != clip || (hero.Anim.Done && loop))
+        // 서서 채널을 시작하면 쏘는 순간의 한 번짜리 재생이 남아 있다. 되풀이로 바꾸지 않으면 겨누는 자세가 나오지 않는다
+        if (hero.Anim.Clip != clip || loop && (hero.Anim.Done || !hero.Anim.Loop))
         {
-            // 두 보행 클립의 발 교대 시점이 같다. Shift 전환에서 디딘 발을 유지한다.
-            var keepPhase = clip is ClipKind.Walk or ClipKind.Run && hero.Anim.Clip is ClipKind.Walk or ClipKind.Run;
-            var time = keepPhase ? hero.Anim.Time : 0f;
+            var (from, time) = (hero.Anim.Clip, hero.Anim.Time);
             hero.Anim.Play(clip, loop);
-            hero.Anim.Time = time;
+            if (clip is ClipKind.Walk or ClipKind.Run)
+            {
+                // 두 보행 클립의 발 교대 시점이 같다. Shift 전환에서 디딘 발을 유지한다(한 장의 시간이 서로 달라 장 번호로 옮긴다).
+                // 서 있다가 나서면 앞에 둔 발이 이미 디디고 있는 장부터 걷는다.
+                float Step(ClipKind c) => world.HeroClass?.Sprites is { IsBound: true } art ? art.Def.Clips.Get(c)?.FrameTime ?? art.Def.FrameTime : 0f;
+                hero.Anim.Time = from switch
+                {
+                    ClipKind.Walk or ClipKind.Run => Step(from) > 0f ? time / Step(from) * Step(clip) : time,
+                    ClipKind.Idle => (clip == ClipKind.Run ? Art.HeroBlend.RunFrom : Art.HeroBlend.WalkFrom) * Step(clip),
+                    _ => 0f,
+                };
+            }
         }
         if (world.HeroClass?.Sprites is not { IsBound: true } setRef) return;
         var set = setRef.Def;

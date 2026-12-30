@@ -27,6 +27,10 @@ public sealed partial class Telegraph : IEntity
     // 소유자가 먼저 사라져도 이미 예약한 폭발은 끝까지 표시한다.
     public bool BossWarning;
     public int SpawnTick;
+    /// <summary>아르켄의 촉수가 솟을 자리. 위험 원 대신 갈라지는 금과 솟는 촉수를 그린다.</summary>
+    public bool Sprout;
+    /// <summary>땅속의 아르켄이 솟을 자리. 원을 그리지 않고 달려온 금과 벌어지는 구멍이 대신 알린다.</summary>
+    public bool Gate;
 
     public float Progress => Duration > 0f ? Math.Clamp(1f - TimeLeft / Duration, 0f, 1f) : 0f;
 
@@ -44,6 +48,7 @@ public sealed partial class Telegraph : IEntity
         Owner = EntityId.None;
         BossWarning = false;
         SpawnTick = 0;
+        Sprout = Gate = false;
         ResetCombat();
     }
 

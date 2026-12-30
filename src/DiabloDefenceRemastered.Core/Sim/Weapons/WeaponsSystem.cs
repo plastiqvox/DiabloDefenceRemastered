@@ -38,6 +38,7 @@ public sealed class WeaponsSystem : ISimSystem
             var stats = WeaponStats.Resolve(def, slot.Level, hero.Stats, pattern, surge);
             pattern.Tick(world, i, ref slot, stats);
             if (def.Guard) HeroGuard.Press(world, hero, i, ref slot, def, pattern, stats);
+            else if (def.Strike) HeroStrike.Press(world, hero, i, ref slot, def, pattern, stats);
             else CastActive(world, hero, i, ref slot, def, pattern, stats);
         }
     }
@@ -99,9 +100,9 @@ public sealed class WeaponsSystem : ISimSystem
         return n < SpellButtons.Length ? n : -1;
     }
 
-    /// <summary>지금 쓸 수 있나(쿨 끝·마나 충분) — HUD 칸 흐리게·자동 조작 판단.</summary>
+    /// <summary>지금 쓸 수 있나(쿨 끝·마나 충분·얼음 검에 잠기지 않음) — 자동 조작 판단.</summary>
     public static bool CanCast(Hero hero, in WeaponSlot slot) =>
-        slot.Def is { } def && slot.Cooldown <= 1e-5f && hero.Mana + 1e-4f >= WeaponStats.NextManaCost(def, hero);
+        slot.Def is { } def && slot.Cooldown <= 1e-5f && !HeroStrike.Locks(hero, slot) && (HeroStrike.Left(slot) > 0 || hero.Mana + 1e-4f >= WeaponStats.NextManaCost(def, hero));   // 검을 든 동안 휘두르기는 공짜
 
     private static void CastActive(World world, Hero hero, int i, ref WeaponSlot slot, WeaponDef def, IFirePattern pattern, in WeaponStats stats)
     {
@@ -126,16 +127,22 @@ public sealed class WeaponsSystem : ISimSystem
         }
         // 마나 집계(2026-11-21 — ROOM mana_short): 키를 누르든 말든, 쿨이 끝났고 다른 시전이 없는 칸 틱 중 마나가 모자란 틱
         // 궤도·포탑이 켜져 있는 동안은 다시 쓰지 않는다(2026-11-29 키 주문이 되며 — 상시 궤도를 다시 누르면 구체가 새로 생겨 적별 맞음 간격이 풀렸다)
-        var idle = hero.SpellCastSlot < 0 && hero.ChannelSlot < 0 && hero.DashTime <= 0f && slot.Cooldown <= 1e-5f && !(pattern.HoldsCooldownWhileActive && slot.Pattern.Active);
+        var idle = hero.SpellCastSlot < 0 && hero.ChannelSlot < 0 && hero.DashTime <= 0f && !HeroStrike.Locks(hero, slot) && !HeroStrike.Swinging(hero) && slot.Cooldown <= 1e-5f && !(pattern.HoldsCooldownWhileActive && slot.Pattern.Active);
         if (idle && key >= 0)
         {
             world.Combat.KeyReadyTicks++;
             if (!CanCast(hero, slot)) world.Combat.KeyManaShortTicks++;
         }
         if (key < 0 || (world.Command.Buttons & SpellButtons[key]) == 0) return;
-        // 다른 주문 시전·회피 중에는 새로 시작하지 않는다
-        if (!idle || !CanCast(hero, slot)) return;
+        // 다른 주문 시전·회피 중이거나 얼음 검을 들었으면 새로 시작하지 않는다
+        if (!idle) return;
+        if (!CanCast(hero, slot))
+        {
+            world.Presentation.Cue(new CueEvent(world.Tick, CueKind.ManaShort, hero.Pos, def));
+            return;
+        }
         if (pattern is TeleportPattern && !TeleportPattern.CanStart(world, world.Command.Move)) return;
+        HeroStrike.End(hero);   // 휘두른 뒤 마무리 자세는 다음 주문이 끊는다
         world.Combat.KeyCasts++;
         // 누른 틱에 마나·스태미나와 쿨을 낸다(시전 중 다시 누르기·다른 칸과 겹치기 방지)
         var mana = WeaponStats.NextManaCost(def, hero);
@@ -236,5 +243,6 @@ public sealed class WeaponsSystem : ISimSystem
         if (hero.SpellCastSlot >= 0) hero.Weapons[hero.SpellCastSlot].Cooldown = 0f;
         hero.SpellCast = hero.SpellStaminaPaid = hero.SpellManaPaid = 0f;
         hero.SpellCastSlot = -1;
+        HeroStrike.Cancel(hero);
     }
 }

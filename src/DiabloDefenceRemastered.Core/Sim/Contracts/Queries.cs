@@ -93,8 +93,9 @@ public readonly record struct TelegraphSpawn(EffectRef? Effect, TelegraphShape S
 /// <summary>
 /// 획득물 하나(v0.6.3). <paramref name="Value"/> 0 이면 정의 값. <paramref name="SupplyRoom"/> = 방 보급의 방 기준점 ID(<c>room_supply</c>, 기획 10.1) — null 이면 보통 드롭.
 /// <paramref name="Reward"/>(v0.7) = 문 보상 물체의 보상 — 있으면 <c>SpawnPickup</c> 이 <c>Pickup.Reward</c> 를 채우고 <c>GatesExit = true</c> 로 만든다(v0.7.1, WP3).
+/// <paramref name="OnGround"/> 는 처음부터 바닥에 놓인 물건이다. 떨어지는 동작과 소리를 건너뛴다.
 /// </summary>
-public readonly record struct PickupSpawn(PickupDef Def, Vector2 Pos, int Value = 0, string? SupplyRoom = null, RewardDef? Reward = null);
+public readonly record struct PickupSpawn(PickupDef Def, Vector2 Pos, int Value = 0, string? SupplyRoom = null, RewardDef? Reward = null, bool OnGround = false);
 
 /// <summary>
 /// 적 쪽 투사체·장판·예고 생성 (설계서 5.5, WP1 계약, WP3 구현). WP4 는 이것으로 만들기만 하고 저장소·진행·맞음 판정은 WP3 몫.
@@ -105,6 +106,6 @@ public interface ICombatSpawner
     EntityId SpawnProjectile(in EnemyProjectileSpawn spawn);
     EntityId SpawnHazard(in HazardSpawn spawn);
     EntityId SpawnTelegraph(in TelegraphSpawn spawn);
-    /// <summary>획득물을 그 자리에 놓는다(<c>PickupDropped</c> 신호 포함). 방 보급은 수명·상한 정리에서 빠진다(주울 때까지 남음, 기획 10.1).</summary>
+    /// <summary>획득물을 그 자리에 놓는다(떨어질 때만 <c>PickupDropped</c> 신호 포함). 방 보급은 수명·상한 정리에서 빠진다(주울 때까지 남음, 기획 10.1).</summary>
     EntityId SpawnPickup(in PickupSpawn spawn);
 }

@@ -170,9 +170,11 @@ public class AudioDataValidatorTests
             new() { Id = "mus_title", File = "d1/sound/music/dintro.wav" },
             new() { Id = "mus_stage", File = "music/dlvla.wav" },
             new() { Id = "mus_lost", File = "d1/sound/music/dlvlf.wav", Fallback = new DefRef<MusicDef>("mus_nope") },
+            new() { Id = "mus_rise", File = "d1/sound/music/dlvla.wav", FadeIn = -1f },
+            new() { Id = "mus_mute", File = "d1/sound/music/dlvla.wav", Volume = 0f },
         ];
         var errors = Validate(With(music: music)).Where(e => e.Severity == DataSeverity.Error).ToList();
-        Assert.Equal(["$.music[1].file", "$.music[2].fallback"], errors.Select(e => e.JsonPath));
+        Assert.Equal(["$.music[1].file", "$.music[2].fallback", "$.music[3].fade_in", "$.music[4].volume"], errors.Select(e => e.JsonPath));
     }
 
     [Fact]

@@ -82,6 +82,7 @@ public sealed class InputMap
         if (keys.IsKeyDown(Keys.R)) held |= 8;
         frame.SpellsHeld = held;
         frame.TargetHeld = keys.IsKeyDown(Keys.F);
+        frame.SpaceHeld = keys.IsKeyDown(Keys.Space);
         frame.SprintHeld = keys.IsKeyDown(Keys.LeftShift) || keys.IsKeyDown(Keys.RightShift);
         if (Hit(Keys.OemTilde)) pressed |= UiButtons.Console;   // 치트 콘솔(2026-11-15 임시)
         if (leftDown && !prevLeftDown && frame.MouseInWindow) pressed |= UiButtons.Click;

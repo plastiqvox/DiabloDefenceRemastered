@@ -8,6 +8,9 @@ namespace DiabloDefenceRemastered.Core.Dev;
 public readonly record struct StressSpec(int Enemies, int? Projectiles);
 
 /// <summary><c>--window &lt;W&gt;x&lt;H&gt;</c>.</summary>
+/// <summary>--press 의 한 번: 앱 시각(초)과 버튼 이름.</summary>
+public readonly record struct PressSpec(double Seconds, string Button);
+
 public readonly record struct WindowSize(int Width, int Height)
 {
     public override string ToString() => $"{Width}x{Height}";
@@ -59,7 +62,9 @@ public sealed record DevOptions
     /// <summary>개발 옵션 실행의 <c>--window</c> 기본값.</summary>
     public static readonly WindowSize DefaultDevWindow = new(1280, 720);
 
-    public static IReadOnlyList<string> PreviewKinds { get; } = ["sprites", "enemies", "effects", "tiles", "blend", "fog", "ui", "loot", "monsters", "bosses", "hero", "cast-lightning", "lightning-bolts", "charged-bolts", "nova", "teleport", "teleport-spell", "loading", "lantern-buff", "minimap", "hero-staff", "fire-spells", "fireball", "meteor", "fire-wall", "inferno", "hydra", "fire-cast", "poison-explosion"];   // ui: HUD·상인 창, loot: 바닥 아이템, monsters·bosses·hero: 캐릭터의 모든 동작, cast-lightning: 번개 시전 재질, loading: 로딩 막대, lantern-buff: 등불의 축복·저주, minimap: 지도 기호, hero-staff: 지팡이 외형, fire-spells: 화염 주문 시전·투사체, meteor: 낙하·폭발·잔불, fire-wall: 장판 줄 생성·유지·소멸, inferno: 연속 분사·푸른 가스불, hydra: 화염 용 세 머리·독립 발사
+    public static IReadOnlyList<string> PreviewKinds { get; } = ["sprites", "enemies", "effects", "tiles", "blend", "fog", "ui", "loot", "monsters", "bosses", "hero", "cast-lightning", "lightning-bolts", "charged-bolts", "nova", "teleport", "teleport-spell", "loading", "lantern-buff", "minimap", "hero-staff", "fire-spells", "fireball", "meteor", "fire-wall", "inferno", "hydra", "fire-cast", "poison-explosion", "walk"];   // ui: HUD·상인 창, loot: 바닥 아이템, monsters·bosses·hero: 캐릭터의 모든 동작, cast-lightning: 번개 시전 재질, loading: 로딩 막대, lantern-buff: 등불의 축복·저주, minimap: 지도 기호, hero-staff: 지팡이 외형, fire-spells: 화염 주문 시전·투사체, meteor: 낙하·폭발·잔불, fire-wall: 장판 줄 생성·유지·소멸, inferno: 연속 분사·푸른 가스불, hydra: 화염 용 세 머리·독립 발사, walk: 맵의 walk_1·walk_2… 자리를 차례로 걸음(배경 확인)
+    /// <summary>--press 가 아는 버튼(게임 <c>UiButtons</c> 의 이름).</summary>
+    public static IReadOnlyList<string> PressButtons { get; } = ["up", "down", "left", "right", "confirm", "cancel", "pause", "skip", "reroll", "minimap", "targetnext", "blink", "choice1", "choice2", "choice3"];
     public static IReadOnlyList<string> DebugNavLayers { get; } = ["grid", "flow", "astar", "shapes", "entries", "tiles", "sight"];
     public static IReadOnlyList<string> CaptureEvents { get; } = ["levelup", "chest", "boss", "result", "doors", "reward", "kill"];
 
@@ -71,6 +76,8 @@ public sealed record DevOptions
     public AutoplayVisit AutoplayVisit { get; init; }
     /// <summary>--autoplay-player novice|average|expert: 자동 조작이 사람처럼 움직인다(<see cref="HumanSkill"/>). 없으면 보통 자동 조작.</summary>
     public string? AutoplayPlayer { get; init; }
+    /// <summary>--cutscene: 자동 조작에서도 여는 컷신을 건너뛰지 않는다(영상 확인).</summary>
+    public bool Cutscene { get; init; }
     /// <summary>--background(또는 --autoplay 가 함께 켬).</summary>
     public bool Background { get; init; }
     public string? Stage { get; init; }
@@ -85,6 +92,11 @@ public sealed record DevOptions
     /// next·room·boss는 건너뛴다. shop을 넣으면 시작 주문을 고른 뒤 실행한다). 예: <c>--cheat "shop"</c>.
     /// </summary>
     public IReadOnlyList<string> Cheats { get; init; } = [];
+    /// <summary>
+    /// --press "초:버튼,초:버튼…"(2026-12-28): 그 앱 시각에 버튼을 누른 것으로 친다. 사람 없이 메뉴·저장 슬롯·이어 하기를 확인할 때 쓴다.
+    /// 버튼은 <see cref="PressButtons"/>. 예: <c>--press "2:down,2.5:confirm"</c>.
+    /// </summary>
+    public IReadOnlyList<PressSpec> Presses { get; init; } = [];
     public double TimeScale { get; init; } = 1;
     public bool God { get; init; }
     public int? Level { get; init; }
@@ -129,6 +141,7 @@ public sealed record DevOptions
     public bool Vsync { get; init; } = true;
     public bool Mute { get; init; }
     public bool Sound { get; init; }
+    /// <summary><c>default</c> 는 사용자가 쓰는 기본 장치, 그 밖에는 이름에 이 말이 든 장치. 그런 장치가 없으면 기본 장치로 넘어가지 않고 소리를 내지 않는다.</summary>
     public string? SoundDevice { get; init; }
     /// <summary>--debug-nav 층. 값 없이 주면 전부.</summary>
     public IReadOnlyList<string> DebugNav { get; init; } = [];
@@ -150,7 +163,7 @@ public sealed record DevOptions
     public bool DevRun =>
         Autoplay || Stage is not null || Room is not null || Map is not null || Capture is not null || CaptureAt.Count > 0 || CaptureOn is not null || Record is not null
         || Preview is not null || ValidateData || Stress is not null || Reveal || God || Level is not null || Weapons.Count > 0 || Passives.Count > 0 || Hero is not null
-        || BossHp is not null || Meta is not null || Reward is not null || Cheats.Count > 0;
+        || BossHp is not null || Meta is not null || Reward is not null || Cheats.Count > 0 || Presses.Count > 0;
 
     /// <summary>개발 옵션 실행이고 <c>--save-dir</c> 가 없으면 사용자 저장을 읽지도 쓰지도 않는다(8.3).</summary>
     public bool ProtectUserSave => DevRun && SaveDir is null;
@@ -181,7 +194,7 @@ public sealed record DevOptions
     /// </summary>
     public bool CaptureOnlyRun =>
         (Capture is not null || CaptureAt.Count > 0 || CaptureOn is not null) && !Autoplay && Stage is null && Room is null && Map is null && Preview is null
-        && !ValidateData && Stress is null && !Reveal && !God && Level is null && Weapons.Count == 0 && Passives.Count == 0 && Hero is null && BossHp is null && Meta is null && Reward is null && Cheats.Count == 0;
+        && !ValidateData && Stress is null && !Reveal && !God && Level is null && Weapons.Count == 0 && Passives.Count == 0 && Hero is null && BossHp is null && Meta is null && Reward is null && Cheats.Count == 0 && Presses.Count == 0;
 
     /// <summary>캡처 파일 경로 목록(앱 초 → 경로). 시각이 둘 이상이면 이름 뒤에 <c>_&lt;초&gt;</c>.</summary>
     public string CapturePath(double seconds)
@@ -243,6 +256,7 @@ public sealed record DevOptions
                 {
                     case "--seed": o = Value(name, s => ulong.TryParse(s, NumberStyles.None, CultureInfo.InvariantCulture, out var v) ? v : (ulong?)null, "0 이상의 정수") is { } seed ? o with { Seed = seed } : o; break;
                     case "--autoplay": o = o with { Autoplay = true }; break;
+                    case "--cutscene": o = o with { Cutscene = true }; break;
                     case "--autoplay-player":
                         if (Text(name) is { } player)
                         {
@@ -264,6 +278,7 @@ public sealed record DevOptions
                     case "--hero": o = o with { Hero = Text(name) }; break;
                     case "--reward": o = o with { Reward = Text(name) }; break;
                     case "--cheat": o = Text(name) is { } cheat ? o with { Cheats = [.. cheat.Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)] } : o; break;
+                    case "--press": o = Value(name, ParsePresses, $"\"초:버튼,…\"({string.Join("·", PressButtons)})") is { } press ? o with { Presses = press } : o; break;
                     case "--start-at": o = Value(name, s => ClockTime.TryParse(s, out var t) ? t : (ClockTime?)null, "\"mm:ss\"") is { } at ? o with { StartAt = at } : o; break;
                     case "--time-scale": o = Value(name, s => PositiveDouble(s), "0 보다 큰 수") is { } ts ? o with { TimeScale = ts } : o; break;
                     case "--god": o = o with { God = true }; break;
@@ -314,8 +329,8 @@ public sealed record DevOptions
                     case "--sound-device":
                         if (Text(name) is { } dev)
                         {
-                            if (dev == "default") o = o with { SoundDevice = dev, Sound = true };
-                            else Errors.Add($"--sound-device 값은 default 만 된다('{dev}')");
+                            if (!string.IsNullOrWhiteSpace(dev)) o = o with { SoundDevice = dev.Trim(), Sound = true };
+                            else Errors.Add("--sound-device 값은 default 나 장치 이름의 일부다");
                         }
                         break;
                     case "--debug-nav": o = o with { DebugNav = [.. o.DebugNav, .. DebugNav()] }; break;
@@ -374,9 +389,10 @@ public sealed record DevOptions
             if (o.Room is not null && o.Stage is not null) Errors.Add("--room 은 --stage 를 겸한다 — 같이 주지 않는다");
             if (o.AutoplayPlayer is not null && !o.Autoplay) Errors.Add("--autoplay-player 는 --autoplay 와 함께만 쓴다");
             if (o.AutoplayVisit != AutoplayVisit.None && !o.Autoplay) Errors.Add("--autoplay-visit 은 --autoplay 와 함께만 쓴다");
-            if (o.Map is not null && o.Preview is not ("tiles" or "fog" or "meteor" or "fire-wall" or "inferno" or "hydra" or "fire-cast" or "poison-explosion" or "fireball") && o.Room is null) Errors.Add("--map 은 --preview tiles·fog·meteor·fire-wall·inferno·hydra·fire-cast·poison-explosion·fireball 또는 --room 과 함께만 쓴다(--room 이면 그 방의 맵을 바꿈)");
+            if (o.Map is not null && o.Preview is not ("tiles" or "fog" or "meteor" or "fire-wall" or "inferno" or "hydra" or "fire-cast" or "poison-explosion" or "fireball" or "walk") && o.Room is null) Errors.Add("--map 은 --preview tiles·fog·meteor·fire-wall·inferno·hydra·fire-cast·poison-explosion·fireball·walk 또는 --room 과 함께만 쓴다(--room 이면 그 방의 맵을 바꿈)");
             if (o.Mute && o.Sound) Errors.Add("--mute 와 --sound 를 같이 주지 않는다");
             if (o.CaptureAt.Count > 0 && o.Capture is null) Errors.Add("--capture-at 에는 --capture <png> 가 있어야 한다");
+            if (o.Presses.Count > 0 && o.Autoplay) Errors.Add("--press 와 --autoplay 는 함께 쓸 수 없다(자동 조작은 버튼을 읽지 않는다)");
             if (o.CaptureOn is not null && o.Capture is null) Errors.Add("--capture-on 에는 --capture <png> 가 있어야 한다");
             if (o.Record is null && (o.RecordFrom is not null || o.RecordTo is not null || _seen.Contains("--record-fps"))) Errors.Add("--record-from·--record-to·--record-fps 는 --record 와 함께만 쓴다");
             if (o.Record is not null && o.RecordTo is null) Errors.Add("--record 에는 --record-to <초> 가 있어야 한다");
@@ -441,7 +457,7 @@ public sealed record DevOptions
             "--seed", "--autoplay", "--autoplay-visit", "--autoplay-player", "--background", "--stage", "--room", "--map", "--hero", "--start-at", "--time-scale", "--god",
             "--level", "--weapons", "--passives", "--affix", "--stress", "--freeze-ai", "--boss-hp", "--capture", "--capture-at", "--capture-on", "--capture-every", "--capture-from", "--capture-to", "--capture-rect", "--record", "--record-fps", "--record-from", "--record-to", "--quit-after",
             "--exit-on-result", "--timeout", "--window", "--vsync", "--mute", "--sound", "--sound-device", "--debug-nav", "--reveal", "--preview",
-            "--check", "--validate-data", "--log", "--log-ticks", "--log-hash", "--save-dir", "--meta", "--reward", "--cheat",
+            "--check", "--validate-data", "--log", "--log-ticks", "--log-hash", "--save-dir", "--meta", "--reward", "--cheat", "--press",
         ];
 
         private static int Distance(string a, string b)
@@ -537,6 +553,18 @@ public sealed record DevOptions
         }
         list.Sort();
         return list;
+    }
+
+    private static List<PressSpec>? ParsePresses(string s)
+    {
+        var list = new List<PressSpec>();
+        foreach (var part in s.Split(',', StringSplitOptions.TrimEntries))
+        {
+            var (at, button) = part.Split(':', StringSplitOptions.TrimEntries) is [var a, var b] ? (a, b.ToLowerInvariant()) : ("", "");
+            if (NonNegativeDouble(at) is not { } seconds || !PressButtons.Contains(button)) return null;
+            list.Add(new PressSpec(seconds, button));
+        }
+        return [.. list.OrderBy(p => p.Seconds)];
     }
 
     private static WindowSize? ParseWindow(string s)

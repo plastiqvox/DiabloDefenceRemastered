@@ -168,7 +168,7 @@ public sealed class TextureStore(GraphicsDevice device, string assetRoot, bool r
     private static Decoded? Decode(string full, Rgb? colorKey, int shrink)
     {
         if (!File.Exists(full)) return null;
-        // 압축 그림은 색 처리까지 끝나 있어 그대로 올린다. 배율 1로만 만든다(줄이지 않는다).
+        // 압축 그림은 색 처리까지 끝나 있어 그대로 올린다(줄이지 않는다).
         if (BlockImage.Matches(full))
         {
             var (blocks, width, height) = BlockImage.Unpack(File.ReadAllBytes(full));
@@ -212,7 +212,8 @@ public sealed class TextureStore(GraphicsDevice device, string assetRoot, bool r
         var full = Full(metaRel);
         if (!File.Exists(full)) { _missing.Add(metaRel); return null; }
         m = SpriteMeta.Read(full);
-        if (m.Scale > LoadScale) m = m.Downscale(m.Scale / Math.Max(1, LoadScale));   // 페이지도 같은 배로 줄여 읽는다(Shrink — 페이지 파일 배율 = 메타 배율)
+        // 페이지도 같은 배로 줄여 읽는다(Shrink — 페이지 파일 배율 = 메타 배율). 압축 그림은 줄이지 못하므로 그대로 둔다.
+        if (m.Scale > LoadScale && m.Scale != AssetScale.Block) m = m.Downscale(m.Scale / Math.Max(1, LoadScale));
         _metas[metaRel] = m;
         return m;
     }

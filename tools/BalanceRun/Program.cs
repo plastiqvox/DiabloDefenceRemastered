@@ -37,8 +37,57 @@ var simulated = rows.Sum(r => (double)r.Ticks) * World.Dt;
 foreach (var who in order) Report.Print(who, rows.Where(r => r.Player == who).ToList());
 Console.WriteLine();
 Console.WriteLine($"{rows.Count}판 · 게임 시간 {simulated / 3600:0.0}시간을 {seconds:0.0}초에 돌림({simulated / seconds:0}배속)");
+KingClock.Print();
 if (o.Csv is { } csv) { Report.Csv(csv, rows); Console.WriteLine($"판·방별 원자료: {csv}"); }
 return 0;
+
+/// <summary>아르켄이 동작마다 쓴 시간과, 아무것도 하지 않고 쉬거나 걸은 사이(시험용).</summary>
+internal sealed class KingClock
+{
+    private static readonly ConcurrentDictionary<string, (long Ticks, long Times)> Spent = new();
+    private static readonly ConcurrentBag<(int Form, float Seconds)> Gaps = [];
+    private static readonly long[] Near = new long[9];          // 페이즈마다 160 안, 300 안, 모두(틱)
+    private int _idle, _form;
+    private string _last = "";
+
+    public void Step(World w)
+    {
+        foreach (var e in w.Enemies.Items)
+        {
+            if (!e.IsAlive || e.Def.Id != "skeleton_king") continue;
+            int form = 0;
+            for (var s = 0; s < e.Kit.Count; s++)
+                if (e.Kit.Part(e.PhaseIdx, s) is DiabloDefenceRemastered.Core.Sim.Enemies.Parts.ArkenKing) form = e.Parts[s].Form;
+            var far = new System.Numerics.Vector2(w.Hero.Pos.X - e.Pos.X, (w.Hero.Pos.Y - e.Pos.Y) * 2f).Length();
+            var key = $"{form + 1}페이즈 " + (e.Action.Active ? ((DiabloDefenceRemastered.Core.Art.ArkenMove)e.Action.Stage).ToString() : far < 160f ? "쉼·걷기 가까이" : far < 300f ? "쉼·걷기 160~300" : "쉼·걷기 300 밖");
+            bool fresh = key != _last;
+            if (far < 160f) Interlocked.Increment(ref Near[form * 3]);
+            if (far < 300f) Interlocked.Increment(ref Near[form * 3 + 1]);
+            Interlocked.Increment(ref Near[form * 3 + 2]);
+            Spent.AddOrUpdate(key, (1, 1), (_, v) => (v.Ticks + 1, v.Times + (fresh ? 1 : 0)));
+            _last = key;
+            if (!e.Action.Active) { _idle++; _form = form; }
+            else if (_idle > 0) { Gaps.Add((_form, _idle * World.Dt)); _idle = 0; }
+        }
+    }
+
+    public static void Print()
+    {
+        if (Spent.IsEmpty) return;
+        foreach (var g in Spent.GroupBy(k => k.Key[..1]).OrderBy(g => g.Key))
+        {
+            float sum = g.Sum(k => k.Value.Ticks);
+            Console.WriteLine($"왕 {g.Key}: " + string.Join(", ", g.OrderByDescending(k => k.Value.Ticks).Select(k => $"{k.Key[5..]} {k.Value.Ticks / sum:0%}({k.Value.Times / (sum * World.Dt / 60f):0.0}/분)")));
+        }
+        for (var f = 0; f < 3; f++)
+            if (Near[f * 3 + 2] > 0) Console.WriteLine($"거리 {f + 1}페이즈: 160 안 {Near[f * 3] / (float)Near[f * 3 + 2]:0%}, 300 안 {Near[f * 3 + 1] / (float)Near[f * 3 + 2]:0%}");
+        foreach (var g in Gaps.GroupBy(x => x.Form).OrderBy(g => g.Key))
+        {
+            var v = g.Select(x => x.Seconds).Order().ToArray();
+            Console.WriteLine($"공격 사이 {g.Key + 1}페이즈: 가운데 {v[v.Length / 2]:0.0}초, 열에 하나 {v[v.Length * 9 / 10]:0.0}초 이상, 가장 긴 것 {v[^1]:0.0}초");
+        }
+    }
+}
 
 /// <summary>실행 옵션.</summary>
 internal sealed record Args
@@ -139,6 +188,7 @@ internal static class Runner
         int blinks = 0, ticks = 0;
         var wounds = new Dictionary<EntityId, (float Hp, int Hits, int First, bool Normal)>();
         var slain = default(Slain);
+        var king = new KingClock();
         var hash = 14695981039346656037UL;
 
         void Close(World w, bool died)
@@ -169,7 +219,7 @@ internal static class Runner
                 foreach (ref readonly var hit in w.Events.Previous.HeroDamaged.AsSpan())
                 {
                     if (hit.Applied <= 0) continue;
-                    last = w.Enemies.Get(hit.Attacker) is { } e ? names[hit.Attacker] = e.Def.Name : names.GetValueOrDefault(hit.Attacker, "장판·남은 탄");
+                    last = w.Enemies.Get(hit.Attacker) is { } e ? names[hit.Attacker] = e.Def.Id == "skeleton_king" ? $"아르켄 {(DiabloDefenceRemastered.Core.Art.ArkenMove)e.Action.Stage}" : e.Def.Name : names.GetValueOrDefault(hit.Attacker, "장판·남은 탄");
                     damageBy[last] = damageBy.GetValueOrDefault(last) + hit.Applied;
                     if (o.Trace) Trace(w, last, hit.Applied);
                 }
@@ -179,6 +229,7 @@ internal static class Runner
                     var hits = wound.Hits + (wound.Hp > 0f ? 1 : 0);
                     slain = new Slain(slain.Kills + 1, slain.One + (hits <= 1 ? 1 : 0), slain.Hits + hits, slain.Ticks + (wound.First > 0 ? w.Tick - wound.First : 0));
                 }
+                king.Step(w);
                 foreach (var e in w.Enemies.Items)
                 {
                     if (!wounds.TryGetValue(e.Id, out var wound)) wound = (e.MaxHp, 0, 0, e.Rank == EnemyRank.Normal && e.Def.Rank == DefRank.Normal);

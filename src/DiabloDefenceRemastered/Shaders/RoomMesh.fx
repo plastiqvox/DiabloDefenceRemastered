@@ -21,7 +21,7 @@ float IsoH16;         // H + 16
 float CameraY;        // 바닥 y 부호화(ShaderLight.Encode 와 같음)
 float4 MatColor;
 float SealRed;
-float2 Rupture; // 전환 후 경과 시간과 침식 강도
+float3 Rupture; // 첫 전환 뒤 지난 시간, 침식 강도, 마지막 페이즈의 침식
 texture Veins;
 sampler2D VeinSampler = sampler_state
 {
@@ -45,6 +45,7 @@ float Writhe;         // 벽과 바닥을 파고든 뿌리(briar)가 꿈틀거�
 float ParallaxScale;  // 바닥 입체감(패럴랙스) 깊이 — 질감 UV 단위(0 = 끔). 2026-11-29
 float2 ParallaxRange; // 색 질감 밝기 → 높이: x 이하 = 가장 깊음(틈), y 이상 = 돌 윗면
 float3 CutPos;        // 주인공 발(월드 px x, y), z = 켜짐(1)
+float CutLift;        // 주인공이 올라선 높이(하위 칸)
 float3 CutPx;         // 대상 픽셀 = (월드 px − (x, y)) × z — 카메라 왼쪽 위·렌더 배율
 #define CUT_RX 74.0   // 몸 둘레 타원 반지름(월드 px)
 #define CUT_RY 92.0
@@ -82,6 +83,33 @@ sampler2D FlakeSampler = sampler_state
     AddressU = Wrap; AddressV = Wrap;
 };
 
+// ── 바깥 방(숲·섬, tools/Room3D/wild.py). 재질 색의 w = 채도, Roughness.x = 재질 거칠기, 접선 w 의 절댓값 = 미리 구운 주변광 가림.
+float Sway;           // 바람에 흔들리는 폭(가지·줄기), 0 = 끔
+float Flutter;        // 담쟁이와 사이프러스 잎이 바람에 떠는 폭(하위 칸), 0 = 끔
+float Rain;           // 비 온 뒤 포석에 고인 물의 양(sky.json 의 wet), 0 = 마른 바닥
+float3 Warmth;        // 불가에서 돌이 마르는 자리: Tx, Ty, 반경
+float2 Bend;          // 풀과 덤불: x = 바람에 눕는 폭(0 = 끔), y = 1 이면 접선 x 가 뿌리에서 잰 높이, 0 이면 z 를 그대로 쓴다
+float4 Walkers[6];    // 풀을 헤치고 지나가는 이들: Tx, Ty, 세기
+
+// 돌풍(0~1). ForestWind.Gust 와 같은 식이다.
+static const float2 WindWay = float2(0.8762159, -0.4819187);
+float Gust(float2 p)
+{
+    float a = dot(p, WindWay)*.30 - SurfaceTime*1.15, b = (p.y*WindWay.x - p.x*WindWay.y)*.23;
+    float v = .5 + .5*sin(a + 1.4*sin(a*.37 + b));
+    return v*v*v*(.55 + .45*sin(SurfaceTime*.21 + b*.3));
+}
+texture Diffuse2;     // 땅의 둘째 질감(흙) — 첫째는 낙엽
+sampler2D Diffuse2Sampler = sampler_state
+{
+    Texture = <Diffuse2>; MinFilter = Anisotropic; MagFilter = Linear; MipFilter = Linear; MaxAnisotropy = 8; AddressU = Wrap; AddressV = Wrap;
+};
+texture Normal2;
+sampler2D Normal2Sampler = sampler_state
+{
+    Texture = <Normal2>; MinFilter = Anisotropic; MagFilter = Linear; MipFilter = Linear; MaxAnisotropy = 8; AddressU = Wrap; AddressV = Wrap;
+};
+
 struct VSIn
 {
     float3 Pos : POSITION0;
@@ -97,7 +125,7 @@ struct VSOut
     float3 Nrm : TEXCOORD1;
     float4 Tan : TEXCOORD2;
     float3 Iso : TEXCOORD3;   // (Tx, Ty, Z)
-    float3 Rest : TEXCOORD4;  // 흔들기 전 위치에 석관의 녹물과 금박 무늬를 고정
+    float3 Rest : TEXCOORD4;  // 석관은 흔들기 전 위치, 포석은 팬 깊이·모따기·바닥 마스크
 };
 
 VSOut MainVS(VSIn i)
@@ -122,6 +150,44 @@ VSOut MainVS(VSIn i)
         float gulp = pow(saturate(sin(z*2.7 + (tx+ty)*1.3 + SurfaceTime*2.1)), 3);
         tx += Writhe*(wave.x + .46*gulp*i.Nrm.x);
         ty += Writhe*(wave.y - .46*gulp*i.Nrm.y);
+    }
+    if (Sway > 0)
+    {
+        float reach = max(0, z - 1.2), at = tx*.21 + ty*.17;
+        tx += Sway*reach*(sin(SurfaceTime*.7 + at) + .35*sin(SurfaceTime*1.9 + at*3.1));
+        ty += Sway*reach*(.7*sin(SurfaceTime*.53 + at*1.3) + .3*sin(SurfaceTime*2.3 + at*2.7));
+    }
+    if (Flutter > 0)
+    {
+        // 잎은 붙은 면에서 살짝 떴다가 가라앉는다. 돌풍이 지나는 자리부터 차례로 크게 떤다
+        float beat = sin(SurfaceTime*5.1 + tx*7.3 + ty*5.7 + z*8.9) + .5*sin(SurfaceTime*8.7 - tx*11.0 + ty*9.4 + z*5.1);
+        float2 stir = (i.Nrm.xy*float2(1,-1)*.7 + WindWay*.5)*Flutter*(.22 + 1.5*Gust(float2(tx, ty)))*beat;
+        tx += stir.x;
+        ty += stir.y;
+    }
+    if (Bend.x > 0)
+    {
+        // 돌풍이 지나는 쪽으로 눕고, 끝은 저마다 다른 박자로 떤다
+        float h = clamp(Bend.y > .5 ? i.Tan.x : z, 0, 1.5), g = Gust(float2(tx, ty));
+        float2 lean = WindWay*(h*(.05 + .50*g + .035*sin(SurfaceTime*1.7 + tx*.8 + ty*.6)));
+        lean += float2(sin(SurfaceTime*7.3 + tx*9.1 + ty*4.3), cos(SurfaceTime*6.1 + ty*8.7 - tx*3.9))*(h*(.018 + .075*g));
+        lean *= Bend.x;
+        float press = 0;
+        if (Bend.y > .5)
+        {
+            // 발밑의 풀은 눌리고 둘레는 살짝 벌어진다. 미는 힘이 한가운데에서 0 이라 한 포기가 양쪽으로 찢어지지 않는다
+            for (int k = 0; k < 6; k++)
+            {
+                float2 off = float2(tx, ty) - Walkers[k].xy;
+                float near = saturate(1 - dot(off, off)/.36);
+                near *= near*Walkers[k].z;
+                lean += off*(h*.55*near);
+                press = max(press, near);
+            }
+        }
+        tx += lean.x;
+        ty += lean.y;
+        z -= dot(lean, lean)*.55/max(h, .1) + h*.55*press;
     }
     float sx = 32.0 * IsoN + 32.0 * (tx - ty);
     float sy = IsoH16 + 16.0 * (tx + ty) - 39.1918 * z;
@@ -153,12 +219,12 @@ void Cutaway(float3 iso)
         float crack = iso.x-(IsoN-1)*.5 + .083*sin(iso.z*11)+.047*sin(iso.z*26);
         clip(abs(crack)-Rupture.y*(.044+iso.z*.064));
     }
-    if (CutPos.z < 0.5 || iso.z < 0.25) return;
+    if (CutPos.z < 0.5 || iso.z < CutLift + 0.25) return;
     float sx = 32.0 * IsoN + 32.0 * (iso.x - iso.y);
     float sy = IsoH16 + 16.0 * (iso.x + iso.y) - 39.1918 * iso.z;
     float heroSum = (CutPos.y - IsoH16) / 16.0;
     float front = smoothstep(0.15, 0.9, iso.x + iso.y - heroSum);
-    float r = length(float2((sx - CutPos.x) / CUT_RX, (sy - CutPos.y + CUT_UP) / CUT_RY));
+    float r = length(float2((sx - CutPos.x) / CUT_RX, (sy - CutPos.y + CUT_UP + 39.1918 * CutLift) / CUT_RY));
     float fade = front * (1.0 - smoothstep(0.65, 1.0, r)) * CUT_MAX;
     if (fade <= 0.0) return;
     float2 px = floor((float2(sx, sy) - CutPx.xy) * CutPx.z);
@@ -295,6 +361,17 @@ float WaterFilm(float2 tile, float luma)
     return 0.24*smoothstep(0.38,0.69,level) + 0.76*smoothstep(0.58,0.75,level);
 }
 
+// 물막이 덮은 만큼 돌결을 눕히고 파문을 얹는다. 서로 다른 방향으로 흐르는 두 크기의 파문이며, 큰 굴곡을 따라 잔물결이 휘고 얕은 곳은 잠잠하다.
+float3 Rippled(float3 f, float2 tile, float wetness)
+{
+    float2 q = float2(tile.x-tile.y,tile.x+tile.y);
+    float2 swell = WaterSlope(q*float2(0.93,1.24) + SurfaceTime*float2(0.13,-0.18));
+    float2 crossFlow = float2(0.8*q.x+0.6*q.y,0.8*q.y-0.6*q.x);
+    float2 fine = WaterSlope(crossFlow*2.62 + 0.24*swell + SurfaceTime*float2(-0.31,0.12));
+    float2 slope = (0.083*swell + 0.048*fine)*(0.36+0.64*wetness);
+    return normalize(lerp(f,float3(slope,1),wetness*0.89));
+}
+
 // 줄눈을 가로질러 이어지는 습기. UV가 돌마다 다르므로 방 좌표에 고정한다.
 float3 Patina(float3 p)
 {
@@ -335,6 +412,33 @@ float3 MournerWear(float3 p, float exposure)
     return float3(smoothstep(.27,.62,flake),damp,grain.x);
 }
 
+// 문장의 해골에서 번진 핏줄. 지도와 상수는 RoyalRoots 와 같다.
+#define VEIN_SPAN 26.0
+#define VEIN_REACH 900.0
+#define VEIN_FLOW 290.0
+#define VEIN_CREEP 330.0
+float4 VeinMap(float2 tile)
+{
+    float2 p = tile-(IsoN-1)*.5;
+    // 돌에 박힌 채 조금씩 뒤척인다.
+    p += .026*Rupture.y*sin(p.yx*float2(4.3,5.1)+Rupture.x*float2(1.7,-1.3));
+    return tex2Dlod(VeinSampler,float4(p/VEIN_SPAN+.5,0,0));
+}
+
+// 핏줄의 솟은 높이(0~1). 박동이 지나가는 자리만 굵어진다.
+float VeinHeight(float4 seam, out float beat)
+{
+    float s = seam.g*VEIN_REACH;
+    float x = frac((Rupture.x-s/VEIN_FLOW)*.7161972);
+    float late = max(0,x-.22);
+    beat = smoothstep(0,.07,x)*exp(-6.5*x)+.55*smoothstep(0,.07,late)*exp(-8*late);
+    float grown = saturate((Rupture.x*VEIN_CREEP-s)*.02)*saturate(Rupture.y*2);
+    float swell = (.92+.72*beat+.30*Rupture.z)*grown;
+    float edge = 1-swell*.3846;
+    float h = saturate((seam.r-edge)/max(.02,1-edge));
+    return sqrt(h*(2-h))*step(.01,grown);
+}
+
 float4 PhaseColor(VSOut i, float4 c)
 {
     if (SealRed > 0.0)
@@ -346,13 +450,16 @@ float4 PhaseColor(VSOut i, float4 c)
     }
     if (Rupture.y > 0 && i.Iso.z < .21 && i.Nrm.z > .5)
     {
-        float2 delta = i.Iso.xy-(IsoN-1)*.5;
-        float dist = length(delta);
-        float3 seam = tex2Dlod(VeinSampler,float4(delta/26+.5,0,0)).rgb;
-        float growth = smoothstep(0,1.4,Rupture.x*10-dist)*saturate(Rupture.y*2);
-        float pulse = pow(.5+.5*cos(dist*1.6-Rupture.x*4.5),4);
-        c.rgb *= 1-growth*seam.b*.88;
-        c.rgb += growth*(seam.r*float3(.54,.038,.057)*(.62+.52*pulse)+seam.g*(1-seam.b)*float3(.32,.22,.18));
+        float4 seam = VeinMap(i.Iso.xy);
+        float beat;
+        float vein = VeinHeight(seam,beat);
+        // 밝은 뼈와 금 밑으로는 숨고, 돌 틈과 어두운 바탕에서만 드러난다.
+        float bright = dot(c.rgb,float3(.299,.587,.114));
+        vein *= lerp(1,.16,smoothstep(.17,.40,bright));
+        c.rgb *= 1-Rupture.y*.66*max(seam.b,seam.a*Rupture.z);
+        c.rgb *= 1-.5*saturate(vein*3);
+        float3 flesh = lerp(float3(.092,.016,.050),float3(.36,.115,.135),vein)*(1+.30*beat);
+        c.rgb = lerp(c.rgb,flesh,smoothstep(.06,.42,vein));
     }
     return float4(c.rgb, 1);
 }
@@ -612,19 +719,336 @@ float4 NormalPS(VSOut i) : COLOR0
     {
         wetness = WaterFilm(i.Iso.xy,luma);
         roughness = lerp(roughness,0.32,wetness);
-        // 서로 다른 방향으로 흐르는 두 크기의 파문. 큰 굴곡을 따라 잔물결이 휘고 얕은 곳은 잠잠하다.
-        float2 q = float2(i.Iso.x-i.Iso.y,i.Iso.x+i.Iso.y);
-        float2 swell = WaterSlope(q*float2(0.93,1.24) + SurfaceTime*float2(0.13,-0.18));
-        float2 crossFlow = float2(0.8*q.x+0.6*q.y,0.8*q.y-0.6*q.x);
-        float2 fine = WaterSlope(crossFlow*2.62 + 0.24*swell + SurfaceTime*float2(-0.31,0.12));
-        float2 slope = (0.083*swell + 0.048*fine)*(0.36+0.64*wetness);
-        f = normalize(lerp(f,float3(slope,1),wetness*0.89));
+        f = Rippled(f,i.Iso.xy,wetness);
+    }
+    if (Rupture.y > 0 && i.Iso.z < .21 && i.Nrm.z > .5)
+    {
+        float4 seam = VeinMap(i.Iso.xy);
+        if (seam.r > .2)
+        {
+            float beat;
+            float vein = VeinHeight(seam,beat)*lerp(1,.16,smoothstep(.17,.40,luma));
+            float dx = VeinMap(i.Iso.xy+float2(.0127,0)).r-seam.r, dy = VeinMap(i.Iso.xy+float2(0,.0127)).r-seam.r;
+            float cover = smoothstep(.06,.42,vein);
+            f = normalize(lerp(f,float3(float2(dx-dy,dx+dy)*-3.4,1),cover));
+            roughness = lerp(roughness,.34,cover);
+        }
     }
     // 기존 법선 알파 규약 유지. LightAdd에서 같은 구간으로 GGX 거칠기를 복원한다.
     float shine = saturate((0.85 - roughness) / (0.85 - 0.16));
     // 젖은 바닥만 길이 0.92~1로 기록한다. 앞벽 0.75와 유닛 0.5 영역은 건드리지 않는다.
     return float4(f * (0.5 * (NormalLength - 0.08*wetness)) + 0.5, 1.0 - 0.4 * shine);
 }
+
+// ── 바깥 방 ──────────────────────────────────────────────────────
+
+static const float3 Luma = float3(0.299, 0.587, 0.114);
+
+float3 WildTint(float3 c, float ao)
+{
+    c = lerp(dot(c, Luma).xxx, c, MatColor.w) * MatColor.rgb;
+    return c * (0.30 + 0.70 * ao);
+}
+
+// 비 온 뒤의 포석. 돌 사이의 틈은 메시에 있으므로 패럴랙스는 돌 표면의 팬 자국에만 쓴다(접선 w 는 가림값이라 부호만 넘긴다).
+float2 PavedUV(VSOut i)
+{
+    i.Tan.w = i.Tan.w < 0 ? -1 : 1;
+    return ParallaxUV(i);
+}
+
+VSOut PavedVS(VSIn i, float4 paint : COLOR0)
+{
+    VSOut o = MainVS(i);
+    o.Rest = paint.rgb;
+    return o;
+}
+
+// 땅과 포석 사이에서 흙의 결이 끊기지 않게 방 좌표와 같은 회전을 쓴다.
+float2 SoilUV(float2 p)
+{
+    return float2(0.9553 * p.x + 0.2955 * p.y, -0.2955 * p.x + 0.9553 * p.y) * 0.46;
+}
+
+float3 SoilNormal(float2 uv)
+{
+    float3 c = tex2D(Normal2Sampler, uv).rgb * 2.0 - 1.0;
+    c.xy = float2(0.9553 * c.x + 0.2955 * c.y, -0.2955 * c.x + 0.9553 * c.y);
+    return c;
+}
+
+// 고인 물의 깊이(0~1). 담과 받침돌은 바닥 마스크로 거른다.
+float RainFilm(VSOut i, float2 uv)
+{
+    if (i.Rest.z < 0.86 || i.Nrm.z < 0.86) return 0;
+    float2 p = i.Iso.xy;
+    // 질감의 잔무늬를 그대로 쓰면 물가가 톱니처럼 끊긴다. 흐린 밉으로 덩어리만 읽는다
+    float luma = dot(tex2Dbias(DiffuseSampler, float4(uv, 0, 3.0)).rgb, Luma);
+    float basin = BasinNoise(p*0.38 + 3.7), detail = BasinNoise(float2(p.x*1.63 + p.y, p.y*1.63 - p.x));
+    float level = basin*0.90 + 0.30*(1 - smoothstep(ParallaxRange.x, ParallaxRange.y, luma)) + 0.22*(1 - abs(i.Tan.w)) + 0.24*(detail - 0.5);
+    level -= 0.45*(1 - smoothstep(Warmth.z*0.55, Warmth.z, distance(p, Warmth.xy)));
+    return Rain*(0.30*smoothstep(0.40, 0.70, level) + 0.70*smoothstep(0.62, 0.92, level));
+}
+
+// 색과 법선에서 같은 경계를 쓴다. 틈에 흙이 차면 물에 비치는 면적도 줄어든다.
+// 바깥 방은 FlakeSampler에 돌과 흙의 미세 요철을 올린다. 기울기의 y는 방 좌표와 반대다.
+float4 Grain(float2 p)
+{
+    float4 g = tex2D(FlakeSampler,p*0.233);
+    g.rg = (g.rg-0.5)*float2(2,-2);
+    return g;
+}
+
+struct Paving
+{
+    float3 soil;
+    float4 grain;
+    float cover, moss, ash, polish, film, relief, face, chip, pit;
+};
+Paving PavingLayers(VSOut i, float2 uv, float3 stone)
+{
+    Paving s;
+    float2 p = i.Iso.xy;
+    float floorMask = smoothstep(0.50,0.95,i.Rest.z) * smoothstep(0.20,0.78,i.Nrm.z);
+    float shade = 1 - abs(i.Tan.w);
+    float damp = smoothstep(Warmth.z*0.65,Warmth.z*1.85,distance(p,Warmth.xy));
+    float4 wear = tex2D(WearSampler,p*0.083);
+    float patch = wear.b;
+    float grain = tex2D(WearSampler,p.yx*float2(-0.43,0.43)).b;
+    s.soil = tex2D(Diffuse2Sampler,SoilUV(p)).rgb;
+    float hollow = 1 - smoothstep(ParallaxRange.x,ParallaxRange.y,dot(stone,Luma));
+    float moisture = RainFilm(i,uv);
+    float grit = dot(s.soil,Luma) - 0.30;
+    float fill = 0.50*i.Rest.x + 0.50*shade + 0.30*hollow + 0.16*i.Rest.y
+               + 1.10*(patch-0.5) + 0.57*(grain-0.5) + 1.05*grit;
+    // 바깥쪽의 낮은 돌틈부터 재와 흙이 쌓인다. 경계가 원으로 보이지 않게 큰 얼룩을 따라 흔든다.
+    float outer = smoothstep(3.8,10.5,distance(p,Warmth.xy) + 4*(patch-0.5));
+    s.cover = floorMask * smoothstep(0.46,0.84,fill + outer*(0.09 + 0.14*hollow)) * lerp(0.16,0.92,damp);
+    s.ash = step(0.01,Warmth.z) * smoothstep(0.47,0.68,grain + 0.6*(0.5-patch) + 0.08*hollow) * (1-0.75*moisture);
+    //  모서리를 따라 한 줄로 번지지 않게 축축하고 그늘진 곳에서만 덩어리를 이룬다.
+    s.moss = damp * smoothstep(0.54,0.76,patch + 0.92*(grain-0.5) + 0.12*shade + 0.11*moisture + 0.5*grit);
+    s.face = smoothstep(0.22,0.85,i.Rest.z);
+    // 수직 단면에 윗면의 입자가 길게 늘어지지 않게 한다.
+    float top = smoothstep(0.36,0.89,i.Nrm.z);
+    s.grain = lerp(float4(0,0,0.5,0),Grain(p),top);
+    s.pit = s.face * saturate(0.66*s.grain.a + top*1.12*wear.r);
+    s.chip = s.face * saturate(i.Rest.y*1.3 + 0.31*top*(1-smoothstep(0.58,0.98,i.Nrm.z)))
+           * smoothstep(0.25,0.59,grain + 0.44*(s.grain.b-0.5));
+    s.polish = floorMask * (1-s.cover) * (1-hollow) * (1-s.pit)
+             * saturate(1.06 - i.Rest.x*0.68 - outer*0.37 + (patch-0.5)*1.2);
+    s.relief = lerp(1.0 + 0.25*outer + 0.37*(grain-0.5),0.89,s.polish);
+    s.film = moisture*(1-s.cover)*(1-s.chip);
+    return s;
+}
+
+// 젖은 돌은 색이 짙어지고, 물이 맞닿은 가장자리에 빛이 얇게 맺힌다.
+float3 Soaked(float3 c, float film)
+{
+    c *= lerp(float3(1, 1, 1), float3(0.50, 0.58, 0.64), film);
+    float edge = smoothstep(0.27, 0.55, film)*(1 - smoothstep(0.55, 0.90, film));
+    return c + float3(0.10, 0.12, 0.14)*edge*saturate((ddy(film) + 0.42*ddx(film))*6)*(1 - smoothstep(0.13, 0.45, fwidth(film)));
+}
+
+// 숲의 줄기·돌·문판과 아치·쇠장식. 흔들리기 전 좌표로 읽어 이끼가 나무에서 미끄러지지 않게 한다.
+float4 ForestSurface;
+float2 BarkUV(float3 p)
+{
+    return float2(p.x*0.71 - p.y*0.71, p.z + 0.27*(p.x+p.y));
+}
+
+float4 WildPS(VSOut i) : COLOR0
+{
+    Cutaway(i.Iso);
+    float3 c = HasDiffuse > 0.5 ? tex2D(DiffuseSampler, i.UV).rgb : float3(1, 1, 1);
+    float ao = abs(i.Tan.w);
+    float3 tint = WildTint(c,ao);
+    if (ForestSurface.x + ForestSurface.y > 0)
+    {
+        float2 st = BarkUV(i.Rest);
+        float patch = tex2D(WearSampler,st*float2(0.21,0.13)).b;
+        float grain = tex2D(WearSampler,st*float2(1.25,0.53)).b;
+        float shade = 1 - ao;
+        float low = 1 - smoothstep(0.15,1.7,i.Rest.z);
+        float moss = smoothstep(0.62,0.84,patch + 0.64*(grain-0.5) + 0.24*shade + 0.13*low - 0.22*dot(c,Luma));
+        float3 lichen = float3(0.13,0.185,0.087)*(0.46+grain)*(0.45+0.55*ao);
+        tint = lerp(tint,lichen,moss*(0.32+0.50*low));
+        tint *= 1 - low*shade*0.30;
+        if (ForestSurface.x > 0)
+        {
+            tint *= 1 + (grain-0.5)*0.68;
+            float veil = smoothstep(1.8,6.2,i.Rest.z + 1.3*(patch-0.5));
+            tint = lerp(tint,float3(0.033,0.051,0.078),veil*0.88);
+        }
+    }
+    if (ForestSurface.z > 0)
+        tint *= 0.63 + 0.42*ao;
+    if (ForestSurface.w > 0)
+    {
+        // 망치로 편 쇠의 얇은 윗날과 놋쇠 테두리에만 불빛이 남는다.
+        float lip = smoothstep(0.03,0.72,abs(i.Nrm.z));
+        tint = tint*(1.16+0.44*lip) + float3(0.059,0.044,0.023)*ao*lip;
+    }
+    return float4(tint,1);
+}
+
+float4 WildPavedPS(VSOut i) : COLOR0
+{
+    Cutaway(i.Iso);
+    float2 uv = PavedUV(i);
+    float3 stone = tex2D(DiffuseSampler, uv).rgb;
+    Paving s = PavingLayers(i,uv,stone);
+    float3 dirt = lerp(dot(s.soil,Luma).xxx,s.soil,0.55) * float3(0.88,0.79,0.73);
+    float3 moss = float3(0.77,0.82,0.48) * (0.11 + dot(s.soil,Luma)*0.98);
+    float3 c = WildTint(stone,abs(i.Tan.w)) * (1 + 0.15*s.polish);
+    c = lerp(c, float3(0.43,0.386,0.332) * (0.55 + 0.45*abs(i.Tan.w)), s.chip*0.37);
+    c *= (1 + s.face*(s.grain.b-0.5)*0.49) * (1-0.53*s.pit);
+    float3 ash = float3(0.99,0.96,0.92) * (0.09 + 0.78*dot(s.soil,Luma));
+    float3 coat = lerp(lerp(dirt,ash,s.ash),moss,s.moss) * MatColor.rgb * (0.36 + 0.64*abs(i.Tan.w));
+    return float4(Soaked(lerp(c,coat,s.cover), s.film), 1);
+}
+
+// 땅: 낙엽과 흙. 같은 무늬가 되풀이돼 보이지 않게 낙엽은 방향과 크기가 다른 두 장을 큰 얼룩으로 섞는다.
+struct Soil { float2 A, B, C; float Turn, Mix; float4 grain; float dry; };
+
+Soil GroundLayers(VSOut i)
+{
+    Soil s;
+    float2 p = float2(i.Iso.x, i.Iso.y);
+    s.A = p * 0.37;
+    s.B = float2(0.7986 * p.x - 0.6018 * p.y, 0.6018 * p.x + 0.7986 * p.y) * 0.29 + 0.37;
+    s.C = SoilUV(p);
+    s.Turn = smoothstep(0.38, 0.62, BasinNoise(p * 0.31 + 7.3));
+    float leaf = dot(lerp(tex2D(DiffuseSampler, s.A).rgb, tex2D(DiffuseSampler, s.B).rgb, s.Turn), Luma);
+    float soil = dot(tex2D(Diffuse2Sampler, s.C).rgb, Luma);
+    s.Mix = saturate((i.UV.x * 1.25 - 0.12 + (soil - leaf) * 0.9 - 0.5) * 3.5 + 0.5);
+    s.grain = Grain(p);
+    s.dry = s.Mix * saturate(i.UV.y);
+    return s;
+}
+
+float4 WildGroundPS(VSOut i) : COLOR0
+{
+    Soil s = GroundLayers(i);
+    float3 leaf = lerp(tex2D(DiffuseSampler, s.A).rgb, tex2D(DiffuseSampler, s.B).rgb, s.Turn);
+    float3 c = lerp(leaf, tex2D(Diffuse2Sampler, s.C).rgb * float3(0.80, 0.76, 0.74), s.Mix);
+    c *= 1 + s.dry * (0.36*(s.grain.b-0.5) - 0.24*s.grain.a);
+    return float4(WildTint(c, abs(i.Tan.w)), 1);
+}
+
+float ValleyStone;
+float4 WildDepthPS(VSOut i) : COLOR0
+{
+    Cutaway(i.Iso);
+    // 구덩이와 절벽처럼 바닥보다 낮은 면도 서 있는 자리를 적는다
+    if (abs(i.Iso.z) < 0.03) return float4(0, 0, 0, 0);
+    float v = clamp((IsoH16 + 16.0 * (i.Iso.x + i.Iso.y) - CameraY + 512.0) * 16.0, 0.0, 65535.0);
+    float hi = floor(v / 256.0);
+    // 제사장 석재의 노출도를 B에 담는다. 줄눈과 돌 밑으로 달빛이 새지 않게 한다.
+    return float4(hi / 255.0, (v - hi * 256.0) / 255.0, ValleyStone * abs(i.Tan.w), 1);
+}
+
+float4 WildNormal(float3 n, float roughness, float2 tile = 0, float film = 0)
+{
+    // 얇은 잎은 어느 쪽에서 봐도 보이는 면이 앞이다
+    if (dot(n, float3(0.6123724, -0.6123724, 0.5)) < 0) n = -n;
+    float3 f = float3((n.x + n.y) * 0.7071068, (n.x - n.y) * 0.7071068, n.z);
+    if (film > 0)
+    {
+        roughness = lerp(roughness, 0.37, film);
+        f = Rippled(f, tile, film);
+    }
+    // 물의 깊이는 실내 바닥처럼 법선 길이로 넘긴다(HdrScene.fx 가 거울상을 찾는다)
+    return float4(f * (0.5 * (NormalLength - 0.08 * film)) + 0.5, 1.0 - 0.4 * saturate((0.85 - roughness) / (0.85 - 0.16)));
+}
+
+float4 WildNormalPS(VSOut i) : COLOR0
+{
+    Cutaway(i.Iso);
+    float3 n = normalize(i.Nrm);
+    float luma = HasDiffuse > 0.5 ? dot(tex2D(DiffuseSampler, i.UV).rgb, Luma) : 0.4;
+    if (HasNormal > 0.5)
+    {
+        float3 t = normalize(i.Tan.xyz - n * dot(i.Tan.xyz, n));
+        float3 b = cross(n, t) * sign(i.Tan.w);
+        float3 ts = tex2D(NormalSampler, i.UV).rgb * 2.0 - 1.0;
+        n = normalize(t * (ts.x * NormalStrength) + b * (ts.y * NormalStrength) + n * ts.z);
+    }
+    float rough = Roughness.x + 0.22 * (0.45 - luma);
+    if (ForestSurface.x > 0)
+    {
+        float2 st = BarkUV(i.Rest);
+        float2 detail = Grain(st*float2(1.35,0.52)).rg;
+        float3 bump = float3(0.71*detail.x,0.71*detail.x,-detail.y);
+        n = normalize(n + (bump - n*dot(n,bump))*0.48);
+        rough = lerp(rough,0.85,1-abs(i.Tan.w));
+    }
+    if (ForestSurface.w > 0)
+        rough = lerp(0.41,0.24,saturate(0.34+0.72*abs(i.Nrm.z)+0.48*(luma-0.36)));
+    return WildNormal(n,rough);
+}
+
+float4 WildPavedNormalPS(VSOut i) : COLOR0
+{
+    Cutaway(i.Iso);
+    float3 n = normalize(i.Nrm);
+    float2 uv = PavedUV(i);
+    float3 stone = tex2D(DiffuseSampler, uv).rgb;
+    Paving s = PavingLayers(i,uv,stone);
+    float3 t = normalize(i.Tan.xyz - n * dot(i.Tan.xyz, n));
+    float3 b = cross(n, t) * (i.Tan.w < 0 ? -1 : 1);
+    float3 ts = tex2D(NormalSampler, uv).rgb * 2.0 - 1.0;
+    float3 rock = normalize((t*ts.x + b*ts.y) * (NormalStrength*s.relief) + n*ts.z);
+    // 돌은 각 석판의 접선, 흙은 땅과 같은 방 좌표 기준으로 변환한 뒤 섞는다.
+    float3 soil = SoilNormal(SoilUV(i.Iso.xy));
+    float3 east = normalize(float3(1,0,0) - n*n.x + float3(0,0.0001,0));
+    float3 north = cross(n,east);
+    float3 earth = normalize(east*soil.x + north*soil.y + n*soil.z);
+    // 마모된 면에도 알갱이는 남고 물이 고인 곳만 잠긴다.
+    float strength = s.face * (0.48 + 0.19*s.chip - 0.18*s.polish) * (1-0.83*s.film);
+    rock = normalize(rock + (east*s.grain.x + north*s.grain.y)*strength);
+    float rough = Roughness.x + 0.22 * (0.45 - dot(stone,Luma));
+    float worn = lerp(0.55,0.65,s.grain.b);
+    rough = lerp(rough,lerp(0.81,worn,s.polish),s.face);
+    rough = lerp(rough,0.85,saturate(s.pit+s.chip));
+    rough = lerp(rough,0.82 + 0.03*s.moss,s.cover);
+    return WildNormal(normalize(lerp(rock,earth,s.cover)), rough, i.Iso.xy, s.film);
+}
+
+float4 WildGroundNormalPS(VSOut i) : COLOR0
+{
+    Soil s = GroundLayers(i);
+    float3 a = tex2D(NormalSampler, s.A).rgb * 2.0 - 1.0;
+    float3 b = tex2D(NormalSampler, s.B).rgb * 2.0 - 1.0;
+    // 돌려 붙인 질감은 법선도 되돌려 놓는다. 질감의 세로는 화면 아래로 가는 Ty, 법선의 y 는 그 반대
+    b.xy = float2(0.7986 * b.x - 0.6018 * b.y, 0.6018 * b.x + 0.7986 * b.y);
+    float3 c = SoilNormal(s.C);
+    float3 ts = lerp(lerp(a, b, s.Turn), c, s.Mix);
+    float3 n = normalize(i.Nrm);
+    float3 t = normalize(float3(1, 0, 0) - n * n.x);
+    float3 u = cross(n, t);
+    // 젖은 흙은 알갱이 사이를 물이 메워 매끈하다. 요철을 그대로 두고 윤기만 주면 서리처럼 희끗희끗하다
+    float wet = 1.0 - i.UV.y;
+    ts.xy *= 1.25 - 0.90 * wet;
+    ts.xy += s.grain.rg * (0.42*s.dry);
+    n = normalize(t * ts.x + u * ts.y + n * ts.z);
+    return WildNormal(n, lerp(Roughness.x, 0.80, s.Mix) + 0.05*s.dry - 0.16 * wet);
+}
+
+// 스스로 빛나는 면(비석 틈, 켜진 글자). 빛을 곱한 뒤 더해 그린다.
+float GlowPower;
+float4 GlowPS(VSOut i) : COLOR0
+{
+    return float4(MatColor.rgb * (GlowPower * i.UV.x), 0);
+}
+
+technique Wild { pass P0 { VertexShader = compile VS_SHADERMODEL MainVS(); PixelShader = compile PS_SHADERMODEL WildPS(); } };
+technique WildPaved { pass P0 { VertexShader = compile VS_SHADERMODEL PavedVS(); PixelShader = compile PS_SHADERMODEL WildPavedPS(); } };
+technique WildPavedNormals { pass P0 { VertexShader = compile VS_SHADERMODEL PavedVS(); PixelShader = compile PS_SHADERMODEL WildPavedNormalPS(); } };
+technique WildGround { pass P0 { VertexShader = compile VS_SHADERMODEL MainVS(); PixelShader = compile PS_SHADERMODEL WildGroundPS(); } };
+technique WildDepth { pass P0 { VertexShader = compile VS_SHADERMODEL MainVS(); PixelShader = compile PS_SHADERMODEL WildDepthPS(); } };
+technique WildNormals { pass P0 { VertexShader = compile VS_SHADERMODEL MainVS(); PixelShader = compile PS_SHADERMODEL WildNormalPS(); } };
+technique WildGroundNormals { pass P0 { VertexShader = compile VS_SHADERMODEL MainVS(); PixelShader = compile PS_SHADERMODEL WildGroundNormalPS(); } };
+technique Glow { pass P0 { VertexShader = compile VS_SHADERMODEL MainVS(); PixelShader = compile PS_SHADERMODEL GlowPS(); } };
 
 technique Color
 {

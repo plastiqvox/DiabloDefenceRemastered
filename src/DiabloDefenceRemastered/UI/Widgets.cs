@@ -3,7 +3,11 @@ using DiabloDefenceRemastered.Rendering;
 namespace DiabloDefenceRemastered.UI;
 
 /// <summary>메뉴 한 줄. <see cref="Enabled"/> 가 거짓이면 어둡게 그리고 고를 수 없다.</summary>
-public sealed record MenuItem(string Label, bool Enabled = true);
+public sealed record MenuItem(string Label, bool Enabled = true)
+{
+    public RectF? Bounds { get; init; }
+    public float? TextSize { get; init; }
+}
 
 /// <summary>
 /// 마우스 올림이 포커스를 바꿔도 되나(2026-11-16 사용자 요청 "마우스 커서 때문에 키보드로 선택이 안 되는 것처럼 나옴 — 키보드 우선"):
@@ -65,9 +69,13 @@ public sealed class MenuList
         if ((uint)index < (uint)_items.Count && _items[index].Enabled) Focus = index;
     }
 
+    /// <summary>확인 창에서 움직인 마우스가 아래 메뉴의 선택을 바꾸지 않게 한다.</summary>
+    public void ResetMouse() => _mouse = default;
+
     /// <summary>이 줄의 자리(마우스 판정·그리기).</summary>
     public RectF ItemRect(int index)
     {
+        if (_items[index].Bounds is { } box) return box;
         var y = Top + index * Spacing;
         return new RectF(CenterX - ItemWidth / 2, y, CenterX + ItemWidth / 2, y + Spacing - 4f);
     }
@@ -119,7 +127,8 @@ public sealed class MenuList
         {
             var item = _items[i];
             var r = ItemRect(i);
-            var size = c.MeasureText(item.Label, TextSize);
+            var font = item.TextSize ?? TextSize;
+            var size = c.MeasureText(item.Label, font);
             var pos = r.Center - size / 2f;
             var color = !item.Enabled ? Theme.Grey : i == Focus ? Theme.Focus : Theme.Text;
             if (i == Focus && item.Enabled)
@@ -133,7 +142,7 @@ public sealed class MenuList
                     Ui.Stud(c, r.X1 - 9, r.Center.Y, Theme.Focus, alpha);
                 }
             }
-            c.Text(item.Label, pos, TextSize, color, alpha);
+            c.Text(item.Label, pos, font, color, alpha);
         }
     }
 }
@@ -184,7 +193,7 @@ public static class Ui
 
     public static void CardFrame(UiCanvas c, RectF r, Rgb band, bool focused, float alpha = 1f)
     {
-        Panel(c, r);
+        Panel(c, r, .92f * alpha);
         var x = r.Center.X;
         c.Fill(new RectF(r.X0 + 10, r.Y0 + 2, r.X1 - 10, r.Y0 + 5), band, 0.70f * alpha);
         Rule(c, r.X0 + 10, r.X1 - 10, r.Y0 + 2, band, alpha);
@@ -194,6 +203,15 @@ public static class Ui
         Rule(c, r.X0 + 2, r.X1 - 2, r.Y0 - 2, Theme.Focus, alpha);
         Stud(c, x, r.Y0 - 2, Theme.Focus, alpha);
         Stud(c, x, r.Y1 + 1, Theme.Focus, alpha);
+    }
+
+    /// <summary>한 줄 안에 맞춘다. 작은 글자 크기에서도 넘치면 끝만 줄인다.</summary>
+    internal static (string Text, float Size) FitLine(UiCanvas c, string text, float width, float size)
+    {
+        while (size > Theme.SmallText && c.MeasureText(text, size).X > width)
+            size = MathF.Max(Theme.SmallText, size - 1);
+        while (text.Length > 1 && c.MeasureText(text, size).X > width) text = text[..^2] + "…";
+        return (text, size);
     }
 
     /// <summary>가운데 맞춘 글자(<paramref name="y"/> = 글자 위).</summary>

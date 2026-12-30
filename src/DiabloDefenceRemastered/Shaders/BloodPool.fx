@@ -240,20 +240,11 @@ float4 FrostPS(VSOut input) : COLOR0
     float2 p = input.Tex * 2.0 - 1.0;
     float seed = input.Color.r * 91;
     float cloud = Fbm(p*3.1 + seed);
-    float r = length(p);
-    float edge = r + (cloud - 0.5)*0.78;
+    float edge = length(p) + (cloud - 0.5)*0.78;
     float cover = (1.0 - smoothstep(0.18,0.78,edge)) * smoothstep(edge-0.12, edge+0.12, input.Color.g);
-    // 각 격자 안에 비스듬한 얼음 조각을 놓고 양쪽 면을 다르게 비춘다.
-    float2 grid = p * 5.6 + seed;
-    float id = Hash(floor(grid));
-    float2 q = frac(grid) - 0.5;
-    float2 axis = float2(cos(id*6.28),sin(id*6.28));
-    float side = dot(q,axis);
-    float facet = abs(side)*7.0 + abs(dot(q,float2(-axis.y,axis.x)))*2.4;
-    float shard = (1.0-smoothstep(0.64,1.04,facet)) * step(0.52,id) * (1.0-smoothstep(0.40,0.93,r));
-    float a = saturate(cover * (0.18 + cloud*0.54) + shard*input.Color.g) * input.Color.a;
-    float3 col = lerp(float3(0.37,0.59,0.74), lerp(float3(0.3,0.55,0.76), float3(0.86,0.97,1),step(0,side)),shard);
-    return float4(col*a,a);
+    // 성에만 옅게 남긴다. 칸마다 얼음 조각을 찍으면 어디에 맞든 같은 간격으로 줄을 선다(2026-12-26 사용자 "이거 없어도 될 것 같다").
+    float a = cover * (0.18 + cloud*0.54) * input.Color.a;
+    return float4(float3(0.37,0.59,0.74)*a,a);
 }
 
 texture RoomLight, WaterField;

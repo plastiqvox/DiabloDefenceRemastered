@@ -108,6 +108,31 @@ public class ArtAssetValidatorTests
     };
 
     [Fact]
+    public void BlockImageSheet_NeedsBlockScaleAndMatchingPages()
+    {
+        const string packed = """
+            { "format": 3, "scale": 3, "pages": [[128, 64]],
+              "actions": { "walk": { "cell": [288, 240], "directions": 1, "frames": 1, "rects": [[0, 4, 4, 100, 52, 90, 150]] } } }
+            """;
+        var sprite = new SpriteDef
+        {
+            Id = "pilgrim_walk", Source = SpriteSource.Atlas, File = "own/monsters/pilgrim.bc3", Action = "walk",
+            Frame = new Int2(96, 80), Directions = 1, Frames = 1, Origin = new Vector2(48, 64),
+        };
+        IReadOnlyList<DataError> Check(string meta, int width)
+        {
+            using var dir = new TempDir();
+            dir.Write(AssetFormat.ManifestPath, $$"""{ "format": {{AssetFormat.Version}}, "table_hash": "", "files": [] }""");
+            dir.Write("own/monsters/pilgrim.json", meta);
+            File.WriteAllBytes(Path.Combine(dir.Path, "own", "monsters", "pilgrim.bc3"), BlockImage.Pack(new byte[width * 64], width, 64));
+            return Run(dir.Path, new GameDefs { Sprites = new DefTable<SpriteDef>([sprite]) }).Ctx.Errors;
+        }
+        Assert.Empty(Check(packed, 128));
+        Assert.Contains(Check(packed, 256), e => e.Message.Contains("그림 크기"));
+        Assert.Contains(Check(packed.Replace("\"scale\": 3", "\"scale\": 1").Replace("[288, 240]", "[96, 80]").Replace("90, 150]", "0, 0]"), 128), e => e.Message.Contains("scale 1"));
+    }
+
+    [Fact]
     public void NoManifest_OrStaleFormat_Skips()
     {
         using var empty = new TempDir();
@@ -139,7 +164,7 @@ public class ArtAssetValidatorTests
         var gold = Gold with { Sheet = new Int2(96, 1440) };
         var (_, ctx) = Run(dir.Path, Defs(AtlasSprite(frames: 3), gold));
         Assert.Contains(ctx.Errors, e => e.Message.Contains("프레임 2 ≠ 정의 3"));
-        Assert.Contains(ctx.Errors, e => e.File == "d1/monsters/zombie_p2@bluered.png" && e.Message.Contains("PNG 크기"));
+        Assert.Contains(ctx.Errors, e => e.File == "d1/monsters/zombie_p2@bluered.png" && e.Message.Contains("그림 크기"));
         Assert.Contains(ctx.Errors, e => e.File == "Gold.png");
         Assert.DoesNotContain(ctx.Errors, e => e.File == "d1/monsters/zombie_p2.png");   // 원색 페이지는 맞음
 

@@ -46,7 +46,8 @@ public sealed class RealDataLoadTests
         var ctx = GameModules.CreateContext();
         var r = DataLoader.Load(RealData.Dir, ctx.Parts, ctx.Validators);
         Assert.False(r.HasErrors, string.Join("\n", r.Errors));
-        var normal = r.Defs.Enemies.All.Where(e => e.Rank == DiabloDefenceRemastered.Core.Defs.DefRank.Normal).ToList();
+        // 숲길의 순례자는 경험치도 떨굼도 없다(레벨업이 없는 길 — docs/story.md 4절).
+        var normal = r.Defs.Enemies.All.Where(e => e.Rank == DiabloDefenceRemastered.Core.Defs.DefRank.Normal && !e.Tags.Contains("pilgrim")).ToList();
         Assert.NotEmpty(normal);
         foreach (var e in normal) Assert.Equal("dt_common", e.DropTable?.Def.Id);
         var common = r.Defs.DropTables.Get("dt_common").Entries.Single(x => x.Pickup.Def.Id == "gold");

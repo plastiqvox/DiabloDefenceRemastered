@@ -305,7 +305,8 @@ def main(args):
     bake('censer', censer, .006, 21000)
     bake('canopy', shrine, .011, 15400)
     for theme, points, twist, motif in [('a',6,0,'clover'),('b',8,0,'lancet'),('c',5,.62,'petal'),('d',4,0,'lancet'),
-                                         ('e',7,-.67,'clover'),('f',12,0,'petal'),('g',8,.69,'lancet'),('h',4,0,'clover')]:
+                                         ('e',7,-.67,'clover'),('f',12,0,'petal'),('g',8,.69,'lancet'),('h',4,0,'clover'),
+                                         ('court',10,.45,'petal')]:
         bake('rose_'+theme, rose, .002, 14100, points, twist, motif)
 
 

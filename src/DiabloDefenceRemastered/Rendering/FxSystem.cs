@@ -1,4 +1,5 @@
 using DiabloDefenceRemastered.Core.Art;
+using DiabloDefenceRemastered.Core.Sim.Enemies.Parts;
 
 namespace DiabloDefenceRemastered.Rendering;
 
@@ -25,10 +26,17 @@ public sealed class FxSystem : IWorldBound
     private int _corpseCount;
     private int _corpseNext;
     private readonly List<ShakeEvent> _shakes = [];
+    /// <summary>마지막으로 쓰러진 보스의 자리, 몸 높이(월드 px), 스테이지 틱. 그 몸을 덮는 효과와 글자를 비킨다(<see cref="Clearing"/>).</summary>
+    internal (Vector2 At, float Height, int Tick, EntityId Id)? Fallen { get; private set; }
     private CueEvent? _bossFocus;
     internal CueEvent? RoyalPhase => _bossFocus is { Kind: CueKind.BossPhase, Subject.Id: "skeleton_king" } cue ? cue : null;
     internal Vector2 PhaseCenter { get; private set; }
+    /// <summary>왕의 첫 전환 틱. 다음 전환에서 신호가 새로 와도 벽을 덮은 촉수의 시계는 여기서부터 이어진다.</summary>
+    internal int RoyalSince { get; private set; }
     private Vector2 _previousPan;
+    private Vector2 _bossGoal;
+    private float _bossWatch;   // 이 틱까지는 더 멀리 본다
+    private BossGaze _gaze;
     internal readonly record struct Echo(EntityId Id, Vector2 Pos, int Tick);
     internal Queue<Echo> BrideEchoes { get; } = new(48);
     /// <summary>모르덴이 독늪을 디딘 자리(<see cref="CueKind.SwampStep"/>). 멈춰 고꾸라지는 마지막 한 번은 더 크게 튄다.</summary>
@@ -42,6 +50,16 @@ public sealed class FxSystem : IWorldBound
     /// <summary>모르덴이 돌진 끝에 내려찍은 자리. 차올라 있던 담즙이 튀었다가 빠질 때까지 남긴다.</summary>
     public readonly record struct Crush(Vector2 Pos, float Radius, int Tick);
     internal Queue<Crush> Crushes { get; } = new(2);
+
+    /// <summary>문지기 기사가 땅을 울린 자리와, 손이 밀어 올리고 솟는 자리. 그리는 쪽이 저마다 한 번씩 읽게 잠깐만 남긴다.</summary>
+    internal Queue<CueEvent> KnightCues { get; } = new(8);
+    internal Queue<Knock> Knocks { get; } = new(8);
+    /// <param name="Clear">찍은 손이 덮고 있어 돌과 먼지가 나지 않는 반경(px). 칼과 발은 0 이다.</param>
+    /// <param name="Settle">0 보다 크면 밀려난 돌먼지가 그때(초)까지 걷힌다.</param>
+    internal readonly record struct Knock(Vector2 At, Vector2 Dir, float Radius, int Tick, float Clear = 0f, float Settle = 0f);
+    /// <summary>기사의 손톱이 바닥을 긁고 가는 길. 자리마다 <c>Delay</c> 초 뒤에 잔돌이 밀려난다.</summary>
+    internal Queue<Scrape> Scrapes { get; } = new(2);
+    internal readonly record struct Scrape((Vector2 Foot, Vector2 Dir, float Delay)[] Path, int Tick);
 
     public DamageNumberPool Numbers { get; } = new();
     internal HitImpactArt Impacts { get; } = new();
@@ -163,6 +181,7 @@ public sealed class FxSystem : IWorldBound
         foreach (ref readonly var c in buffer.Corpses.AsSpan())
         {
             AddCorpse(c);
+            if (!c.Vanish && c.Enemy.Rank is DefRank.Boss or DefRank.Miniboss) Fallen = (c.Pos, c.Sprites.BodyHeight * (c.Scale > 0f ? c.Scale : 1f), c.Tick, c.Id);
             // 죽인 한 방도 큰 타격 — 한 방에 죽은 적은 피해 숫자를 처리할 때 이미 목록에서 빠져 있어 시체 자리에 남긴다.
             // 원소 죽음(2026-11-30): 타 죽으면 피 대신 그을음, 얼어 깨지면 자국 없음
             if (c.Mark == DeathMark.Burnt) Marks.AddScorch(c.Pos, BurntScorchRadius * (c.Scale > 0f ? c.Scale : 1f), now);
@@ -175,6 +194,7 @@ public sealed class FxSystem : IWorldBound
             {
                 // 등장 도중 페이즈가 바뀌어도 이전 구도에서 이어 간다.
                 _previousPan = _world is { } w ? CameraFocus(w.Hero.Pos, cue.Tick) - w.Hero.Pos : Vector2.Zero;
+                if (cue.Kind == CueKind.BossPhase && RoyalPhase is null) RoyalSince = cue.Tick;
                 _bossFocus = cue;
                 if (cue.Kind == CueKind.BossPhase)
                     PhaseCenter = _world is { } stage ? Vector2.Lerp(stage.Hero.Pos, cue.Pos, .24f) : cue.Pos;
@@ -192,12 +212,31 @@ public sealed class FxSystem : IWorldBound
             else if (cue.Kind == CueKind.Parry && _world is not null) SparkShield.Parried(cue.Pos - _world.Hero.Pos, cue.Tick);
             else if (cue.Kind == CueKind.SwampStep && _world?.Enemies.Get(cue.Source) is { } wader)
                 Splashes.Enqueue(new(cue.Pos, wader.Action.Dir, cue.Tick, wader.Action.Sub == 1 ? 1f : 1.6f));
+            else if (cue.Kind is CueKind.KnightSlam or CueKind.KnightSwell or CueKind.KnightSpike)
+            {
+                bool royal = cue.Subject?.Id == "skeleton_king";
+                if (royal && cue is { Kind: CueKind.KnightSpike, Pattern: "gore" })
+                    for (var i = 0; i < 7; i++) Marks.AddDeath(cue.Pos + (i == 0 ? Vector2.Zero : MathX.FromAngle(i * 1.05f) * new Vector2(58f, 29f)), now);
+                if (cue.Kind != CueKind.KnightSlam && !royal) KnightCues.Enqueue(cue);
+                if (cue.Kind == CueKind.KnightSwell)
+                {
+                    if (!royal) Knocks.Enqueue(new(cue.Pos, Vector2.Zero, 18f, cue.Tick, 12f));      // 손이 솟을 자리가 먼저 갈라진다
+                }
+                else if (_world?.Enemies.Get(cue.Source) is { } knight)
+                {
+                    var (size, points) = royal ? ArkenKing.Crater(cue.Pattern) : GateKnight.Crater(knight.Action);
+                    float palm = cue.Pattern switch { nameof(KnightMove.Flail) => 27f, nameof(KnightEncore.Slap) => 23f, nameof(KnightMove.Burrow) => 25f, _ => 0f };
+                    if (size > 0f) Knocks.Enqueue(new(cue.Pos, points ? knight.Action.Dir : Vector2.Zero, size, cue.Tick, palm, royal && cue.Pattern is "quake" or "bite" ? ArkenBody.CalmBy : 0f));
+                }
+            }
             else if (cue.Kind == CueKind.ProjectileLanded && RotAcidMotion.Small(cue.Subject?.Id))
                 Splats.Enqueue(new(cue.Pos, cue.Tick));
             else if (cue.Kind is CueKind.EggLanded or CueKind.EggHatched or CueKind.EggBurst)
                 Splats.Enqueue(new(cue.Pos, cue.Tick, cue.Kind == CueKind.EggBurst ? 1.6f : 0.75f));
         while (Splats.TryPeek(out var splat) && (stageTick - splat.Tick >= 60 || Splats.Count > 48)) Splats.Dequeue();
         while (Crushes.TryPeek(out var crush) && stageTick - crush.Tick >= 90) Crushes.Dequeue();
+        while (KnightCues.TryPeek(out var knock) && stageTick - knock.Tick >= 30) KnightCues.Dequeue();
+        while (Knocks.TryPeek(out var crater) && stageTick - crater.Tick >= 30) Knocks.Dequeue();
         while (Splashes.TryPeek(out var splash) && (stageTick - splash.Tick >= 90 || Splashes.Count > 8)) Splashes.Dequeue();
         Expire(stageTick);
     }
@@ -269,13 +308,19 @@ public sealed class FxSystem : IWorldBound
         Array.Clear(_corpses);
         _corpseCount = 0;
         _corpseNext = 0;
+        Fallen = null;
         _shakes.Clear();
         _bossFocus = null;
-        _previousPan = Vector2.Zero;
+        _previousPan = _bossGoal = Vector2.Zero;
+        _bossWatch = 0f;
+        _gaze = default;
         BrideEchoes.Clear();
         Splashes.Clear();
         Splats.Clear();
         Crushes.Clear();
+        KnightCues.Clear();
+        Knocks.Clear();
+        Scrapes.Clear();
         _flashTick = int.MinValue / 2;
         _flashStrength = 0f;
         FlashRadiusMultiplier = 1f;
@@ -307,6 +352,37 @@ public sealed class FxSystem : IWorldBound
         // 전환 중 순간이동을 따라 화면이 튀지 않도록 신호가 난 위치를 쓴다.
         return CameraMath.BossFocus(hero, cue.Pos, _world.ViewSize, (tick - cue.Tick) * World.Dt,
             cue.Kind == CueKind.BossPhase, _previousPan);
+    }
+
+    /// <summary>
+    /// 보스전의 화면. 보스의 몸이 화면 끝이나 HUD 뒤로 넘어가면 그만큼 시선을 옮긴다. 생성 띠와 시야 판정이 쓰는 <c>World.ViewRect</c> 는 그대로다.
+    /// 등장·전환 연출(<see cref="CameraFocus"/>)이 옮긴 화면에서 이어 재므로, 연출이 끝나며 돌아올 때 시선이 두 번 움직이지 않는다.
+    /// </summary>
+    internal RectF CameraView(World world, Vector2 hero, float tick)
+    {
+        var view = CameraMath.ViewRect(CameraFocus(hero, tick), world.MapSize, world.ViewSize);
+        if (FightingBoss(world) is not { } boss) _bossGoal = Vector2.Zero;
+        // 땅속이나 어둠에 숨은 동안에는 그 자리를 알려 주지 않는다. 마지막으로 보던 쪽에 머문다.
+        else if ((boss.HiddenUntilTick <= 0 || world.Tick >= boss.WakeTick) && boss.Visual.AlphaMul > .25f)
+        {
+            // 왕관과 촉수, 치켜든 무기는 몸 높이보다 위로 솟는다
+            float half = boss.Radius * 1.6f + 10f, tall = boss.BodyTop * 1.25f;
+            var body = new RectF(boss.Pos.X - half, boss.Pos.Y - tall, boss.Pos.X + half, boss.Pos.Y + 8f);
+            // 등장 연출이 끝나고 첫 공격이 나올 때까지, 그리고 공격이 끝난 뒤 잠깐은 시선을 거두지 않는다. 공격마다 화면이 들락거리지 않는다.
+            if (boss.Action.Active) _bossWatch = tick + 1.2f / World.Dt;
+            else if (_bossFocus is { Kind: CueKind.BossArrived } arrival && tick - arrival.Tick < 4f / World.Dt) _bossWatch = MathF.Max(_bossWatch, tick);
+            _bossGoal = GateKnight.Unhelming(boss) is >= 0f and < GateKnightArt.Revealed ? CameraMath.BossTurn(view, body) : CameraMath.BossSight(view, body, tick <= _bossWatch);
+        }
+        var sight = _gaze.Step(_bossGoal, tick * World.Dt);
+        return sight == Vector2.Zero ? view : CameraMath.ViewRect(view.Center + sight, world.MapSize, world.ViewSize);
+    }
+
+    private static Enemy? FightingBoss(World world)
+    {
+        Enemy? best = null;
+        foreach (var bar in world.BossBars)
+            if (world.Enemies.Get(bar.Id) is { IsAlive: true } e && (best is null || e.Def.Rank > best.Def.Rank)) best = e;
+        return best;
     }
 
     private void AddEffect(in FxEvent e)

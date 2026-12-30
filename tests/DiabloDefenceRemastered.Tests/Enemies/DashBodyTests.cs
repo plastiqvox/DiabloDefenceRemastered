@@ -90,7 +90,6 @@ public sealed class DashBodyTests
 
     [Theory]
     [InlineData("ghoul")]
-    [InlineData("skeleton_king")]
     public void Same_sidestep_is_caught_early_but_escapes_just_before_contact(string id)
     {
         foreach (bool late in new[] { false, true })
@@ -110,7 +109,6 @@ public sealed class DashBodyTests
 
     [Theory]
     [InlineData("ghoul", 250, 80)]
-    [InlineData("skeleton_king", 280, 96)]
     public void Charge_crosses_the_hero_without_pushing_or_stopping_in_real_collision(string id, int range, int overrun)
     {
         var modules = new ModuleContext();
@@ -136,7 +134,6 @@ public sealed class DashBodyTests
         }
         Assert.Equal(1, damage.HeroHits);
         Assert.InRange(Vector2.Distance(line.End, enemy.Pos), 0, 1f);
-        // 후딜이 없는 아르켄은 정지 직후 추격을 재개할 수 있다.
         Assert.InRange(enemy.Vel.Length(), 0, enemy.MoveSpeed);
     }
 

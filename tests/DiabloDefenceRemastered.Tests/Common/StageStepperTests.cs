@@ -57,10 +57,15 @@ public class StageStepperTests
         var t = new TestWorldBuilder().Build();
         t.AppTick();
         t.World.Freeze(5);
-        for (var i = 0; i < 5; i++) Assert.Equal(StageStep.Frozen, t.AppTick());
+        for (var i = 0; i < 5; i++)
+        {
+            Assert.Equal(StageStep.Frozen, t.AppTick());
+            Assert.Equal(1f, StageStepper.Alpha(t.World, 0.2f));     // 멈춘 동안 그림이 앞뒤로 떨리지 않는다
+        }
         Assert.Equal(1, t.World.Tick);
         Assert.Equal(StageStep.Stepped, t.AppTick());
         Assert.Equal(2, t.World.Tick);
+        Assert.Equal(0.2f, StageStepper.Alpha(t.World, 0.2f));
     }
 
     [Fact]

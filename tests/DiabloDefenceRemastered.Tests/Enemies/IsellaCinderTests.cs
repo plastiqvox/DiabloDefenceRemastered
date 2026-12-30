@@ -38,6 +38,41 @@ public sealed class IsellaCinderTests
         return e;
     }
 
+    [Theory]
+    [InlineData(false, 1)]
+    [InlineData(true, 3)]
+    public void Each_ambush_lands_before_its_burst_in_both_phases(bool enraged, int count)
+    {
+        var t = Arena();
+        t.World.Presentation.Enabled = true;
+        var e = Begin(t, "ambush", enraged, Vector2.UnitX, 200f);
+        Assert.True(BossKit.StepUntil(t, () => !e.Action.Active, 900));
+        var cues = t.World.Presentation.Cues.AsSpan().ToArray().Where(c => c.Source == e.Id).ToArray();
+        var lands = cues.Where(c => c.Kind == CueKind.IsellaLand).ToArray();
+        var bursts = cues.Where(c => c.Kind == CueKind.IsellaBurst).ToArray();
+        Assert.Equal(count, lands.Length);
+        Assert.Equal(count, bursts.Length);
+        for (int i = 0; i < count; i++) Assert.True(lands[i].Tick < bursts[i].Tick);
+        Assert.DoesNotContain(cues, c => c.Kind is CueKind.StaffArc or CueKind.VeilVanish or CueKind.VeilReturn);
+    }
+
+    [Theory]
+    [InlineData("piercing_shot", 2, 0)]
+    [InlineData("fire_rain", 0, 1)]
+    [InlineData("fire_trap", 0, 0)]
+    [InlineData("fire_fan", 0, 0)]
+    public void Only_repeated_shots_redraw_and_only_rain_whistles(string attack, int redraws, int whistles)
+    {
+        var t = Arena();
+        t.World.Presentation.Enabled = true;
+        var e = Begin(t, attack, true, Vector2.UnitX, 200f);
+        Assert.True(BossKit.StepUntil(t, () => !e.Action.Active, 900));
+        var cues = t.World.Presentation.Cues.AsSpan().ToArray().Where(c => c.Source == e.Id).ToArray();
+        Assert.Equal(redraws, cues.Count(c => c.Kind == CueKind.IsellaRedraw));
+        Assert.Equal(whistles, cues.Count(c => c.Kind == CueKind.IsellaIncoming));
+        if (attack == "fire_fan") Assert.Single(cues, c => c.Kind == CueKind.EnemyShot && c.Pattern == attack);
+    }
+
     private static RecordingSpawner Rec(TestWorld t) => (RecordingSpawner)t.World.Spawner;
 
     /// <summary>한 번 내려찍는 동안의 일. 시각은 떨어지기 시작한 뒤의 초다.</summary>

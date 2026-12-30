@@ -23,7 +23,7 @@ public sealed class SoundBank : ISoundSink, IDisposable
     private readonly AudioRulesDef _rules;
     private readonly IAppLog _log;
     private readonly MixBalance _mix;
-    private readonly Dictionary<(string File, float Start, RoomTone Tone, bool Soften, bool Loop), Clip?> _effects = [];
+    private readonly Dictionary<(string File, float Start, RoomTone Tone, bool Soften, bool Loop, SoundEnvelope Envelope), Clip?> _effects = [];
     private readonly Voice[] _voices;
     private readonly Dictionary<string, Loop> _loops = new(StringComparer.Ordinal);
     /// <summary>끄는 중이라 잦아드는 반복 소리.</summary>
@@ -60,17 +60,18 @@ public sealed class SoundBank : ISoundSink, IDisposable
             foreach (var f in s.Files) Load(s, f);
     }
 
-    private float _monsters = 1f, _effectsGain = 1f, _dialogue = 1f;
+    private float _monsters = 1f, _effectsGain = 1f;
+    private readonly SpeechDuck _duck = new();
 
     private float Volume(in Voice voice)
     {
         float gain = voice.Alert ? 1f : voice.Category switch
         {
-            SoundRouter.BossVoiceCategory => _dialogue,
             "monster" or "monster_hit" => _monsters,
-            "weapon_hit" or "weapon_fire" or "boss" => _effectsGain,
+            "weapon_hit" or "weapon_fire" => _effectsGain,
             _ => 1f,
         };
+        gain *= _duck.Gain(voice.Category, voice.Alert);
         return Math.Clamp(voice.Volume * gain * _master * (voice.Spoken ? _speech : _sfx), 0f, 1f) * voice.Fade;
     }
 
@@ -81,10 +82,10 @@ public sealed class SoundBank : ISoundSink, IDisposable
         _reverb?.SetDecay(decay);
     }
 
-    public void SetCombatMix(float monsters, float effects, float dialogue)
+    public void SetCombatMix(float monsters, float effects)
     {
-        if ((_monsters, _effectsGain, _dialogue) == (monsters, effects, dialogue)) return;
-        (_monsters, _effectsGain, _dialogue) = (monsters, effects, dialogue);
+        if ((_monsters, _effectsGain) == (monsters, effects)) return;
+        (_monsters, _effectsGain) = (monsters, effects);
         ApplyVolumes();
     }
 
@@ -92,6 +93,12 @@ public sealed class SoundBank : ISoundSink, IDisposable
     {
         for (var i = 0; i < _voices.Length; i++)
             if (_voices[i].Fuse == source) StopVoice(i);
+    }
+
+    public void StopOneShot(int id)
+    {
+        for (var i = 0; i < _voices.Length; i++)
+            if (_voices[i].Id == id) StopVoice(i);
     }
 
     // 파형 중간에서 끊으면 딱 소리가 나므로 짧게 잦아들게 한다. 멈춰 둔 소리는 다시 들리지 않게 바로 끊는다
@@ -136,7 +143,7 @@ public sealed class SoundBank : ISoundSink, IDisposable
             instance.Play();   // 일시정지 중에 고른 소리(메뉴 이동 등 UI)는 멈추지 않는다
             DeviceSource.Prepare(instance);
             _voices[slot] = voice;
-            AudioTape.Active?.Start(instance, Path.Combine(_root, play.File), play.Def.Start, instance.Volume, instance.Pan, instance.Pitch, looped: false, tone: play.Tone, shape: true, soften: play.Def.SoftenClicks);
+            AudioTape.Active?.Start(instance, Path.Combine(_root, play.File), play.Def.Start, instance.Volume, instance.Pan, instance.Pitch, looped: false, tone: play.Tone, shape: true, soften: play.Def.SoftenClicks, envelope: play.Def.Envelope);
             if (play.Send > 0f)
             {
                 AudioTape.Active?.Room(_rules.Reverb, _decay);
@@ -305,6 +312,10 @@ public sealed class SoundBank : ISoundSink, IDisposable
             _voices[i] = default;
         }
         if (_paused) return;
+        var speech = 0f;
+        foreach (var v in _voices)
+            if (v.Instance is not null && v.Category == SoundRouter.BossVoiceCategory) speech = MathF.Max(speech, v.Volume * v.Levels.Level * v.Fade);
+        _duck.Tick(speech, ticks);
         foreach (var l in _loops.Values)
         {
             l.Levels.Advance(ticks);
@@ -360,11 +371,11 @@ public sealed class SoundBank : ISoundSink, IDisposable
     /// <summary>정의대로 다듬은 소리. 못 읽으면 null(경고 한 번).</summary>
     private Clip? Load(SoundDef sound, string file, RoomTone tone = RoomTone.Dry)
     {
-        var key = (file, sound.Start, tone, sound.SoftenClicks, sound.Loop);
+        var key = (file, sound.Start, tone, sound.SoftenClicks, sound.Loop, sound.Envelope);
         if (_effects.TryGetValue(key, out var e)) return e;
         try
         {
-            var (effect, levels, mono) = WavTrim.Load(Path.Combine(_root, file), sound.Start, tone, sound.SoftenClicks, sound.Loop);
+            var (effect, levels, mono) = WavTrim.Load(Path.Combine(_root, file), sound.Start, tone, sound.SoftenClicks, sound.Loop, sound.Envelope);
             e = new Clip(effect, levels, mono);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException or InvalidOperationException or NotSupportedException or NoAudioHardwareException or InvalidDataException)

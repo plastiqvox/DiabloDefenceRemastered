@@ -8,6 +8,45 @@ internal static class FloorWear
 {
     private const int Size = 1024;
 
+    /// <summary>바깥 돌과 자갈의 잔결. RG는 기울기, B는 입자 밝기, A는 팬 깊이. 밉으로 먼 돌의 깜박임을 줄인다.</summary>
+    public static Texture2D StoneGrain(GraphicsDevice device)
+    {
+        const int side = 512;
+        static int At(int x, int y) => (y & (side - 1)) * side + (x & (side - 1));
+        var rng = new Random(0x47e1);
+        var pits = new float[side * side];
+        var grain = new float[pits.Length];
+        for (int i = 0; i < grain.Length; i++) grain[i] = rng.NextSingle();
+        // 작은 홈이 한데 모여 깎인 자리. 타일 경계까지 이어지는 높이장에서 기울기를 구한다.
+        for (int i = 0; i < 900; i++)
+        {
+            int x = rng.Next(side), y = rng.Next(side);
+            for (int j = 0; j < 5; j++)
+            {
+                int cx = x + rng.Next(-8, 9), cy = y + rng.Next(-8, 9);
+                float r = 1.1f + 2.6f * rng.NextSingle();
+                float depth = 0.35f + 0.65f * rng.NextSingle();
+                for (int v = -4; v <= 4; v++)
+                    for (int u = -4; u <= 4; u++)
+                    {
+                        ref float pit = ref pits[At(cx + u, cy + v)];
+                        pit = MathF.Max(pit, (1f - (u*u + v*v) / (r*r)) * depth);
+                    }
+            }
+        }
+        float Height(int x, int y) => 0.42f * grain[At(x, y)] - pits[At(x, y)];
+        var pixels = new Color[pits.Length];
+        for (int y = 0; y < side; y++)
+            for (int x = 0; x < side; x++)
+            {
+                int i = At(x, y);
+                float dx = Height(x - 1, y) - Height(x + 1, y);
+                float dy = Height(x, y - 1) - Height(x, y + 1);
+                pixels[i] = new Color(0.5f + 0.4f * dx, 0.5f + 0.4f * dy, grain[i], pits[i]);
+            }
+        return RoomMesh.WithMips(device, pixels, side, side);
+    }
+
     public static Texture2D Create(GraphicsDevice device)
     {
         var rng = new Random(0x5a17);

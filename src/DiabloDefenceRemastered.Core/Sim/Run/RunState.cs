@@ -26,7 +26,8 @@ public readonly record struct RunDepth(int Act, int Room) : IComparable<RunDepth
 /// 판 시작 입력(v0.7, 3.6). <c>--room a:n</c> → 앱(WP7)이 <c>RunPlanner.ActAt(defs, a)</c> 로 액트를 찾고 <paramref name="StartRoomIndex"/> = <c>Number == n</c> 인 rooms 원소의 배열 자리.
 /// 없는 번호는 옵션 오류(64).
 /// </summary>
-public sealed record RunStart(ulong Seed, StageDef StartAct, HeroClassDef? HeroClass, RunOptions Options, int StartRoomIndex = 0);
+/// <param name="Road">걷던 길을 이어 걸으면 그 길에서 있었던 일. 처음 걷는 길이면 null.</param>
+public sealed record RunStart(ulong Seed, StageDef StartAct, HeroClassDef? HeroClass, RunOptions Options, int StartRoomIndex = 0, Road.RoadMemory? Road = null);
 
 /// <summary>
 /// 방 사이 빌드 짐(v0.7 → v0.8 WP1f, 3.6 결정 1 표 — WP3 <see cref="IHeroCarry"/> 가 채움). 칸 목록은 <b>칸 번호 순서 그대로</b>이고 <c>Restore</c> 는 같은 번호 칸에 놓는다
@@ -169,6 +170,8 @@ public sealed class RunState
     public bool NextRisk { get; internal set; }
     /// <summary>앞 방에서 고른 문의 원소 표시(2026-12-04 — 다음 방 <c>RoomState.Tag</c>). 계단 문은 보상이 없어 계단 저장에는 넣지 않는다.</summary>
     public Element? NextTag { get; internal set; }
+    /// <summary>길 스테이지에서 쓰러졌다 다시 깨어날 때 이어지는 것(<see cref="RunSession.Rewake"/>).</summary>
+    public Road.RoadMemory Road { get; internal set; } = new();
 
     // ── v0.9 문 보상 뽑기·상인(6.19 — 쓰기 RunSession, 읽기 RoomFlow 문 열기 RewardDraw) ──
 

@@ -53,7 +53,7 @@ internal sealed class SoundFollow(SoundMixer mixer)
                 else item.Source = default;
             }
 
-            var (gain, pan, _) = mixer.Place(world, world.ViewRect, item.Pos, item.Play.Category, item.Play.Def.Alert);
+            var (gain, pan, _) = mixer.Place(world, world.ViewRect, item.Pos, item.Play.Category, item.Play.Def);
             gain = Approach(item.Gain, gain);
             pan = Approach(item.Pan, pan);
             if (gain == item.Gain && pan == item.Pan) continue;

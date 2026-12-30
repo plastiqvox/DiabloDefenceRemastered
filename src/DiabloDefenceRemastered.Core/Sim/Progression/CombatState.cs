@@ -47,6 +47,9 @@ public sealed class CombatState
     public LevelUpOffer? RewardOffer;
     /// <summary>이번 틱 <c>DamageQueue</c> 에서 WP3(투사체·장판·예고)가 넣은 적 쪽 요청이 시작하는 자리(공정성 <c>hidden_hits</c> 가르기).</summary>
     public int OwnEnemyRequestsFrom = int.MaxValue;
+
+    /// <summary>큰 한 방에 다시 멈출 수 있는 틱(<c>DamageResolveSystem</c>). 앞은 적이 맞을 때, 뒤는 주인공이 맞을 때.</summary>
+    public int HeavyHitReadyTick, HeroHitReadyTick;
     internal readonly List<Projectiles.IceBurst> IceBursts = [];
     /// <summary>
     /// 만렙 시각의 밑(v0.9 — <see cref="HeroCarrier.Restore"/> 가 짐의 만렙 순번 수로 둠, 첫 방 0). 이 방에서 만렙이 된 무기의 <c>MaxedAtTick</c> = <c>Tick + MaxedBase</c>
@@ -69,4 +72,6 @@ public sealed class CombatState
 
     /// <summary>공간 질의 결과 버퍼(할당 0).</summary>
     internal readonly int[] Query = new int[1024];
+    /// <summary>벤 적을 돌아보는 도중에 터진 얼음의 둘레를 찾을 때 쓴다(<see cref="Query"/> 를 덮지 않게).</summary>
+    internal readonly int[] BurstQuery = new int[1024];
 }

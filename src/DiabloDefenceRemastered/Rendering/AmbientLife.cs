@@ -73,6 +73,18 @@ public sealed class AmbientLife : IDisposable
     /// <summary>다음 <see cref="Setup"/> 이 같은 방이어도 다시 정하게 — 콘솔 <c>reload room</c>(횃불 자리가 바뀌었을 수 있음).</summary>
     public void Forget() => _forMap = null;
 
+    /// <summary>바깥 방에서는 낙수·사슬·쥐를 두지 않고 홍예의 거미줄만 건다. 방이 바뀌었으면 참.</summary>
+    internal bool SetupOutdoors(object map, ArenaGrid grid, IReadOnlyList<RoomSky.WebMark> webs)
+    {
+        if (ReferenceEquals(map, _forMap)) return false;
+        _forMap = map;
+        _leaks.Clear();
+        _chains.Clear();
+        _rat = null;
+        Details.Hang(grid, webs);
+        return true;
+    }
+
     /// <summary>방이 바뀌면 새는 자리·사슬을 다시 정하고 참. <paramref name="torches"/> = 3D 방 벽 횃불(없으면 사슬 없음).</summary>
     public bool Setup(object map, ArenaGrid grid, IReadOnlyList<XnaVector3>? torches)
     {

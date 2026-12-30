@@ -74,6 +74,9 @@ public static class DefAssetNames
                     if (grids.TryGetValue(m.Id, out var gs))
                         foreach (var g in gs)
                             foreach (var n in ArenaArt.OutputNames(g)) Add(d, n);
+            // 벽 없는 바깥 길은 방 메시가 모두 그린다. 2D 바닥 조각이 없다
+            if (d is StageDef { RoomMaps.Passage: { IsBound: true } passage })
+                foreach (var n in (string[])["room.r3d", "sky.json"]) Add(d, $"{passage.Def.Art.TrimEnd('/')}/{n}");
         }
 
         // 어느 D 에서도 닿지 않는 정의 → 기본(소리 연결 표가 가리키는 소리는 아래 귀속 규칙으로)

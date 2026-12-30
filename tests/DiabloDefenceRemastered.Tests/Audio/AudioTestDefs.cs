@@ -21,7 +21,7 @@ public static class AudioTestDefs
             Category("boss_voice", 1.0f, true),
             Category("hero", 1.0f, true),
             Category("ui", 0.7f, true),
-            Category("boss", 0.8f, true),
+            Category("boss", 1.2f, true),
             Category("weapon_fire", 0.6f, true),
             Category("weapon_hit", 0.5f, false),
             Category("monster", 0.5f, false),
@@ -157,6 +157,8 @@ public static class AudioTestDefs
         public void StopFuse(EntityId source) => StoppedFuses.Add(source);
         public List<SoundPlay> Plays { get; } = [];
         public List<string> Loops { get; } = [];
+        public List<(float Monsters, float Effects)> Mixes { get; } = [];
+        public void SetCombatMix(float monsters, float effects) => Mixes.Add((monsters, effects));
 
         public void Play(in SoundPlay play) => Plays.Add(play);
         public void StartLoop(SoundDef sound) => Loops.Add("+" + sound.Id);

@@ -48,6 +48,7 @@ public sealed class LevelUpOverlay(GameFlow flow, World world, bool reward) : IS
         _progression = world.Progression ?? throw new InvalidOperationException("성장 모듈(IProgression)이 없는 월드에서 선택 창");
         _offer = reward ? _progression.RewardOffer() : _progression.Offer();
         _openTick = flow.Now.Value;
+        flow.Shade.Cover(_openTick, Theme.DimAlpha);
         flow.LogScene(reward ? "Reward" : "LevelUp");
         if (!reward) flow.App.Audio?.PlayUi("level_up");
     }
@@ -72,6 +73,8 @@ public sealed class LevelUpOverlay(GameFlow flow, World world, bool reward) : IS
         if (!_signaled && Age >= RiseTicks)
         {
             _signaled = true;
+            if (_offer.Source == OfferSource.Shrine && (_offer.Reward ?? world.Room?.Reward) is { } shrine)
+                flow.App.Audio?.PlayUi($"rewards.{shrine.Id}.open");
             flow.Signal(reward ? "reward" : "levelup");
         }
         if (Age < LockTicks) return;
@@ -182,10 +185,25 @@ public sealed class LevelUpOverlay(GameFlow flow, World world, bool reward) : IS
     private void Close(int chosen = -1)
     {
         _done = true;
-        var passive = (uint)chosen < (uint)_offer.Cards.Count &&
-            _offer.Cards[chosen].Kind is CardKind.NewPassive or CardKind.PassiveUpgrade;
-        flow.App.Audio?.PlayUi(passive ? Core.Audio.UiKeys.PassiveSeal : "menu_select");
+        flow.App.Audio?.PlayUi(ChoiceSound(chosen));
+        flow.Shade.Uncover(flow.Now.Value);
         _stack?.Pop();
+    }
+
+    private string ChoiceSound(int chosen)
+    {
+        if ((uint)chosen >= (uint)_offer.Cards.Count) return Core.Audio.UiKeys.MenuSelect;
+        var card = _offer.Cards[chosen];
+        if (card.Kind is CardKind.NewPassive or CardKind.PassiveUpgrade) return Core.Audio.UiKeys.PassiveSeal;
+        if (_offer.Source != OfferSource.Tome || card.Kind is not (CardKind.NewWeapon or CardKind.WeaponUpgrade) ||
+            !world.Defs.Weapons.TryGet(card.Id, out var spell)) return Core.Audio.UiKeys.MenuSelect;
+        return spell.Element switch
+        {
+            Element.Fire => Core.Audio.UiKeys.TomeFire,
+            Element.Cold => Core.Audio.UiKeys.TomeCold,
+            Element.Lightning => Core.Audio.UiKeys.TomeLightning,
+            _ => Core.Audio.UiKeys.MenuSelect,
+        };
     }
 
     /// <summary>
@@ -216,7 +234,9 @@ public sealed class LevelUpOverlay(GameFlow flow, World world, bool reward) : IS
     {
         if (flow.Canvas is not { } c) return;
         c.Begin(rc);
-        Ui.Dim(c);
+        Ui.Dim(c, flow.Shade.Depth(flow.Now.Value));
+        // 쓰러진 보스의 유언은 창이 떠도 끝까지 이어진다.
+        PlayScene.DrawSubtitle(c, flow.App.Audio?.Subtitle, Replacing ? 466f : 432f);
         if (Replacing)
         {
             DrawReplace(c);

@@ -45,7 +45,7 @@ public class StatCardTests
         Assert.Equal(0.65f, cooldown, 4); // 마력 친화 5% + 집중 10장
         Assert.Equal(0.4f, DamageMath.FinalCooldown(1f, cooldown, 0f), 4);
         Assert.DoesNotContain(Build.StatCandidates(w), c => c.Id == focus.Id);
-        Assert.Equal(80f, HeroStats.MoveSpeed(w.Hero));
+        Assert.Equal(66f, HeroStats.MoveSpeed(w.Hero));
     }
 
     [Fact]
@@ -55,7 +55,7 @@ public class StatCardTests
         var blink = w.Defs.Rules.Hero!.Blink!;
         var pool = Build.StatCandidates(w);
         Build.Apply(w, Build.Card(w, pool.Single(c => c.Id == "stat_dexterity")));
-        Assert.Equal(84f, HeroStats.MoveSpeed(w.Hero), 3);
+        Assert.Equal(69.3f, HeroStats.MoveSpeed(w.Hero), 3);
         Assert.Equal(134f, HeroBlink.Distance(w.Hero, blink));
         Assert.Equal(0.05f, w.Hero.Stats[StatKey.CooldownPct], 4); // 마력 친화만 유지
         Assert.Equal(100f, HeroBlink.MaxStamina(w));
@@ -63,7 +63,7 @@ public class StatCardTests
         Assert.Equal(["최대 스태미나 +30", "스태미나 회복 속도 +20%"], rare.Lines);
         Build.Apply(w, rare);
         Assert.Equal(130f, HeroBlink.MaxStamina(w));
-        Assert.Equal(30f, HeroBlink.Regen(w.Hero, blink), 3);
+        Assert.Equal(42f, HeroBlink.Regen(w.Hero, blink), 3);
         Assert.Equal(134f, HeroBlink.Distance(w.Hero, blink));
     }
 

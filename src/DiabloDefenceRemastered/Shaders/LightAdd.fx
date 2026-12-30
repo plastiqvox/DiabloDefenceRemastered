@@ -37,6 +37,7 @@ float2 ViewSize;         // 월드 px(960×540)
 float2 LightPos;         // 월드 px(바닥 자리)
 float LightHeight;       // 바닥에서 뜬 높이(월드 px) — 0 이면 예전처럼 바닥 거리만, 0 보다 크면 3D 거리(날아가는 투사체)
 float LightRadius;
+float FloorAspect;
 float3 LightColor;       // 0..1 × 세기
 float4 Iso;              // (32N, H + 16, N, 가림 지도 칸 수 — 막힘 지도 N, 높이 지도는 메시가 닿는 칸 수)
 float ShadowStrength;    // 0 = 그림자 없음, 1 = 완전히 막음
@@ -50,6 +51,8 @@ float AoStrength;        // 바닥 주변광 가림 세기(사방이 다 막히�
 float AoWall;            // 방 메시 밑동 어둡게 세기
 float AoWallHeight;      // 밑동 어둡게가 닿는 높이(월드 px)
 float AoWide;            // 넓은 범위 바닥 가림 세기(사방 먼 데까지 높은 벽이면 이만큼 더 어둡게)
+float3 ShrineFoot;        // 제사장 발 위치(바닥 좌표 xy), 계단 접촉 그림자 사용 여부
+float AoTops;            // 1 = 낮은 윗면도 밑동처럼 어둡게(실내), 0 = 층이 진 바닥이라 그대로
 float AoCorner;          // 벽 안쪽 모서리 어둡게 세기
 
 texture AlbedoTexture;
@@ -195,7 +198,8 @@ LightOut MainPS(VSOut input)
     // 뜬 빛: 픽셀 높이(바닥선에서 위로 — 바닥은 0, 벽·유닛은 그림 위쪽일수록 높다)와 빛 높이의 차를 더한 3D 거리.
     // 바로 아래 바닥은 높이만큼 덜 세고, 벽은 빛 높이 부근이 가장 밝다
     float rise = LightHeight > 0.0 ? LightHeight - max(0.0, ground.y - world.y) : 0.0;
-    float v = saturate(1.0 - length(float2(dist, rise)) / LightRadius);
+    // 빛이 퍼지는 거리만 보정한다. 가림 검사는 원래의 화면 좌표를 따른다.
+    float v = saturate(1.0 - length(float3(d.x,d.y*FloorAspect,rise)) / LightRadius);
     float fall = v * v * (3.0 - 2.0 * v);
     if (fall <= 0.0)
         return o;
@@ -349,6 +353,31 @@ float4 AoPS(VSOut input) : COLOR0
     float4 g = tex2Dlod(GroundSampler, float4(screenUv, 0, 0));
     float keep = tex2Dlod(SpriteSampler, float4(input.Tex, 0, 0)).a;
     float ao = 1.0;
+    // 계단 위에서는 그 단을 기준 높이로 삼아 더 솟은 물체만 가린다. 유닛 자체에는 적용하지 않는다.
+    if (ShrineFoot.z > 0.5)
+    {
+        float4 face = tex2Dlod(NormalSampler, float4(screenUv, 0, 0));
+        float3 n = face.rgb * 2 - 1;
+        if (face.a > 0.5 && dot(n,n) >= 0.4 && n.z > 0.42)
+        {
+            float lift = g.a > 0.5 ? GroundY(g) - world.y : 0;
+            float2 floorPos = world + float2(0,lift);
+            float rotation = Ign(floorPos) * 0.7853982;
+            float shadow = 0;
+            [loop] for (int k = 0; k < 8; k++)
+            {
+                float angle = rotation + k * 0.7853982;
+                float2 dir = float2(cos(angle),0.5*sin(angle));
+                shadow += 0.65*saturate((AoHeight(floorPos + dir*5) - lift - 1.5)/6)
+                        + 0.45*saturate((AoHeight(floorPos + dir*13) - lift - 2)/16)
+                        + 0.28*saturate((AoHeight(floorPos + dir*31) - lift - 3)/40);
+            }
+            float2 delta = (floorPos - ShrineFoot.xy) * float2(1,2);
+            float foot = saturate(1 - dot(delta,delta) / (31*31));
+            ao = (1 - min(0.77,shadow/8)) * (1 - 0.83*foot*foot);
+            return float4(lerp(1.0,ao,keep).xxx,1);
+        }
+    }
     if (g.a > 0.5)
     {
         // 서 있는 픽셀: 법선 있는 방 메시만 — 바닥에 가까운 밑동(바닥과 만나는 모서리). 유닛(법선 길이 절반)은 그대로
@@ -358,6 +387,7 @@ float4 AoPS(VSOut input) : COLOR0
         {
             float h = max(0.0, GroundY(g) - world.y);
             float k = 1.0 - saturate(h / AoWallHeight);
+            k *= max(AoTops, 1.0 - smoothstep(0.5, 0.8, normalize(raw).z));
             ao = 1.0 - AoWall * k * k * (1.45 - 0.25 * k);
             // 안쪽 모서리: 법선의 바닥 성분(법선 틀은 바닥 y × 2 — 월드로는 세로 반)이 있는 면만. 바닥 자리에서 벽 앞으로 6px 나가 좌우를 본다
             float2 nf = normalize(raw).xy;

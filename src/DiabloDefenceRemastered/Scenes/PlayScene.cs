@@ -1,4 +1,5 @@
 using DiabloDefenceRemastered.Core.Audio;
+using DiabloDefenceRemastered.Core.Save;
 using DiabloDefenceRemastered.Core.Sim.Autoplay;
 using DiabloDefenceRemastered.Input;
 using DiabloDefenceRemastered.Rendering;
@@ -16,6 +17,7 @@ namespace DiabloDefenceRemastered.Scenes;
 /// 옛 월드 표시 이벤트 소비·<c>Clear</c> → <c>RunSession.Advance()</c> → <see cref="IWorldBound.Attach"/>(<c>WorldRenderer → FxSystem → Hud·미니맵 → 소리</c>, 7.11) → 액트가 바뀌었으면 미리 읽기·음악.</item>
 /// <item><see cref="StageStep.Finished"/> 를 처음 받은 앱 틱 — <c>RunSession.Conclude()</c> 한 번 → 결과 화면(<c>RESULT</c>·<c>RecordResult</c> 는 결과 화면이 그 뒤의 <c>RunState</c> 로).</item>
 /// </list>
+/// 자동 저장(2026-12-28, <see cref="Store"/>): 납골당에서는 방에 들어설 때마다, 길에서는 있었던 일이 달라질 때마다 지금 슬롯에 남긴다. 주인공이 죽는 순간 납골당의 판은 지운다.
 /// 표시 이벤트는 스텝마다 <c>FxSystem.Consume → Audio.Consume → Presentation.Clear</c> 순서로 소비한다(3.5·7.9 — 프레임 끝이 아니라 스텝 끝: 그리지 않는 앱 틱·방 이동 앞에서도 빠지지 않게).
 /// 로그: 방이 끝날 때마다 <c>ROOM</c>·<c>INNER_ROOMS</c>, 자동 조작 정책의 새 기록마다 <c>DOOR_SKIP</c>·<c>REWARD_STALL</c>·<c>VISIT</c>·<c>VISIT_SKIP</c>, 판 끝 <c>VISITS</c>(9절).
 /// <para>상인 창(단계 2 wp6, 기획 12.8): <c>Room.Shop.Open</c> 인 동안 이 씬 위에 <see cref="ShopWindow"/> 를 그린다 — 판을 멈추는 오버레이가 아니다(시간 멈춤·사기는
@@ -28,6 +30,9 @@ public sealed class PlayScene : IScene
     private readonly RunSession _session;
     private readonly bool _continued;
     private readonly Hud _hud;
+    private string? _subtitleLine;
+    private float? _raisedSubtitleY;
+    private CombatFade _subtitleFade = new();
     private readonly ShopWindow _shop;
     private SceneStack? _stack;
     private WorldRenderer? _renderer;
@@ -36,6 +41,16 @@ public sealed class PlayScene : IScene
     private AutoplayPolicy? _policy;
     private readonly IInputSource? _input;
     private StageDef? _musicAct;
+    /// <summary>길 스테이지의 조작 안내. 쓰러졌다 다시 깨어나도 익힌 것은 다시 묻지 않는다.</summary>
+    private readonly RoadGuide? _guide;
+    /// <summary>숲길 슬로모션 중 판 틱 사이에 누른 대시 방향. 다음 판 틱에 한 번만 넘긴다.</summary>
+    private Vector2? _pendingRoadDash;
+    /// <summary>관에서 눈을 뜨거나 성문을 여는 컷신. 끝나거나 건너뛰면 null.</summary>
+    private AwakeningFilm? _film;
+    /// <summary>문이 열리기 시작한 것을 이미 본 길.</summary>
+    private Core.Sim.Road.RoadState? _opened;
+    /// <summary>컷신 뒤나 제사장에서 내려온 뒤에 화면이 밝아지기까지 남은 틱. 그동안에도 판은 돈다.</summary>
+    private int _dawn;
 
     private int _loggedRooms;
     private int _loggedDoorSkips;
@@ -51,9 +66,19 @@ public sealed class PlayScene : IScene
     private float[] _weaponDamageBase = [];
     private float _maxHpIn;
 
+    /// <summary>숲길의 여는 컷신을 보았다.</summary>
+    private bool _awake;
+    /// <summary>마지막으로 저장한 길의 모습과, 그 뒤로 플레이한 틱.</summary>
+    private (int, ulong, int, int, bool) _storedRoad;
+    private int _playTicks;
+    /// <summary>끝난 판을 저장에서 지웠다.</summary>
+    private bool _dropped;
+
     private int _transitionTicks;
     private int _transitionAge = -1;
     private bool _advanced;
+    /// <summary>화면이 가장 어두울 때 할 일.</summary>
+    private Action? _between;
     private bool _finished;
     /// <summary>--cheat 명령을 실행했나(판의 첫 틱 한 번 — 2026-11-29).</summary>
     private bool _startCheatsRun;
@@ -61,7 +86,7 @@ public sealed class PlayScene : IScene
     /// <summary>콘솔 pause 로 이번 틱을 돌리지 않았나 — 그리기가 보간 값을 고정한다(누적기 값이 흔들려 앞뒤 자리 사이를 떨지 않게).</summary>
     private bool _cheatFrozen;
 
-    /// <param name="continued">이어 하기(계단 저장)로 연 판 — <c>SetLastHero</c> 를 다시 쓰지 않는다.</param>
+    /// <param name="continued">멈춘 자리에서 이어 하는 판 — 여는 컷신을 다시 보이지 않고 <c>SetLastHero</c> 를 다시 쓰지 않는다.</param>
     /// <param name="input">명령 출처를 바꿔 끼움(그래픽 없는 흐름 시험·다시 보기). null 이면 자동 조작 정책 또는 키보드·마우스.</param>
     public PlayScene(GameFlow flow, RunSession session, bool continued = false, IInputSource? input = null)
     {
@@ -71,6 +96,7 @@ public sealed class PlayScene : IScene
         _input = input;
         _hud = new Hud(flow.App);
         _shop = new ShopWindow(flow.App);
+        _guide = session.World.Road is { Legs.Count: > 0 } ? new RoadGuide() : null;
         _loggedRooms = session.Run.Rooms.Count;   // 이어 하기면 앞 판의 방 줄은 이미 로그에 있다
         _killsBase = session.Run.Stats.Kills;
         _goldBase = session.Run.Stats.Gold;
@@ -93,6 +119,15 @@ public sealed class PlayScene : IScene
     public int TransitionAge => _transitionAge;
     /// <summary>판이 끝나 결과 화면으로 넘겼음.</summary>
     public bool Finished => _finished;
+    /// <summary>길 스테이지(숲길·제사장)인가. 아니면 납골당이다.</summary>
+    public bool OnRoad => World.Road is not null;
+    /// <summary>하던 판을 이을 수 없어 제사장에서 시작했다. 화면이 한 번 알린다.</summary>
+    public bool LostRun { get; init; }
+    /// <summary>마지막으로 자동 저장한 앱 틱. 아직이면 −1.</summary>
+    public long SavedTick { get; private set; } = -1;
+    /// <summary>제단 앞이라 <c>F</c> 로 어둠 파편을 바칠 수 있는가. 납골당에서 한 번이라도 돌아온 뒤부터다.</summary>
+    public bool AtAltar => World.Road is { } road && road.AtAltar(World.Hero.Pos) && _policy is null && _film is null && _transitionAge < 0 && !_finished
+        && World.Defs.Rules.Meta is not null && (_flow.App.Save.AnyRunEnded || _flow.App.Save.MetaShards > 0);
 
     public void Enter(SceneStack stack)
     {
@@ -104,12 +139,15 @@ public sealed class PlayScene : IScene
             if (_flow.Autoplay is { } bot) _policy = bot.BeginRun();
             else _keys = new KeyboardMouseSource(app) { Shop = _shop, MouseVirtual = _flow.MouseVirtual };
         }
-        if (app.Art is not null) _renderer = new WorldRenderer(app);
+        if (app.Art is not null) _renderer = new WorldRenderer(app) { Nameplates = _hud.Nameplates };
+        if (!_continued && HasFilm(World)) _renderer!.Film = _film = new AwakeningFilm();
+        _awake = _film is null;
         _hud.Minimap.Visible = app.Save.Settings.ShowMinimap;
         _flow.SettingsChanged += OnSettings;
         AttachWorld();
 
         if (!_continued && app.Options.HeroClass is null && World.HeroClass is { } hero) app.Save.SetLastHero(hero.Id);
+        Store();
         if (_policy is { Visit: AutoplayVisit.Rooms } && World.InnerRooms.Rooms.Count == 0)
             app.Log.Warn("--autoplay-visit rooms: 이 방 맵에 방 기준점(room_*)이 없다 — 보통 자동 조작");
     }
@@ -117,7 +155,9 @@ public sealed class PlayScene : IScene
     public void Exit()
     {
         _flow.SettingsChanged -= OnSettings;
+        if (_film is not null) _flow.App.Audio?.SetForestOpening(false);
         _flow.App.Audio?.StopWorldAudio();
+        _renderer?.Dispose();   // 안 버린 렌더 타깃이 남으면, 바로 이어 게임을 끌 때 정리 스레드가 화면 스레드를 기다리느라 프로세스가 안 끝난다
     }
 
     /// <summary>판 중 설정에서 미니맵을 켜고 끔(Tab 과 같은 값).</summary>
@@ -125,6 +165,8 @@ public sealed class PlayScene : IScene
 
     public void FixedTick(in AppTick t, InputFrame input)
     {
+        var pendingDash = _pendingRoadDash;
+        _pendingRoadDash = null;
         _flow.Now = t;
         _hud.Mouse = _keys is not null ? _flow.MouseVirtual(input) : null;   // 스킬 설명(사람 판만)
         if (_finished) return;
@@ -133,6 +175,13 @@ public sealed class PlayScene : IScene
             TickTransition();
             return;
         }
+
+        if (_film is not null)
+        {
+            TickFilm(input);
+            return;
+        }
+        if (_dawn > 0) _dawn--;
 
         // --cheat: 첫 틱에 콘솔 명령을 차례로 실행한다. 방 이동은 상인 확인용 shop만 허용한다.
         // 첫 방에서 시작 주문을 고르기 전에는 방 이동용 짐을 담을 수 없다.
@@ -168,6 +217,11 @@ public sealed class PlayScene : IScene
             _stack?.Push(new PauseOverlay(_flow, this));
             return;
         }
+        if (input.IsPressed(UiButtons.TargetNext) && AtAltar)
+        {
+            _stack?.Push(new TownOverlay(_flow));
+            return;
+        }
         if (_policy is null && !shopOpen && input.IsPressed(UiButtons.SpellTree))
         {
             _stack?.Push(new SpellTreeOverlay(_flow, World));
@@ -198,6 +252,8 @@ public sealed class PlayScene : IScene
         {
             _keys!.Frame = input;
             command = _keys.Next(world);
+            if (pendingDash is { } dir && !input.IsPressed(UiButtons.Blink))
+                command = command with { Move = dir, Buttons = command.Buttons | CommandButtons.Blink };
         }
 
         // 콘솔 mana(2026-12-03): 판 틱 앞에 마나를 가득 — 시전·채널이 마나로 막히지 않는다
@@ -209,23 +265,40 @@ public sealed class PlayScene : IScene
             world.SlowMoAppTicks = Math.Max(world.SlowMoAppTicks, 2);
         }
         var step = StageStepper.AppTick(world, command);
+        // FrameLoop은 판이 쉬는 앱 틱에도 Space 눌림을 비운다. 입력한 방향까지 함께 보존한다.
+        if (step == StageStep.Stretched && _guide is not null && _keys is not null && (command.Buttons & CommandButtons.Blink) != 0)
+            _pendingRoadDash = command.Move;
         if (step == StageStep.Stepped)
         {
             Consume(world);
+            _guide?.Tick(world);
             _movementAudio.Tick(world, _flow.App.Audio, _renderer);
+            // 창을 그냥 닫아도 플레이 시간이 1분 넘게 빠지지 않게 한다
+            if (++_playTicks >= 60 * World.TicksPerSecond) _flow.App.Save.AddPlayTime(TakeSeconds());
         }
+        if (world.Road is not null && _storedRoad != Marks) Store();
+        else if (world is { Road: null, Outcome: RunOutcome.Defeat }) DropRun();
         LogPolicy();
         _hud.Tick();
         if (_shop.Sync(world.Room?.Shop)) _flow.LogScene("Shop");
 
         switch (step)
         {
+            case StageStep.Finished when world.Road is not null:
+                EndRoad(world);
+                return;
             case StageStep.Finished:
                 Conclude();
                 return;
             case StageStep.RoomExit:
                 BeginTransition(world);
                 return;
+        }
+        if (world.Road is { DoorTick: >= 0 } road && road != _opened)
+        {
+            _opened = road;
+            OpenGate(world);
+            return;
         }
 
         var phase = world.Room?.Phase ?? RoomPhase.Enter;
@@ -238,8 +311,64 @@ public sealed class PlayScene : IScene
             if (phase == RoomPhase.Doors) _flow.Signal("doors");
         }
 
+        // 길에는 음악이 없다. 문지기 기사가 쓰러져 체력 막대가 사라지면 전용곡을 끈다.
+        if (world is { Road: not null, BossBars.Count: 0 }) StartActAudio();
+
         // 선택 대기 — 이번 스텝이 켰든 앞에서 남았든 같은 앱 틱에 올린다(3.3)
         if (world.AwaitingChoice != ChoiceKind.None) OpenChoice(world);
+    }
+
+    /// <summary>상영 중엔 판에 명령을 보내지 않는다. Space를 1초간 누르면 건너뛴다.</summary>
+    private void TickFilm(InputFrame input)
+    {
+        // 성문에서는 판을 멈춰 두고 컷신 시계와 건너뛰기만 진행한다.
+        var film = _film!;
+        if (!film.AtGate && StageStepper.AppTick(World, default) == StageStep.Stepped) Consume(World);
+        var audio = _flow.App.Audio;
+        var cue = film.Tick(_policy is null && input.SpaceHeld, input.IsPressed(UiButtons.Blink));
+        if (film.Cut == FilmCut.Through)
+            audio?.CrossGate(AwakeningFilm.Ease(AwakeningFilm.Through, AwakeningFilm.Pass + .9f, film.Time(0f)));
+        if (cue is not null) audio?.PlayUi(cue);
+        if (!film.Done && _renderer?.Film is not null) return;
+        audio?.SetForestOpening(false);
+        _film = null;
+        if (_renderer is not null) _renderer.Film = null;
+        if (!film.AtGate)
+        {
+            _awake = true;
+            Store();
+            return;
+        }
+        if (film.Cut == FilmCut.Through) Advance();
+        else
+        {
+            // 컷신에서 민 만큼 열린 문이 판에서 마저 열린다. 밀기 전에 건너뛰었으면 여는 소리부터 낸다.
+            if (_renderer is not null) _renderer.DoorAjar = SwingGate.Pushed(AwakeningFilm.DoorSwing * AwakeningFilm.DoorOpening(film.Time(0f)));
+            if (film.Time(0f) < AwakeningFilm.Heave) audio?.PlayAt(UiKeys.GateOpen, World.Road!.End);
+        }
+        _dawn = DawnTicks;
+    }
+
+    /// <summary>숲길의 컷신을 보여 주는 판인가. 자동 조작은 <c>--cutscene</c> 일 때만이다.</summary>
+    private bool HasFilm(World world) => _renderer is not null && world.Stage?.Id == ForestAmbience.Stage && (_policy is null || _flow.App.Options.Cutscene);
+
+    private void ShowFilm(FilmCut cut)
+    {
+        _transitionAge = -1;
+        _renderer!.Film = _film = new AwakeningFilm(cut);
+        _flow.Log.Info($"ROAD film cut={cut} app_tick={_flow.Now.Value} tick={World.Tick}");
+    }
+
+    /// <summary>문지기가 무릎 꿇고 굳은 뒤 성문이 열린다. 열쇠를 얻어 문을 미는 데까지 컷신으로 보이고, 끝나면 주인공은 열리는 문 앞에 서 있다.</summary>
+    private void OpenGate(World world)
+    {
+        if (HasFilm(world))
+            Darken(GateDarkness, () =>
+            {
+                Core.Sim.Road.RoadFlow.StandAtDoor(world);
+                ShowFilm(FilmCut.Unlock);
+            });
+        else _flow.App.Audio?.PlayAt(UiKeys.GateOpen, world.Road!.End);
     }
 
     private void OpenChoice(World world)
@@ -265,7 +394,7 @@ public sealed class PlayScene : IScene
         {
             if (cue.Kind == CueKind.BossArrived) boss = true;
             else if (cue.Kind == CueKind.PotionDrink) _hud.OnPotionDrink(cue.Tick);
-            if (cue.Kind is CueKind.BossArrived or CueKind.BossPhase &&
+            if (cue.Kind is CueKind.BossArrived or CueKind.BossPhase or CueKind.KnightBurst &&
                 SoundRouter.BossMusicKey(cue, world.Options.BossHp) is { } key)
             {
                 _flow.App.Audio?.PlayMusic(key);
@@ -296,6 +425,8 @@ public sealed class PlayScene : IScene
         if ((object?)_renderer is IWorldBound r) r.Attach(world);
         if ((object?)_renderer?.Fx is IWorldBound fx) fx.Attach(world);
         _hud.Attach(world);
+        _subtitleLine = null;
+        _raisedSubtitleY = null;
         _hud.Minimap.Attach(world);
         _flow.App.Audio?.Attach(world);
     }
@@ -311,6 +442,7 @@ public sealed class PlayScene : IScene
         LoadingScene.Run(_flow, _stack, job, () =>
         {
             AttachAll(World);
+            if (_film is not null) _flow.App.Audio?.SetForestOpening(true);
             StartActAudio();
             _lastPhase = World.Room?.Phase ?? RoomPhase.Enter;
         });
@@ -331,23 +463,121 @@ public sealed class PlayScene : IScene
     {
         var rules = world.Defs.Rules.Rooms ?? throw new InvalidOperationException("rules.rooms 없음");
         var floor = world.Room?.ChosenExitInfo is { NextFloor: not 0 };
-        var seconds = floor ? rules.TransitionFloor : rules.Transition;
+        if (world.Room?.ChosenExitInfo is { Stairs: false }) _flow.App.Audio?.PlayUi(UiKeys.PortalEnter);
+        if (world.Road?.Next is { Road: null } act) Darken(rules.TransitionFloor, () => Descend(act));
+        // 성문을 지나는 모습까지 컷신으로 보이고 나서 제사장으로 넘어간다
+        else if (HasFilm(world)) Darken(rules.TransitionFloor, () => ShowFilm(FilmCut.Through));
+        else Darken(floor || world.Road is not null ? rules.TransitionFloor : rules.Transition, Advance);
+    }
+
+    /// <summary>제사장에서 액트로 내려간다. 길의 판은 여기서 끝나고 새 판이 1번 방부터 시작한다. 그 판이 끝나면 관 곁에서 깨어난다.</summary>
+    private void Descend(StageDef act)
+    {
+        Consume(World);
+        _finished = true;
+        _flow.Log.Info($"ROAD descend act={act.Id}");
+        _flow.App.Save.SavePlace(new PlaceData { Stage = _session.Run.Act.Act.Id, Awake = true, Returned = true }, TakeSeconds());
+        var run = _flow.Journey.Descend(_session.Run.HeroClass, act);
+        run._dawn = DawnTicks;
+        _stack?.Replace(run);
+    }
+
+    /// <summary>화면을 어둡게 했다가 되돌린다. 가장 어두울 때 <paramref name="between"/> 을 한 번 부른다.</summary>
+    private void Darken(float seconds, Action between)
+    {
         _transitionTicks = Math.Max(2, (int)MathF.Round(seconds * World.TicksPerSecond));
         _transitionAge = 0;
         _advanced = false;
+        _between = between;
         TickTransition();
+    }
+
+    /// <summary>길에서 쓰러졌다 깨어나거나 그만두고 나갈 때, 성문 컷신으로 넘어갈 때 화면이 어두워졌다 밝아지는 시간(초).</summary>
+    private const float RoadDarkness = 2.4f, GateDarkness = 1.6f;
+    private const int DawnTicks = World.TicksPerSecond;
+
+    /// <summary>
+    /// 길에서 쓰러지면 가까운 관에서 다시 깨어난다.
+    /// </summary>
+    private void EndRoad(World world)
+    {
+        if (world.Outcome == RunOutcome.Defeat && world.Hero.Dead) Darken(RoadDarkness, Rewake);
+        else Darken(RoadDarkness, ReturnToTitle);
+    }
+
+    // ── 자동 저장 ────────────────────────────────────
+
+    /// <summary>지금 슬롯에 멈춘 자리를 남긴다. 납골당이면 이 방에 들어설 때의 판, 길이면 지금 구간과 쓰러뜨린 적이다.</summary>
+    private void Store()
+    {
+        if (_session.Checkpoint is { } run) _flow.App.Save.SaveRun(run, TakeSeconds());
+        else _flow.App.Save.SavePlace(PlaceData.Of(_session.Run.Act.Act.Id, _session.Run.Road, _awake), TakeSeconds());
+        _storedRoad = Marks;
+        SavedTick = _flow.Now.Value;
+    }
+
+    /// <summary>길에서 있었던 일이 저장한 뒤로 달라졌는지 가르는 값.</summary>
+    private (int, ulong, int, int, bool) Marks => _session.Run.Road is var r ? (r.Leg, r.Falls, r.Fallen.Count, r.Woken.Count, r.Slowed) : default;
+
+    /// <summary>지난 저장 뒤로 플레이한 초. 남는 틱은 다음으로 넘긴다.</summary>
+    private int TakeSeconds()
+    {
+        var seconds = _playTicks / World.TicksPerSecond;
+        _playTicks -= seconds * World.TicksPerSecond;
+        return seconds;
+    }
+
+    /// <summary>끝난 판을 저장에서 지운다. 죽는 순간 지우므로 껐다 켜서 되돌릴 수 없다.</summary>
+    private void DropRun()
+    {
+        if (_dropped) return;
+        _dropped = true;
+        _flow.App.Save.DiscardRun();
+        _flow.App.Save.AddPlayTime(TakeSeconds());
+    }
+
+    /// <summary>
+    /// 일시정지 메뉴에서 타이틀로 나간다. 납골당이면 이 방의 처음부터, 길이면 이 구간부터 이어 할 수 있다. 판이 이미 끝나 가면 거짓.
+    /// </summary>
+    public bool Leave()
+    {
+        if (_finished || World.Outcome != RunOutcome.Running) return false;
+        if (OnRoad) Store();
+        else _flow.App.Save.AddPlayTime(TakeSeconds());
+        _flow.App.Audio?.StopDialogue();
+        Darken(RoadDarkness, ReturnToTitle);
+        return true;
+    }
+
+    private void ReturnToTitle()
+    {
+        _finished = true;
+        _stack?.Reset(new TitleScene(_flow));
+    }
+
+    private void Rewake()
+    {
+        Consume(World);
+        _session.Rewake();
+        _flow.Log.Info(string.Create(System.Globalization.CultureInfo.InvariantCulture, $"ROAD rewake leg={_session.Run.Road.Leg} fallen={_session.Run.Road.Fallen.Count}"));
+        _maxHpIn = World.Hero.MaxHp;
+        AttachWorld();
+        Store();
     }
 
     private void TickTransition()
     {
         _transitionAge++;
-        if (!_advanced && _transitionAge >= _transitionTicks / 2) Advance();
+        if (!_advanced && _transitionAge >= _transitionTicks / 2)
+        {
+            _advanced = true;
+            _between?.Invoke();
+        }
         if (_transitionAge >= _transitionTicks) _transitionAge = -1;
     }
 
     private void Advance()
     {
-        _advanced = true;
         var old = World;
         Consume(old);                    // 옛 월드의 남은 표시 이벤트(나감 틱 것)는 옛 월드 틱으로 소비하고 비운다(7.11)
         LogInnerRooms(old);
@@ -357,6 +587,7 @@ public sealed class PlayScene : IScene
         _maxHpIn = world.Hero.MaxHp;
         _shop.Sync(null);
         AttachWorld();
+        Store();
     }
 
     /// <summary>치트 콘솔 줄(열고 닫아도 남음).</summary>
@@ -364,6 +595,9 @@ public sealed class PlayScene : IScene
 
     /// <summary>치트 콘솔에서 실행한 명령(오래된 것부터 — ↑/↓ 로 다시 불러옴, 2026-11-28). 열고 닫아도 남음.</summary>
     public List<string> ConsoleHistory { get; } = [];
+
+    /// <summary>콘솔에서 켠 동안만 측정한다. 방을 옮겨도 유지한다.</summary>
+    internal Core.Dev.FpsCounter? Fps { get; set; }
 
     /// <summary>치트 방 이동(콘솔 <c>next</c>·<c>room</c>·<c>boss</c>·<c>shop</c>): <see cref="Advance"/> 와 같은 붙이기를 어두워짐 없이 바로.</summary>
     public void CheatWarp(int index, RewardDef? shopReward = null)
@@ -377,6 +611,7 @@ public sealed class PlayScene : IScene
         _maxHpIn = world.Hero.MaxHp;
         _shop.Sync(null);
         AttachWorld();
+        Store();
     }
 
     // ── 판 끝 ────────────────────────────────────────
@@ -385,6 +620,7 @@ public sealed class PlayScene : IScene
     {
         if (_finished) return;
         _finished = true;
+        DropRun();
         var world = World;
         LogInnerRooms(world);
         var run = _session.Conclude();
@@ -403,31 +639,6 @@ public sealed class PlayScene : IScene
         _flow.App.Audio?.StopDialogue();
         world.Outcome = RunOutcome.Defeat;
         world.OutcomeTick = world.Tick;
-    }
-
-    /// <summary>
-    /// 일시정지 메뉴 <c>저장하고 끝내기</c>(v0.8, 8.3 — <c>CanSuspend</c> 일 때만): <c>Suspend()</c> → <c>SaveRun</c> → 타이틀.
-    /// <c>Suspend</c> 가 <see cref="InvalidOperationException"/> 이면 거짓(메뉴가 <c>저장 못 함</c> — 판은 그대로, 그 틱은 되돌리지 않음, v0.8.2).
-    /// </summary>
-    public bool SuspendRun()
-    {
-        if (!_session.CanSuspend) return false;
-        var world = World;
-        RunSnapshot snapshot;
-        try { snapshot = _session.Suspend(); }
-        catch (InvalidOperationException e)
-        {
-            _flow.Log.Warn($"계단 저장 못 함: {e.Message}");
-            world.Presentation.Clear();
-            return false;
-        }
-        world.Presentation.Clear();       // Suspend 의 한 틱이 낸 렌더·소리 신호는 버린다(8.3)
-        LogInnerRooms(world);
-        LogRooms(world);
-        _flow.App.Save.SaveRun(snapshot);
-        _finished = true;
-        _stack?.Reset(new TitleScene(_flow));
-        return true;
     }
 
     // ── 로그 ─────────────────────────────────────────
@@ -473,13 +684,76 @@ public sealed class PlayScene : IScene
 
     // ── 그리기 ───────────────────────────────────────
 
-    internal static void DrawSubtitle(UiCanvas c, string? line, float y)
+    private long _lastHintTick = -1;
+    private float _altarShown, _saveShown;
+    private long _lostSince = -1;
+
+    private void DrawHints(UiCanvas c)
+    {
+        var now = _flow.Now.Value;
+        var elapsed = _lastHintTick < 0 ? 1 : now - _lastHintTick;
+        _lastHintTick = now;
+        _altarShown = Math.Clamp(_altarShown + (AtAltar ? elapsed : -elapsed), 0, RoadGuide.FadeTicks);
+        if (_altarShown > 0) RoadGuide.DrawAltar(c, _flow.App, _altarShown);
+        else if (World.Road is { Legs.Count: > 0 }) _guide?.Draw(c, _flow.App);
+
+        // 길에서 잇달아 저장하면 지금 밝기에서 이어 간다. 마지막 저장 뒤에만 서서히 지운다.
+        var recent = SavedTick >= 0 && now - SavedTick < 90;
+        _saveShown = Math.Clamp(_saveShown + (recent ? elapsed / 9f : -elapsed / 30f), 0f, 1f);
+        if (_saveShown > 0)
+        {
+            const string label = "자동 저장";
+            var width = c.MeasureText(label, 14).X;
+            c.Fill(new RectF(910 - width, 496, 944, 524), Theme.Black, .68f * _saveShown);
+            Ui.Stud(c, 922 - width, 510, Theme.Gold, _saveShown);
+            Ui.Right(c, label, 934, 501, 14, Theme.Text, _saveShown);
+        }
+
+        if (!LostRun) return;
+        if (_lostSince < 0) _lostSince = now;
+        var age = now - _lostSince;
+        if (age >= 5 * World.TicksPerSecond) return;
+        var opacity = Math.Clamp(MathF.Min((age + 1) / 14f, (5 * World.TicksPerSecond - age) / 36f), 0f, 1f);
+        const string message = "하던 판을 이어 할 수 없어 제사장에서 시작합니다.";
+        var half = c.MeasureText(message, 16).X / 2 + 24;
+        c.Fill(new RectF(480 - half, 90, 480 + half, 131), Theme.Black, .84f * opacity);
+        Ui.Rule(c, 480 - half, 480 + half, 131, Theme.Brass, opacity);
+        Ui.Centered(c, message, 480, 100, 16, Theme.Focus, opacity);
+    }
+
+    internal static void DrawSubtitle(UiCanvas c, string? line, float y, float clear = 1f)
     {
         if (line is null) return;
         var size = c.MeasureText(line, 20f);
         var pos = new Vector2(Theme.Width / 2 - size.X / 2, y - size.Y / 2);
-        c.Fill(new RectF(pos.X - 12, pos.Y - 3, pos.X + size.X + 12, pos.Y + size.Y + 3), Theme.Black, 0.83f);
+        c.Fill(new RectF(pos.X - 12, pos.Y - 3, pos.X + size.X + 12, pos.Y + size.Y + 3), Theme.Black, .28f + .55f * clear);
+        if (clear < 1f)
+        {
+            c.Text(line, pos - Vector2.UnitX, 20f, Theme.Black, 1f - clear);
+            c.Text(line, pos + Vector2.UnitX, 20f, Theme.Black, 1f - clear);
+            c.Text(line, pos - Vector2.UnitY, 20f, Theme.Black, 1f - clear);
+            c.Text(line, pos + Vector2.UnitY, 20f, Theme.Black, 1f - clear);
+        }
         c.Text(line, pos, 20f, Theme.Focus);
+    }
+
+    private void DrawCombatSubtitle(UiCanvas c, string? line)
+    {
+        if (line != _subtitleLine)
+        {
+            _subtitleLine = line;
+            _raisedSubtitleY = null;
+            _subtitleFade = new();
+        }
+        if (line is null) return;
+        var half = c.MeasureText(line, 20f) / 2 + new Vector2(12, 3);
+        float Space(float y) => _hud.CombatClearance(new RectF(Theme.Width / 2 - half.X, y - half.Y, Theme.Width / 2 + half.X, y + half.Y));
+        // 대사 도중 한 번만 올린다. 그 자리까지 쫓아오면 글자 테두리를 남기고 바탕만 걷는다.
+        const float bottom = 429f;
+        var upper = _hud.TopHudBottom + half.Y + 10;
+        if (_raisedSubtitleY is null && Space(bottom) < .25f && Space(upper) == 1f) _raisedSubtitleY = upper;
+        var y = _raisedSubtitleY ?? bottom;
+        DrawSubtitle(c, line, y, _subtitleFade.Step(Space(y), World.Tick));
     }
 
     public void Draw(RenderContext rc, float alpha)
@@ -493,25 +767,56 @@ public sealed class PlayScene : IScene
         if (_renderer is { } drawn && _flow.App.Audio is { } audio)
         {
             foreach (var p in drawn.BlizzardImpacts) audio.PlayAt(Core.Audio.UiKeys.BlizzardImpact, p);
+            if (world.Stage?.Id == Core.Audio.ForestAmbience.Stage && drawn.ForestDrop is { } drop)
+                audio.PlayAt(Core.Audio.UiKeys.ForestDrop, drop);
+            if (_film is null && world.Stage?.Id == ForestAmbience.Stage && drawn.ForestTakeoff is { } wing)
+                audio.PlayAt(UiKeys.ForestWings, wing);
+            foreach (var p in drawn.KnightSteps) audio.PlayAt(UiKeys.KnightStep, p);
             foreach (var p in drawn.StormStrikes) audio.PlayAt(Core.Audio.UiKeys.StormStrike, p);   // 먹구름 벼락 천둥(2026-12-06 사용자 "토네이도 번개 칠 때도 천둥소리")
             foreach (var (key, p) in drawn.LampSounds) audio.PlayAt(key, p);   // 촛불 주술진 촛불 붙음·켜짐(2026-12-06 사용자 "촛불 켜질 때·활성화될 때 효과음")
         }
         if (_flow.Canvas is not { } c) return;
+        if (_film is { } film)
+        {
+            if (_policy is not null || film.Hint <= 0) return;
+            c.Begin(rc);
+            const string label = "Space  길게 눌러 건너뛰기";
+            float width = c.MeasureText(label, Theme.SmallText).X, left = Theme.Width - 24f - width;
+            c.Text(label, new Vector2(left, 501), Theme.SmallText, Theme.Text, film.Hint);
+            c.Fill(new RectF(left, 522, left + width, 523), Theme.Bronze, film.Hint);
+            if (film.Progress > 0)
+                c.Fill(new RectF(left, 521, left + width * film.Progress, 523), Theme.Focus);
+            c.End();
+            return;
+        }
         c.Begin(rc);
         var shopOpen = world.Room?.Shop is { Open: true };
         _hud.Minimap.PlayerFacing = _renderer?.HeroDrawFacing ?? world.Hero.Facing;
         _hud.BossScreenBounds = _renderer?.BossScreenBounds;
+        _hud.BossFaceBounds = _renderer?.BossFaceBounds;
+        _hud.BossHandBounds = _renderer?.BossHandBounds;
+        _hud.HeroScreenBounds = _renderer?.HeroScreenBounds;
+        _hud.VisibleBodies = _renderer?.VisibleBodies;
         _hud.Draw(c, rc, _session.Run, tips: _stack?.Top == this && _transitionAge < 0 && !_finished && !shopOpen);
         if (world.Room?.Shop is { Open: true } shop)
             _shop.Draw(c, new ShopView(shop, world.Defs.Merchants.TryGet(shop.MerchantId, out var merchant) ? merchant : null, world.Hero, world.Defs));
-        // 상인 인사와 보스 대사는 기술 칸 위에 표시한다. 상점을 닫아도 인사는 계속된다.
-        DrawSubtitle(c, _flow.App.Audio?.Subtitle, 429f);
+        if (_stack?.Top == this && _transitionAge < 0 && !_finished && !shopOpen) DrawHints(c);
+        if (_stack?.Top == this && _flow.Shade.Depth(_flow.Now.Value) is var shade and > 0f) Ui.Dim(c, shade);
+        // 상점을 닫아도 인사는 계속된다. 고르는 창이 뜨면 그 창이 어두운 바탕 위에 자막을 이어 그린다.
+        if (_stack?.Top is not (LevelUpOverlay or ChestOverlay)) DrawCombatSubtitle(c, _flow.App.Audio?.Subtitle);
         if (_transitionAge >= 0 && _transitionTicks > 0)
         {
             // 어두워짐: 가운데(Advance)에서 가장 어둡다
             var half = _transitionTicks / 2f;
             var dark = 1f - MathF.Abs(_transitionAge - half) / half;
             c.Fill(Ui.Screen, Theme.Black, Math.Clamp(dark, 0f, 1f));
+        }
+        else if (_dawn > 0) c.Fill(Ui.Screen, Theme.Black, _dawn / (float)DawnTicks);
+        if (Fps is { } fps)
+        {
+            var label = fps.Sample(System.Diagnostics.Stopwatch.GetTimestamp());
+            c.Fill(new RectF(764, 7, 840, 30), Theme.Black, 0.7f);
+            Ui.Centered(c, label, 802, 10, Theme.BodyText, Theme.Focus);
         }
         c.End();
     }

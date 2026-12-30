@@ -28,6 +28,15 @@ sampler2D GroundSampler : register(s1) = sampler_state
     AddressU = Clamp; AddressV = Clamp;
 };
 
+texture NormalTexture;
+sampler2D NormalSampler : register(s2) = sampler_state
+{
+    Texture = <NormalTexture>;
+    MinFilter = Point; MagFilter = Point; MipFilter = Point;
+    AddressU = Clamp; AddressV = Clamp;
+};
+float Raised;            // 1 = 층이 진 방: 바닥 y 버퍼에 값이 있어도 위를 보는 방 메시 면은 바닥이다
+
 struct VSOut
 {
     float4 Position : SV_POSITION;
@@ -67,6 +76,13 @@ float4 MainPS(VSOut input) : COLOR0
             + 0.08*(Body(uv+x,input.Bounds)+Body(uv-x,input.Bounds)+Body(uv+y,input.Bounds)+Body(uv-y,input.Bounds));
     }
     float g = tex2Dlod(GroundSampler, float4(input.Screen, 0, 0)).a;
+    if (Raised > 0.5 && g > 0.5)
+    {
+        // 유닛은 법선 길이가 절반이다(NormalWrite)
+        float4 nt = tex2Dlod(NormalSampler, float4(input.Screen, 0, 0));
+        float3 raw = nt.rgb * 2.0 - 1.0;
+        if (nt.a > 0.5 && dot(raw, raw) > 0.4 && normalize(raw).z > 0.6) g = 0.0;
+    }
     float contact = 1.0-smoothstep(0,16,h);
     a *= min(0.76,input.HeightAlpha.y*(1.0+0.21*contact-0.54*smoothstep(6,83,h))) * (1.0 - step(0.5, g));
     return float4(0, 0, 0, a);

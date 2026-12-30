@@ -36,6 +36,10 @@ public enum DamageFlags : ushort
     Splash = 512,
     /// <summary>좀비 양팔 붙잡기. 실제 체력 피해가 들어간 경우에만 둔화한다.</summary>
     Grab = 1024,
+    /// <summary>프리징 스트라이크의 얼음 검이나 검기에 직접 베임. 닿은 자리에서 얼음 조각이 튄다.</summary>
+    Blade = 2048,
+    /// <summary>얼음 검의 세 번째 타와 운석처럼 무거운 한 방. 피해와 밀어내는 거리는 그대로이고 맞은 몸이 더 깊게 오래 밀린다(<see cref="Enemy.Flinch"/>).</summary>
+    Heavy = 4096,
 }
 
 /// <summary>

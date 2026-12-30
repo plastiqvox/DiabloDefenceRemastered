@@ -3,7 +3,7 @@ using DiabloDefenceRemastered.Core.Sim.Enemies.Parts;
 
 namespace DiabloDefenceRemastered.Core.Art;
 
-/// <summary>이셀라의 몸. 대기부터 죽음까지 한 시트(<see cref="CryptSheet.Isella"/>)를 시뮬레이션 시계로 읽고, 화살과 이펙트도 같은 자리표를 쓴다.</summary>
+/// <summary>이셀라의 몸. 대기부터 죽음까지의 장을 시뮬레이션 시계로 고르고, 3D 몸(<see cref="IsellaMesh"/>)과 화살, 이펙트가 같은 장과 자리표를 쓴다.</summary>
 /// <remarks>
 /// 자리는 몸 좌표(오른쪽, 앞, 위)이고 바라보는 쪽으로 돌려 쓴다. 활은 늘 오른손, 뼈팔은 왼쪽이라 좌우 반전 없이 여덟 방향을 모두 둔다.
 /// 시각 0 은 화살이 나가는 순간이다. 사라지기는 사라지는 순간, 내려찍기는 베인 자리가 한꺼번에 터지는 순간이 0 이다.
@@ -87,6 +87,44 @@ public static partial class IsellaBody
         float extra = (rapid.Waves - VolleyShots) * VolleyBeat, loop = middle * VolleyBeat;
         if (t < loop) return t;
         return t < loop + extra ? loop + MathF.Max(0f, (t - loop + 1e-4f) % VolleyBeat - 1e-4f) : t - extra;
+    }
+
+    // 연사 한 발의 세 장(놓은 순간, 돌아옴, 다시 당기며 숙임)과 마지막 발 뒤의 네 장.
+    private static readonly float[] Shot = [1f, .3f, -.3f], Final = [1.8f, 1.2f, .55f, .2f];
+    // 시위를 당기는 쪽 어깨가 뒤로 빠지는 만큼. 마지막 발 뒤에는 앞으로 돌아 나오며 활을 내리는 그림에 실린다.
+    private static readonly float[] Drawn = [1f, .55f, .8f], Turned = [1.25f, .7f, -.1f, -.75f, -1f, -.85f, -.6f, -.35f, -.15f];
+
+    /// <summary>연사하는 몸이 그림에서 벗어난 정도.</summary>
+    /// <param name="Kick">허리 위가 통째로 뒤로 튕긴 정도.</param>
+    /// <param name="Pull">당기는 쪽 어깨만 뒤로 빠진 만큼(px, 음수면 앞으로 돌아 나온다).</param>
+    public readonly record struct Sway(float Kick, float Pull)
+    {
+        public bool Still => Kick == 0f && Pull == 0f;
+    }
+
+    /// <summary>연사의 반동. 시위를 놓을 때마다 허리 위가 뒤로 튕기고, 발이 이어질수록 조금씩 밀리다 마지막 발에 크게 젖혀진다. 그림과 같은 장 박자로만 바뀐다.</summary>
+    public static Sway Kick(Enemy e, PatternAbility? pattern, int tick)
+    {
+        ref readonly var a = ref e.Action;
+        if (!a.Active || a.Stage == 0 || a.ActionIndex < 0 || pattern is not { Def.Id: "volley" or "blazing_volley", Actions: [Barrage rapid, ..] }) return default;
+        int frame = (int)MathF.Floor((tick - a.BeginTick) * World.Dt / F + 1e-3f), beat = (int)MathF.Round(VolleyBeat / F), last = rapid.Params.Waves - 1;
+        if (frame < 0) return default;
+        const float first = 4.2f, most = 9.5f;
+        if (frame >= last * beat)
+        {
+            int after = frame - last * beat;
+            return new(after < Final.Length ? Final[after] : 0f, after < Turned.Length ? most * Turned[after] : 0f);
+        }
+        float worn = (float)(frame / beat) / last;
+        return new(Shot[frame % beat] + .5f * worn, MathX.Lerp(first, most, worn) * Drawn[frame % beat]);
+    }
+
+    /// <summary>몸의 한 점이 반동으로 밀린 만큼(몸 좌표). 허리 아래는 그대로 서 있고, 어깨가 빠질 때 활을 쥔 쪽은 움직이지 않는다.</summary>
+    public static Vector3 Recoil(Vector3 at, Sway sway)
+    {
+        float u = Math.Clamp((at.Z - 22f) / 58f, 0f, 1f);
+        u *= u * (3f - 2f * u);
+        return new Vector3(0f, -5.8f, -1.2f) * (sway.Kick * u) - new Vector3(0f, sway.Pull * u * Math.Clamp((-at.X - 5f) / 9f, 0f, 1.3f), 0f);
     }
 
     // ── 높이와 사라짐 ─────────────────────────────────────────
@@ -173,12 +211,14 @@ public static partial class IsellaBody
     }
 
     /// <summary>발에서 잰 화면 자리. 뛰어오른 높이는 넣지 않는다.</summary>
-    public static Vector2 Offset(Enemy e, int frame, Spot spot) => Project(At(frame, spot), e.Facing, e.Def.Scale, out _);
+    /// <param name="kick">연사의 반동(<see cref="Kick"/>).</param>
+    public static Vector2 Offset(Enemy e, int frame, Spot spot, Sway kick = default) => Offset(e, frame, spot, out _, kick);
 
     /// <summary>같은 자리와, 그것이 몸보다 얼마나 앞에 있는지(px, 음수면 몸에 가린다).</summary>
-    public static Vector2 Offset(Enemy e, int frame, Spot spot, out float ahead)
+    public static Vector2 Offset(Enemy e, int frame, Spot spot, out float ahead, Sway kick = default)
     {
-        var at = Project(At(frame, spot), e.Facing, e.Def.Scale, out var floor);
+        var p = At(frame, spot);
+        var at = Project(p + Recoil(p, kick), e.Facing, e.Def.Scale, out var floor);
         ahead = floor.Y;
         return at;
     }

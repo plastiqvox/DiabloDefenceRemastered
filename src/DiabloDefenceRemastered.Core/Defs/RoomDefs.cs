@@ -1,7 +1,7 @@
 namespace DiabloDefenceRemastered.Core.Defs;
 
-/// <summary>방 종류(v0.7, 사용자 결정 R — 설계서 3.6·6.12). JSON <c>normal</c> / <c>elite</c> / <c>boss</c>.</summary>
-public enum RoomKind : byte { Normal, Elite, Boss }
+/// <summary>방 종류(v0.7, 사용자 결정 R — 설계서 3.6·6.12). JSON <c>normal</c> / <c>elite</c> / <c>boss</c> / <c>passage</c>(길 스테이지의 하나뿐인 방 — <see cref="RoadDef"/>).</summary>
+public enum RoomKind : byte { Normal, Elite, Boss, Passage }
 
 /// <summary>
 /// 방 순번 표 <c>stages[].rooms[]</c> 의 원소 하나(v0.7, 설계서 6.12). 데이터 모양이고, 방 하나의 실행 상태는 <c>World.Room</c>(<c>RoomState</c>, 3.6)이다.

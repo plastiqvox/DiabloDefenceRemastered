@@ -100,7 +100,11 @@ public static class HeroBlink
         hero.DashTime = MathF.Max(0f, hero.DashTime - World.Dt);
         if (hero.DashTime < Eps || hero.KnockbackTime > 0f) hero.DashTime = 0f;
 
-        if (wasDashing && hero.DashTime <= 0f && hero.KnockbackTime <= 0f) hero.LandingTick = world.Tick;
+        if (wasDashing && hero.DashTime <= 0f && hero.KnockbackTime <= 0f)
+        {
+            hero.LandingTick = world.Tick;
+            world.Presentation.Cue(new CueEvent(world.Tick, CueKind.DashLanded, hero.Pos, null));
+        }
 
         if (pressed)
         {

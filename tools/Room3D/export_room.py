@@ -630,7 +630,7 @@ for i, t in enumerate(sorted(set(pil))):
     masonry(f'pa{t}', (0, 0, 0), Vector((0, -1, 0)), Vector((1, 0, 0)), t - 0.28, t + 0.28, 0.1, 0.42, WH, TRIM, courses=courses_a, top_loss=0.15, holes=0.0)
     masonry(f'pb{t}', (0, 0, 0), Vector((1, 0, 0)), Vector((0, -1, 0)), t - 0.28, t + 0.28, 0.1, 0.42, WH, TRIM, courses=courses_b, top_loss=0.15, holes=0.0)
     # 문 양옆은 기존 벽돌 대신 붙임기둥. 쌓기 난수를 유지해 횃불과 앞벽의 틈을 움직이지 않는다.
-    if abs(t-GATE_AT) <= 2.5 or theme in ('f', 'g') and i % 2 == 1:
+    if abs(t-GATE_AT) <= 2.5 or theme in ('f', 'g', 'court') and i % 2 == 1:
         for prefix in ('pa', 'pb'):
             for suffix in ('', '_mortar'):
                 sc.objects[f'{prefix}{t}{suffix}'].hide_render = True
@@ -643,7 +643,7 @@ for i, t in enumerate(sorted(set(pil))):
     if ROYAL and abs(t-GATE_AT) < 4: lit = abs(t-GATE_AT) > 3
     if lit:
         torch(0.42, -t, Vector((1, 0, 0))); torch(t, -0.42, Vector((0, -1, 0)))
-    elif theme in ('c','d','g','h') and 5 < abs(t-GATE_AT) < 11:
+    elif theme in ('c','d','g','h','court') and 5 < abs(t-GATE_AT) < 11:
         carving('censer', (.39,-t,0), rot=(0,0,math.pi/2))
         carving('censer', (t,-.39,0))
 for k, m in (('wood', WOOD), ('iron', IRON)):
@@ -1299,13 +1299,20 @@ def sarcophagus(tx, ty):
 
 def sub_cells(mx, my): return [(2 * mx + dx, 2 * my + dy) for dx in (0, 1) for dy in (0, 1)]
 
+# 2×2 로 선 무리의 앞기둥. 뒤 기둥과 화면 세로줄이 같아 온전히 세우면 무리 가운데에 선 주인공과 적을 가린다.
+# 자리는 그대로 막고 높이만 낮춘다(메가 칸, 거울판도 같은 두 칸).
+LOW_PILLARS = {'cathedral_room_f': {(13, 4), (4, 13)}}.get(mdef['id'], set())
+
 places = expand_places(mdef['layout'])
-covered = set(); first_pillar = True; wall_cells = []; memorials = []
+covered = set(); first_pillar = True; wall_cells = []; memorials = []; stubs = []
 for (piece, mx, my) in places:
     tx, ty = 2 * mx, 2 * my
     if piece == 'pillar':
         covered |= set(sub_cells(mx, my))
-        if first_pillar: first_pillar = False; broken_pillar(tx, ty); continue
+        if first_pillar and not ROYAL: first_pillar = False; broken_pillar(tx, ty); continue
+        if (mx, my) in LOW_PILLARS:
+            apart(f'low_pillar{tx}:{ty}', lambda: broken_pillar(tx, ty))
+            stubs.append((tx, ty))
         memorials.append((tx, ty))
         continue
     if piece == 'sarcophagus':
@@ -2224,7 +2231,8 @@ def arch_bones(along_y, t):
 def memorial(c):
     """유골함과 첨탑을 올린 독립 기둥. 촛불은 기둥 밑동 앞의 기존 자리 안에 둔다."""
     cap = 'spire' if theme in ('b','f','royal') else 'urn'
-    carving(cap, c, rot=(0, 0, math.pi/2 if MIRROR else 0))
+    if (round(c.x), round(-c.y)) not in stubs:   # 부러진 앞기둥은 촛불만 남긴다
+        carving(cap, c, rot=(0, 0, math.pi/2 if MIRROR else 0))
     candle_cluster(wax, wax_uv, c.x+0.55, c.y-0.55, 0, 5, 1)
 
 def bone_shelf(c, n, width, height, front=False):
@@ -2378,7 +2386,7 @@ def royal_hall():
             brazier(p + up*1.76)
 
     for tx, ty in memorials:
-        if math.hypot(tx-GATE_AT, ty-GATE_AT) < 6:   # 중앙 문장 양옆 두 기둥
+        if math.hypot(tx-GATE_AT, ty-GATE_AT) < 12:   # 중앙 문장 좌우로 멀리 선 두 기둥(화면 양끝)
             p = Vector((tx,-ty,0))
             for w, z, h in ((0.96,0.1,0.2), (0.83,0.27,0.14), (0.72,0.86,1.04), (0.95,1.46,0.16)):
                 ashlar(p + up*z, (w,w,h))

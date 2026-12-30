@@ -34,12 +34,15 @@ public sealed class UnitOutlines : IDisposable
 
     /// <param name="Depth">2D 벽 상자와 견줄 정렬 키 깊이.</param>
     /// <param name="FootDepth">3D 방 메시와 견줄 발 y ÷ 4096(<see cref="RoomDepth.Mask"/> 가 세로 판 깊이로 바꿈).</param>
-    private readonly record struct Target(Texture2D Texture, Rectangle Source, RectF Dest, float Depth, float FootDepth, Kind Kind);
+    /// <param name="Rows">테를 두를 원본의 위쪽 줄 수. 그 아래(발치)는 가려져도 테를 두르지 않는다.</param>
+    private readonly record struct Target(Texture2D Texture, Rectangle Source, RectF Dest, float Depth, float FootDepth, Kind Kind, int Rows);
 
     /// <summary>주인공 윤곽(밝은 금색, 2px)·적(붉은색, 1px)·중간 보스·보스(주황, 1px) — 월드 px.</summary>
     public static readonly Rgb HeroColor = new(255, 214, 110), EnemyColor = new(225, 45, 35), EliteColor = new(255, 150, 40);
     public const int HeroWidth = 2, EnemyWidth = 1;
     public const float Alpha = 0.9f;
+    /// <summary>주인공의 발에서 이 높이(월드 px)까지는 테를 두르지 않는다. 낮은 난간이 신발만 가릴 때 발바닥이 금색으로 번쩍였다.</summary>
+    public const float HeroClear = 13f;
     /// <summary>앞둘레 턱 깊이(가장 앞).</summary>
     public const float FrontDepth = 0.001f;
 
@@ -91,7 +94,7 @@ public sealed class UnitOutlines : IDisposable
     /// <summary>이번 프레임 잡은 대상 하나(그린 그림 그대로). <paramref name="locked"/> = 잠근 대상(진한 테).</summary>
     public void SetFocus(Texture2D texture, Rectangle source, RectF dest, bool locked)
     {
-        _focus = new Target(texture, source, dest, 0f, 0f, Kind.Enemy);
+        _focus = new Target(texture, source, dest, 0f, 0f, Kind.Enemy, source.Height);
         _focusLocked = locked;
     }
 
@@ -99,8 +102,13 @@ public sealed class UnitOutlines : IDisposable
     public static float Depth(float sortY, RectF view) => Math.Clamp(0.5f - (sortY - view.Y0) / 8192f, 0.002f, 0.999f);
 
     /// <param name="footY">발 y(월드 px) — 3D 방 메시와 견줄 때.</param>
-    public void Add(Texture2D texture, Rectangle source, RectF dest, float sortY, float footY, RectF view, Kind kind) =>
-        _targets.Add(new Target(texture, source, dest, Depth(sortY, view), Math.Clamp(footY / 4096f, 1e-5f, 1f), kind));
+    /// <param name="clear"><paramref name="footY"/> 에서 이 높이까지는 테를 두르지 않는다(월드 px). 높은 자리에 서 있으면 그 높이를 더해 넘긴다.</param>
+    public void Add(Texture2D texture, Rectangle source, RectF dest, float sortY, float footY, RectF view, Kind kind, float clear = 0f)
+    {
+        var rows = source.Height;
+        if (clear > 0f && dest.Height > 0f) rows = Math.Clamp((int)((footY - clear - dest.Y0) / dest.Height * source.Height), 0, rows);
+        if (rows > 0) _targets.Add(new Target(texture, source, dest, Depth(sortY, view), Math.Clamp(footY / 4096f, 1e-5f, 1f), kind, rows));
+    }
 
     /// <summary>
     /// 윤곽을 자기 타깃(깊이·스텐실 있음)에 그린 뒤 <paramref name="world"/> 에 빛처럼 얹는다(2026-11-15 사용자 요청 "붉은 궤적도 붉은 조명처럼 — 지금은 픽셀로 그린 느낌"):
@@ -182,9 +190,10 @@ public sealed class UnitOutlines : IDisposable
             }
             batch.End();
 
-            var color = k switch { Kind.Hero => HeroColor, Kind.Elite => EliteColor, _ => EnemyColor };
+            var shrine = k == Kind.Hero && room?.Mesh.Sky?.Valley is not null;
+            var color = k switch { Kind.Hero => shrine ? new Rgb(155, 199, 232) : HeroColor, Kind.Elite => EliteColor, _ => EnemyColor };
             batch.Begin(SpriteSortMode.Deferred, BlendState.AlphaBlend, SamplerState.PointClamp, PaintRing[(int)k - 1], null);
-            batch.Draw(prim.Pixel, new Rectangle(0, 0, targetW, targetH), color.ToXna(Alpha));
+            batch.Draw(prim.Pixel, new Rectangle(0, 0, targetW, targetH), color.ToXna(shrine ? .61f : Alpha));
             batch.End();
         }
 
@@ -218,8 +227,12 @@ public sealed class UnitOutlines : IDisposable
         batch.End();
     }
 
-    private static void Blit(SpriteBatch batch, in Target t, float dx, float dy, float depth) =>
-        BatchX.Blit(batch, t.Texture, new RectF(t.Dest.X0 + dx, t.Dest.Y0 + dy, t.Dest.X1 + dx, t.Dest.Y1 + dy), t.Source, Color.White, depth);
+    private static void Blit(SpriteBatch batch, in Target t, float dx, float dy, float depth)
+    {
+        var bottom = t.Dest.Y0 + t.Dest.Height * t.Rows / t.Source.Height;
+        BatchX.Blit(batch, t.Texture, new RectF(t.Dest.X0 + dx, t.Dest.Y0 + dy, t.Dest.X1 + dx, bottom + dy),
+            new Rectangle(t.Source.X, t.Source.Y, t.Source.Width, t.Rows), Color.White, depth);
+    }
 
     /// <summary>잡은 대상 테: 깊이를 안 보고 몸이 아닌 픽셀(스텐실 &lt; 4)에 4.</summary>
     private static readonly DepthStencilState FocusRing = new()

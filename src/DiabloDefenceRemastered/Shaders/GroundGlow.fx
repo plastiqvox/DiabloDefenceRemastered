@@ -194,7 +194,8 @@ float Bubble(float2 q)
 }
 
 // 핏빛 저주(아르켄). 바닥의 빛을 삼킨 자리에서 검붉은 연기가 원이면 안으로 휘말리고 돌진이면 앞으로 쏠린다.
-float2 Curse(float2 world, float2 v, float e, float reach, float progress)
+// charge = 돌진 길이면 1. 붉은 카펫 위에서도 길이 읽히게 경계의 연기 둑을 더 달군다. 잡음으로 끊어 이어진 줄이 되지 않게 한다.
+float2 Curse(float2 world, float2 v, float e, float reach, float progress, float charge)
 {
     float3 mist = Stream(world, v, .0062, .42);
     // 큰 흐름이 작은 연기를 밀어 가닥이 매끈한 곡선으로 이어지지 않게 한다
@@ -210,6 +211,7 @@ float2 Curse(float2 world, float2 v, float e, float reach, float progress)
                + bank * (.17 + .46 * wisp.y) + .13 * exp(min(e, 0) * .10) * step(e, 0);
     float hot = body * smoke * (.10 + .34 * lit) * (.5 + .34 * progress)
               + bank * (.04 + .30 * wisp.z + .13 * dense) + body * finish * dense * (.02 + .08 * wisp.y);
+    hot += charge * exp(-abs(e - 3 - 6 * mist.y) * .30) * smoothstep(.45, .66, wisp.y * .6 + mist.x * .4) * (.38 + .30 * progress);
     return float2(aura, hot);
 }
 
@@ -268,8 +270,11 @@ float2 AshPit(float2 world, float e, float reach, float progress, float seam)
     float cinder = smoothstep(.52, .72, grit.b * .62 + grit.g * .38);
     float brim = exp(-abs(e - 3 - 7 * n.z) * .34) * smoothstep(.40, .60, n.y) * smoothstep(-3, 2, e);
     float finish = smoothstep(.72, 1, progress);
-    float aura = body * lit * (.05 + .13 * bed) * (1 + .5 * finish) + brim * .20;
-    float hot = body * lit * (seam * (.34 + .55 * bed) + cinder * bed * .42) * (.55 + .75 * progress) + brim * (.12 + .40 * cinder);
+    // 터지기 직전에는 가장자리의 잔불이 한가운데로 빨려 든다. 언제 피해야 하는지를 움직임으로 알린다.
+    float shut = smoothstep(.76, 1, progress);
+    float pull = exp(-abs(reach - 1 + shut) * 8) * saturate(shut * 6) * (.30 + .70 * smoothstep(.36, .60, n.y));
+    float aura = body * lit * (.05 + .13 * bed) * (1 + .5 * finish) + brim * .32 + pull * .22;
+    float hot = body * lit * (seam * (.34 + .55 * bed) + cinder * bed * .42) * (.55 + .75 * progress) + brim * (.26 + .62 * cinder) + pull * (.20 + .45 * cinder);
     return float2(aura, hot);
 }
 
@@ -470,6 +475,7 @@ float4 MainPS(VSOut input) : COLOR0
     if (Conform > .5 && RoomEdge.z > 0 && room.y + abs(room.x)*.5 > RoomEdge.z) return float4(0,0,0,1);
 
     float3 light = 0;
+    float moat = 0;
     // 보스 문양은 빛 지도에서도 수직면을 제외한다. 같은 바닥 좌표가 벽 높이만큼 반복되는 현상을 막는다.
     [branch] if (skin || (Occlude < .5 && !bossMark))
     {
@@ -490,6 +496,9 @@ float4 MainPS(VSOut input) : COLOR0
         else
         {
             float2 at = Reach(uv, circle, lenFrac, unitPx);
+            // 돌진 길과 불비 자리의 바깥 둘레는 빛을 잃는다. 바닥이 이미 붉거나 다른 불빛이 겹쳐도 안팎이 갈려 보인다. 멀어질수록 스러져 테두리 줄로 보이지 않는다.
+            [branch] if (Mode > .5 && (circle ? Magic > 1.5 && Magic < 2.5 : Magic > .5 && Magic < 1.5 && bar < .5))
+                moat = exp(min(at.x, 0) * .085) * smoothstep(6, -2, at.x) * (.62 + .38 * FloorNoise(input.World * 1.4).x) * (circle ? saturate((CIRCLE_SPILL - at.y) * 7) : 1);
             // 이셀라의 사격선은 처음부터 끝까지 한꺼번에 달궈지고, 방향이 고정되는 순간(발사 0.2초 전) 확 타오른다.
             if (bar > .85 && bar < .95)
             {
@@ -503,7 +512,7 @@ float4 MainPS(VSOut input) : COLOR0
                 float2 p = (uv * 2 - 1) * CIRCLE_SPILL;
                 float2 v = circle ? (float2(-p.y, p.x) * .85 - p * .75) / max(length(p), .25) * 62 : ahead * 88;
                 // 화면을 채우는 큰 원은 같은 세기라도 눈부시다
-                heat = Curse(input.World, v, at.x, at.y, progress) * (1 - .36 * saturate((unitPx - 140) / 110));
+                heat = Curse(input.World, v, at.x, at.y, progress, !circle && bar < .5 ? 1 : 0) * (1 - .36 * saturate((unitPx - 140) / 110));
             }
             else if (Magic < 2.5)
             {
@@ -529,7 +538,8 @@ float4 MainPS(VSOut input) : COLOR0
     light *= strength;
     // 저주는 바닥의 빛까지 삼킨다. 어두워진 자리라 연기가 색 위에 떠 보인다.
     float3 swallow = Magic > .5 && Magic < 1.5 ? 1 - Tint * .34 : 1 - Tint;
-    return float4(Mode < .5 ? light : swallow * saturate(max(max(light.r, light.g), light.b * .9)),1);
+    float3 taken = max(swallow * saturate(max(max(light.r, light.g), light.b * .9)), .72 * moat * saturate(strength * 1.8));
+    return float4(Mode < .5 ? light : taken,1);
 }
 
 // 바닥 무늬 빛(Decal — 2026-12-04 촛불 주술진): 그림 × 정점 색(premultiplied)을 가산으로. Occlude 와 같은 판정으로 유닛·세로 벽·앞 벽 픽셀은 칠하지 않는다

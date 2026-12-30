@@ -30,14 +30,14 @@ public interface IFirePattern
     float ActiveRatio(World world, int slotIndex, in WeaponSlot slot, in WeaponStats stats) => 0f;
 }
 
-/// <summary>발사 패턴(homing·straight_explode·orbit·ricochet·fan·charged_bolt·nova·ground_pool·turret·meteor·spiral·curse·corpse_explosion·summon·stream·storm·ward·teleport·sentry·frost_shield·spark_shield). 등록 이름 = <see cref="IFirePattern.Id"/>.</summary>
+/// <summary>발사 패턴(homing·straight_explode·orbit·ricochet·fan·charged_bolt·nova·ground_pool·turret·meteor·spiral·curse·corpse_explosion·summon·stream·storm·ward·teleport·sentry·frost_shield·spark_shield·strike). 등록 이름 = <see cref="IFirePattern.Id"/>.</summary>
 public static class FirePatterns
 {
     public static readonly IReadOnlyList<IFirePattern> All =
     [
         new HomingPattern(), new StraightExplodePattern(), new OrbitPattern(), new RicochetPattern(), new FanPattern(), new FanPattern("charged_bolt", wander: true), new IceBoltPattern(), new GroundPoolPattern(), new TurretPattern(),
         new MeteorPattern(), new SpiralPattern(), new CursePattern(), new CorpseExplosionPattern(), new SummonPattern(), new StreamPattern(), new NovaPattern(), new StormPattern(), new WardPattern(), new TeleportPattern(), new SentryPattern(),
-        new FrostShieldPattern(), new SparkShieldPattern(),
+        new FrostShieldPattern(), new SparkShieldPattern(), new StrikePattern(),
     ];
 
     public static IFirePattern Get(string id)

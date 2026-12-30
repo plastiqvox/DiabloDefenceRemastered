@@ -36,11 +36,11 @@ public static class HeroGuard
     public static bool FromParry(Hero hero, Projectile p) =>
         p.WeaponSlot is >= 0 and < WeaponSlots.SlotCount && hero.Weapons[p.WeaponSlot].Def?.Pattern == SparkShieldPattern.Name;
 
-    /// <summary>칸 <paramref name="i"/> 의 방패가 키를 누르면 바로 켜지나(꺼져 있고 쿨이 끝남).</summary>
+    /// <summary>칸 <paramref name="i"/> 의 방패가 키를 누르면 바로 켜지나(꺼져 있고 쿨이 끝났고, 두 손에 얼음 검을 들지 않음).</summary>
     public static bool Ready(Hero hero, int i)
     {
         ref readonly var slot = ref hero.Weapons[i];
-        return !hero.Dead && slot.Def is { Guard: true } && !slot.Pattern.Active && slot.Cooldown <= 1e-5f;
+        return !hero.Dead && slot.Def is { Guard: true } && !slot.Pattern.Active && slot.Cooldown <= 1e-5f && !HeroStrike.Locks(hero, slot);
     }
 
     /// <summary>레벨 표에서 읽는 방패 값(막는 횟수·막은 피해 감소·받아치는 시간). 공통 수치 묶음에 없는 키라 따로 읽는다.</summary>

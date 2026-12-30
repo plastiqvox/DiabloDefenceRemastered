@@ -14,14 +14,14 @@ namespace DiabloDefenceRemastered.Rendering;
 /// 질감(2026-12-02): 꼭짓점마다 결정 자체 좌표(꼬리 기준·축 틀·월드 크기 + 씨앗 어긋남)를 넣어 셰이더가 속의 금·기포를 그리고,
 /// 화면 사본(<see cref="CopyScene"/>)을 굴절해 비친다. 바닥 서리(<see cref="DrawFrost"/>)도 같은 셰이더·사본.
 /// </summary>
-public sealed class IceShardMesh : IDisposable
+public sealed partial class IceShardMesh : IDisposable
 {
     public const int MaxVertices = 49152;
     /// <summary>높이 1(하위 칸)의 화면 px — 방 메시와 같음(K × cos30, K = 64/√2).</summary>
     public const float PxPerZ = 39.1918f;
 
     private readonly Effect _fx;
-    private readonly IceVertex[] _verts = new IceVertex[MaxVertices];
+    private readonly IceVertex[] _verts;
     private RenderTarget2D? _scene;
     // 지금 짓는 결정의 자체 좌표 틀(꼬리·축 틀·씨앗 어긋남)과 길이의 역수·날 굵기 배율
     private Vector3 _tail, _u, _w, _axis, _offset;
@@ -54,15 +54,15 @@ public sealed class IceShardMesh : IDisposable
     private readonly Vector3[] _ringA = new Vector3[8], _ringB = new Vector3[8];
     private int _count;
 
-    private IceShardMesh(Effect fx) => _fx = fx;
+    private IceShardMesh(Effect fx, int capacity) => (_fx, _verts) = (fx, new IceVertex[capacity]);
 
-    public static IceShardMesh? TryLoad(GraphicsDevice device, IAppLog log)
+    public static IceShardMesh? TryLoad(GraphicsDevice device, IAppLog log, int capacity = MaxVertices)
     {
         try
         {
             var fx = new Effect(device, File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, "Shaders", "IceShard.mgfxo")));
             log.Info("ICESHARD shader=on");
-            return new IceShardMesh(fx);
+            return new IceShardMesh(fx, capacity);
         }
         catch (Exception e)
         {
@@ -79,7 +79,7 @@ public sealed class IceShardMesh : IDisposable
         return new Vector3((u + v) * 0.5f, (v - u) * 0.5f, heightPx / PxPerZ);
     }
 
-    public void Clear() => _count = 0;
+    public void Clear() => _count = _air = _backs = _fronts = _grains = 0;
 
     /// <summary>
     /// 결정 하나. <paramref name="tip"/> = 뾰족 끝, <paramref name="axis"/> = 꼬리 → 끝(단위), <paramref name="spin"/> = 축 둘레 돌림(라디안).
@@ -91,7 +91,7 @@ public sealed class IceShardMesh : IDisposable
         if (alpha <= 0.004f || length <= 0f) return;
         sides = Math.Clamp(sides, 3, 8);
         var tris = prism ? 4 * sides : 2 * sides;
-        if (_count + tris * 3 > MaxVertices) return;
+        if (_count + tris * 3 > _verts.Length) return;
         var tail = tip - axis * length;
         var center = tail + axis * (length * 0.4f);
         Frame(tail, axis, length, radius, seed, spin);
@@ -134,7 +134,7 @@ public sealed class IceShardMesh : IDisposable
     {
         if (alpha <= 0.004f || length <= 0f) return;
         sides = Math.Clamp(sides, 3, 8);
-        if (_count + sides * 9 > MaxVertices) return;
+        if (_count + sides * 9 > _verts.Length) return;
         var tail = tip - axis * length;
         var center = tail + axis * (length * 0.45f);
         Frame(tail, axis, length, radius, seed, spin);
@@ -170,7 +170,7 @@ public sealed class IceShardMesh : IDisposable
     {
         const int sides = 5;
         var rings = ThornRings.Length;
-        if (alpha <= 0.004f || length <= 0f || _count + rings * 2 * sides * 3 > MaxVertices) return;
+        if (alpha <= 0.004f || length <= 0f || _count + rings * 2 * sides * 3 > _verts.Length) return;
         var tail = tip - axis * length;
         Frame(tail, axis, length, radius, seed, spin);
         float H(int i, uint salt) => StableHash.ToUnit(StableHash.Of(seed, (uint)i, salt));
@@ -223,7 +223,7 @@ public sealed class IceShardMesh : IDisposable
     {
         if (alpha <= 0.004f || length <= 0f) return;
         var sides = 3 + (int)(StableHash.Of(seed, 70u) & 1u);
-        if (_count + (4 * sides - 4) * 3 > MaxVertices) return;
+        if (_count + (4 * sides - 4) * 3 > _verts.Length) return;
         var tail = center - axis * (length * 0.5f);
         Frame(tail, axis, length, radius, seed, spin);
         for (var i = 0; i < sides; i++)
@@ -258,7 +258,7 @@ public sealed class IceShardMesh : IDisposable
     public void AddPlate(Vector3 center, Vector3 up, Vector3 outward, float height, float width, float thick, uint seed, float alpha, float white = 0f)
     {
         const int n = 8;
-        if (alpha <= 0.004f || height <= 0f || _count + n * 5 * 3 > MaxVertices) return;
+        if (alpha <= 0.004f || height <= 0f || _count + n * 5 * 3 > _verts.Length) return;
         var side = Vector3.Normalize(Vector3.Cross(up, outward));
         Frame(center - up * (height * 0.5f), up, height, width * 0.5f, seed, 0f);
         (_u, _w, _straight) = (side, outward, 0.35f);
@@ -345,7 +345,7 @@ public sealed class IceShardMesh : IDisposable
     public void AddChunk(Vector3 center, Vector3 axis, Vector3 side, float radius, uint seed, float alpha, Vector3 host = default, float buried = 0f)
     {
         var faces = Chunks[seed % (uint)Chunks.Length];
-        if (alpha <= 0.004f || radius <= 0f || _count + faces.Length * 36 > MaxVertices) return;
+        if (alpha <= 0.004f || radius <= 0f || _count + faces.Length * 36 > _verts.Length) return;
         Frame(center, axis, 2f * radius, radius, seed, 0f);
         _straight = 0f;
         _u = Vector3.Normalize(side - axis * Vector3.Dot(side, axis));
@@ -401,7 +401,7 @@ public sealed class IceShardMesh : IDisposable
     public void AddCore(Vector3 center, Vector3 axis, float radius, float rough, uint seed, float spin, float alpha)
     {
         var (points, faces) = Round;
-        if (alpha <= 0.004f || _count + faces.Length > MaxVertices) return;
+        if (alpha <= 0.004f || _count + faces.Length > _verts.Length) return;
         Frame(center, axis, 2f * radius, radius, seed, spin);
         _straight = 0f;
         _offset = Vector3.Zero;   // 셰이더가 가운데에서 뻗는 빛살의 방향으로 쓴다
@@ -510,6 +510,7 @@ public sealed class IceShardMesh : IDisposable
     {
         if (_count == 0) return;
         var p = _fx.Parameters;
+        Shield(p);
         p["Time"]?.SetValue(time);
         _fx.CurrentTechnique = _fx.Techniques["IceShard"];
         var useScene = scene && _scene is not null && viewSize.X > 0f;

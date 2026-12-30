@@ -13,8 +13,8 @@ namespace DiabloDefenceRemastered.Tests.Enemies;
 /// <summary>
 /// 액트 1 중간 보스·보스·해골 대장 (기획 8.2·8.3·9.4·9.5, 설계 6.5·6.6 — 단계 2 wp4): 실제 <c>Data/enemies</c>(<see cref="Wp4Data"/> — 페이즈는 로더와 같은 풀기)를
 /// 가짜 이웃 월드(<see cref="FakeArena"/> — 투사체·장판·예고는 기록만)에서 돌린다.
-/// 아르켄의 연격·반격 시간·탄막·페이즈 전환, 모르덴의 맨손 공격·돌진과 배로 덮치기·분사·토하기·복부 파열과 공격 고르기를 검증한다(동작별 판정은 MordenFistTests·MordenLeapTests·MordenVomitTests).
-/// 이셀라(<c>blackash</c>)의 kite 띠(220~320, 2페이즈는 바짝)·불화살 부채 5발 ±30°·연사 3발 × 5번은 또렷이 보일 때만(<c>clear_sight</c>, 탄 <c>pj_ash_arrow</c>, 내려찍기와 옮겨 다니는 저격은 IsellaCinderTests); 해골 대장 지휘 오라가 반경 안 해골(호위 포함)에 걸리고 보스·자신에는 안 걸림.
+/// 모르덴의 맨손 공격·돌진과 배로 덮치기·분사·토하기·복부 파열과 공격 고르기를 검증한다(아르켄은 ArkenKingTests, 동작별 판정은 MordenFistTests·MordenLeapTests·MordenVomitTests).
+/// 이셀라(<c>blackash</c>)의 kite 띠(220~320, 2페이즈는 바짝)·불화살 부채 5발 ±30°·연사 3발 × 5번은 화면 안에서 길이 트였을 때만(<c>clear_sight</c>, 탄 <c>pj_ash_arrow</c>, 방 전체를 보고 거리를 좁히는 규칙은 BossApproachTests, 내려찍기와 옮겨 다니는 저격은 IsellaCinderTests); 해골 대장 지휘 오라가 반경 안 해골(호위 포함)에 걸리고 보스·자신에는 안 걸림.
 /// </summary>
 public sealed class BossAct1Tests
 {
@@ -56,776 +56,6 @@ public sealed class BossAct1Tests
             foreach (var b in shots)
                 max = MathF.Max(max, MathF.Acos(Math.Clamp(Vector2.Dot(Vector2.Normalize(a.Dir), Vector2.Normalize(b.Dir)), -1f, 1f)) * 180f / MathF.PI);
         return max;
-    }
-
-    [Fact]
-    public void Arken_uses_only_scheduled_patterns_in_both_phases()
-    {
-        var k = Defs.Enemies.Get("skeleton_king");
-        Assert.Equal((17500f, 82f, 30f, DefRank.Boss, false), (k.Hp, k.Speed, k.Radius!.Value, k.Rank, k.TimeScaling));
-        Assert.Contains("knockback", k.Immunities);
-        Assert.Contains("slow", k.Immunities);
-        var p2 = Assert.Single(k.Phases);
-        Assert.Equal((0.5f, 1.3f, 98f, true), (p2.HpBelow, p2.Invulnerable, p2.Speed!.Value, p2.ClearProjectiles));
-        Assert.Equal(["charge", "royal_cuts", "crown", "judgment", "royal_cuts"], k.Sequence!.Steps.Select(s => s.Pattern));
-        Assert.Equal(["veil", "lash", "venom", "cursed_cuts", "broken_crown", "cross_charge", "last_judgment", "eclipse"], p2.Sequence!.Steps.Select(s => s.Pattern));
-        Assert.Equal(1, EnemyKit.Build(k, 0, []).Count);
-        Assert.Equal("dt_boss", k.DropTable!.Id);
-        Assert.Equal(100f, Defs.Enemies.Get("rotfeast").Xp);
-    }
-
-    private static Enemy StartStep(TestWorld t, int step, bool second = false, float distance = 70f)
-    {
-        t.Hero.Hp = t.Hero.MaxHp = 1000f;
-        var king = Spawn(t, "skeleton_king", t.Hero.Pos + new Vector2(distance, 0f));
-        if (second) king.Hp = king.MaxHp * .49f;
-        t.Step(2);
-        king.Parts[king.Kit.SequencerSlot] = new PartSlot { Counter = step };
-        t.Step();
-        return king;
-    }
-
-    [Fact]
-    public void Arken_phase_change_interrupts_and_restarts_with_veil_once()
-    {
-        var t = World();
-        t.World.Presentation.Enabled = true;
-        var king = StartStep(t, 1);
-        king.Hp = king.MaxHp * .5f;
-        t.Step();
-        Assert.True(king.Action.Active);
-        Assert.Equal(0, king.PhaseIdx);
-        king.Hp--;
-        t.Step();
-        Assert.False(king.Action.Active);
-        Assert.Equal(1, king.PhaseIdx);
-        Assert.Equal(t.World.Tick - 1 + 78, king.InvulnUntilTick);
-        Assert.Equal(98f, king.PhaseSpeed);
-        Assert.Single(t.World.Presentation.Cues.AsSpan().ToArray(), c => c.Kind == CueKind.BossPhase && c.Source == king.Id);
-        t.World.Presentation.Clear();
-        var slot = king.Parts[king.Kit.SequencerSlot];
-        Assert.Equal(0, slot.Counter);
-        Assert.InRange(slot.Cooldown, 1.6f, 1.65f);
-        t.Step(100);
-        Assert.Equal("veil", BossWarningArt.Current(king)?.Def.Id);
-        Assert.DoesNotContain(t.World.Presentation.Cues.AsSpan().ToArray(), c => c.Kind == CueKind.BossPhase);
-        Assert.Equal(1000f, t.Hero.Hp);
-    }
-
-    [Theory]
-    [InlineData(false, false, 3)]
-    [InlineData(false, true, 0)]
-    [InlineData(true, false, 3)]
-    [InlineData(true, true, 0)]
-    public void Arken_cuts_lock_direction_and_leave_an_opening(bool second, bool behind, int expected)
-    {
-        var t = World();
-        var king = StartStep(t, second ? 3 : 1, second);
-        if (behind) t.PlaceHero(king.Pos + new Vector2(70, 0));
-        var hits = new List<int>();
-        for (int i = 0; i < 300 && king.Action.Active; i++)
-        {
-            var hp = t.Hero.Hp;
-            t.Step();
-            if (t.Hero.Hp < hp) hits.Add(i);
-        }
-        Assert.Equal(expected, hits.Count);
-        if (expected == 3) Assert.True(hits[2] - hits[1] > hits[1] - hits[0] + 10);
-        Assert.False(king.Action.Active);
-        // 3타 뒤 1.2초는 동작 안의 후딜이고, 순서표의 대기까지 이어서 제자리에 선다.
-        var pos = king.Pos;
-        t.PlaceHero(pos + new Vector2(180, 0));
-        Assert.Equal(second ? .6f : .5f, king.Parts[king.Kit.SequencerSlot].Cooldown);
-        t.Step(second ? 34 : 28);
-        Assert.Equal(pos, king.Pos);
-        Assert.False(king.Action.Active);
-        Assert.True(t.World.Tick >= king.InvulnUntilTick);
-    }
-
-    /// <summary>주인공이 왕의 <paramref name="dir"/> 쪽 <paramref name="distance"/>px 에 선 채로 연타가 막 시작된 상태.</summary>
-    private static Enemy StartCombo(TestWorld t, Vector2 dir, float distance, bool second = false)
-    {
-        t.Hero.Hp = t.Hero.MaxHp = 1000f;
-        var king = Spawn(t, "skeleton_king", t.Hero.Pos - dir * distance);
-        if (second) king.Hp = king.MaxHp * .49f;
-        t.Step(2);
-        king.Parts[king.Kit.SequencerSlot] = new PartSlot { Counter = second ? 3 : 1 };
-        Assert.True(BossKit.StepUntil(t, () => BossWarningArt.Current(king)?.Def.Id == (second ? "cursed_cuts" : "royal_cuts")));
-        return king;
-    }
-
-    private static int Hits(TestWorld t, Enemy king, Action<int>? each = null)
-    {
-        int hits = 0;
-        for (int i = 0; i < 300 && king.Action.Active; i++)
-        {
-            each?.Invoke(i);
-            var hp = t.Hero.Hp;
-            t.Step();
-            if (t.Hero.Hp < hp) hits++;
-        }
-        return hits;
-    }
-
-    [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public void Arken_staff_reaches_a_standing_hero_three_times_from_every_side(bool second)
-    {
-        for (int i = 0; i < 16; i++)
-        {
-            var (sin, cos) = MathF.SinCos(i * MathF.PI / 8f);
-            var dir = new Vector2(cos, sin);
-            foreach (float distance in new[] { RoyalStaff.Stand(dir), RoyalStaff.Approach(dir) - 1f })
-            {
-                var t = World();
-                var king = StartCombo(t, dir, distance, second);
-                Assert.True(Hits(t, king) == 3, $"{i * 22.5f}° {distance:0}px");
-            }
-        }
-    }
-
-    [Fact]
-    public void Arken_staff_misses_a_hero_who_backs_out_of_its_length()
-    {
-        for (int i = 0; i < 8; i++)
-        {
-            var dir = FacingMath.FromColumn(i, 8);
-            var t = World();
-            var king = StartCombo(t, dir, RoyalStaff.Stand(dir));
-            // 세 번 내딛는 걸음까지 더해도 길게 뻗은 날이 닿지 않는 자리
-            t.PlaceHero(king.Pos + dir * (Combo(king).Reach(dir) + 80f));
-            Assert.Equal(0, Hits(t, king));
-        }
-    }
-
-    private static RoyalCombo Combo(Enemy king) => Assert.IsType<RoyalCombo>(Assert.Single(BossWarningArt.Current(king)!.Actions));
-
-    /// <summary>1페이즈는 지팡이보다 길게 뻗은 날이 함께 휘둘려 옆으로는 못 피하고 물러나면 안 닿는다. 2페이즈의 검기는 멀리까지 가지만 옆으로 비킬 수 있다.</summary>
-    [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public void Arken_blows_reach_past_the_staff_but_never_strike_twice(bool second)
-    {
-        for (int i = 0; i < 8; i++)
-        {
-            var dir = FacingMath.FromColumn(i, 8);
-            float floor = new Vector2(dir.X, dir.Y * 2f).Length();
-            (float, float, int)[] near = [(RoyalStaff.Stand(dir), 0f, 3), (260f / floor, 0f, 3), (180f / floor, 150f, 2), (360f / floor, 0f, 1), (430f, 0f, 1)];
-            (float, float, int)[] far = [(RoyalStaff.Stand(dir), 0f, 3), (250f, 0f, 3), (430f, 0f, 3), (250f, 190f, 0)];
-            foreach (var (distance, aside, expected) in second ? far : near)
-            {
-                var t = new TestWorldBuilder().WithDefs(Defs).WithModules(FakeArena.Modules(weapons: false))
-                    .WithSystem(SimPhase.Projectiles, new ProjectilesSystem()).Build();
-                t.World.Spawner = new CombatSpawner(t.World);
-                var king = StartCombo(t, dir, RoyalStaff.Stand(dir), second);   // 다가오는 동안 부른 호위가 끼어들지 않게 바로 앞에서 시작한다
-                int hits = 0;
-                for (int n = 0; n < 420 && (king.Action.Active || t.World.Projectiles.Count > 0); n++)
-                {
-                    // 옆으로 비키는 주인공은 왕이 다시 겨눌 때마다 또 비켜선다.
-                    var aim = king.Action.Count > 0 ? king.Action.Dir : dir;
-                    var side = BladeWave.Side(BladeWave.Front(aim)) * aside;
-                    t.PlaceHero(king.Pos + aim * distance + new Vector2(side.X, side.Y * .5f));
-                    var hp = t.Hero.Hp;
-                    t.Step();
-                    if (t.Hero.Hp < hp) hits++;
-                }
-                Assert.True(hits == expected, $"{dir} {distance:0}px 옆 {aside:0}: {hits}번");
-            }
-        }
-    }
-
-    [Fact]
-    public void Arken_arc_stops_at_a_wall_and_passes_a_body_quicker_than_a_roll()
-    {
-        for (int i = 0; i < 16; i++)
-        {
-            var (sin, cos) = MathF.SinCos(i * MathF.PI / 8f);
-            var dir = Vector2.Normalize(new Vector2(cos, sin));
-            float floor = new Vector2(dir.X, dir.Y * 2f).Length();
-            foreach (float far in new[] { 150f, 220f, 290f })
-            {
-                int ticks = 0;
-                for (int n = -6; n < 48; n++)
-                    if (RoyalStaff.Slashes(Vector2.Zero, 1f, dir, n * TickSeconds, (n + 1) * TickSeconds, dir * (far / floor), 14f, 300f)) ticks++;
-                Assert.InRange(ticks, 2, 6);   // 두 타를 더해도 구르기의 무적(0.17초)보다 짧다
-                Assert.False(RoyalStaff.Slashes(Vector2.Zero, 1f, dir, -.05f, .01f, -dir * (far / floor), 14f, 300f));
-            }
-        }
-        var t = World();
-        var king = StartCombo(t, Vector2.UnitX, 200f);
-        t.World.Nav = new WallNav(t.World.Nav, king.Pos.X + 140f);
-        Assert.Equal(0, Hits(t, king, _ => t.PlaceHero(king.Pos + new Vector2(200f, 0f))));
-    }
-
-    /// <summary>실제 투사체로 연타를 끝까지 돌려 균열이 떠난 틱에 멈춘다. 벌레가 있으면 그때 이미 정해져 있다.</summary>
-    private static (TestWorld T, Enemy King, Projectile Rift, Enemy[] Larvae) Rift(Vector2 dir, bool second = true, Action<TestWorld, Enemy>? before = null)
-    {
-        var t = new TestWorldBuilder().WithDefs(Defs).WithModules(FakeArena.Modules(weapons: false))
-            .WithSystem(SimPhase.Projectiles, new ProjectilesSystem()).Build();
-        t.World.Spawner = new CombatSpawner(t.World);
-        t.World.Presentation.Enabled = true;
-        var king = StartCombo(t, dir, 250f, second);
-        t.Hero.Hp = t.Hero.MaxHp = 100000f;
-        before?.Invoke(t, king);
-        Projectile? rift = null;
-        Assert.True(BossKit.StepUntil(t, () => (rift = t.World.Projectiles.Items.ToArray().FirstOrDefault(p => p.Def.Wave is { Ground: true })) is not null, 400));
-        return (t, king, rift!, Larvae(t, king));
-    }
-
-    /// <summary>실제 투사체가 나는 월드에서 연타를 이어서 시킨다. 마무리는 균열과 파장이 번갈아 나온다.</summary>
-    private static (TestWorld T, Enemy King) Duel(Vector2 dir, float distance, bool second = false)
-    {
-        var t = new TestWorldBuilder().WithDefs(Defs).WithModules(FakeArena.Modules(weapons: false))
-            .WithSystem(SimPhase.Projectiles, new ProjectilesSystem()).Build();
-        t.World.Spawner = new CombatSpawner(t.World);
-        var king = StartCombo(t, dir, distance, second);
-        t.Hero.Hp = t.Hero.MaxHp = 100000f;
-        return (t, king);
-    }
-
-    // 이번 연타를 끝까지 돌린다. 달라붙은 균열이나 파장이 사라질 때까지 보고, 3타의 투사체와 그때까지 맞은 횟수를 돌려준다.
-    private static (string Finisher, int Hits, int Tell) Finish(TestWorld t, Enemy king, Action? each = null)
-    {
-        string finisher = "";
-        int hits = 0, tell = 0;
-        for (int n = 0; n < 420 && (king.Action.Active || t.World.Projectiles.Count > 0); n++)
-        {
-            each?.Invoke();
-            var hp = t.Hero.Hp;
-            t.Step();
-            if (t.Hero.Hp < hp) hits++;
-            if (t.World.Projectiles.Items.ToArray().FirstOrDefault(p => p.Def.Wave is { Ground: true }) is { } last) finisher = last.Def.Id;
-            else if (RoyalCombo.Rings(king.Action) && finisher == "") tell++;
-        }
-        return (finisher, hits, tell);
-    }
-
-    private static void Again(TestWorld t, Enemy king, bool second)
-    {
-        king.Parts[king.Kit.SequencerSlot] = new PartSlot { Counter = second ? 3 : 1 };
-        Assert.True(BossKit.StepUntil(t, () => BossWarningArt.Current(king)?.Def.Id == (second ? "cursed_cuts" : "royal_cuts")));
-    }
-
-    [Fact]
-    public void Arken_finisher_alternates_and_the_ring_is_told_while_he_raises_the_staff()
-    {
-        var (t, king) = Duel(Vector2.UnitX, 200f);
-        foreach (bool second in new[] { false, true })
-        {
-            if (second)
-            {
-                king.Hp = king.MaxHp * .49f;
-                Assert.True(BossKit.StepUntil(t, () => king.PhaseIdx == 1 && !king.Action.Active, 400));
-                Again(t, king, true);
-            }
-            // 페이즈마다 균열이 먼저다. 파장은 0.6초 넘게 미리 드러나고, 균열에는 그 전조가 없다.
-            foreach (var expected in new[] { "pj_royal_rift", "pj_royal_ring", "pj_royal_rift", "pj_royal_ring" })
-            {
-                var (finisher, _, tell) = Finish(t, king);
-                Assert.Equal(expected, finisher);
-                if (expected == "pj_royal_ring") Assert.InRange(tell, 37, 42);
-                else Assert.Equal(0, tell);
-                foreach (var larva in Larvae(t, king)) larva.Dead = true;
-                Again(t, king, second);
-            }
-        }
-    }
-
-    [Fact]
-    public void Arken_ring_hits_all_around_him_but_not_far_ahead_like_the_crack()
-    {
-        for (int i = 0; i < 8; i++)
-        {
-            var dir = FacingMath.FromColumn(i, 8);
-            // 바닥에서 잰 거리. 코앞에서는 세 타를 한 번씩, 바로 등 뒤에서는 파장만, 멀찍이 물러나면 균열만 맞는다.
-            float floor = new Vector2(dir.X, dir.Y * 2f).Length();
-            // 파장은 왕의 발밑까지 돌아온다. 왕의 바로 뒤에는 닿고 더 물러서면 안 닿는다.
-            float back = Defs.Projectiles.Get("pj_royal_ring").Range!.Value - BladeWave.Floor(RoyalStaff.Impact(Vector2.Zero, 1f, dir)).Length();
-            Assert.InRange(back, 20f, 140f);
-            foreach (var (turn, distance, crack, ring) in new[] { (1f, RoyalStaff.Stand(dir), 3, 3), (1f, 400f / floor, 1, 0), (-1f, (back - 10f) / floor, 0, 1), (-1f, (back + 50f) / floor, 0, 0) })
-            {
-                var (t, king) = Duel(dir, RoyalStaff.Stand(dir));
-                Vector2 aim = dir;
-                void Stay()
-                {
-                    if (king.Action.Active && king.Action.Count > 0) aim = king.Action.Dir;
-                    t.PlaceHero(king.Pos + aim * (distance * turn));
-                }
-                Assert.Equal(("pj_royal_rift", crack), Finish(t, king, Stay) is var a ? (a.Finisher, a.Hits) : default);
-                t.PlaceHero(king.Pos + dir * RoyalStaff.Stand(dir));
-                Again(t, king, false);
-                aim = dir;
-                Assert.Equal(("pj_royal_ring", ring), Finish(t, king, Stay) is var b ? (b.Finisher, b.Hits) : default);
-            }
-        }
-    }
-
-    private static Enemy[] Larvae(TestWorld t, Enemy king) =>
-        [.. t.World.Enemies.Items.ToArray().Where(e => e.IsAlive && e.Summoner == king.Id && e.Def.Id == "rot_larva")];
-
-    [Fact]
-    public void Arken_larvae_crawl_out_of_the_crack_after_it_has_passed()
-    {
-        for (int i = 0; i < 8; i++)
-        {
-            var (t, king, rift, larvae) = Rift(FacingMath.FromColumn(i, 8));
-            Assert.Equal(4, larvae.Length);
-            var speed = BladeWave.Floor(rift.Vel).Length();
-            var plan = larvae.Select(e => (Larva: e, e.Crawl, Wake: e.WakeTick, e.Pos)).ToArray();
-            foreach (var (e, crawl, wake, pos) in plan)
-            {
-                // 그려진 금 위에서, 머리가 지나간 뒤, 금이 닫히기 전에 나온다
-                var hole = pos - new Vector2(crawl.Dir.X, crawl.Dir.Y * .5f) * CrawlClock.Reach;
-                var (off, along) = Enumerable.Range(0, 1400).Select(a => (Vector2.Distance(BladeWave.Fissure(rift, a), hole), a)).Min();
-                Assert.InRange(off, 0f, .8f);
-                float passed = (crawl.StartTick - rift.SpawnTick) / 60f - along / speed;
-                Assert.InRange(passed, .3f, .8f);
-                Assert.InRange((wake - rift.SpawnTick) / 60f - along / speed, .3f, 1.75f);
-                Assert.Equal(1f, crawl.Dir.Length(), 3);
-                Assert.True(MathF.Abs(Vector2.Dot(crawl.Dir, BladeWave.Front(rift.Vel))) < .6f, "금을 따라가지 않고 옆으로 나온다");
-            }
-            Assert.True(plan.Select(p => p.Crawl.StartTick).Distinct().Count() > 1);
-
-            var heard = new HashSet<(int, EntityId)>();
-            t.PlaceHero(king.Pos - Vector2.UnitY * 400f);
-            while (t.World.Tick <= plan.Max(p => p.Wake) + 1)
-            {
-                t.Step();
-                foreach (var cue in t.World.Presentation.Cues.AsSpan())
-                    if (cue.Kind == CueKind.LarvaSpawn) heard.Add((cue.Tick, cue.Source));
-                var ran = t.World.Tick - 1;
-                foreach (var (e, crawl, wake, pos) in plan)
-                {
-                    Assert.Equal(ran >= crawl.StartTick, e.IsTargetable);   // 땅속에서는 맞지 않고, 머리가 나오면 맞는다
-                    Assert.Equal(ran < wake, e.Crawling);
-                    if (ran < wake) Assert.Equal(pos, e.Pos);
-                }
-            }
-            Assert.Equal(plan.Select(p => (p.Crawl.StartTick, p.Larva.Id)).ToHashSet(), heard);
-            Assert.All(larvae, e => Assert.Equal(e.Def.KnockbackResist, e.KnockbackResist));
-        }
-    }
-
-    [Fact]
-    public void Arken_first_phase_crack_is_empty() => Assert.Empty(Rift(Vector2.UnitX, second: false).Larvae);
-
-    [Fact]
-    public void Arken_larvae_stay_under_their_cap_and_leave_room_for_his_guards()
-    {
-        var (t, king, _, larvae) = Rift(Vector2.UnitX, before: (t, king) =>
-        {
-            for (int i = 0; i < 5; i++)
-            {
-                var old = Spawn(t, "rot_larva", king.Pos + new Vector2(-60f - 30f * i, -160f), SpawnSource.Summon);
-                old.Summoner = king.Id;
-                old.StunTime = 100f;
-            }
-        });
-        Assert.Equal(6, larvae.Length);
-        Assert.Single(larvae, e => e.Crawling);
-        var call = Assert.IsType<Summon>(king.Def.Phases[0].Patterns.Single(p => p.Id == "cross_charge").Actions[0].Instance);
-        var state = new ActionState();
-        call.Begin(new EnemyCtx(t.World, king), ref state);
-        Assert.Equal(11, Summoned(t, king));
-        var born = larvae.Single(e => e.Crawling);
-        var ordinary = Spawn(t, "rot_larva", king.Pos + new Vector2(-200f, 160f), SpawnSource.Summon);
-        Assert.Equal(ordinary.DamageMul * .64f, born.DamageMul, 4);
-    }
-
-    [Fact]
-    public void Arken_larvae_never_crawl_out_beyond_a_wall()
-    {
-        float wall = 0f;
-        var (_, king, rift, larvae) = Rift(Vector2.UnitX, before: (t, king) =>
-        {
-            wall = king.Pos.X + 300f;
-            t.PlaceHero(king.Pos + new Vector2(240f, 0f));
-            t.World.Nav = new WallNav(t.World.Nav, wall);
-        });
-        Assert.NotEmpty(larvae);
-        Assert.All(larvae, e => Assert.InRange(e.Pos.X, king.Pos.X, wall));
-        Assert.True(BladeWave.Reach(rift.WaveLanes!, 0f) < 300f);
-    }
-
-    [Fact]
-    public void Arken_larva_stunned_halfway_out_stays_stuck_and_buried_ones_fall_with_him()
-    {
-        var (t, king, _, larvae) = Rift(Vector2.UnitX);
-        var first = larvae.MinBy(e => e.Crawl.StartTick)!;
-        while (t.World.Tick <= first.Crawl.StartTick + 10) t.Step();
-        var (start, wake) = (first.Crawl.StartTick, first.WakeTick);
-        first.StunTime = 30.5f * TickSeconds;
-        t.Step(40);
-        Assert.Equal((start + 30, wake + 30), (first.Crawl.StartTick, first.WakeTick));
-
-        (t, king, _, larvae) = Rift(Vector2.UnitX);
-        Assert.All(larvae, e => Assert.False(e.IsTargetable));
-        king.Dead = true;
-        king.KillCause = KillCause.Damage;
-        t.Step(2);
-        Assert.Empty(Larvae(t, king));
-    }
-
-    [Fact]
-    public void Arken_staff_sounds_just_before_each_blow_lands()
-    {
-        var t = World();
-        t.World.Presentation.Enabled = true;
-        var king = StartStep(t, 1);
-        var swings = new List<int>();
-        var hits = new List<int>();
-        int winds = 0;
-        for (int i = 0; i < 300 && king.Action.Active; i++)
-        {
-            foreach (var cue in t.World.Presentation.Cues.AsSpan())
-            {
-                if (cue.Source != king.Id) continue;
-                if (cue.Kind == CueKind.EnemyAttack) swings.Add(i);
-                if (cue.Kind == CueKind.EnemyWindup) winds++;
-            }
-            t.World.Presentation.Clear();
-            var hp = t.Hero.Hp;
-            t.Step();
-            if (t.Hero.Hp < hp) hits.Add(i);
-        }
-        Assert.Equal(1, winds);
-        Assert.Equal(3, swings.Count);
-        Assert.Equal(3, hits.Count);
-        Assert.All(swings.Zip(hits), s => Assert.InRange(s.Second - s.First, 1, 9));
-    }
-
-    [Fact]
-    public void Arken_staff_breaks_the_floor_once_where_its_orb_lands()
-    {
-        for (int i = 0; i < 8; i++)
-        {
-            var dir = FacingMath.FromColumn(i, 8);
-            var t = World();
-            t.World.Presentation.Enabled = true;
-            var king = StartCombo(t, dir, RoyalStaff.Stand(dir));
-            var slams = new List<FxEvent>();
-            for (int n = 0; n < 300 && king.Action.Active; n++)
-            {
-                t.World.Presentation.Clear();
-                t.Step();
-                foreach (ref readonly var fx in t.World.Presentation.Effects.AsSpan())
-                {
-                    if (fx.Def.Id != "fx_staff_slam") continue;
-                    slams.Add(fx);
-                    Assert.Equal(RoyalStaff.Impact(king.Pos, king.Def.Scale, king.Action.Dir), fx.Pos);
-                    // 금이 뻗고 돌이 튀는 쪽
-                    Assert.Equal(king.Action.Dir, fx.Dir);
-                }
-            }
-            Assert.Single(slams);
-        }
-    }
-
-    [Theory]
-    [InlineData(false, 2, 12, 2, 15f)]
-    [InlineData(true, 4, 16, 3, 11.25f)]
-    [InlineData(true, 7, 3, 12, -17f)]
-    public void Arken_barrage_rotates_each_wave(bool second, int step, int count, int waves, float turn)
-    {
-        var t = World();
-        var king = StartStep(t, step, second, 240f);
-        var shots = Rec(t).Projectiles;
-        for (int i = 0; i < 300 && king.Action.Active; i++) t.Step();
-        Assert.Equal(count * waves, shots.Count);
-        for (var i = count; i < shots.Count; i += count)
-        {
-            var a = shots[i - count].Dir;
-            var b = shots[i].Dir;
-            var angle = MathF.Atan2(a.X * b.Y - a.Y * b.X, Vector2.Dot(a, b)) * 180f / MathF.PI;
-            Assert.InRange(angle, turn - .01f, turn + .01f);
-        }
-    }
-
-    [Theory]
-    [InlineData(-120, 0, true)]
-    [InlineData(-215, 215, true)]
-    [InlineData(-215, -215, true)]
-    [InlineData(40, 80, false)]
-    [InlineData(-355, 0, false)]
-    public void Tendril_sweeps_the_warned_front_only_once(float x, float y, bool hit)
-    {
-        var t = World();
-        t.World.Presentation.Enabled = true;
-        var king = StartStep(t, 1, second: true, distance: 120f);
-        var marks = new List<BossMark>();
-        BossWarningArt.Collect(t.World, king, marks);
-        Assert.All(marks, m => Assert.Equal(BossMarkKind.Wall, m.Kind));
-        Assert.Equal(320f + 14f + t.Hero.Radius, king.Pos.X - marks.Min(m => m.To.X), 2);
-        Assert.True(marks[0].To.Y > king.Pos.Y && marks[^1].To.Y < king.Pos.Y);
-        var initial = t.Hero.Pos;
-        t.Step(45);
-        t.PlaceHero(king.Pos + new Vector2(x, y));
-        t.Step(9);
-        Assert.Equal(1000f, t.Hero.Hp);
-        t.Step(28);
-        Assert.Equal(1000f - (hit ? Boss(t, 26) : 0), t.Hero.Hp);
-        var cues = t.World.Presentation.Cues.AsSpan().ToArray();
-        var sweep = Assert.Single(cues, c => c.Kind == CueKind.TendrilSweep);
-        var snap = Assert.Single(cues, c => c.Kind == CueKind.TendrilSnap);
-        Assert.True(sweep.Pos.Y > king.Pos.Y && snap.Pos.Y < king.Pos.Y);
-        Assert.InRange(snap.Tick - sweep.Tick, 15, 16);
-        var hp = t.Hero.Hp;
-        t.PlaceHero(initial);
-        t.Step(65);
-        Assert.Equal(hp, t.Hero.Hp);
-        Assert.False(king.Action.Active);
-    }
-
-    [Fact]
-    public void Tendril_does_not_hit_before_it_arrives_or_after_it_passes()
-    {
-        var t = World();
-        var king = StartStep(t, 1, second: true, distance: 120f);
-        t.PlaceHero(king.Pos + new Vector2(-100, -200));
-        t.Step(68);
-        Assert.Equal(1, king.Action.Stage);
-        Assert.Equal(1000f, t.Hero.Hp);
-        t.PlaceHero(king.Pos + new Vector2(-100, 200));
-        t.Step(45);
-        Assert.Equal(1000f, t.Hero.Hp);
-    }
-
-    [Fact]
-    public void Tendril_cannot_damage_through_a_wall()
-    {
-        var t = World();
-        StartStep(t, 1, second: true, distance: 120f);
-        t.World.Nav = new Combat.WallNav(t.World.Nav, t.Hero.Pos.X + 60);
-        t.Step(105);
-        Assert.Equal(1000f, t.Hero.Hp);
-    }
-
-    [Fact]
-    public void Eclipse_warns_each_following_wave_in_the_direction_it_fires()
-    {
-        var t = World();
-        var king = StartStep(t, 7, second: true, distance: 180f);
-        var shots = Rec(t).Projectiles;
-        var marks = new List<BossMark>();
-        for (int wave = 0; wave < 12; wave++)
-        {
-            marks.Clear();
-            BossWarningArt.Collect(t.World, king, marks);
-            Assert.Equal(3, marks.Count);
-            for (int j = 0; j < 90 && shots.Count == wave * 3; j++) t.Step();
-            Assert.Equal((wave + 1) * 3, shots.Count);
-            for (int j = 0; j < 3; j++)
-                Assert.True(Vector2.Dot(shots[wave * 3 + j].Dir, Vector2.Normalize(marks[j].To - marks[j].From)) > .999f);
-            t.PlaceHero(king.Pos + new Vector2(0, -180));
-        }
-        marks.Clear();
-        BossWarningArt.Collect(t.World, king, marks);
-        Assert.Empty(marks);
-    }
-
-    [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public void Venom_locks_both_direction_and_distance_a_quarter_second_before_release(bool broken)
-    {
-        var t = World();
-        var king = StartStep(t, 2, second: true, distance: 180f);
-        if (broken) king.SeverTick = t.World.Tick;
-        t.Step(36);
-        t.PlaceHero(king.Pos + new Vector2(0, 135));
-        t.Step(13);
-        var marks = new List<BossMark>();
-        BossWarningArt.Collect(t.World, king, marks);
-        Assert.Equal(broken ? 3 : 6, marks.Count);
-        t.PlaceHero(king.Pos + new Vector2(210, 0));
-        t.Step(18);
-        var shots = Rec(t).Projectiles;
-        Assert.Equal(marks.Count, shots.Count);
-        for (int i = 0; i < shots.Count; i++)
-        {
-            Assert.True(Vector2.Dot(shots[i].Dir, Vector2.Normalize(marks[i].To - marks[i].From)) > .999f);
-            Assert.True(MathF.Abs(shots[i].Dir.X) > .6f);
-        }
-        Assert.Equal(135f * .82f, shots[0].Range, 2);
-    }
-
-    [Fact]
-    public void Venom_splits_around_a_clear_lane_and_matches_warning()
-    {
-        var t = World();
-        var king = StartStep(t, 2, second: true, distance: 180f);
-        var marks = new List<BossMark>();
-        BossWarningArt.Collect(t.World, king, marks);
-        Assert.Equal(6, marks.Count);
-        Assert.All(marks, m => Assert.Equal(WarningMagic.Bile, m.Magic));
-        t.Step(60);
-        var shots = Rec(t).Projectiles;
-        Assert.Empty(shots);
-        t.Step(6);
-        Assert.Equal(6, shots.Count);
-        Assert.Equal(3, shots.Count(s => s.Dir.Y > 0));
-        for (int i = 0; i < shots.Count; i++)
-        {
-            Assert.Equal("pj_rot_glob", shots[i].Def.Id);
-            Assert.True(MathF.Abs(shots[i].Dir.Y) > .6f);
-            Assert.True(Vector2.Dot(shots[i].Dir, Vector2.Normalize(marks[i].To - marks[i].From)) > .999f);
-        }
-    }
-
-    [Theory]
-    [InlineData(false, false)]
-    [InlineData(false, true)]
-    [InlineData(true, false)]
-    [InlineData(true, true)]
-    public void Arken_punishes_kiting_with_fixed_blasts_then_resumes_sequence(bool second, bool dodge)
-    {
-        var t = new TestWorldBuilder().WithDefs(Defs).WithModules(FakeArena.Modules(weapons: false))
-            .WithSystem(SimPhase.Hazards, new HazardsSystem()).Build();
-        t.World.Spawner = new CombatSpawner(t.World);
-        var pos = t.Hero.Pos;
-        var king = StartStep(t, second ? 3 : 1, second, distance: 400f);
-        t.World.Presentation.Enabled = true;
-        t.Step(40);
-        Assert.False(king.Action.Active);
-        t.Step(14);
-        Assert.Equal(second ? "sentence_2" : "sentence", BossWarningArt.Current(king)?.Def.Id);
-        t.Step(20);
-        var damage = Boss(t, second ? 19 : 17);
-        var marks = t.World.Telegraphs.Items.ToArray();
-        Assert.Equal(second ? 3 : 1, marks.Length);
-        Assert.Single(marks, m => m.Pos == pos);
-        Assert.All(marks, m =>
-        {
-            Assert.Equal(damage, m.Blast.Damage);
-            Assert.Equal(m.Size, m.Blast.Radius);
-            Assert.Equal(second ? .82f : .9f, m.Duration);
-        });
-        Assert.Equal(1000f, t.Hero.Hp);
-        var expected = marks.Select(m => (m.Pos, m.Size,
-            Tick: m.SpawnTick + (int)MathF.Ceiling(m.Duration * Core.Sim.World.TicksPerSecond))).ToArray();
-        if (dodge) t.PlaceHero(pos + new Vector2(0f, 210f));
-        t.Step(76);
-        var impacts = t.World.Presentation.Effects.AsSpan().ToArray().Where(e => e.Def.Id == "fx_royal_sentence").ToArray();
-        Assert.Equal(expected.Length, impacts.Length);
-        foreach (var mark in expected)
-            Assert.Single(impacts, e => e.Pos == mark.Pos && e.Radius == mark.Size && e.Tick == mark.Tick);
-        Assert.Equal(1000f - (dodge ? 0 : damage), t.Hero.Hp);
-        Assert.Equal(second ? "broken_crown" : "crown", BossWarningArt.Current(king)?.Def.Id);
-    }
-
-    [Fact]
-    public void Arken_replaces_only_his_guards_then_replenishes_each_kind()
-    {
-        var t = World();
-        var king = StartStep(t, 0, distance: 280f);
-        Enemy[] Guards() => t.World.Enemies.Items.ToArray().Where(e => e.IsAlive && e.Summoner == king.Id).ToArray();
-        t.Step(42);
-        Assert.Equal(3, Summoned(t, king));
-        Assert.All(Guards(), e => Assert.Equal("skeleton", e.Def.Id));
-        var oldGuards = Guards().Select(e => e.Id).ToHashSet();
-        var other = Spawn(t, "skeleton", t.Hero.Pos + new Vector2(-260, 0));
-        king.Hp = king.MaxHp * .49f;
-        t.Step();
-        Assert.Empty(Guards());
-        Assert.True(other.IsAlive);
-        var dismissed = t.World.Events.Current.EnemyKilled.AsSpan().ToArray();
-        Assert.Equal(3, dismissed.Count(k => oldGuards.Contains(k.Id) && k.Cause == KillCause.Collapse));
-        t.Step(107);
-        AssertRetinue();
-        var ordinary = Spawn(t, "gravedigger", t.Hero.Pos + new Vector2(-270, 20), SpawnSource.Summon);
-        Assert.All(Guards(), e => Assert.Equal(ordinary.DamageMul * .64f, e.DamageMul, 4));
-        var survivors = Guards();
-        survivors.First(e => e.Def.Id == "gravedigger").Dead = true;
-        survivors.First(e => e.Def.Id == "mourning_bride").Dead = true;
-        t.Step();
-        var slain = t.World.Events.Current.EnemyKilled.AsSpan().ToArray();
-        Assert.Equal(2, slain.Count(k => k.IsSummoned && k.Cause == KillCause.Damage));
-        var kept = Guards().Select(e => e.Id).ToArray();
-        var call = Assert.IsType<Summon>(king.Def.Phases[0].Patterns.Single(p => p.Id == "cross_charge").Actions[0].Instance);
-        var state = new ActionState();
-        call.Begin(new EnemyCtx(t.World, king), ref state);
-        AssertRetinue();
-        call.Begin(new EnemyCtx(t.World, king), ref state);
-        AssertRetinue();
-        Assert.All(kept, id => Assert.Contains(Guards(), e => e.Id == id));
-
-        void AssertRetinue()
-        {
-            var guards = Guards();
-            Assert.Equal(5, guards.Length);
-            Assert.Equal(3, guards.Count(e => e.Def.Id == "gravedigger"));
-            Assert.Equal(2, guards.Count(e => e.Def.Id == "mourning_bride"));
-        }
-    }
-
-    [Theory]
-    [InlineData(false, 148f, 0f, true)]
-    [InlineData(false, 148f, 1f, false)]
-    [InlineData(true, 240f, 0f, true)]
-    [InlineData(true, 240f, 1f, false)]
-    public void Arken_slam_hits_only_inside_the_warning(bool second, float radius, float extra, bool hit)
-    {
-        var t = World();
-        t.World.Presentation.Enabled = true;
-        var king = StartStep(t, second ? 6 : 3, second);
-        Assert.Single(t.World.Presentation.Cues.AsSpan().ToArray(), c => c.Kind == CueKind.JudgmentDraw && c.Source == king.Id);
-        var marks = new List<BossMark>();
-        BossWarningArt.Collect(t.World, king, marks);
-        var mark = Assert.Single(marks);
-        Assert.Equal((BossMarkKind.Blast, radius + t.Hero.Radius), (mark.Kind, mark.Size));
-        t.PlaceHero(king.Pos - Vector2.UnitX * (mark.Size + extra));
-        t.Step(59);
-        Assert.Equal(1000f, t.Hero.Hp);
-        Assert.DoesNotContain(t.World.Presentation.Effects.AsSpan().ToArray(), e => e.Def.Id == "fx_royal_judgment");
-        t.Step(10);
-        Assert.Equal(hit, t.Hero.Hp < 1000f);
-        var impact = Assert.Single(t.World.Presentation.Effects.AsSpan().ToArray(), e => e.Def.Id == "fx_royal_judgment");
-        Assert.Equal(mark.From, impact.Pos);
-        Assert.Equal(mark.Size, impact.Radius + t.Hero.Radius);
-    }
-
-    [Theory]
-    [InlineData(1)]
-    [InlineData(2)]
-    public void Direct_hits_on_the_exposed_tendril_weaken_lash_and_remove_one_poison_fan(int step)
-    {
-        var t = World();
-        t.World.Presentation.Enabled = true;
-        var king = StartStep(t, step, second: true, distance: 120f);
-        // StartStep은 전환 대기 1.65초를 건너뛰므로 전환 무적도 끝낸다.
-        king.InvulnUntilTick = t.World.Tick;
-        Assert.True(king.TendrilExposed);
-        Assert.Single(t.World.Presentation.Cues.AsSpan().ToArray(), x => x.Kind == CueKind.ArkenEye);
-        var resolve = new DamageResolveSystem();
-        var damage = (int)(king.MaxHp * .05f);
-        t.World.Damage.ToEnemy(king.Id, damage, 0, 0, -1, Vector2.UnitX, flags: DamageFlags.FromHazard);
-        resolve.Tick(t.World);
-        Assert.Equal(0, king.TendrilDamage);
-        t.World.Damage.ToEnemy(king.Id, damage, 0, 0, -1, Vector2.UnitX);
-        resolve.Tick(t.World);
-        Assert.True(king.TendrilBroken);
-        Assert.Equal(king.Pos, king.SeverPos);
-        Assert.Equal(king.Facing, king.SeverFacing);
-        Assert.Equal(WeakPoint.Tendril, t.World.Presentation.DamageNumbers.AsSpan()[^1].WeakPoint);
-        Assert.Equal(CueKind.TendrilSever, t.World.Presentation.Cues.AsSpan()[^1].Kind);
-        t.World.Damage.ToEnemy(king.Id, 10, 0, 0, -1, Vector2.UnitX);
-        resolve.Tick(t.World);
-        Assert.Equal(WeakPoint.None, t.World.Presentation.DamageNumbers.AsSpan()[^1].WeakPoint);
-        Assert.False(king.TendrilExposed);
-        var marks = new List<BossMark>();
-        BossWarningArt.Collect(t.World, king, marks);
-        if (step == 1) Assert.Contains(marks, m => m.Kind == BossMarkKind.Wall);
-        else Assert.Equal(3, marks.Count);
-        t.Step(72);
-        if (step == 1) Assert.Equal(1000f - MathF.Round(26 * .6f * king.DamageMul), t.Hero.Hp);
-        else
-        {
-            var shots = Rec(t).Projectiles;
-            Assert.Equal(3, shots.Count);
-            for (int i = 0; i < shots.Count; i++)
-                Assert.True(Vector2.Dot(shots[i].Dir, Vector2.Normalize(marks[i].To - marks[i].From)) > .999f);
-        }
     }
 
     [Fact]
@@ -927,74 +157,6 @@ public sealed class BossAct1Tests
     }
 
     [Fact]
-    public void Arken_phase_change_cancels_only_his_pending_blast()
-    {
-        var t = new TestWorldBuilder().WithDefs(Defs).WithModules(FakeArena.Modules(weapons: false))
-            .WithSystem(SimPhase.Hazards, new HazardsSystem()).Build();
-        t.World.Spawner = new CombatSpawner(t.World);
-        var king = StartStep(t, 1, distance: 400f);
-        t.Step(74);
-        var mark = Assert.Single(t.World.Telegraphs.Items.ToArray());
-        Assert.True(mark.Blast.Damage > 0);
-        var other = t.World.Telegraphs.Add();
-        other.Faction = Faction.Enemy;
-        other.TimeLeft = other.Duration = 2f;
-        other.Owner = EntityId.None;
-        king.Hp = king.MaxHp * .49f;
-        t.Step(65);
-        Assert.Equal(1000f, t.Hero.Hp);
-        Assert.Same(other, Assert.Single(t.World.Telegraphs.Items.ToArray()));
-    }
-
-    [Theory]
-    [InlineData(70f, 3, 2)]
-    [InlineData(280f, 2, 3)]
-    public void Arken_orders_crown_and_judgment_by_range_without_losing_either(float range, int first, int second)
-    {
-        var t = World();
-        var king = StartStep(t, 1, distance: range);
-        ref var slot = ref king.Parts[king.Kit.SequencerSlot];
-        for (int i = 0; i < 240 && slot.Counter == 1; i++) t.Step();
-        Assert.Equal(first, slot.Counter);
-        for (int i = 0; i < 240 && slot.Counter == first; i++) t.Step();
-        Assert.Equal(second, slot.Counter);
-        for (int i = 0; i < 240 && slot.Counter == second; i++) t.Step();
-        Assert.Equal(4, slot.Counter);
-    }
-
-    [Fact]
-    public void Arken_guards_split_during_slam_windup()
-    {
-        var t = World();
-        var king = StartStep(t, 3);
-        var left = Spawn(t, "skeleton", t.Hero.Pos + new Vector2(0, -35), SpawnSource.Summon);
-        var right = Spawn(t, "skeleton", t.Hero.Pos + new Vector2(0, 35), SpawnSource.Summon);
-        left.Summoner = right.Summoner = king.Id;
-        t.Step(3);
-        Assert.False(left.Action.Active || right.Action.Active);
-        Assert.Equal(MoveKind.SeekPoint, left.Intent.Kind);
-        Assert.Equal(MoveKind.SeekPoint, right.Intent.Kind);
-        Assert.True(left.Intent.Point.Y < left.Pos.Y && right.Intent.Point.Y > right.Pos.Y);
-    }
-
-    [Fact]
-    public void Arken_guards_wait_to_start_attacks_during_recovery()
-    {
-        var t = World();
-        var king = StartStep(t, 1);
-        for (int i = 0; i < 200 && king.Action.Active; i++) t.Step();
-        var guard = Spawn(t, "skeleton", t.Hero.Pos + new Vector2(-34, 0), SpawnSource.Summon);
-        guard.Summoner = king.Id;
-        t.Step(10);
-        Assert.True(king.Parts[king.Kit.SequencerSlot].Fired);
-        Assert.False(guard.Action.Active);
-        Assert.Equal(MoveKind.Away, guard.Intent.Kind);
-        guard.Summoner = EntityId.None;
-        t.Step();
-        Assert.True(guard.Action.Active);
-    }
-
-    [Fact]
     public void Repeated_dodge_prediction_skips_every_third_landing()
     {
         var t = World();
@@ -1036,7 +198,7 @@ public sealed class BossAct1Tests
     public void Rotfeast_answers_repeated_dodges_with_a_stream_that_follows(bool dodging, string expected)
     {
         var t = World();
-        var rot = Spawn(t, "rotfeast", t.Hero.Pos + new Vector2(215, 0), SpawnSource.Miniboss);
+        var rot = Spawn(t, "rotfeast", t.Hero.Pos + new Vector2(145, 0), SpawnSource.Miniboss);
         foreach (var i in rot.Kit.Abilities[0]) rot.Parts[i].Cooldown = 3f;
         t.Step(2);
         t.Hero.BlinkDir = Vector2.UnitY;
@@ -1045,6 +207,7 @@ public sealed class BossAct1Tests
         Assert.Equal(Vector2.Zero, rot.Tactics!.Dodge);
         if (dodging) t.Hero.LandingTick = t.World.Tick;
         foreach (var i in rot.Kit.Abilities[0]) rot.Parts[i].Cooldown = 0f;
+        t.PlaceHero(rot.Pos - new Vector2(145, 0));   // 거리부터 좁힐 만큼 멀지도, 사방 분사가 제격일 만큼 가깝지도 않은 자리
         t.Step();
         Assert.Equal(expected, BossWarningArt.Current(rot)?.Def.Id);
     }
@@ -1126,86 +289,27 @@ public sealed class BossAct1Tests
         Assert.Contains(Rec(t).Telegraphs, m => m.Blast.Damage > 0 && Vector2.Distance(m.Pos, t.Hero.Pos + new Vector2(0, 98)) < 1f);
     }
 
+    /// <summary>보스는 방 전체를 본다(2026-12-26). 벽 너머에서 한 회피와 물약도 기억하고, 오래된 회피는 잊는다.</summary>
     [Fact]
-    public void Blackash_does_not_learn_hidden_dodges_or_react_to_hidden_drinks()
+    public void Blackash_reads_dodges_and_drinks_even_across_a_wall_then_forgets()
     {
         var t = World();
         var ash = Spawn(t, "blackash", t.Hero.Pos + new Vector2(160, 0), SpawnSource.Miniboss);
         foreach (var i in ash.Kit.Abilities[0]) ash.Parts[i].Cooldown = 10f;
         t.Step(2);
-        var nav = t.World.Nav;
-        t.World.Nav = new Combat.WallNav(nav, t.Hero.Pos.X + 60);
+        t.World.Nav = new Combat.WallNav(t.World.Nav, t.Hero.Pos.X + 60);
         t.Hero.BlinkDir = Vector2.UnitY;
         t.Hero.LandingTick = t.World.Tick;
         t.World.RunStats.PotionsDrunk++;
         t.Step(20);
-        t.World.Nav = nav;
-        t.Hero.LandingTick = t.World.Tick;
-        t.Step();
-        Assert.Equal(Vector2.Zero, ash.Tactics!.Dodge);
-        Assert.False(ash.Tactics.Opening);
-        t.Step(20);
+        Assert.Equal(Vector2.Zero, ash.Tactics!.Dodge);   // 한 번은 버릇이 아니다
+        Assert.True(ash.Tactics.Opening);
         t.Hero.LandingTick = t.World.Tick;
         t.Step();
         Assert.Equal(Vector2.UnitY, ash.Tactics.Dodge);
         t.Step(301);
         Assert.Equal(Vector2.Zero, ash.Tactics.Dodge);
-    }
-
-    [Fact]
-    public void Arken_shortens_pursuit_only_before_the_mark_and_does_not_repeat_it()
-    {
-        var t = World();
-        var king = StartStep(t, 3, distance: 230f);
-        t.World.RunStats.PotionsDrunk++;
-        t.Step(15);
-        Assert.False(king.Action.Active);
-        t.Step(8);
-        Assert.Equal("sentence", BossWarningArt.Current(king)?.Def.Id);
-        Assert.True(BossKit.StepUntil(t, () => !king.Action.Active));
-        ref var slot = ref king.Parts[king.Kit.SequencerSlot];
-        Assert.True(slot.LastRanged);
-        Assert.Equal(4, slot.Counter);
-        Assert.InRange(slot.Cooldown, .79f, .81f);
-        t.PlaceHero(king.Pos - new Vector2(420, 0));   // 쫓아와도 검기로 연타를 시작하지 않는 거리
-        Assert.True(BossKit.StepUntil(t, () => king.Action.Active));
-        Assert.Equal("charge", BossWarningArt.Current(king)?.Def.Id);
-    }
-
-    [Fact]
-    public void Arken_delays_second_swing_against_repeat_dodges_and_keeps_recovery()
-    {
-        var t = World();
-        var king = StartStep(t, 1);
-        t.Hero.BlinkDir = Vector2.UnitY;
-        t.Hero.LandingTick = t.World.Tick;
-        t.Step(20);
-        t.Hero.LandingTick = t.World.Tick;
-        Assert.True(BossKit.StepUntil(t, () => king.Action.Count == 2));
-        // 늦추지 않은 2타라면 이미 때렸을 때다.
-        t.Step(25);
-        Assert.False(king.Action.Hit);
-        Assert.True(RoyalStaff.Clock(king.Action, 0f) < RoyalStaff.Second);
-        t.Step(14);
-        Assert.True(king.Action.Hit);
-        Assert.True(BossKit.StepUntil(t, () => !king.Action.Active));
-        Assert.InRange(king.Parts[king.Kit.SequencerSlot].Cooldown, .49f, .51f);
-    }
-
-    [Fact]
-    public void Arken_prefers_barrage_with_guards_and_melee_when_wounded()
-    {
-        foreach (bool wounded in new[] { false, true })
-        {
-            var t = World();
-            var king = StartStep(t, 2, second: true, distance: 90f);
-            if (wounded) king.Hp = king.MaxHp * .24f;
-            var guard = Spawn(t, "skeleton", t.Hero.Pos - new Vector2(60, 0), SpawnSource.Summon);
-            guard.Summoner = king.Id;
-            Assert.True(BossKit.StepUntil(t, () => !king.Action.Active));
-            Assert.True(king.Tactics!.Supported);
-            Assert.Equal(wounded ? 3 : 4, king.Parts[king.Kit.SequencerSlot].Counter);
-        }
+        Assert.False(ash.Tactics.Opening);
     }
 
     [Fact]
@@ -1225,7 +329,8 @@ public sealed class BossAct1Tests
 
     [Theory]
     [InlineData("rotfeast", 80, "belly_spray")]
-    [InlineData("rotfeast", 230, "belly_spray")]
+    [InlineData("rotfeast", 230, "belly_rush")]
+    [InlineData("rotfeast", 420, "pounce")]
     [InlineData("blackash", 90, "backstep")]
     [InlineData("blackash", 180, "ambush")]
     [InlineData("blackash", 255, "ambush")]
@@ -1245,11 +350,12 @@ public sealed class BossAct1Tests
         if (id == "blackash") Assert.True(next >= 0);
     }
 
-    /// <summary>독을 뿌린 뒤 쉬는 동안에는 거리에 맞는 몸놀림을 고른다. 닿으면 주먹, 조금 떨어지면 도약, 멀면 돌진.</summary>
+    /// <summary>독을 뿌린 뒤 쉬는 동안에는 거리에 맞는 몸놀림을 고른다. 닿으면 주먹, 조금 떨어지면 도약이나 돌진, 방 건너편이면 도약.</summary>
     [Theory]
-    [InlineData(100, "crush")]
+    [InlineData(100, "fist")]
     [InlineData(150, "pounce")]
     [InlineData(190, "belly_rush")]
+    [InlineData(600, "pounce")]
     public void Rotfeast_closes_the_gap_by_distance_while_his_venom_rests(int range, string expected)
     {
         var t = World();
@@ -1257,30 +363,8 @@ public sealed class BossAct1Tests
         foreach (var i in rot.Kit.Abilities[0])
             if (rot.Kit.Part(0, i) is PatternAbility { Def.Id: "spit" or "belly_spray" }) rot.Parts[i].Cooldown = 5f;
         t.Step(2);
-        Assert.Equal(expected, BossWarningArt.Current(rot)?.Def.Id);
-    }
-
-    [Theory]
-    [InlineData(false, 78, "royal_cuts")]
-    [InlineData(false, 310, "sentence")]
-    [InlineData(true, 180, "last_judgment")]
-    [InlineData(true, 310, "eclipse")]
-    public void Arken_links_only_the_final_dash_to_a_range_appropriate_attack(bool second, int range, string expected)
-    {
-        var t = World();
-        var king = StartStep(t, second ? 5 : 0, second, distance: 225f);
-        var dash = second ? "cross_charge" : "charge";
-        for (int i = 0; i < 240 && king.Action.Active; i++)
-        {
-            Assert.Equal(dash, BossWarningArt.Current(king, true)?.Def.Id);
-            if (king.Action.Sub == 1) t.PlaceHero(king.Pos + new Vector2(0, range));
-            t.Step();
-        }
-        Assert.False(king.Action.Active);
-        int delay = 0;
-        while (!king.Action.Active && delay++ < 42) t.Step();
-        Assert.InRange(delay, 15, 41);
-        Assert.Equal(expected, BossWarningArt.Current(king)?.Def.Id);
+        var pattern = BossWarningArt.Current(rot);
+        Assert.Equal(expected, pattern?.Actions is [FistBlow] ? "fist" : pattern?.Def.Id);
     }
 
     /// <summary>돌진 끝에 뛰어올라 배로 덮친다. 판정은 떨어지는 순간 한 번이고, 빗나가도 한참 일어나지 못한다.</summary>
@@ -2409,16 +1493,17 @@ public sealed class BossAct1Tests
     }
 
     [Fact]
-    public void Blackash_fire_fan_five_arrows_only_when_seen_clearly()
+    public void Blackash_fire_fan_five_arrows_only_from_inside_the_screen()
     {
-        // 안 보이는 자리: 주인공 바로 위 300px(띠 안·거리 ≤ 340 이지만 몸 위 끝이 화면 위 밖 — 또렷이 보이지 않음) → 1초 동안 불화살 없음
+        // 화면 밖(주인공 바로 위 300px): 1초 동안 불화살은 없고, 기다리는 대신 머리 위로 건너온다
         var hidden = World();
         Assert.True(hidden.World.Visibility.Enabled);
         var up = Spawn(hidden, "blackash", hidden.Hero.Pos + new Vector2(0f, -300f), SpawnSource.Miniboss);
-        hidden.Step(60);
-        Assert.False(hidden.World.Visibility.IsClearlyVisible(up.Pos, up.BodyTop));
+        hidden.Step(2);
+        Assert.False(hidden.World.Visibility.InView(up.Pos, up.BodyTop * .5f));
+        Assert.Equal("ambush", BossWarningArt.Current(up)?.Def.Id);
+        hidden.Step(58);
         Assert.DoesNotContain(Rec(hidden).Projectiles, p => p.Def.Id == "pj_ash_arrow");
-        Assert.DoesNotContain(Rec(hidden).Telegraphs, _ => true);               // 불비(clear_sight)도 없음
 
         var t = World();
         var ash = Spawn(t, "blackash", t.Hero.Pos + new Vector2(260f, 0f), SpawnSource.Miniboss);
@@ -2443,7 +1528,7 @@ public sealed class BossAct1Tests
         Assert.Equal(Boss(t, 10), fan![0].Damage);
         Assert.Equal(6f, fan[0].Def.HeroHitRadius);                             // 블랙애시 전용 불화살(판정 6, 열린 질문 57)
 
-        // 패턴 정의가 겨누는 둘(불비·불화살 부채)에 clear_sight 를 단다 — 시야 조건 자체는 PatternAbility(SightWallTests·EnemyRulesTests 가 본다)
+        // 패턴 정의가 겨누는 둘(불비·불화살 부채)에 clear_sight 를 단다 — 시야 조건 자체는 PatternAbility(SightWallTests·EnemyRulesTests·BossApproachTests 가 본다)
         var def = Defs.Enemies.Get("blackash");
         Assert.True(def.Patterns.Single(p => p.Id == "fire_fan").ClearSight);
         Assert.True(def.Patterns.Single(p => p.Id == "fire_rain").ClearSight);

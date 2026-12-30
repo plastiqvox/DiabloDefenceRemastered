@@ -29,10 +29,18 @@ public readonly record struct DamageNumber(int Tick, EntityId Target, Vector2 Po
 
 public readonly record struct HitImpact(Vector2 Direction, float Height, float Radius, Element Element, bool Bleeds)
 {
+    /// <summary>얼음 검이나 검기에 직접 베였는지, 무거운 한 방인지(<see cref="DamageFlags"/>).</summary>
+    public bool Blade { get; init; }
+    public bool Heavy { get; init; }
+
     public static HitImpact Direct(in DamageRequest hit, Vector2 direction, float height, float radius, Element element, bool bleeds)
     {
         if ((hit.Flags & (DamageFlags.FromHazard | DamageFlags.Burn | DamageFlags.Poison)) != 0) return default;
-        return new(direction, height > 0f ? height : radius * 4f, radius, element, bleeds);
+        return new(direction, height > 0f ? height : radius * 4f, radius, element, bleeds)
+        {
+            Blade = (hit.Flags & DamageFlags.Blade) != 0,
+            Heavy = (hit.Flags & DamageFlags.Heavy) != 0
+        };
     }
 }
 
@@ -121,7 +129,7 @@ public enum CueKind : byte
     BurningFuse, GuardBlock, ZombieGrab, GraveFlight, LancePass, DevourHeal, DeathDefiance,
     ArkenEye, LarvaSpawn, RallyArmor,
     IsellaLock, GhoulPounce, GuardBreak, TendrilSweep, TendrilSnap, StaffArc, VeilVanish, VeilReturn, JudgmentDraw, IsellaDraw,
-    LavaIgnition, WallArc, MorgDoor,
+    LavaIgnition, MorgDoor,
     /// <summary>모르덴의 돌진길에서 독늪이 솟기 시작함 / 독늪을 디딘 한 걸음. Subject = EnemyDef, Pos = 발 자리.</summary>
     SwampRise, SwampStep,
     /// <summary>뿜어낸 알이 바닥에 떨어짐 / 알에서 벌레가 나오기 시작함 / 알이 맞았지만 버팀 / 깨기 전에 알이 터짐. Subject = 알 속 적의 EnemyDef.</summary>
@@ -132,6 +140,33 @@ public enum CueKind : byte
     PotionFalling,
     /// <summary>물약·엘릭서·마법서·피의 서약이 바닥에 처음 닿음. Subject = PickupDef.</summary>
     PickupLanded,
+    /// <summary>길목이 막히기 시작함 · 다시 열리기 시작함(<c>RoadFlow</c> — 길목마다 하나, Subject 없음).</summary>
+    RoadShut, RoadOpened,
+    /// <summary>비석을 보거나 빌던 순례자가 주인공을 알아챔.</summary>
+    PilgrimWake,
+    /// <summary>순례자가 지팡이를 휘두르기 직전 힘을 짜낸다.</summary>
+    PilgrimEffort,
+    /// <summary>문지기 기사. 석상 균열 · 발도 · 칼바람 · 지면 충격(Pos = 착지점, Pattern = 칼집·발·투구를 구분하는 동작명) · 투구 파열 · 지면 전조(Pos) · 솟는 손(Pos).</summary>
+    KnightStir, KnightDraw, KnightSwing, KnightSlam, KnightBurst, KnightSwell, KnightSpike,
+    DashLanded, ManaShort, LampRestored, LampExpired,
+    /// <summary>문지기 기사가 달려들며 칼끝을 끌거나 목의 손을 휘두른다.</summary>
+    KnightDrag, KnightLash,
+    /// <summary>문지기 기사의 손이 치기 전에 사슬이 당겨짐 · 손톱이 바닥을 긁음 · 벗겨진 투구가 바닥에 떨어짐 · 목에서 팔이 펴져 나옴.</summary>
+    KnightReady, KnightRake, KnightHelmet, KnightEmerge,
+    /// <summary>문지기 기사의 대검 찌르기와 내려베기. 바닥에 닿는 소리는 KnightSlam이 맡는다.</summary>
+    KnightThrust, KnightCleave,
+    /// <summary>이셀라의 재장전·불비 낙하·기습·두 번째 페이즈 점화. 착지와 칼자국 폭발은 별개다.</summary>
+    IsellaRedraw, IsellaIncoming, IsellaVanish, IsellaFall, IsellaCut, IsellaLand, IsellaBurst, IsellaPhase,
+    /// <summary>모르덴의 돌진 시작, 잠수, 표적 밑에서 독늪이 차오르는 순간, 수면 돌파, 토사물 분출.</summary>
+    MordenCharge, MordenDive, MordenRise, MordenBreach, MordenPour,
+    /// <summary>아르켄이 돌진을 박차고 나가는 순간.</summary>
+    ArkenLaunch,
+    /// <summary>적이 새로 얼어붙음. 둔화와 이미 걸린 빙결의 연장은 제외한다.</summary>
+    EnemyFrozen,
+    /// <summary>프리징 스트라이크의 베기(두 번째 return, 세 번째 heavy) / 폭발(둔화만 걸렸으면 chilled) / 검이 부서짐(이른 입력은 hasty).</summary>
+    StrikeSwing, StrikeBurst, StrikeMelt,
+    /// <summary>검이 굳음 / 머리 위로 넘김 / 발 디딤 / 검기 분리 / 첫 타격. 발과 검기의 heavy는 세 번째 타다.</summary>
+    StrikeReady, StrikeCarry, StrikeStep, StrikeWave, StrikeHit,
 }
 
 /// <summary>

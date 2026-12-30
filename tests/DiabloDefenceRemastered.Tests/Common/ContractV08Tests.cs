@@ -177,7 +177,8 @@ public class ContractV08Tests
         Assert.Equal(2, ok.Scale);
         Assert.Equal(1, SpriteMeta.Parse(meta.Replace("\"scale\": 2, ", "")).Scale);   // 기본 1
         Assert.Empty(SpriteMeta.Parse(meta.Replace("\"scale\": 2", "\"scale\": 4")).Validate());
-        Assert.Contains(SpriteMeta.Parse(meta.Replace("\"scale\": 2", "\"scale\": 3")).Validate(), e => e.Contains("scale 3"));
+        Assert.Empty(SpriteMeta.Parse(meta.Replace("\"scale\": 2", "\"scale\": 3")).Validate());   // 압축 그림(.bc3)의 배율
+        Assert.Contains(SpriteMeta.Parse(meta.Replace("\"scale\": 2", "\"scale\": 5")).Validate(), e => e.Contains("scale 5"));
         Assert.Contains(SpriteMeta.Parse(meta.Replace("\"format\": 3", "\"format\": 2")).Validate(), e => e.Contains("형식 2"));
         Assert.Equal(3, SpriteMeta.CurrentFormat);
         Assert.Equal(3, ArenaArt.CurrentFormat);   // 2026-11-15 doors 를 변·문 틈 기준 자리로

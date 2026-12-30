@@ -101,4 +101,14 @@ public sealed class EnemyDataValidatorTests(ITestOutputHelper output)
         Assert.NotEmpty(hits);
         Assert.All(hits, e => Assert.Equal(severity, e.Severity));
     }
+
+    /// <summary>재촉하는 걸음은 제 걸음보다 느릴 수 없고, 다 빨라지는 거리가 빨라지기 시작하는 거리보다 멀어야 한다.</summary>
+    [Theory]
+    [InlineData(1.5f, 100f, 200f, true)]
+    [InlineData(.8f, 100f, 200f, false)]
+    [InlineData(1.5f, 200f, 200f, false)]
+    [InlineData(1.5f, -1f, 200f, false)]
+    public void Hurry_must_quicken_with_distance(float speedMul, float from, float full, bool valid) =>
+        Assert.Equal(valid, !Validate(WithInterval(Enemy("val_hurry") with { Hurry = new HurryDef { SpeedMul = speedMul, From = from, Full = full } }))
+            .Any(e => e.Message.Contains("hurry", StringComparison.Ordinal)));
 }

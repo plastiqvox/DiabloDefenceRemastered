@@ -12,7 +12,7 @@ namespace DiabloDefenceRemastered.Rendering;
 internal sealed class RotAcidArt(Effect effect, Texture3D noise) : IDisposable
 {
     private readonly record struct Pool(Vector2 Pos, float Radius, float Age, float Fade, float Seed);
-    private readonly record struct Bog(Vector2 From, Vector2 Span, float Radius, float Level, float Rising);
+    private readonly record struct Bog(Vector2 From, Vector2 Span, float Radius, float Level, float Rising, float Pull);
     private readonly record struct Burst(Vector2 Pos, float Radius, float Level, float Wet, float Age);
     private readonly record struct Stain(Vector2 Foot, float Radius, float Seed, float Alpha);
     private readonly List<Pool> _pools = new(10);
@@ -108,15 +108,20 @@ internal sealed class RotAcidArt(Effect effect, Texture3D noise) : IDisposable
     {
         var rise = h.Rise > 0f ? Math.Clamp(age / h.Rise, 0f, 1f) : 1f;
         var level = MathF.Min(rise, Math.Clamp(h.TimeLeft / 0.55f, 0f, 1f));
-        _bogs.Add(new Bog(pos, h.Span, h.Radius, level, 1f - rise));
+        var breach = h.CapGroup == Submerge.Breach && age < h.Rise;
+        _bogs.Add(new Bog(pos, h.Span, h.Radius, level, 1f - rise, breach ? Pull(rise) : 0f));
         var count = 1 + (int)(h.Span.Length() / 70f);
         for (var i = 0; i <= count; i++)
             frame.ShortLights.Add(new PointLight(pos + h.Span * (i / (float)count), h.Radius * 2.1f, PoolColor,
                 level * (0.055f + 0.10f * (1f - rise)), 9f));
-        if (h.CapGroup == Submerge.Breach && age < h.Rise) AddBoil(frame, h.Id.Key, pos + h.Span * 0.5f, h.Radius, age, rise);
+        if (breach) AddBoil(frame, h.Id.Key, pos + h.Span * 0.5f, h.Radius, age, rise);
     }
 
-    /// <summary>모르덴이 솟을 늪. 거품이 바깥에서 가운데로 몰리며 커지다가, 끝에는 밑에서 떠받치듯 수면이 부풀어 오른다.</summary>
+    // 솟을 늪이 독물을 가운데로 빨아들이는 세기(차오른 몫으로 잰다). 다른 웅덩이에는 없는 움직임이라 어디서 솟을지 바로 가려진다
+    private static float Ramp(float a, float b, float x) { x = Math.Clamp((x - a) / (b - a), 0f, 1f); return x * x * (3f - 2f * x); }
+    private static float Pull(float u) => Ramp(0.40f, 0.66f, u) * (1f - Ramp(0.86f, 0.97f, u));
+
+    /// <summary>모르덴이 솟을 늪. 거품이 바깥에서 가운데로 몰리며 커지고, 둘레의 독물이 가운데로 빨려 들어간 뒤, 끝에는 밑에서 떠받치듯 수면이 부풀어 오른다.</summary>
     private void AddBoil(WorldFrame frame, uint key, Vector2 center, float radius, float age, float u)
     {
         float Roll(int i, uint salt) => StableHash.ToUnit(StableHash.Of(key, (uint)i, salt));
@@ -140,7 +145,8 @@ internal sealed class RotAcidArt(Effect effect, Texture3D noise) : IDisposable
                     _film.Add(new Blob(at + new Vector2((j - 1.5f) * 3f * size * t * 6f, 0f), size * 0.5f + (90f + 80f * w) * t - 0.5f * Gravity * t * t, new Vector2(1.2f + w, 1.1f + 0.8f * w), 0f, w, 0.8f, 0.3f));
                 }
         }
-        var swell = Math.Clamp((u - 0.52f) / 0.48f, 0f, 1f);
+        AddSuction(key, center, radius, age, Pull(u));
+        var swell = Math.Clamp((u - 0.70f) / 0.30f, 0f, 1f);
         if (swell <= 0f) return;
         swell *= swell;
         const int lumps = 46;
@@ -155,6 +161,34 @@ internal sealed class RotAcidArt(Effect effect, Texture3D noise) : IDisposable
                 0.55f, 0.7f, 0.06f + 0.30f * swell));
         }
         frame.ShortLights.Add(new PointLight(center, radius * 1.4f, HeaveLight, 0.5f * swell, 14f));
+    }
+
+    // 둘레 바닥의 독물이 가늘게 늘어나며 가운데로 휘어 들어간다. 가까울수록 빨라진다
+    private void AddSuction(uint key, Vector2 center, float radius, float age, float pull)
+    {
+        if (pull <= 0f) return;
+        float Roll(int i, uint salt) => StableHash.ToUnit(StableHash.Of(key, (uint)i, salt));
+        const int streams = 34, beads = 5;
+        for (var i = 0; i < streams; i++)
+        {
+            var clock = age / (0.30f + 0.12f * Roll(i, 0x231u)) + Roll(i, 0x232u);
+            var turn = (int)clock;
+            float v = Roll(i + 61 * turn, 0x233u), a0 = (i + 0.8f * Roll(i + 61 * turn, 0x234u)) / streams * MathF.Tau, out0 = radius * (1.02f + 0.48f * v);
+            for (var j = 0; j < beads; j++)
+            {
+                var q = clock - turn - 0.055f * j;
+                if (q <= 0f) continue;
+                Vector2 At(float t)
+                {
+                    float r = MathX.Lerp(out0, radius * 0.10f, t * t * (0.55f + 0.45f * t)), a = a0 + 0.95f * t * t;
+                    return center + new Vector2(MathF.Cos(a), MathF.Sin(a) * 0.6f) * r;
+                }
+                var at = At(q);
+                var way = At(q + 0.03f) - at;
+                var size = (1.5f + 1.7f * v) * pull * MathF.Min(1f, 5f * q) * (1f - 0.13f * j);
+                _film.Add(new Blob(at, 0.5f * size, new Vector2(1.7f * size + 0.9f * way.Length(), 0.85f * size), MathF.Atan2(way.Y, way.X), v, 0.66f, 0.15f, 0.10f + 0.16f * q));
+            }
+        }
     }
 
     /// <summary>독물에 잠기거나 솟는 몸의 앞쪽 허리에 밀려나는 물살. <paramref name="strength"/>는 잠기는 빠르기(0~1).</summary>
@@ -1038,7 +1072,7 @@ internal sealed class RotAcidArt(Effect effect, Texture3D noise) : IDisposable
         foreach (var bog in _bogs)
         {
             p["Path"].SetValue(new XnaVector4(bog.From.X, bog.From.Y, bog.Span.X, bog.Span.Y));
-            p["Swamp"].SetValue(new XnaVector4(bog.Radius, bog.Level, bog.Rising, 0f));
+            p["Swamp"].SetValue(new XnaVector4(bog.Radius, bog.Level, bog.Rising, bog.Pull));
             var width = 3.1f * bog.Radius;
             batch.Draw(pixel, (bog.From + bog.Span * 0.5f).ToXna(), null, Color.White, MathF.Atan2(bog.Span.Y, bog.Span.X),
                 new XnaVector2(pixel.Width, pixel.Height) * 0.5f,

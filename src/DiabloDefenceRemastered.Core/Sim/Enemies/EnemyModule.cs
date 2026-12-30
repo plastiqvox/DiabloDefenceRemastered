@@ -37,6 +37,31 @@ public sealed class EnemyModule : IGameModule
             Positive(c, "slam_damage", p.SlamDamage);
             if (p.ThrowRange <= Gravedigger.ThrowMin) c.Error("throw_range", "투척 최소 거리보다 커야 한다");
         });
+        parts.Register<PilgrimParams>(B, "pilgrim", p => new Pilgrim(p), (p, c) =>
+        {
+            Positive(c, "swing", p.Swing);
+            Positive(c, "lash", p.Lash);
+            Positive(c, "bolt", p.Bolt);
+            Positive(c, "swing_cooldown", p.SwingCooldown);
+            Positive(c, "bolt_cooldown", p.BoltCooldown);
+            if (p.Rest < .8f) c.Error("rest", "숨을 고르는 .8초보다 짧을 수 없다");
+        });
+        parts.Register<GateKnightParams>(B, "gate_knight", p => new GateKnight(p), (p, c) =>
+        {
+            if (p.Unhelm is <= 0f or >= 1f) c.Error("unhelm", "0 초과 1 미만이어야 한다");
+            Positive(c, "rest", p.Rest);
+            Positive(c, "later_rest", p.LaterRest);
+            Positive(c, "walk", p.Walk);
+            Positive(c, "circle", p.Circle);
+        });
+        parts.Register<ArkenKingParams>(B, "arken_king", p => new ArkenKing(p), (p, c) =>
+        {
+            if (p.Wake is < 0f or >= 1f) c.Error("wake", "0 이상 1 미만이어야 한다");
+            if (p.Open is < 0f or >= 1f) c.Error("open", "0 이상 1 미만이어야 한다");
+            Positive(c, "rest", p.Rest);
+            Positive(c, "walk", p.Walk);
+            Positive(c, "slam", p.Slam);
+        });
         parts.Register<ChaseMeleeParams>(B, "chase_melee", p => new ChaseMelee(p), (p, c) =>
         {
             Positive(c, "cooldown", p.Cooldown);
@@ -125,6 +150,7 @@ public sealed class EnemyModule : IGameModule
             Positive(c, "damage", p.Damage);
             if (p.Radius is { } r) Positive(c, "radius", r);
             if (p.Radius is null && p.Motion == Art.FistMotion.Crush) c.Error("radius", "crush 는 터지는 반경이 있어야 한다");
+            if (p.Lunge < 0f) c.Error("lunge", "0 이상이어야 한다");
         });
         parts.Register<PounceParams>(A, "pounce", p => new Pounce(p), (p, c) =>
         {
@@ -132,6 +158,8 @@ public sealed class EnemyModule : IGameModule
             Positive(c, "radius", p.Radius);
             Positive(c, "reach", p.Reach);
             Positive(c, "recovery", p.Recovery);
+            Positive(c, "chain_from", p.ChainFrom);
+            if (p.Chain < 1) c.Error("chain", "1 이상이어야 한다");
         });
         parts.Register<SubmergeParams>(A, "submerge", p => new Submerge(p), (p, c) =>
         {

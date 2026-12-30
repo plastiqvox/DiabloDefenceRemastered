@@ -183,10 +183,14 @@ public sealed partial class Hero
     // 그리기 전용. 피격 순간의 몸 방향과 힘의 방향은 이후 입력이 바뀌어도 유지한다.
     public int RecoilTick = -1, LandingTick = -1;
     public Vector2 RecoilDir, RecoilFacing;
+    /// <summary>마지막으로 맞은 것이 큰 한 방인가. 젖힌 상체가 더 크고 오래 남는다(<see cref="Art.HeroResponse"/>).</summary>
+    public bool RecoilHeavy;
     public MoveIntent Intent;
     public float MoveSpeed;
     /// <summary>받은 넉백(WP3 DamageResolve 가 쓰고 WP2 Locomotion 이 적분).</summary>
     public Vector2 KnockbackVel;
+    /// <summary>빨려 들거나 떠밀리는 속도(px/초). 걷는 속도에 더하고, 한 틱을 쓰면 지운다(<c>arken_king</c> 의 들이켜기).</summary>
+    public Vector2 Drift;
     public float KnockbackTime;
 
     // 쓰기 WP3 / 읽기 WP4(자동 조작)·WP6(HUD)
@@ -262,7 +266,7 @@ public sealed partial class Hero
         InvulnTime = HitFlashTime = ChillTime = GrabTime = 0f;
         Intent = MoveIntent.Hold;
         MoveSpeed = 0f;
-        KnockbackVel = Vector2.Zero;
+        KnockbackVel = Drift = Vector2.Zero;
         KnockbackTime = 0f;
         Stats.Clear();
         for (var i = 0; i < WeaponSlots.SlotCount; i++) Weapons[i] = new WeaponSlot { MaxedAtTick = -1 };
@@ -282,6 +286,7 @@ public sealed partial class Hero
         CastReleaseTick = -1;
         RecoilTick = LandingTick = -1;
         RecoilDir = RecoilFacing = Vector2.Zero;
+        RecoilHeavy = false;
         SpellCastSlot = -1;
         ChannelSlot = -1;
         ChannelMoveMul = 1f;

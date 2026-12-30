@@ -114,30 +114,50 @@ public interface ISaveService
     /// 기본 구현 = 파편만 더하고 클리어는 세지 않음(시험용 가짜 저장).
     /// </summary>
     /// <remarks>2026-12-04: <paramref name="milestones"/> = 이 판이 넘은 해금 이정표(저장 <c>milestones</c>). 기본 구현은 세지 않음.</remarks>
-    Core.Save.RunEndSaved RecordRunEnd(int shards, string? clearedActId, IReadOnlyList<string>? milestones = null)
+    /// <remarks>2026-12-26: <paramref name="fallen"/> = 죽은 판 한 줄(저장 <c>deaths</c>·<c>fallen</c>). 기본 구현은 남기지 않음.</remarks>
+    Core.Save.RunEndSaved RecordRunEnd(int shards, string? clearedActId, IReadOnlyList<string>? milestones = null, Core.Save.FallenData? fallen = null)
     {
         AddMetaShards(shards);
         return new Core.Save.RunEndSaved(0, 0, true);
     }
 
-    // ── 계단 저장(v0.8, 8.3 — 계약 WP1f, 구현 WP7·화면 WP6) ─────────────────────────
-    // 칸 하나, 파일 run.json(save.json 과 따로 — 깨져도 기록·설정과 무관). 개발 옵션 실행은 --save-dir 가 없으면 읽지도 쓰지도 않는다.
+    // ── 저장 슬롯(2026-12-28, 8.3 — 본문은 Core SaveShelf) ─────────────────────────
+    // 설정은 모든 슬롯이 함께 쓰고, 나머지 진행은 위의 것까지 모두 지금 고른 슬롯의 것이다. 고른 슬롯이 없으면 메모리에만 있는 빈 저장이다.
+    // 개발 옵션 실행은 --save-dir 가 없으면 읽지도 쓰지도 않는다.
 
-    /// <summary>타이틀 <c>이어 하기 (지하묘지)</c> 한 줄. 저장이 없거나 읽을 수 없으면 null(파일은 건드리지 않음).</summary>
-    RunSnapshotInfo? PeekRun();
-    /// <summary>
-    /// 이어 하기를 고른 순간 — <b>읽는 순간 파일을 지운다</b>(다시 끄면 그 판은 끝, 판 중간 저장으로 죽음을 되돌리지 못하게). 없으면 null.
-    /// JSON 이 깨졌으면 <c>run.json.bad</c> 로 옮기고 null. 정의 불일치(<see cref="RunSnapshotMismatchException"/>)는 <c>RunSession</c> 생성자가 낸다.
-    /// </summary>
-    RunSnapshot? TakeRun();
-    /// <summary>계단 저장 쓰기(<c>RunSession.Suspend()</c> 의 결과, 임시 파일 → 바꿔치기). 있던 저장은 덮는다.</summary>
-    void SaveRun(RunSnapshot snapshot);
-    /// <summary>새 게임으로 이어 할 판을 버린다(묻는 것은 화면 WP6). 버린 판은 기록하지 않는다(첫 값 — 8.3).</summary>
+    /// <summary>모든 슬롯(1번부터). 부를 때마다 파일을 읽으므로 화면은 열 때 한 번만 부른다.</summary>
+    IReadOnlyList<Core.Save.SlotInfo> Slots { get; }
+    /// <summary>지금 하는 슬롯. 고르지 않았으면 null.</summary>
+    int? ActiveSlot { get; }
+    /// <summary>이어 하기가 고르는 가장 최근 슬롯. 이어 할 것이 없으면 null. <see cref="Slots"/> 처럼 파일을 읽는다.</summary>
+    int? LatestSlot { get; }
+    /// <summary>슬롯을 비우고 새로 시작한다(묻는 것은 화면).</summary>
+    void Create(int slot);
+    /// <summary>슬롯을 고른다. 비었거나 읽을 수 없으면 거짓.</summary>
+    bool Select(int slot);
+    /// <summary>슬롯을 지운다(묻는 것은 화면).</summary>
+    void Delete(int slot);
+
+    /// <summary>이야기에서 멈춘 자리(숲길·제사장).</summary>
+    Core.Save.PlaceData Place { get; }
+    /// <summary>납골당으로 내려가는 문이 있는 곳(제사장).</summary>
+    StageDef? Hub { get; }
+    /// <summary>멈춘 자리를 남긴다. <paramref name="seconds"/> = 지난 저장 뒤로 플레이한 시간.</summary>
+    void SavePlace(Core.Save.PlaceData place, int seconds);
+    /// <summary>플레이한 시간만 더한다.</summary>
+    void AddPlayTime(int seconds);
+
+    /// <summary>납골당 안에서 멈춘 판이 있는가(읽을 수 없어도 참).</summary>
+    bool HasRun { get; }
+    /// <summary>멈춘 판. 없거나 읽을 수 없으면 null(파일은 건드리지 않음). 정의 불일치(<see cref="RunSnapshotMismatchException"/>)는 <c>RunSession</c> 생성자가 낸다.</summary>
+    RunSnapshot? PeekRun();
+    /// <summary>방에 들어설 때마다 멈춘 판을 덮어쓴다(<c>RunSession.Checkpoint</c>, 임시 파일 → 바꿔치기).</summary>
+    void SaveRun(RunSnapshot snapshot, int seconds);
+    /// <summary>끝난 판을 지운다. 주인공이 죽는 순간 부르므로 껐다 켜서 되돌릴 수 없다.</summary>
     void DiscardRun();
+    /// <summary>이을 수 없는 판을 <c>run.json.bad</c> 로 치운다.</summary>
+    void RejectRun(string why);
 }
-
-/// <summary>타이틀 이어 하기 한 줄(v0.8, 8.3 — <see cref="ISaveService.PeekRun"/>): 다음 액트 ID·번호, 직업(null = <c>rules.hero.class</c>).</summary>
-public sealed record RunSnapshotInfo(string NextActId, int NextActNumber, string? HeroClassId);
 
 /// <summary>
 /// 그림 하나를 그릴 때 필요한 것(<see cref="IArtServices.Sprite"/>): 페이지 텍스처(변종 적용) + 메타 + 동작.
@@ -181,6 +201,8 @@ public interface IAudioServices : IWorldBound, IDisposable
     /// <summary>무음에서도 실제 고른 파일에 맞춰 표시하는 대사.</summary>
     string? Subtitle => null;
     void StopDialogue() { }
+    void SetForestOpening(bool playing) { }
+    void CrossGate(float blend) { }
     /// <summary>PlayScene 이 액트를 시작할 때만(v0.7 — 방마다가 아님): 그 액트에 쓸 소리·곡을 미리 읽는다.</summary>
     void PreloadStage(StageDef stage);
     /// <summary>PlayScene 프레임 끝: <c>FxSystem.Consume</c> 다음, <c>buffer.Clear</c> 전.</summary>
@@ -267,6 +289,7 @@ public sealed record AppOptions
     public AutoplayVisit AutoplayVisit { get; init; }
     /// <summary>--autoplay-player: 사람처럼 움직이는 자동 조작의 솜씨(<see cref="HumanSkill"/>). null 이면 보통 자동 조작.</summary>
     public string? AutoplayPlayer { get; init; }
+    public bool Cutscene { get; init; }
     /// <summary>--preview 대상(sprites / enemies / effects / tiles / blend / fog / ui / loot / monsters / hero).</summary>
     public string? Preview { get; init; }
     /// <summary>--meta none|t1half|t1|t2|half|max(2026-11-15 밸런스 측정, 2026-11-20 계층 묶음) — 영구 해금 단계를 저장 대신 이 묶음으로(MetaProgress.Preset).</summary>
@@ -275,6 +298,8 @@ public sealed record AppOptions
     public bool ExitOnResult { get; init; }
     /// <summary>--cheat(2026-11-29): 판의 첫 틱에 실행할 치트 콘솔 명령(캡처 확인용 — <c>PlayScene</c>).</summary>
     public IReadOnlyList<string> Cheats { get; init; } = [];
+    /// <summary>--press(2026-12-28): 그 앱 시각(초)에 누른 것으로 치는 버튼. 메뉴를 사람 없이 확인할 때 쓴다.</summary>
+    public IReadOnlyList<(double Seconds, UiButtons Button)> Presses { get; init; } = [];
     /// <summary>--debug-nav 층(grid / flow / astar / shapes / entries / tiles / sight, 빈 목록 = 끔, "all" = 전부).</summary>
     public IReadOnlyList<string> DebugNav { get; init; } = [];
     /// <summary>

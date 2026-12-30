@@ -13,11 +13,11 @@ namespace DiabloDefenceRemastered.Audio;
 /// </summary>
 public static class WavTrim
 {
-    public static (SoundEffect Effect, LevelEnvelope Levels, bool Mono) Load(string path, float start = 0f, RoomTone tone = RoomTone.Dry, bool soften = false, bool loop = false)
+    public static (SoundEffect Effect, LevelEnvelope Levels, bool Mono) Load(string path, float start = 0f, RoomTone tone = RoomTone.Dry, bool soften = false, bool loop = false, SoundEnvelope envelope = default)
     {
         var wav = WavFile.Read(File.ReadAllBytes(path));
         var (rate, channels) = (wav.Rate, wav.Channels);
-        var pcm = SoundShaping.Prepare(wav.ToPcm16(), rate, channels, start, tone, soften, loop);
+        var pcm = SoundShaping.Prepare(wav.ToPcm16(), rate, channels, start, tone, soften, loop, envelope);
         if (pcm.Length == 0) throw new InvalidDataException($"start {start} 가 소리 길이보다 길다");
         return (new SoundEffect(MemoryMarshal.AsBytes(pcm.AsSpan()).ToArray(), rate, channels == 1 ? AudioChannels.Mono : AudioChannels.Stereo),
             LevelEnvelope.FromPcm(pcm, rate, channels), channels == 1);

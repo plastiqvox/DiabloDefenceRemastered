@@ -12,11 +12,11 @@ internal sealed class HeroMovementAudio
 
     // 환경음은 전투 난수와 분리한다.
     private readonly Random _ambient = new(1221);
-    private int _nextKnock;
+    private int _nextKnock, _nextChains, _nextBones;
 
     public void Reset()
     {
-        _nextKnock = 0;
+        _nextKnock = _nextChains = _nextBones = 0;
         _footsteps.Reset();
         _breathing.Reset();
     }
@@ -25,12 +25,20 @@ internal sealed class HeroMovementAudio
     {
         var hero = world.Hero;
         if (audio is null || hero.Dead || world.Outcome != RunOutcome.Running) return;
+        if (renderer is not null && world.Stage?.Id is "stage_cathedral" or ShrineAmbience.Stage)
+            audio.SetTorches(renderer.TorchSpots);
         if (renderer is not null && world.Stage?.Id == "stage_cathedral")
         {
-            audio.SetTorches(renderer.TorchSpots);
             if (renderer.DripAt(hero.Pos, world.StageTime) is { } drip)
                 audio.PlayAt(UiKeys.CryptDrip, drip);
             if (_nextKnock == 0) _nextKnock = _ambient.Next(900, 1920);
+            if (_nextChains == 0) _nextChains = world.Tick + _ambient.Next(720, 1440);
+            if (world.Tick >= _nextChains && world.BossBars.Count == 0 && !world.CombatOver &&
+                Math.Abs(world.Tick - _nextKnock) > 4 * World.TicksPerSecond)
+            {
+                audio.PlayAt(UiKeys.CryptChains, hero.Pos + new Vector2(_ambient.Next(2) == 0 ? -235 : 235, -46));
+                _nextChains = world.Tick + _ambient.Next(2700, 4800);
+            }
             if (world.Tick >= _nextKnock)
             {
                 audio.PlayAt(UiKeys.CoffinKnock, hero.Pos + new Vector2(_ambient.Next(2) == 0 ? -270 : 270, 0));
@@ -43,11 +51,16 @@ internal sealed class HeroMovementAudio
 
         var walking = hero.DashTime <= 0f && hero.Anim.Clip is ClipKind.Walk or ClipKind.Run;
         if (!_footsteps.Advance(hero.Pos - hero.PrevPos, walking)) return;
-        var weight = Core.Sim.Items.HeroLook.BodyWeight(hero.Equipment, world.Defs);
-        audio.PlayAt(UiKeys.Step(weight), hero.Pos);
+        var ground = world.Stage?.Id == ForestAmbience.Stage ? UiKeys.ForestStep
+            : UiKeys.Step(Core.Sim.Items.HeroLook.BodyWeight(hero.Equipment, world.Defs));
+        audio.PlayAt(ground, hero.Pos);
         if (renderer?.InWater(hero.Pos, world.StageTime) == true)
             audio.PlayAt(UiKeys.StepWater, hero.Pos);
-        else if (renderer?.OnBones(hero.Pos) == true && _ambient.Next(3) == 0)
-            audio.PlayAt(UiKeys.BoneStep, hero.Pos);
+        else if (world.Stage?.Id == "stage_cathedral" && renderer?.OnBones(hero.Pos) == true && _ambient.Next(3) == 0)
+        {
+            bool collapse = world.Tick >= _nextBones && _ambient.Next(3) == 0;
+            if (collapse) _nextBones = world.Tick + 9 * World.TicksPerSecond;
+            audio.PlayAt(collapse ? UiKeys.BoneFall : UiKeys.BoneStep, hero.Pos);
+        }
     }
 }

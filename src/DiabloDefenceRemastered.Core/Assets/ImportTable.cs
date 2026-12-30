@@ -342,11 +342,14 @@ public sealed record ImportTable
         return [.. set];
     }
 
+    /// <summary>원작 그림을 굽는 맵인가. 그림 폴더가 <c>own/</c> 인 맵(숲·섬)은 <c>tools/Room3D</c> 가 배경을 지으므로 가져올 것이 없다.</summary>
+    public static bool Imports(MapDef map) => !map.Art.StartsWith("own/", StringComparison.Ordinal);
+
     /// <summary>맵 정의가 쓰는 타일셋·팔레트가 <c>tilesets.json</c> 에 있는지(도구가 그림을 구울 수 있나).</summary>
     public IReadOnlyList<string> CheckMaps(IEnumerable<MapDef> maps)
     {
         var problems = new List<string>();
-        foreach (var map in maps)
+        foreach (var map in maps.Where(Imports))
         {
             var t = Tilesets.Tilesets.FirstOrDefault(x => x.Id == map.Tileset.Id);
             if (t is null) problems.Add($"맵 '{map.Id}' 의 타일셋 '{map.Tileset.Id}' 가 tilesets.json 에 없다");

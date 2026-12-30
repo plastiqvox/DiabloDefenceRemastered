@@ -116,6 +116,7 @@ public sealed class Minimap(AppServices app) : IWorldBound
     private Color[]? _shown;
     private bool _loadTried;
     private int _shownVersion = -1;
+    private CombatFade _fade = new();
 
     public bool Visible { get; set; } = true;
     internal Vector2 PlayerFacing { get; set; }
@@ -130,6 +131,7 @@ public sealed class Minimap(AppServices app) : IWorldBound
         _shown = null;
         _loadTried = false;
         _shownVersion = -1;
+        _fade = new();
         if (Visible && app.Art is ArtServices art)
         {
             EnsureTexture(art.Store.Device, world);
@@ -167,8 +169,8 @@ public sealed class Minimap(AppServices app) : IWorldBound
         _texture.SetData(_shown);
     }
 
-    /// <summary>미니맵 크기(가상 px) = 맵 외곽 상자 ÷ 16.</summary>
-    public static Vector2 SizeOf(World world) => world.MapSize * Scale;
+    /// <summary>작은 방은 한눈에, 넓은 맵은 같은 축척으로 주인공 주변만 보인다.</summary>
+    public static Vector2 SizeOf(World world) => Vector2.Min(world.MapSize * Scale, new Vector2(144, 76));
 
     /// <summary>
     /// 이번 프레임 표식(그리는 순서: 문·보급·상자 → 적 → 주인공 — 주인공이 맨 위). <paramref name="reveal"/> = <c>--reveal</c>.
@@ -288,22 +290,38 @@ public sealed class Minimap(AppServices app) : IWorldBound
     /// <summary>
     /// 오른쪽 위 금화 아래에 지도와 황동 틀을 함께 그린다. 표식은 탐험 가림과 별개다.
     /// </summary>
-    public void Draw(UiCanvas c, RenderContext rc, Vector2 topRight)
+    public RectF? Draw(UiCanvas c, RenderContext rc, Vector2 topRight, List<RectF>? bodies = null)
     {
-        if (!Visible || _world is not { } world) return;
+        if (!Visible || _world is not { } world) return null;
         var size = SizeOf(world);
-        if (size.X <= 0f || size.Y <= 0f) return;
+        if (size.X <= 0f || size.Y <= 0f) return null;
         var origin = new Vector2(topRight.X - size.X - 6, topRight.Y + 1);
         var frameBox = new RectF(origin.X - 10, origin.Y - 4, origin.X + size.X + 10, origin.Y + size.Y + 4);
+        var target = 1f;
+        if (bodies is not null)
+            foreach (var body in bodies) target = Math.Min(target, Hud.Clearance(frameBox, body));
+        var opacity = .32f + .68f * _fade.Step(target, world.Tick);
         if ((app.Art as ArtServices)?.Store.Load("own/ui/hud-minimap.png") is { } frame)
-            c.Texture(frame, new RectI(0, 0, frame.Width, frame.Height), frameBox, Rgb.White);
-        else c.Fill(frameBox, Theme.Panel, 0.5f * Alpha);
+            c.Texture(frame, new RectI(0, 0, frame.Width, frame.Height), frameBox, Rgb.White, opacity);
+        else c.Fill(frameBox, Theme.Panel, 0.5f * Alpha * opacity);
         // 외곽 상자 윗부분은 벽 높이만큼 비어 있다. 실제 바닥 마름모를 틀 가운데에 맞춘다.
         origin.Y -= (world.Arena?.Iso.H ?? 0) * Scale * 0.5f;
         var map = new RectF(origin.X, origin.Y, origin.X + size.X, origin.Y + size.Y);
         EnsureTexture(rc.Device, world);
         RefreshMask(world);
-        if (_texture is not null) c.Texture(_texture, new RectI(0, 0, _texture.Width, _texture.Height), map, Rgb.White, Alpha);
+        var travel = world.MapSize * Scale - size;
+        var offset = Vector2.Clamp(world.Hero.Pos * Scale - size / 2, Vector2.Zero, travel);
+        if (_texture is not null)
+        {
+            // 지형을 자른 실제 픽셀만큼 표식도 함께 옮긴다.
+            const float ratio = MinimapStyle.PixelsPerWorld / Scale;
+            var x = (int)MathF.Round(offset.X * ratio);
+            var y = (int)MathF.Round(offset.Y * ratio);
+            offset = new Vector2(x, y) / ratio;
+            var src = new RectI(x, y, x + (int)MathF.Round(size.X * ratio), y + (int)MathF.Round(size.Y * ratio));
+            c.Texture(_texture, src, map, Rgb.White, Alpha * opacity);
+        }
+        origin -= offset;
         CollectDots(world, app.Options.Reveal, _dots);
         var player = origin + world.Hero.Pos * Scale;
         // 적이 몰려도 출구와 보스 표식, 주인공의 방향이 묻히지 않도록 작은 점부터 그린다.
@@ -311,6 +329,7 @@ public sealed class Minimap(AppServices app) : IWorldBound
             if (d.Symbol == MinimapSymbol.Dot) DrawMark(d);
         foreach (var d in _dots)
             if (d.Symbol != MinimapSymbol.Dot) DrawMark(d);
+        return frameBox;
 
         void DrawMark(MinimapDot d)
         {
@@ -323,6 +342,19 @@ public sealed class Minimap(AppServices app) : IWorldBound
                 var clearance = 6f + d.Size * 0.35f;
                 if (delta.LengthSquared() < clearance * clearance)
                     p = player + (delta == Vector2.Zero ? Vector2.UnitY : Vector2.Normalize(delta)) * clearance;
+            }
+            if (travel != Vector2.Zero && !map.Inflate(-d.Size / 2).Contains(p))
+            {
+                // 창 밖의 목적지와 정리할 적은 주인공에게서 본 방향으로 가장자리에 남긴다.
+                if (d.Symbol == MinimapSymbol.Dot && world.Room?.Phase != RoomPhase.Cleanup) return;
+                var inset = Vector2.Min(size / 2, new Vector2(d.Size / 2));
+                var from = Vector2.Clamp(player, map.Min + inset, map.Max - inset);
+                var delta = p - from;
+                var edge = size / 2 - inset;
+                var reach = edge - new Vector2(Math.Sign(delta.X), Math.Sign(delta.Y)) * (from - map.Center);
+                var tx = delta.X == 0 ? 1f : reach.X / Math.Abs(delta.X);
+                var ty = delta.Y == 0 ? 1f : reach.Y / Math.Abs(delta.Y);
+                p = from + delta * Math.Min(tx, ty);
             }
             MinimapIconArt.Draw(c, rc, d.Symbol, p, d.Size, d.Color, PlayerFacing);
         }

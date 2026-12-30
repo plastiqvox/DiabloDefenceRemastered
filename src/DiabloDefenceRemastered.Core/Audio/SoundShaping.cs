@@ -2,7 +2,7 @@ namespace DiabloDefenceRemastered.Core.Audio;
 
 /// <summary>
 /// 읽은 PCM 을 틀기 전에 다듬는 순서(2026-12-22 사용자 "인페르노 한틱 쏠 때도 딱딱소리 … 이런 게 많을 것 같은데"). 실시간 재생과 녹화가 같은 결과를 쓴다. 원본 파일은 바꾸지 않는다.
-/// <para>앞 자르기 → 박힌 '딱' 누르기 → 시작·끝 다듬기(반복음은 이음매 잇기) → 짧은 석벽 반사.</para>
+/// <para>앞 자르기 → 박힌 '딱' 누르기 → 단발음 길이·진폭 조절 → 시작·끝 다듬기(반복음은 이음매 잇기) → 짧은 석벽 반사.</para>
 /// </summary>
 public static class SoundShaping
 {
@@ -10,13 +10,28 @@ public static class SoundShaping
     private const float Quiet = .003f;
 
     /// <summary>다듬은 새 PCM. <paramref name="start"/> 초보다 짧은 소리면 빈 배열.</summary>
-    public static short[] Prepare(ReadOnlySpan<short> raw, int rate, int channels, float start = 0f, RoomTone tone = RoomTone.Dry, bool soften = false, bool loop = false)
+    public static short[] Prepare(ReadOnlySpan<short> raw, int rate, int channels, float start = 0f, RoomTone tone = RoomTone.Dry, bool soften = false, bool loop = false, SoundEnvelope envelope = default)
     {
         var frames = raw.Length / channels;
         var skip = Math.Min(frames, (int)(start * rate));
-        var pcm = raw.Slice(skip * channels, (frames - skip) * channels).ToArray();
+        var count = frames - skip;
+        if (envelope.FadeEnd > 0f && envelope.FadeEnd < count / (float)rate)
+            count = Math.Max(1, (int)MathF.Round(envelope.FadeEnd * rate));
+        var pcm = raw.Slice(skip * channels, count * channels).ToArray();
         if (pcm.Length == 0) return pcm;
         if (soften) ClickSoftener.Apply(pcm, rate, channels);
+        // 연사음은 첫 타격을 보존하고 뒤 절반만 줄여 다음 발을 덮지 않게 한다.
+        if (count < frames - skip) Fade(pcm, channels, count / 2, fromStart: false);
+        if (envelope.TargetPeak > 0f)
+        {
+            int peak = 0;
+            foreach (var sample in pcm) peak = Math.Max(peak, Math.Abs((int)sample));
+            if (peak > 0)
+            {
+                var gain = short.MaxValue * envelope.TargetPeak / peak;
+                for (int i = 0; i < pcm.Length; i++) pcm[i] = (short)MathF.Round(pcm[i] * gain);
+            }
+        }
         if (loop) pcm = Seamless(pcm, rate, channels);
         else SmoothEdges(pcm, rate, channels);
         RoomAcoustics.AddReflections(pcm, rate, channels, tone);

@@ -8,7 +8,7 @@ public enum SoundLimit : byte
     None,
     /// <summary>몬스터 맞음 — 전체에서 <c>monster_hit_interval</c>(0.08s)에 한 번.</summary>
     MonsterHit,
-    /// <summary>몬스터 죽음 — 동시 <c>monster_death.voices</c>(4), 같은 종(<see cref="SoundRequest.Group"/>) <c>same_kind_interval</c>(0.1s)에 한 번.</summary>
+    /// <summary>몬스터 죽음 — 동시 <c>monster_death.voices</c>, 같은 종(<see cref="SoundRequest.Group"/>) <c>same_kind_interval</c>에 한 번.</summary>
     MonsterDeath,
 }
 
@@ -18,7 +18,12 @@ public enum SoundLimit : byte
 /// <paramref name="Source"/> = 소리를 낸 개체. 재생하는 동안 그 개체를 따라간다(<see cref="SoundFollow"/>).
 /// </summary>
 public readonly record struct SoundRequest(SoundDef Def, int Tick, Vector2? Pos = null, string? Category = null,
-                                           SoundLimit Limit = SoundLimit.None, string? Group = null, EntityId Fuse = default, EntityId Source = default);
+                                           SoundLimit Limit = SoundLimit.None, string? Group = null, EntityId Fuse = default, EntityId Source = default)
+{
+    public bool StoneStep { get; init; }
+    /// <summary>정의 음량에 곱하는 세기. 같은 소리를 번갈아 여리게 낼 때 쓴다.</summary>
+    public float Level { get; init; } = 1f;
+}
 
 /// <summary>
 /// 고른 소리 하나. 재생 쪽(게임 <c>AudioSystem</c>)은 이것만 보고 튼다. <paramref name="Volume"/> = 분류 × 정의(설정 음량은 재생 쪽이 곱함),
@@ -79,6 +84,7 @@ public sealed class SoundMixer
 {
     public const int TicksPerSecond = 60;
     public const int AlertReserve = 3;
+    private const int MaxFieldSounds = 2;
 
     // 간격 비교의 부동소수 여유(0.05s = 3틱이 정확히 3틱 뒤에 통과하게)
     private const double IntervalEpsilon = 1e-6;
@@ -93,8 +99,11 @@ public sealed class SoundMixer
     private readonly List<SoundPlay> _played = [];
     private readonly List<Voice> _voices = [];
     private readonly Dictionary<string, long> _lastById = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, int> _lastVariant = new(StringComparer.Ordinal);
     private readonly Dictionary<string, long> _lastDeathByGroup = new(StringComparer.Ordinal);
     private long _lastMonsterHit = long.MinValue;
+    private float _crowd;
+    private long _crowdAt;
     private int _sequence, _plays;
 
     private long _requested, _playedCount, _droppedCap, _droppedInterval, _droppedOffscreen, _missingLength;
@@ -119,6 +128,8 @@ public sealed class SoundMixer
 
     /// <summary>아직 고르지 않은 요청 수(이번 프레임).</summary>
     public int PendingCount => _pending.Count;
+
+    internal bool FieldSoundsFull => _voices.Count(static voice => voice.FieldId != 0) >= MaxFieldSounds;
 
     /// <summary>이번 프레임에 요청을 쌓는다. 고르기는 <see cref="Mix"/>.</summary>
     public void Request(in SoundRequest request)
@@ -168,8 +179,10 @@ public sealed class SoundMixer
     public void ResetCooldowns()
     {
         _lastById.Clear();
+        _lastVariant.Clear();
         _lastDeathByGroup.Clear();
         _lastMonsterHit = long.MinValue;
+        _crowd = 0f;
     }
 
     // 점화 도중 죽거나 경직된 해골만 끊는다. 같은 칸에 새로 나온 개체와 구분한다.
@@ -186,6 +199,27 @@ public sealed class SoundMixer
 
     public void StopDialogue() => _voices.RemoveAll(static v => v.Dialogue);
 
+    // 다음 장면에 숲의 기척이 남지 않도록 짧게 잦아들게 한다.
+    internal void StopFieldSounds(ISoundSink? sink, string? soundId = null)
+    {
+        for (int i = _voices.Count - 1; i >= 0; i--)
+        {
+            if (_voices[i].FieldId == 0 || (soundId != null && _voices[i].SoundId != soundId)) continue;
+            sink?.StopOneShot(_voices[i].FieldId);
+            _voices.RemoveAt(i);
+        }
+    }
+
+    private string NextVariant(SoundDef def)
+    {
+        int count = def.Files.Count;
+        int next = _lastVariant.TryGetValue(def.Id, out int previous)
+            ? (previous + 1 + _random.Index(count - 1)) % count
+            : _random.Index(count);
+        _lastVariant[def.Id] = next;
+        return def.Files[next];
+    }
+
     private void Consider(in SoundRequest r, long now, RectF view, RectF wide, World? world)
     {
         var def = r.Def;
@@ -194,7 +228,9 @@ public sealed class SoundMixer
 
         // ① 화면 밖. 분류를 덮어쓴 요청(보스 몬스터 소리)은 그 분류 값을 따른다 — 정의 덮어쓰기는 정의 분류일 때만
         var offscreenOk = r.Category is null ? def.Offscreen ?? category?.Offscreen ?? true : category?.Offscreen ?? true;
-        if (!offscreenOk && r.Pos is { } pos && !wide.Contains(pos))
+        bool field = IsFieldSound(def);
+        if (r.Pos is { } pos && ((!offscreenOk && !wide.Contains(pos)) ||
+            (field && world is not null && GroundDistance(pos, world.Hero.Pos) >= def.HearRadius)))
         {
             _droppedOffscreen++;
             return;
@@ -211,19 +247,21 @@ public sealed class SoundMixer
 
         // ③ 자리
         var maxSame = def.MaxInstances ?? _rules.SameSound;
-        int same = 0, deaths = 0, effects = 0;
+        // 바람은 반복 칸에서, 발자국은 평소처럼 따로 센다. 숲의 단발 환경음만 두 자리까지.
+        int same = 0, deaths = 0, effects = 0, fields = 0;
         foreach (var v in _voices)
         {
             if (v.Dialogue) continue;
             effects++;
             if (string.Equals(v.SoundId, def.Id, StringComparison.Ordinal)) same++;
             if (v.Death) deaths++;
+            if (v.FieldId != 0) fields++;
         }
         // 대사에는 별도 한 자리를 보장한다. 이전 대사는 실제 재생 쪽에서도 동시에 중단한다.
         var dialogue = categoryId == SoundRouter.BossVoiceCategory;
         if (dialogue) StopDialogue();
         if (!dialogue && (effects >= _rules.Voices + (def.Alert ? AlertReserve : 0) || same >= maxSame
-            || (r.Limit == SoundLimit.MonsterDeath && deaths >= _rules.MonsterDeath.Voices)))
+            || (field && fields >= MaxFieldSounds) || (r.Limit == SoundLimit.MonsterDeath && deaths >= _rules.MonsterDeath.Voices)))
         {
             _droppedCap++;
             return;
@@ -234,41 +272,64 @@ public sealed class SoundMixer
         {
             0 => "",
             1 => def.Files[0],
+            _ when def.AvoidRepeat => NextVariant(def),
             _ => def.Files[_random.Index(def.Files.Count)],
         };
         var pitch = def.Pitch * (def.PitchJitter > 0f ? 1f + _random.Range(-def.PitchJitter, def.PitchJitter) : 1f);
         var ticks = file.Length > 0 ? _durations.Ticks(file, pitch) : 0;
         if (ticks > 0 && def.Start > 0f) ticks = Math.Max(1, ticks - (int)MathF.Round(def.Start * TicksPerSecond / pitch));   // 앞을 건너뛴 만큼 짧다
+        if (def.Envelope.FadeEnd > 0f)
+            ticks = Math.Min(ticks, (int)MathF.Ceiling(def.Envelope.FadeEnd * TicksPerSecond / pitch));
         if (ticks <= 0)
         {
             _missingLength++;
             ticks = 1;
         }
 
-        var dry = (category?.Volume ?? 1f) * def.Volume;
+        var dry = (category?.Volume ?? 1f) * def.Volume * r.Level * (r.Limit == SoundLimit.None ? 1f : Crowded(now));
         var inRoom = world != null && r.Pos != null;
-        var (gain, pan, tone) = inRoom ? Place(world!, view, r.Pos!.Value, categoryId, def.Alert) : (1f, Pan(r.Pos, view), RoomTone.Dry);
+        var (gain, pan, tone) = inRoom ? Place(world!, view, r.Pos!.Value, categoryId, def) : (1f, Pan(r.Pos, view), RoomTone.Dry);
+        // 제사장은 천장이 열려 있다. 돌벽의 초기 반사만 남기고 긴 잔향은 빼 둔다.
+        if (r.StoneStep) tone = RoomTone.Stone;
         var end = now + ticks;
-        _voices.Add(new Voice(def.Id, end, r.Limit == SoundLimit.MonsterDeath, dialogue, r.Fuse));
+        int id = ++_plays;
+        _voices.Add(new Voice(def.Id, end, r.Limit == SoundLimit.MonsterDeath, dialogue, r.Fuse, field ? id : 0));
         _lastById[def.Id] = now;
         if (r.Limit == SoundLimit.MonsterHit) _lastMonsterHit = now;
         if (r.Limit == SoundLimit.MonsterDeath) _lastDeathByGroup[r.Group ?? def.Id] = now;
         _played.Add(new SoundPlay(def, file, categoryId, dry * gain, pan, pitch, now, end, tone, r.Fuse)
         {
-            Id = ++_plays, Pos = r.Pos, Source = r.Source, Dry = dry, Gain = gain, Send = inRoom && !def.Alert ? category?.Send ?? 0f : 0f,
+            Id = id, Pos = r.Pos, Source = r.Source, Dry = dry, Gain = gain,
+            Send = inRoom && !def.Alert && !field && !r.StoneStep ? category?.Send ?? 0f : 0f,
         });
         _playedCount++;
     }
 
+    // 난전에서는 뼈와 신음이 이어져 어느 적이 달려드는지 묻힌다. 짧은 사이에 몰린 만큼만 뒤의 것을 여리게 한다.
+    private float Crowded(long now)
+    {
+        var rule = _rules.Crowd;
+        if (now > _crowdAt) _crowd *= MathF.Exp((_crowdAt - now) / (rule.Fade * TicksPerSecond));
+        _crowdAt = now;
+        float level = Math.Clamp(1f - rule.Step * MathF.Max(0f, _crowd - rule.Free), rule.Floor, 1f);
+        _crowd++;
+        return level;
+    }
+
     /// <summary>자리에 따른 크기와 좌우. 소리가 난 순간과 따라가는 동안(<see cref="SoundFollow"/>) 같은 식을 쓴다.</summary>
-    internal (float Gain, float Pan, RoomTone Tone) Place(World world, RectF view, Vector2 at, string category, bool alert)
+    internal (float Gain, float Pan, RoomTone Tone) Place(World world, RectF view, Vector2 at, string category, SoundDef def)
     {
         var pan = Pan(at, view);
         if (category is not ("monster" or "monster_hit" or "boss" or "weapon_hit" or "weapon_fire" or "ambient")) return (1f, pan, RoomTone.Dry);
         var listener = world.Hero.Pos;
+        if (IsFieldSound(def))
+        {
+            // 숲에서는 길을 막는 나무를 석벽으로 보지 않는다. 세로로 눌린 화면을 실제 바닥 거리로 돌린다.
+            return (HazardLoops.GainAt(GroundDistance(at, listener), def.HearRadius!.Value) * ForestAmbience.Gain(world), pan, RoomTone.Dry);
+        }
         var distance = Vector2.Distance(listener, at);
         var blocked = distance > 8f && world.Nav != null && !world.Nav.ProjectileLineClear(listener, at);
-        var (gain, tone) = RoomAcoustics.At(distance, blocked, alert);
+        var (gain, tone) = RoomAcoustics.At(distance, blocked, def.Alert, category == SoundRouter.BossCategory);
         return (gain, pan, tone);
     }
 
@@ -299,5 +360,8 @@ public sealed class SoundMixer
 
     private readonly record struct Pending(SoundRequest Request, int Priority, int Sequence);
 
-    private readonly record struct Voice(string SoundId, long EndTick, bool Death, bool Dialogue, EntityId Fuse);
+    private static bool IsFieldSound(SoundDef sound) => sound is { Category: "ambient", Loop: false, HearRadius: > 0f };
+    internal static float GroundDistance(Vector2 a, Vector2 b) => new Vector2(a.X - b.X, (a.Y - b.Y) * FacingMath.IsoYScale).Length();
+
+    private readonly record struct Voice(string SoundId, long EndTick, bool Death, bool Dialogue, EntityId Fuse, int FieldId);
 }

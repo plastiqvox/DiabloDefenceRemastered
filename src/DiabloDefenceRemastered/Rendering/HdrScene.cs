@@ -47,6 +47,18 @@ public sealed class HdrScene : IDisposable
         Pass(batch, _copy!, world, null);
     }
 
+    /// <summary>선형 월드 한 조각의 사본. 표시 색 변환과 같은 대상을 쓰므로 바로 다음 그리기에서만 읽는다. 끝나면 <paramref name="world"/> 가 걸려 있다.</summary>
+    public Texture2D Snapshot(SpriteBatch batch, RenderTarget2D world, Rectangle area)
+    {
+        Ensure(batch.GraphicsDevice, world.Width, world.Height);
+        batch.GraphicsDevice.SetRenderTarget(_copy);
+        batch.Begin(SpriteSortMode.Deferred, BlendState.Opaque, SamplerState.PointClamp, DepthStencilState.None, RasterizerState.CullNone);
+        batch.Draw(world, area, area, Color.White);
+        batch.End();
+        batch.GraphicsDevice.SetRenderTarget(world);
+        return _copy!;
+    }
+
     public Effect LightEffect(RenderTarget2D world)
     {
         _scene.CurrentTechnique = _scene.Techniques["Light"];
@@ -101,6 +113,35 @@ public sealed class HdrScene : IDisposable
             _scene.Parameters["VistaTime"].SetValue(background.Time);
         }
         Convert(batch, world, "WetDisplay");
+    }
+
+    /// <summary>절벽에서 내려다보는 호수. 먼 숲은 카메라 이동의 일부만 따라간다.</summary>
+    public void ToValleyDisplay(SpriteBatch batch, RenderTarget2D world, Texture2D normals, Texture2D ground,
+        Vector2 viewSize, Texture2D valley, Vector2 camera, IsoMath iso, float time)
+    {
+        var center = new Vector2(32f * iso.N, iso.H + 16f * iso.N);
+        var offset = camera + viewSize * .5f - center;
+        var span = new Vector2(16, 9) * MathF.Max(76, MathF.Max(viewSize.X / 16, viewSize.Y / 9));
+        var start = Vector2.Clamp((span - viewSize) * .5f + offset * .13f, Vector2.Zero, span - viewSize);
+        var p = _scene.Parameters;
+        p["FloorNormals"].SetValue(normals);
+        p["GroundTexture"].SetValue(ground);
+        p["Vista"].SetValue(valley);
+        p["ValleyOrigin"].SetValue((camera - center).ToXna());
+        p["VistaUV"].SetValue(new Microsoft.Xna.Framework.Vector4(start.X / span.X, start.Y / span.Y, viewSize.X / span.X, viewSize.Y / span.Y));
+        p["VistaTime"].SetValue(time);
+        p["ViewSize"].SetValue(viewSize.ToXna());
+        Convert(batch, world, "ValleyDisplay");
+    }
+
+    /// <summary>별자리 원경을 사용하는 방의 표시 색 구간.</summary>
+    public void ToStarDisplay(SpriteBatch batch, RenderTarget2D world, Texture2D normals, Texture2D ground, Vector2 viewSize, StarSea sea, Vector2 camera, IsoMath iso, float time)
+    {
+        _scene.Parameters["FloorNormals"].SetValue(normals);
+        _scene.Parameters["GroundTexture"].SetValue(ground);
+        _scene.Parameters["ViewSize"].SetValue(viewSize.ToXna());
+        sea.Apply(_scene.Parameters, camera, viewSize, iso, time, viewSize.X / world.Width);
+        Convert(batch, world, "StarDisplay");
     }
 
     /// <summary>표시 색 구간 끝. 겹친 효과의 밝은 부분을 완만하게 눌러 색을 보존한 뒤 선형으로 되돌린다.</summary>

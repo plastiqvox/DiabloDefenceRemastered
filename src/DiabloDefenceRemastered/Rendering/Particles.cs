@@ -30,6 +30,7 @@ public sealed class Particles
     private readonly Particle[] _items = new Particle[Capacity];
     private int _next, _count;
     private int _lastTrailTick = -1;
+    private bool _swerving;
     private uint _rng = 0x9E3779B9u;
 
     private static readonly Vector2 Up = new(0f, -70f);
@@ -41,6 +42,7 @@ public sealed class Particles
         _next = 0;
         _count = 0;
         _lastTrailTick = -1;
+        _swerving = false;
     }
 
     /// <summary>3D 파이어볼이 준비되면 기존 둥근 빛점 꼬리·폭발을 중복 생성하지 않는다.</summary>
@@ -88,6 +90,8 @@ public sealed class Particles
                 if (p.Def.Id == EnemyMagic.ShardId) at.Y -= EnemyMagic.ShardHeight(p.Age - back);
                 Trail(light.Fx, t, born, at, p.Vel, r, light.Color);
             }
+            foreach (var bar in world.BossBars)
+                if (world.Enemies.Get(bar.Id) is { IsAlive: true } boss) RushSparks(world, boss, back, born);
             if (t % 4 != 0) continue;
             foreach (var hz in world.Hazards.Items)
             {
@@ -111,6 +115,42 @@ public sealed class Particles
             for (var t = _lastTrailTick + 1; t <= stageTick; t++) CastTick(aura.Element, t, t * World.Dt, aura.Foot, aura.Strength);
         }
         _lastTrailTick = stageTick;
+    }
+
+    // 돌진하는 왕에게서 핏빛 불티가 쓸려 나간다. 몸에서 떨어진 불티는 지나온 길에 남아 꺾인 자리를 보이고,
+    // 지팡이 앞으로 튀는 불티는 꺾을 쪽을 먼저 가리킨다. 직진만 남으면 앞의 불티가 끊기고 발밑에서 양옆으로 한 번 튄다.
+    private void RushSparks(World world, Enemy king, float back, float born)
+    {
+        if (king.Action is not { Stage: 1, Sub: 1 } || !RoyalRush.TryHeading(world, king, BossWarningArt.Current(king), out var heading, out bool turning))
+        {
+            _swerving = false;
+            return;
+        }
+        var color = new Rgb(255, 62, 44);
+        var foot = king.Pos - king.Vel * back;
+        float tall = king.BodyTop, speed = king.Vel.Length();
+        for (var i = 0; i < 4; i++)
+        {
+            var at = foot + Jitter(king.Radius * .9f) - new Vector2(0f, tall * (.12f + .85f * Unit()));
+            Add(new Particle(at, -king.Action.Dir * (20f + 90f * Unit()) + Jitter(14f), new Vector2(0f, -26f), born, .26f + .34f * Unit(), .7f + .9f * Unit(), color, .9f));
+        }
+        if (turning)
+        {
+            var hand = foot + heading * king.Radius - new Vector2(0f, tall * .72f);
+            for (var i = 0; i < 2; i++)
+                Add(new Particle(hand + Jitter(9f), heading * (speed * (1.15f + .55f * Unit())) + Jitter(22f), -heading * 420f, born, .16f + .16f * Unit(), .9f + .7f * Unit(), color));
+        }
+        else if (_swerving)
+        {
+            var side = new Vector2(-king.Action.Dir.Y, king.Action.Dir.X);
+            for (var i = 0; i < 22; i++)
+            {
+                var away = side * ((i % 2 == 0 ? 1f : -1f) * (70f + 150f * Unit())) + king.Action.Dir * (speed * .35f * Unit());
+                away.Y = away.Y * .5f - 30f - 60f * Unit();
+                Add(new Particle(foot + Jitter(8f), away, new Vector2(-away.X * 1.4f, 380f), born, .2f + .24f * Unit(), .8f + .9f * Unit(), color));
+            }
+        }
+        _swerving = turning;
     }
 
     // 검기의 앞날에서 떨어져 나와 뒤처지는 불씨, 균열의 머리와 파장의 물마루에서 튀는 불티

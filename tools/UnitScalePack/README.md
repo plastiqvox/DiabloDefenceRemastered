@@ -54,25 +54,51 @@ dotnet run --project tools/SpriteSockets -c Release -- tools/SpriteSockets/skele
 
 ## 모르덴 (2026-12-25)
 
+모르덴은 시트로 묶지 않는다. 처음에는 여덟 방향 그림을 한 시트(`morden_body`)로 묶어 썼지만 2026-12-27에 아래 "모르덴의 3D 몸"으로 바꾸고 시트를 지웠다. 3D 몸은 이 그림의 윤곽과 색에 맞춰 만들었으므로 그림은 원본으로 남긴다.
+
+그림은 `G:/Workspace/art-previews/DiabloDefenceRemastered/morden-moves-1225`의 `frames/<구간>/d<방향>_<장>.png`이고 등록을 마친 칸(504×432, 발 (252, 348), 논리 크기의 3배)이다. 방향은 0(정면)부터 왼쪽으로 돌아 7(오른쪽 앞)까지 여덟이고 반전하지 않는다. `seg.json`은 구간의 순서와 장 수다. 순서나 장 수를 바꾸면 `MordenBody`의 구간 표도 함께 고친다.
+
+동작은 `model`의 Blender 스크립트로 세운 뼈대에서 먼저 정하고, `scripts/track.mjs`가 주먹·입·배·발의 자리를 뽑아 `MordenBodyTable.cs`를 쓴다. 그림은 방향별 안내 그림을 뽑아 그린 다음 `paint`의 스크립트로 배경을 빼고 발 기준점과 색을 맞췄다. 동작의 시각을 바꾸면 표와 그림, 3D 몸, 배 지도를 함께 다시 만든다.
+
+## 모르덴의 배 (2026-12-27)
+
+배가 출렁일 때 어디가 얼마나 밀려도 되는지를 담은 `bosses/morden_belly.map`을 만든다. 그림이 아니라 보존한 동작 모형에서 뽑으므로 Blender는 필요 없다. numpy, scipy, numba, opencv-python-headless, scikit-image, brotli가 든 Python 3.12로 `G:/Workspace/art-previews/DiabloDefenceRemastered/morden-moves-1225/belly`에서 부른다.
+
 ```sh
-dotnet run --project tools/UnitScalePack -c Release -- --morden-body G:/Workspace/art-previews/DiabloDefenceRemastered/morden-moves-1225/frames G:/Workspace/art-previews/DiabloDefenceRemastered/morden-moves-1225/frames/seg.json src/DiabloDefenceRemastered/OwnAssets
+python -X utf8 belly_map.py part idle walk run turn hammer sweep crush spit spray devour sink dive emerge leap paw rupture die
+python -X utf8 belly_map.py join G:/Workspace/DiabloDefenceRemastered/src/DiabloDefenceRemastered/OwnAssets/bosses/morden_belly.map
+python -X utf8 belly_map.py show 겹쳐볼그림.png
 ```
 
-작업 폴더의 `frames/<구간>/d<방향>_<장>.png`가 등록을 마친 칸(504×432, 발 (252, 348), 논리 크기의 3배)이다. 방향은 0(정면)부터 왼쪽으로 돌아 7(오른쪽 앞)까지 여덟이고 반전하지 않는다. `seg.json`은 구간의 순서와 장 수다. 순서나 장 수를 바꾸면 `MordenBody`의 구간 표도 함께 고친다.
+`part`는 동작마다 `part_<이름>.npz`를 남긴다. 이름을 나눠 여러 개를 동시에 돌려도 된다. `join`이 그것을 모으고 나면 지워도 된다. `seg.json`의 순서나 장 수, 동작의 시각을 바꾸면 이 파일도 다시 만든다. 장 수가 어긋나면 `BellyJellyTests`가 잡는다.
 
-출력은 `bosses/morden_body.json`과 압축 그림 `morden_body.bc3`부터 `_p11.bc3`까지다. 압축은 `BlockEncoder.cs`가 하고, 쪽마다 원본과의 차이(PSNR)를 적는다. 35dB 안팎이 정상이다. 같은 입력이면 같은 파일이 나온다.
+## 모르덴의 3D 몸 (2026-12-27)
 
-동작은 `model`의 Blender 스크립트로 세운 뼈대에서 먼저 정하고, `scripts/track.mjs`가 주먹·입·배·발의 자리를 뽑아 `MordenBodyTable.cs`를 쓴다. 그림은 방향별 안내 그림을 뽑아 그린 다음 `paint`의 스크립트로 배경을 빼고 발 기준점과 색을 맞췄다. 동작의 시각을 바꾸면 표와 그림을 함께 다시 만든다.
+게임이 읽는 파일은 `bosses/morden.flesh`(자세와 밝기)와 `bosses/morden.skins`(살결)이다. 도구와 원본은 `G:/Workspace/art-previews/DiabloDefenceRemastered/morden-moves-1225/mesh3d`에 있고, 굽는 순서는 그곳의 `README.md`를 본다. 거기서 `out`에 나온 PNG 열 장은 이 명령으로 묶는다.
+
+```sh
+dotnet run --project tools/UnitScalePack -c Release -- --morden-skins G:/Workspace/art-previews/DiabloDefenceRemastered/morden-moves-1225/mesh3d/out src/DiabloDefenceRemastered/OwnAssets/bosses/morden.skins
+```
+
+그림마다 줄인 그림까지 만들어 BC3로 압축하고 채널당 오차를 적는다. 2 안팎이 정상이다. 동작의 장 수를 바꾸면 `.flesh`와 배 지도를 함께 다시 만든다. 어긋나면 `FleshMeshTests`와 `BellyJellyTests`가 잡는다.
 
 ## 이셀라 (2026-12-25)
 
+이셀라도 시트로 묶지 않는다. 처음에는 여덟 방향 그림을 한 시트(`isella_body`)로 묶어 썼지만 2026-12-28에 아래 "이셀라의 3D 몸"으로 바꾸고 시트와 포장 명령을 지웠다. 3D 몸의 겉면은 이 그림에서 옮긴 것이므로 그림은 원본으로 남긴다.
+
+그림은 `G:/Workspace/art-previews/DiabloDefenceRemastered/isella-moves-1225`의 `frames/<구간>/d<방향>_<장>.png`이고 등록을 마친 칸(504×480, 발 (252, 384), 논리 크기의 3배)이다. 여덟 방향을 반전 없이 쓴다. `seg.json`은 구간의 순서와 장 수다. 순서나 장 수를 바꾸면 `IsellaBody`의 구간 표도 함께 고친다.
+
+동작은 `model`의 Blender 스크립트로 먼저 정하고, `scripts`의 자리 뽑기가 활·시위·촉·칼끝·눈의 자리를 `IsellaBodyTable.cs`로 쓴다. 그림은 방향별 안내 그림을 따라 그린 다음 `paint`의 스크립트로 배경을 빼고 발 기준점과 색을 맞췄다. 동작의 시각을 바꾸면 표와 3D 몸을 함께 다시 만든다.
+
+## 이셀라의 3D 몸 (2026-12-28)
+
+게임이 읽는 파일은 `bosses/isella.flesh`(자세)와 `bosses/isella.skins`(그림)이다. 도구와 원본은 `G:/Workspace/art-previews/DiabloDefenceRemastered/isella-moves-1225/mesh3d`에 있고, 굽는 순서는 그곳의 `README.md`를 본다. 거기서 `out`에 나온 PNG 열일곱 장(방향별 살결 여덟, 방향별 오린 그림 여덟, 함께 쓰는 그림 하나)은 이 명령으로 묶는다.
+
 ```sh
-dotnet run --project tools/UnitScalePack -c Release -- --isella-body G:/Workspace/art-previews/DiabloDefenceRemastered/isella-moves-1225/frames G:/Workspace/art-previews/DiabloDefenceRemastered/isella-moves-1225/frames/seg.json src/DiabloDefenceRemastered/OwnAssets
+dotnet run --project tools/UnitScalePack -c Release -- --isella-skins G:/Workspace/art-previews/DiabloDefenceRemastered/isella-moves-1225/mesh3d/out src/DiabloDefenceRemastered/OwnAssets/bosses/isella.skins
 ```
 
-모르덴과 같은 방식이다. `frames/<구간>/d<방향>_<장>.png`가 등록을 마친 칸(504×480, 발 (252, 384), 논리 크기의 3배)이고 여덟 방향을 반전 없이 쓴다. `seg.json`은 구간의 순서와 장 수다. 순서나 장 수를 바꾸면 `IsellaBody`의 구간 표도 함께 고친다. 출력은 `bosses/isella_body.json`과 압축 그림 `isella_body.bc3`부터 `_p9.bc3`까지이고 PSNR은 35.1~35.3dB다.
-
-동작은 `model`의 Blender 스크립트로 먼저 정하고, `scripts`의 자리 뽑기가 활·시위·촉·칼끝·눈의 자리를 `IsellaBodyTable.cs`로 쓴다. 그림은 방향별 안내 그림을 따라 그린 다음 `paint`의 스크립트로 배경을 빼고 발 기준점과 색을 맞췄다. 동작의 시각을 바꾸면 표와 그림을 함께 다시 만든다.
+압축과 오차 표시는 모르덴과 같다. 동작의 장 수를 바꾸면 `.flesh`도 다시 만든다. 어긋나면 `IsellaMeshTests`가 잡는다.
 
 ## 도끼 해골의 3연타 (2026-12-25)
 

@@ -98,6 +98,6 @@ internal sealed class SpellChoice(GameFlow flow)
         Ui.Rule(c, 264, 696, bottom - 4, Theme.Brass);
         var hint = _armed < 0 ? "[Enter] 선택" : $"[Enter] {_options[_armed].Name} 영구 해금 확정";
         Ui.HintCentered(c, _error ?? hint, 480, bottom + 9, 15, Theme.Focus);
-        Ui.HintCentered(c, "[Esc] 나중에 마을에서 선택", 480, bottom + 37, 13, Theme.TextDim);
+        Ui.HintCentered(c, "[Esc] 나중에 제단에서 선택", 480, bottom + 37, 13, Theme.TextDim);
     }
 }

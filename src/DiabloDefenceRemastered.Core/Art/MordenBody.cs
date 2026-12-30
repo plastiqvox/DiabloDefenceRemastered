@@ -6,16 +6,16 @@ namespace DiabloDefenceRemastered.Core.Art;
 /// <summary>맨손으로 치는 세 동작. 번갈아 내려치기와 담즙 내려찍기는 시작이 같다.</summary>
 public enum FistMotion : byte { Hammer, Sweep, Crush }
 
-/// <summary>모르덴의 몸. 대기부터 죽음까지 한 시트(<see cref="CryptSheet.Morden"/>)를 시뮬레이션 시계로 읽고, 충돌과 이펙트도 같은 자리표를 쓴다.</summary>
+/// <summary>모르덴의 몸. 대기부터 죽음까지의 장을 시뮬레이션 시계로 고르고(3D 몸 <see cref="FleshMesh"/> 이 그 장의 자세를 푼다), 충돌과 이펙트도 같은 자리표를 쓴다.</summary>
 /// <remarks>
-/// 자리는 몸 좌표(오른쪽, 앞, 위)이고 바라보는 쪽으로 돌려 쓴다. 뿔이 왼쪽 어깨에만 있어 좌우 반전 없이 여덟 방향을 모두 그렸다.
+/// 자리는 몸 좌표(오른쪽, 앞, 위)이고 바라보는 쪽으로 돌려 쓴다. 뿔이 왼쪽 어깨에만 있어 좌우 반전 없이 여덟 방향을 모두 따로 둔다.
 /// 시각 0 은 맞는 순간(뿌리기와 분출은 나가는 순간, 돌진은 달리기 시작)이다.
 /// </remarks>
 public static partial class MordenBody
 {
     private const float F = 1f / 15f;
 
-    /// <summary>시트의 한 구간. 첫 장이 <paramref name="From"/> 초의 자세다.</summary>
+    /// <summary>동작 하나가 쓰는 장의 구간. 첫 장이 <paramref name="From"/> 초의 자세다.</summary>
     public readonly record struct Clip(int Start, int Count, float From, float Step = F)
     {
         public int At(float t) => Start + Math.Clamp((int)MathF.Floor((t - From) / Step + 1e-3f), 0, Count - 1);
@@ -32,6 +32,13 @@ public static partial class MordenBody
     public const float Brace = 2 * F, Fall = 10 * F;
     /// <summary>도약해서 떠 있는 시간.</summary>
     public const float Air = 10 * F;
+    /// <summary>찍고 나서 박힌 주먹을 뽑기까지와, 그대로 다시 웅크려 발이 떨어지기까지.</summary>
+    public const float Pry = 3 * F, Rebound = 8 * F;
+    /// <summary>찍고 나서 허리를 펴 주먹을 들 수 있게 되는 때.</summary>
+    public const float Regain = 10 * F;
+    // 이어 뛸 때 주먹을 뽑아 팔을 뒤로 젖히는 자세. 도약 시트의 착지와 웅크림에서 골라 잇는다.
+    // 착지는 주먹을 앞에 박은 덩어리이고 웅크림은 두 팔이 등 뒤로 치솟는다. 셋째 장부터 팔이 다 올라가 다시 뛴다는 것이 보인다.
+    private static ReadOnlySpan<byte> Rebounding => [26, 3, 5, 7, 9];
     /// <summary>독물에 다 잠기기까지.</summary>
     public const float Sunk = 8 * F;
     /// <summary>수면을 뚫고 몸을 날리기까지와, 날아가 두 주먹으로 내리찍기까지.</summary>
@@ -68,6 +75,8 @@ public static partial class MordenBody
                     Dash.WindingUp => Dive.At(MathF.Min(a.T, Fall - .002f)),
                     _ => Dive.At(Fall + a.T)
                 };
+            case [Pounce] when a.Stage == 1 && a.Sub == Pounce.Crouching:
+                return Leap.Start + Rebounding[Math.Clamp((int)MathF.Floor((a.T - Pry) / F + 1e-3f), 0, Rebounding.Length - 1)];
             case [Pounce]:
                 return Leap.At(a.Stage == 0 ? windup - Air : a.Sub == Pounce.Airborne ? MathF.Min(a.T, Air - .002f) - Air : a.T);
             case [Submerge]:
@@ -212,6 +221,10 @@ public static partial class MordenBody
     /// <summary>주먹이 바닥을 찍는 순간(0 = 아님, 1 = 오른쪽 또는 두 손, 2 = 왼쪽).</summary>
     public static int Lands(FistMotion motion, float before, float now) => motion == FistMotion.Sweep ? 0
         : Crosses(before, now, 0f) ? 1 : motion == FistMotion.Hammer && Crosses(before, now, SecondFist) ? 2 : 0;
+
+    /// <summary>들었던 발을 앞으로 내디디는 동안과, 그것이 시작되는 때. 발은 주먹과 함께 바닥에 닿는다.</summary>
+    public const float StepTime = 3 * F;
+    public static float StepStart(int blow) => (blow == 2 ? SecondFist : 0f) - StepTime;
 
     /// <summary>겨눈 쪽을 따라 도는 때. 치켜든 주먹이 떨어지기 전에 멈춘다.</summary>
     public static bool Aiming(FistMotion motion, float t) => motion switch

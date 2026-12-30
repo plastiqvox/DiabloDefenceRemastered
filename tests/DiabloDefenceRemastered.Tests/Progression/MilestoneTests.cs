@@ -113,7 +113,7 @@ public class MilestoneTests
         Assert.True(MetaProgress.TierOpen(meta, 2, _ => 0, ["ms_rotfeast"]));
         Assert.True(MetaProgress.TierOpen(meta, 1, _ => 0, []));
         var rot = meta.Milestones.First(m => m.Id == "ms_rotfeast");
-        Assert.Equal("서클 4 주문 · 마을 2계층", MetaProgress.Opens(Defs.Value, rot));   // 비전 구체 해금은 2026-12-04 뺌(offered false)
+        Assert.Equal("서클 4 주문 · 제단 2계층", MetaProgress.Opens(Defs.Value, rot));   // 비전 구체 해금은 2026-12-04 뺌(offered false)
         Assert.Equal(["ms_rotfeast", "ms_blackash", "ms_skeleton_king"], MetaProgress.PresetMilestones(meta, "max"));
         Assert.Empty(MetaProgress.PresetMilestones(meta, "t1"));
     }
@@ -130,7 +130,7 @@ public class MilestoneTests
         Assert.Equal(["ms_blackash", "ms_rotfeast"], b.Milestones.Order());
         Assert.Equal(2, b.Data.Milestones["ms_rotfeast"]);
         Assert.Equal(SaveData.CurrentVersion, (int)JsonNode.Parse(File.ReadAllText(b.SavePath!))!["version"]!);
-        Assert.Equal(5, SaveData.CurrentVersion);
+        Assert.Equal(7, SaveData.CurrentVersion);
     }
 
     [Theory]

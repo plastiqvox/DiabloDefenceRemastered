@@ -51,6 +51,8 @@ public sealed class AudioDataValidator : IDataValidator
         if (rules.MonsterDeath.Voices < 1) ctx.Add(RulesFile, $"{root}.monster_death.voices", $"monster_death.voices {rules.MonsterDeath.Voices} < 1");
         if (rules.MinInterval < 0f || rules.MonsterHitInterval < 0f || rules.MonsterDeath.SameKindInterval < 0f)
             ctx.Add(RulesFile, root, "간격(min_interval·monster_hit_interval·same_kind_interval)은 0 이상이어야 한다");
+        if (rules.Crowd is { Free: < 0f } or { Step: < 0f } or { Fade: <= 0f } || !Unit(rules.Crowd.Floor))
+            ctx.Add(RulesFile, $"{root}.crowd", "crowd 의 free·step 은 0 이상, fade 는 0보다 크고 floor 는 0..1 이어야 한다");
         if (rules.OffscreenMargin < 0f) ctx.Add(RulesFile, $"{root}.offscreen_margin", "offscreen_margin 은 0 이상이어야 한다");
         if (rules.Pan is < 0f or > 1f) ctx.Add(RulesFile, $"{root}.pan", $"pan {rules.Pan} 은 0..1 이어야 한다");
         var d = rules.Defaults;
@@ -91,6 +93,8 @@ public sealed class AudioDataValidator : IDataValidator
                 if (s.Files.Count != 1 || string.IsNullOrWhiteSpace(line.Text) ||
                     (j == 0 ? line.At != 0 : line.At <= s.Captions[j - 1].At))
                     ctx.Add(SoundsFile, $"{at}.captions[{j}]", "대사 파일 하나에 0초부터 시간순으로 자막을 지정한다");
+                if (line.PhaseAfter is { } after && (!float.IsFinite(after) || after <= line.At))
+                    ctx.Add(SoundsFile, $"{at}.captions[{j}].phase_after", "문장이 끝나는 시각은 자막이 시작된 뒤여야 한다");
             }
             if (s.Subtitles is { } subtitles)
                 foreach (var (file, text) in subtitles)
@@ -103,6 +107,8 @@ public sealed class AudioDataValidator : IDataValidator
             if (s.MinInterval is < 0f) ctx.Add(SoundsFile, $"{at}.min_interval", $"소리 '{s.Id}' min_interval < 0");
             if (s.Pitch is < 0.5f or > 2f) ctx.Add(SoundsFile, $"{at}.pitch", $"소리 '{s.Id}' pitch {s.Pitch} 는 0.5~2 여야 한다(재생은 ±1 옥타브)");
             if (s.Start < 0f) ctx.Add(SoundsFile, $"{at}.start", $"소리 '{s.Id}' start {s.Start} < 0");
+            if (s.Envelope.FadeEnd < 0f || s.Envelope.TargetPeak is < 0f or > 1f || (s.Loop && s.Envelope != default))
+                ctx.Add(SoundsFile, $"{at}.envelope", $"소리 '{s.Id}'의 envelope는 단발음에만 쓴다. fade_end는 0 이상, target_peak는 0~1이어야 한다");
             if (s.HazardFadeOut < 0f || (s.HazardFadeOut > 0f && !s.Loop))
                 ctx.Add(SoundsFile, $"{at}.hazard_fade_out", $"소리 '{s.Id}' 의 hazard_fade_out은 반복음에만 0 이상의 값으로 지정한다");
             if (s.Start > 0f && s.Loop) ctx.Add(SoundsFile, $"{at}.start", $"반복 소리 '{s.Id}' 는 start 를 쓸 수 없다");
@@ -116,6 +122,8 @@ public sealed class AudioDataValidator : IDataValidator
         {
             var m = defs.Music[i];
             if (!IsSoundPath(m.File)) ctx.Add(SoundsFile, $"$.music[{i}].file", $"음악 '{m.Id}' 파일 '{m.File}' 는 {SoundRoot}·{D2SoundRoot}·{OwnSoundRoot}… 아래 소문자 .wav 여야 한다");
+            if (m.FadeIn < 0f) ctx.Add(SoundsFile, $"$.music[{i}].fade_in", $"음악 '{m.Id}' fade_in {m.FadeIn} < 0");
+            if (m.Volume is not (> 0f and <= 4f)) ctx.Add(SoundsFile, $"$.music[{i}].volume", $"음악 '{m.Id}' volume {m.Volume} 은 0 초과 4 이하여야 한다");
             if (m.Fallback is { } f && !defs.Music.TryGet(f.Id, out _))
                 ctx.Add(SoundsFile, $"$.music[{i}].fallback", $"음악 '{m.Id}' 의 대체 곡 '{f.Id}' 가 없다");
         }
@@ -174,13 +182,13 @@ public sealed class AudioDataValidator : IDataValidator
         {
             var p = $"{root}.ui.{k}";
             if (!UiKeys.All.Contains(k)) ctx.Add(BindingsFile, p, $"모르는 UI 키 '{k}'(알려진 키: {string.Join(", ", UiKeys.All)})", DataSeverity.Warning);
-            Sound(v, p, loop: k == UiKeys.TorchLow);
+            Sound(v, p, loop: k is UiKeys.TorchLow or UiKeys.ForestWind or UiKeys.ShrineWind or UiKeys.ShrineBrazier);
         }
         foreach (var (k, v) in Sorted(b.Music))
         {
             var p = $"{root}.music.{k}";
             if (k is not (TitleMusicKey or SoundRouter.MordenMusic or SoundRouter.IsellaMusic or
-                SoundRouter.ArkenArrivalMusic or SoundRouter.ArkenPhaseMusic))
+                SoundRouter.ArkenArrivalMusic or SoundRouter.ArkenPhaseMusic or SoundRouter.GateKnightMusic or SoundRouter.GateKnightUnhelmMusic))
                 Target(k, defs.Stages, "스테이지", p);
             if (!defs.Music.TryGet(v.Id, out _)) ctx.Add(BindingsFile, p, $"음악 '{v.Id}' 가 없다{Suggest(v.Id, defs.Music)}");
         }

@@ -1,0 +1,29 @@
+// 숲길의 순례자 셋과 성문 앞의 문이 된 기사(docs/story.md 4절). 길 스테이지(stage_forest)에만 세우고 무리로 생기지 않는다. 그림은 sprites/pilgrim.json, 움직임은 부품 pilgrim 하나가 맡는다.
+// 이 길에는 레벨업이 없어 경험치와 떨굼을 주지 않는다. 체력은 1레벨 파이어 볼트(피해 20)로 네 발, 짐꾼만 다섯 발이다.
+{
+  "enemies": [
+    { "id": "pilgrim_staff", "name": "늙은 순례자", "tags": ["pilgrim"],
+      "sprites": "set_pilgrim_staff", "variant": "", "elite_eligible": false,
+      "hp": 76, "heavy_hit": 0.2, "speed": 30, "damage": 12, "armor": 0, "knockback_resist": 0.4, "xp": 0, "movement": "flow",
+      "behaviors": [ { "type": "pilgrim", "spell": "pj_pilgrim_ice" } ] },
+
+    { "id": "pilgrim_bearer", "name": "짐 진 순례자", "tags": ["pilgrim"],
+      "sprites": "set_pilgrim_bearer", "variant": "", "elite_eligible": false,
+      "hp": 96, "heavy_hit": 0.2, "speed": 27, "damage": 13, "armor": 0, "knockback_resist": 0.6, "xp": 0, "movement": "flow",
+      "behaviors": [ { "type": "pilgrim", "spell": "pj_pilgrim_fire", "swing_cooldown": 5.2 } ] },
+
+    { "id": "pilgrim_lantern", "name": "길잡이 순례자", "tags": ["pilgrim"],
+      "sprites": "set_pilgrim_lantern", "variant": "", "elite_eligible": false,
+      "hp": 76, "heavy_hit": 0.2, "speed": 32, "damage": 12, "armor": 0, "knockback_resist": 0.4, "xp": 0, "movement": "flow",
+      "behaviors": [ { "type": "pilgrim", "spell": "pj_pilgrim_fire", "bolt_cooldown": 6 } ] },
+
+    // 성문 앞의 석상 둘 중 하나. 실시간 3D 모형으로 그리며(GateKnightArt) 동작과 칼 자리는 Core/Art/GateKnight*.cs 가 정한다. 그림 묶음은 모형을 읽지 못할 때만 쓴다.
+    // 파이어 볼트로 마흔 발쯤이다. 주인공은 예닐곱 번 맞으면 쓰러진다. 두세 번 죽고 나서 이기는 것을 기준으로 맞췄다.
+    { "id": "gate_knight", "name": "문이 된 기사", "tags": ["knight"], "rank": "boss",
+      "sprites": "set_gate_knight", "variant": "", "elite_eligible": false, "radius": 22,
+      "hp": 780, "heavy_hit": 0.02, "speed": 58, "damage": 15, "armor": 0, "knockback_resist": 1, "xp": 0, "movement": "astar", "bleeds": false,
+      "immunities": ["knockback", "slow"], "show_boss_bar": true, "time_scaling": false,
+      "arrival": { "banner": "문이 된 기사", "time": 2.4 }, "light": { "color": [176, 186, 204], "radius": 130, "intensity": 0.17, "height": 60 },
+      "behaviors": [ { "type": "gate_knight" } ] }
+  ]
+}

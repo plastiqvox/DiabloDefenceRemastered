@@ -9,7 +9,7 @@ public sealed class FireSpellArt : IDisposable
 {
     public const string Impact = "firebolt_hit";
     private const float VisualScale = 0.8f;
-    public static bool IsTarget(string id) => id == "pj_firebolt";
+    public static bool IsTarget(string id) => id is "pj_firebolt" or "pj_pilgrim_fire";
 
     private readonly record struct Flame(Vector2 Foot, Vector2 Axis, float Age, float Seed, float Travel, float Scale);
     private readonly record struct Spark(Vector2 Tip, Vector2 Streak, float FootY, float Heat);

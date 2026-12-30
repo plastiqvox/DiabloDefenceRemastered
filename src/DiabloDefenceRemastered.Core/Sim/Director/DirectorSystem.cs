@@ -67,7 +67,9 @@ public sealed class DirectorSystem : ISimSystem
             st.Schedule = RoomEvents.Schedule(stage, room.Plan, rules, room.ClockTicks);
             var floor = room.Plan.Def.Floor;
             var text = floor > 0 ? $"{stage.Name} {floor}층 · {room.Plan.Number}번 방" : $"{stage.Name} · {room.Plan.Number}번 방";   // 2026-12-04 문구 정리: "대성당 2층 — 3" 의 숫자가 무엇인지 몰라
-            world.Banner.Show(text, world.Tick, RoomBannerSeconds);
+            // 길은 방을 세지 않으므로 이름만, 다시 깨어났을 때는 띄우지 않는다.
+            if (world.Road is null) world.Banner.Show(text, world.Tick, RoomBannerSeconds);
+            else if (world.Run is not { ElapsedTicks: > 0 }) world.Banner.Show(stage.Name, world.Tick, RoomBannerSeconds * 2f);
         }
     }
 

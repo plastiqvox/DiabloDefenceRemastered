@@ -101,7 +101,7 @@ public sealed class CinderSnipe(CinderSnipeParams p) : IEnemyAction
         action.BeginTick = ctx.Tick;
         action.Point = Place(ctx);
         self.InvulnUntilTick = Math.Max(self.InvulnUntilTick, ctx.Tick + MathX.SecondsToTicks(IsellaBody.F + p.Hide, World.Dt) + 1);
-        ctx.World.Presentation.Cue(new CueEvent(ctx.Tick, CueKind.VeilVanish, self.Pos, self.Def, self.Id));
+        ctx.World.Presentation.Cue(new CueEvent(ctx.Tick, CueKind.IsellaVanish, self.Pos, self.Def, self.Id));
     }
 
     // 표적을 끼고 옆이나 뒤로 돌아간다. 같은 쪽에서 다시 쏘면 방금 비킨 길로 또 비키면 그만이다.
@@ -140,8 +140,8 @@ public sealed class CinderSnipe(CinderSnipeParams p) : IEnemyAction
         action.BeginTick = ctx.Tick;
         action.Point = ctx.HeroPos;
         action.Dir = MathX.NormalizeOr(ctx.HeroPos - self.Pos, action.Dir);
-        ctx.World.Presentation.Cue(new CueEvent(ctx.Tick, CueKind.VeilReturn, self.Pos, self.Def, self.Id));
-        ctx.World.Presentation.Cue(new CueEvent(ctx.Tick, CueKind.IsellaDraw, self.Pos, self.Def, self.Id));
+        // 다시 나타나서 조준을 고정하기까지는 첫 발의 절반 정도다.
+        ctx.World.Presentation.Cue(new CueEvent(ctx.Tick, CueKind.IsellaRedraw, self.Pos, self.Def, self.Id));
         ctx.World.Spawner.SpawnTelegraph(new TelegraphSpawn(null, TelegraphShape.Line, self.Pos, self.Pos + action.Dir * PatternAbility.DefaultLineLength, self.Radius, p.Draw, Faction.Enemy, self.Id));
     }
 

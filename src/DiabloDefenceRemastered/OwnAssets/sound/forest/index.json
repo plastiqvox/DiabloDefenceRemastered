@@ -1,0 +1,329 @@
+{
+  "format": 1,
+  "files": [
+    {
+      "path": "own/sound/forest/brush.wav",
+      "samples": 78278,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/forest/crow.wav",
+      "samples": 135387,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/forest/drop.wav",
+      "samples": 29679,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/forest/feathers.wav",
+      "samples": 26460,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/forest/gate_bolt.wav",
+      "samples": 49392,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/forest/gate_chest.wav",
+      "samples": 168462,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/forest/gate_chuckle.wav",
+      "samples": 111617,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/forest/gate_insert.wav",
+      "samples": 49392,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/forest/gate_open.wav",
+      "samples": 218295,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/forest/gate_pull.wav",
+      "samples": 61299,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/forest/gate_push.wav",
+      "samples": 76734,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/forest/gate_take.wav",
+      "samples": 38808,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/forest/gate_turn1.wav",
+      "samples": 29988,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/forest/gate_turn2.wav",
+      "samples": 30429,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/forest/glove.wav",
+      "samples": 20727,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/forest/gust.wav",
+      "samples": 150381,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/forest/landing.wav",
+      "samples": 21829,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/forest/leaves.wav",
+      "samples": 105399,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/forest/lid.wav",
+      "samples": 62622,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/forest/pile.wav",
+      "samples": 97020,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/forest/pilgrim_death1.wav",
+      "samples": 71001,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/forest/pilgrim_death2.wav",
+      "samples": 40660,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/forest/pilgrim_death3.wav",
+      "samples": 94594,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/forest/pilgrim_effort1.wav",
+      "samples": 30208,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/forest/pilgrim_effort2.wav",
+      "samples": 31752,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/forest/pilgrim_effort3.wav",
+      "samples": 40572,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/forest/pilgrim_gear.wav",
+      "samples": 20286,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/forest/pilgrim_hit1.wav",
+      "samples": 8378,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/forest/pilgrim_hit2.wav",
+      "samples": 10099,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/forest/pilgrim_hit3.wav",
+      "samples": 9613,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/forest/pilgrim_murmur1.wav",
+      "samples": 72544,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/forest/pilgrim_murmur2.wav",
+      "samples": 86744,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/forest/pilgrim_murmur3.wav",
+      "samples": 93932,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/forest/pilgrim_murmur4.wav",
+      "samples": 55786,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/forest/pilgrim_swing.wav",
+      "samples": 30191,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/forest/pilgrim_wake.wav",
+      "samples": 37651,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/forest/slow.wav",
+      "samples": 41895,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/forest/staff_summon.wav",
+      "samples": 149940,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/forest/step1.wav",
+      "samples": 13098,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/forest/step10.wav",
+      "samples": 16758,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/forest/step2.wav",
+      "samples": 12436,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/forest/step3.wav",
+      "samples": 11598,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/forest/step4.wav",
+      "samples": 12921,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/forest/step5.wav",
+      "samples": 15170,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/forest/step6.wav",
+      "samples": 17155,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/forest/step7.wav",
+      "samples": 16758,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/forest/step8.wav",
+      "samples": 16758,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/forest/step9.wav",
+      "samples": 16758,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/forest/thorns_retreat.wav",
+      "samples": 60051,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/forest/thorns_rise.wav",
+      "samples": 67120,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/forest/waking.wav",
+      "samples": 22491,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/forest/wind.wav",
+      "samples": 938448,
+      "rate": 44100,
+      "channels": 2
+    },
+    {
+      "path": "own/sound/forest/wings.wav",
+      "samples": 82908,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/forest/wood.wav",
+      "samples": 104958,
+      "rate": 44100,
+      "channels": 1
+    }
+  ]
+}

@@ -9,6 +9,7 @@ namespace DiabloDefenceRemastered.UI;
 public sealed class TitleArt : IDisposable
 {
     public const string BackgroundFile = "own/ui/title/cathedral-wanderer.png";
+    public const string CastingFile = "own/ui/title/cathedral-casting.png";
     public const string CapeFile = "own/ui/title/cape-layer.png";
     public const string CapePlateFile = "own/ui/title/cathedral-cape-cleanplate.png";
     private static readonly Rgb Ivory = new(230, 220, 201);
@@ -17,8 +18,7 @@ public sealed class TitleArt : IDisposable
     // 원화 픽셀 좌표. 배경을 채우는 배율·여백을 함께 적용해 해상도별로 불빛 위치를 맞춘다.
     private static readonly Vector2[] Candles =
     [
-        new(1643, 435), new(1585, 585), new(1598, 581), new(1606, 587),
-        new(1617, 582), new(1588, 598), new(1559, 613), new(1521, 635),
+        new(1645, 435), new(1585, 589), new(1608, 588), new(1563, 612), new(1524, 631),
     ];
     private static readonly Rgb CandleLight = new(255, 158, 69);
     private static readonly Rgb FlameCore = new(255, 225, 165);
@@ -26,6 +26,8 @@ public sealed class TitleArt : IDisposable
     private FontSystem? _font;
     private bool _fontTried;
     private Effect? _cape;
+    private Effect? _fire;
+    private Texture3D? _fireNoise;
     private Effect? _metal;
     private bool _effectsTried;
 
@@ -41,18 +43,25 @@ public sealed class TitleArt : IDisposable
             var dest = new RectF((Theme.Width - width) / 2f, (Theme.Height - height) / 2f,
                                  (Theme.Width + width) / 2f, (Theme.Height + height) / 2f);
             EnsureEffects(background.GraphicsDevice, app.Log);
-            var source = new RectI(0, 0, background.Width, background.Height);
-            if (_cape is { } cape && art.Store.Load(CapeFile) is { } cloth && art.Store.Load(CapePlateFile) is { } plate)
+            var casting = art.Store.Load(CastingFile);
+            if (_cape is { } cape && casting is not null && art.Store.Load(CapeFile) is { } cloth && art.Store.Load(CapePlateFile) is { } plate)
             {
+                var source = new RectI(0, 0, background.Width, background.Height);
                 cape.Parameters["TextureSize"]?.SetValue(new XnaVector2(background.Width, background.Height));
                 cape.Parameters["Time"]?.SetValue((float)seconds);
                 cape.Parameters["CapeLayer"]?.SetValue(cloth);
                 cape.Parameters["CleanPlate"]?.SetValue(plate);
-                c.EffectTexture(background, cape, source, dest, plate, cloth);
+                cape.Parameters["CastingPose"]?.SetValue(casting);
+                c.EffectTexture(background, cape, source, dest, plate, cloth, casting);
             }
-            else c.Texture(background, source, dest, Rgb.White);
+            else
+            {
+                // 분리 합성이 불가능해도 불꽃 아래에는 펼친 손이 와야 한다.
+                var still = casting ?? background;
+                c.Texture(still, new RectI(0, 0, still.Width, still.Height), dest, Rgb.White);
+            }
             if (app.Render is GameRenderContext render)
-                DrawLights(c, render, dest.Min, scale, (float)seconds);
+                DrawLights(c, render, dest.Min, scale, (float)seconds, casting is not null);
         }
         // 그림 왼쪽의 그늘을 이어 메뉴 대비를 확보한다. 캐릭터와 창의 빛은 그대로 남긴다.
         for (var i = 0; i < 32; i++)
@@ -118,7 +127,7 @@ public sealed class TitleArt : IDisposable
         }
     }
 
-    private static void DrawLights(UiCanvas c, GameRenderContext render, Vector2 offset, float scale, float time)
+    private void DrawLights(UiCanvas c, GameRenderContext render, Vector2 offset, float scale, float time, bool casting)
     {
         var light = render.Primitives.Light;
         var source = new RectI(0, 0, light.Width, light.Height);
@@ -135,14 +144,36 @@ public sealed class TitleArt : IDisposable
                   2.5f, 3.2f, phase, 0.8f + 0.2f * flicker);
         }
 
-        var hand = new Vector2(1195f, 394f);
+        var crystal = new Vector2(1035f, 88f);
+        var pulse = 0.7f + 0.3f * MathF.Sin(time * 2.1f);
+        Glow(crystal, new Vector2(52f, 55f), new Rgb(154, 77, 239), 0.16f * pulse);
+        Glow(crystal, new Vector2(8f, 13f), new Rgb(233, 180, 255), 0.42f * pulse);
+
+        if (!casting) return;
+        var hand = new Vector2(1295f, 298f);
         var breath = 0.76f + 0.18f * MathF.Sin(time * 4.2f) + 0.06f * MathF.Sin(time * 9.7f);
-        Glow(hand, new Vector2(82f, 65f), SpellLight, 0.1f * breath);
-        Glow(hand + new Vector2(0, -14), new Vector2(34f, 43f), SpellLight, 0.3f * breath);
-        Glow(hand, new Vector2(10f, 11f), FlameCore, 0.5f * breath);
-        Flame(hand + new Vector2(-6f, 0f), 47f * (0.75f + 0.25f * MathF.Sin(time * 3.7f)), 6.5f, 8f, 0.4f, 0.8f);
-        Flame(hand + new Vector2(0f, -2f), 63f * (0.8f + 0.2f * MathF.Sin(time * 4.5f + 1.6f)), 8f, 10f, 2.2f, 1f);
-        Flame(hand + new Vector2(7f, 0f), 48f * (0.75f + 0.25f * MathF.Sin(time * 4.1f + 3.2f)), 6f, 7f, 4.1f, 0.75f);
+        Glow(hand, new Vector2(89f, 73f), SpellLight, 0.17f * breath);
+        Glow(hand + new Vector2(0, -22), new Vector2(41f, 54f), CandleLight, 0.38f * breath);
+        if (_fire is { } fire)
+        {
+            // 전투 화로와 같은 심지 높이(FOOT = 0.9), 꼭짓점 색의 R은 씨앗, B는 기울기다.
+            var center = offset + hand * scale;
+            var w = 86f * scale;
+            var h = 108f * scale;
+            var box = new RectF(center.X - w * 0.5f, center.Y - h * 0.9f, center.X + w * 0.5f, center.Y + h * 0.1f);
+            fire.Parameters["Time"].SetValue(time * 0.76f);
+            var tilt = 128 + (int)(28 * MathF.Sin(time * 2.1f));
+            c.EffectTexture(render.Primitives.Pixel, fire, new RectI(0, 0, 1, 1), box,
+                            vertexColor: new Microsoft.Xna.Framework.Color(141, 255, tilt, 255));
+            Glow(hand, new Vector2(24f, 15f), CandleLight, 0.46f * breath);
+            Glow(hand + new Vector2(0, -5), new Vector2(12f, 10f), FlameCore, 0.52f * breath);
+        }
+        else
+        {
+            Flame(hand + new Vector2(-6f, 0f), 47f * (0.75f + 0.25f * MathF.Sin(time * 3.7f)), 6.5f, 8f, 0.4f, 0.8f);
+            Flame(hand + new Vector2(0f, -2f), 63f * (0.8f + 0.2f * MathF.Sin(time * 4.5f + 1.6f)), 8f, 10f, 2.2f, 1f);
+            Flame(hand + new Vector2(7f, 0f), 48f * (0.75f + 0.25f * MathF.Sin(time * 4.1f + 3.2f)), 6f, 7f, 4.1f, 0.75f);
+        }
         for (var i = 0; i < 10; i++)
         {
             var life = (time / (1.25f + i * 0.09f) + i * 0.137f) % 1f;
@@ -185,6 +216,24 @@ public sealed class TitleArt : IDisposable
         _effectsTried = true;
         _cape = Load("TitleCape", "TITLECAPE", " layers=separate");
         _metal = Load("TitleMetal", "TITLEMETAL", "");
+        _fire = Load("VolumeFire", "TITLEFIRE", " technique=Brazier");
+        if (_fire is { } fire)
+        {
+            try
+            {
+                fire.CurrentTechnique = fire.Techniques["Brazier"];
+                _fireNoise = VolumeFireArt.NoiseTexture(device);
+                fire.Parameters["NoiseVolume"].SetValue(_fireNoise);
+            }
+            catch (Exception e)
+            {
+                log.Info($"TITLEFIRE shader=off reason=\"{e.Message}\"");
+                fire.Dispose();
+                _fire = null;
+                _fireNoise?.Dispose();
+                _fireNoise = null;
+            }
+        }
 
         Effect? Load(string name, string tag, string detail)
         {
@@ -221,6 +270,10 @@ public sealed class TitleArt : IDisposable
     {
         _cape?.Dispose();
         _cape = null;
+        _fire?.Dispose();
+        _fire = null;
+        _fireNoise?.Dispose();
+        _fireNoise = null;
         _metal?.Dispose();
         _metal = null;
         _effectsTried = false;

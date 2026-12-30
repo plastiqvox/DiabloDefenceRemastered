@@ -75,24 +75,7 @@ float4 CutPS(VSOut i) : COLOR0
     float3 color = 0.0;
     float alpha = 0.0;
 
-    // 칼이 지나가는 순간: 날이 지난 바깥 선만 가늘고 희게 빛나고, 안쪽으로는 칼이 간 쪽을 따라 길게 늘어난 불의 결이 옅어진다.
-    float3 comb = Noise(float3(along * 0.0032, d * 0.115 + 0.8 * broad.r, seed * 11.0));
-    float3 hair = Noise(float3(along * 0.0070, d * 0.310 + 1.1 * broad.r, seed * 13.0));
-    // 앞머리는 선 하나로 뾰족하고, 지나간 뒤에 안쪽으로 벌어진다.
-    float spread = sqrt(saturate(age / 0.034));
-    float reach = 50.0 * taper * saturate(0.72 + 1.1 * broad.g) * spread;
-    float x = max(d, 0.0) / max(reach, 1.0);
-    float life = 0.060 + 0.150 * saturate(0.42 + 1.9 * comb.r + 0.8 * hair.g) * (1.0 - 0.45 * saturate(x));
-    float fade = 1.0 - smoothstep(0.10, 1.0, age / life);
-    float outer = smoothstep(-3.5, 0.6, d);
-    float sheet = pow(saturate(1.0 - x), 1.5) * saturate(0.30 + 2.7 * comb.g + 1.9 * hair.r) * outer * fade * smoothstep(0.0, 0.25, taper);
-    float edge = exp(-abs(d - 0.6) / ((0.9 + 1.7 * taper) * (0.25 + 0.75 * spread))) * taper * (1.0 - smoothstep(0.05, 0.13, age));
-    float head = exp(-age / 0.016) * taper * exp(-max(d, 0.0) / (0.35 + (1.65 + 3.5 * taper) * spread * spread)) * outer;
-    color += Ember(saturate(0.36 + 0.36 * exp(-age * 20.0) + 0.75 * hair.b + 0.5 * comb.b - 0.34 * x)) * sheet
-           + float3(2.6, 1.35, 0.42) * edge * 0.75 + float3(3.4, 2.5, 1.45) * head;
-    alpha = max(alpha, saturate(0.62 * sheet + 0.7 * edge + head));
-
-    // 멈춰 있는 금: 공기가 갈라진 채 달아 있다. 굵기가 고르지 않고 군데군데 끊긴다.
+    // 멈춰 있는 금: 단검이 가른 바람(CinderArt.Wind)이 걷히면서 공기가 갈라진 채 달아오른다. 굵기가 고르지 않고 군데군데 끊긴다.
     float hold = 1.0 - smoothstep(-0.02, 0.05, burst);
     float wander = 4.5 * broad.r + 2.4 * grain.b;
     float wd = abs(d - wander), pulse = saturate(0.58 + 1.9 * Noise(float3(along * 0.016, Time * 0.9, seed * 9.0)).r);
@@ -123,22 +106,6 @@ float4 CutPS(VSOut i) : COLOR0
         alpha = max(alpha * (1.0 - veil), veil);
     }
     return float4(color, saturate(alpha)) * cover;
-}
-
-// 벤 자리가 바닥에 남긴 탄 금. 몸과 벽에는 묻지 않는다. A·B 는 위와 같고 B.w = 식은 정도(1 = 막 새겨짐)
-float4 ScarPS(VSOut i) : COLOR0
-{
-    clip(0.5 - Ground(i.World).a);
-    float s = i.A.x, d = i.A.y, along = s * i.A.z, seed = i.A.w, hot = i.B.w;
-    float taper = pow(saturate(sin(3.14159 * s)), 0.7);
-    float3 n = Noise(float3(along * 0.0160, d * 0.030, seed * 4.0)), fine = Noise(float3(along * 0.060, d * 0.080, seed * 8.0));
-    float wd = abs(d + 7.0 * n.r + 3.0 * fine.r);
-    float gash = (1.0 - smoothstep(0.4, 1.0 + 3.4 * taper * saturate(0.55 + 1.9 * n.b), wd)) * smoothstep(0.05, 0.35, taper);
-    float burn = exp(-wd / (4.0 + 6.0 * taper)) * taper * saturate(0.55 + 1.8 * fine.g + n.g);
-    float fade = i.C.z;
-    float glow = saturate(hot * (0.72 + 1.6 * n.g + 1.1 * fine.b));
-    float3 c = Ember(glow * 0.86) * gash * smoothstep(0.02, 0.2, hot) + float3(0.62, 0.085, 0.008) * burn * hot * hot * 0.55;
-    return float4(c, saturate(0.80 * gash + 0.55 * burn)) * fade;
 }
 
 // ── 불티 ─────────────────────────────────────────────────
@@ -236,7 +203,7 @@ float4 ScorchPS(VSOut i) : COLOR0
     float hot = saturate(heat * (1.02 - 0.46 * r / max(open, 0.05)) + 0.50 * fine.b * heat);
     float3 c = Ember(hot * 0.97) * crack * smoothstep(0.03, 0.22, heat) + Ember(saturate(heat * 0.80 + 0.8 * fine.r)) * pool * heat * 0.8;
     c += float3(1.05, 0.17, 0.018) * heat * heat * (0.30 * bleed + 0.22 * live * exp(-r * 2.6));
-    // 터진 뒤에는 돌이 검게 탄다. 가장자리는 튄 재로 흐트러진다.
+    // 떨어질 자리는 터지기 전부터 그을고, 터진 뒤에는 검게 탄다. 가장자리는 튄 재로 흐트러진다.
     float soot = (1.0 - smoothstep(0.30, 1.0, r + 0.85 * broad.g + 0.45 * fine.g)) * after;
     float a = saturate(0.80 * crack + 0.60 * pool * live + 0.44 * soot);
     return float4(c + float3(0.020, 0.015, 0.012) * soot, a) * i.B.y;
@@ -338,8 +305,8 @@ float4 CutBendPS(VSOut i) : COLOR0
     float taper = pow(saturate(sin(3.14159 * s)), 0.62);
     float3 n = Noise(float3(s * i.A.z * 0.013, d * 0.020, seed * 5.0));
     float side = d / (abs(d) + 3.5);    // 선 위에서 갑자기 뒤집히면 그림이 찢긴 종이처럼 뜯긴다
-    // 금 양쪽의 공기가 서로 반대로 어긋난다. 터지면 바깥으로 크게 밀린다.
-    float slit = side * exp(-abs(d) / 9.0) * (1.5 * exp(-age * 9.0) + 0.55 + 0.9 * charge) * smoothstep(0.0, 0.020, age) * step(burst, 0.0);
+    // 금 양쪽의 공기가 서로 반대로 어긋난다. 긋는 순간의 굴절은 유리 띠가 맡는다. 터지면 바깥으로 크게 밀린다.
+    float slit = side * exp(-abs(d) / 9.0) * (0.55 + 0.9 * charge) * smoothstep(0.05, 0.25, age) * step(burst, 0.0);
     float blow = burst < 0.0 ? 0.0 : side * exp(-pow((abs(d) - 12.0 - burst * 170.0) / 15.0, 2.0)) * exp(-burst * 6.5) * 3.6;
     return Push((i.C.xy * (slit + blow) + n.xy * 0.45 * exp(-abs(d) / 20.0)) * taper * cover);
 }
@@ -356,7 +323,6 @@ float4 BlastBendPS(VSOut i) : COLOR0
 }
 
 technique Cut { pass P0 { VertexShader = compile VS_SHADERMODEL MainVS(); PixelShader = compile PS_SHADERMODEL CutPS(); } };
-technique Scar { pass P0 { VertexShader = compile VS_SHADERMODEL MainVS(); PixelShader = compile PS_SHADERMODEL ScarPS(); } };
 technique Scorch { pass P0 { VertexShader = compile VS_SHADERMODEL MainVS(); PixelShader = compile PS_SHADERMODEL ScorchPS(); } };
 technique Lane { pass P0 { VertexShader = compile VS_SHADERMODEL MainVS(); PixelShader = compile PS_SHADERMODEL LanePS(); } };
 technique Blast { pass P0 { VertexShader = compile VS_SHADERMODEL MainVS(); PixelShader = compile PS_SHADERMODEL BlastPS(); } };

@@ -15,6 +15,7 @@ public sealed class DamageResolveSystem : ISimSystem
     public const float KnockbackDuration = 0.15f;
     /// <summary>번쩍임 시간(초).</summary>
     public const float HitFlash = 0.1f;
+    private const int HeavyHitStop = 2;   // 앱 틱
     /// <summary>죽음 거부로 되살아날 때 체력(최대 × 값)·무적(초) — 2026-11-15 영구 해금.</summary>
     public const float DefianceHeal = 0.4f, DefianceInvuln = 2f;
     /// <summary>받는 넉백 % 하한(기획 4.1).</summary>
@@ -123,6 +124,19 @@ public sealed class DamageResolveSystem : ISimSystem
             var incoming = dir;
             if (incoming == Vector2.Zero && r.From == Faction.Hero && Vector2.DistanceSquared(e.Pos, world.Hero.Pos) > 1e-6f)
                 incoming = Vector2.Normalize(e.Pos - world.Hero.Pos);
+            if (direct && applied > 0)
+            {
+                float share = applied / MathF.Max(1f, e.MaxHp);
+                bool blow = (r.Flags & DamageFlags.Heavy) != 0;
+                e.Flinch(incoming, stream ? 0f : share, world.Tick, blow);
+                // 버티고 선 적에게 꽂힌 큰 한 방에만 아주 짧게 멈춘다. 한 방에 쓰러지는 무리에서는 멈추지 않는다.
+                float heavy = e.Def.HeavyHit ?? (e.Def.Rank != DefRank.Normal ? .04f : e.Rank != EnemyRank.Normal ? .15f : float.MaxValue);
+                if ((guardBreak || !stream && (share >= heavy || blow && heavy < float.MaxValue)) && world.Tick >= world.Combat.HeavyHitReadyTick)
+                {
+                    world.Freeze(HeavyHitStop);
+                    world.Combat.HeavyHitReadyTick = world.Tick + MathX.SecondsToTicks(.5f, World.Dt);
+                }
+            }
             world.Presentation.Damage(new DamageNumber(world.Tick, e.Id, e.Pos, applied, crit, false)
             {
                 Impact = HitImpact.Direct(r, incoming, e.BodyTop, e.Radius, element, e.Def.Bleeds),
@@ -190,6 +204,10 @@ public sealed class DamageResolveSystem : ISimSystem
     /// <summary>프로스트 실드로 막은 공격의 넉백 비율.</summary>
     private const float HeldKnockback = 0.35f;
 
+    /// <summary>주인공이 최대 체력의 이만큼을 한 번에 잃으면 큰 피격이다. 그때 멈추는 앱 틱.</summary>
+    private const float HeroHeavyHit = .10f, HeroGraveHit = .20f;
+    private const int HeroHeavyStop = 3, HeroGraveStop = 4;
+
     private static void ToHero(World world, in DamageRequest r, bool bodyHit)
     {
         var hero = world.Hero;
@@ -242,7 +260,7 @@ public sealed class DamageResolveSystem : ISimSystem
             if (applied > 0 && !held && (r.Flags & DamageFlags.Grab) != 0)
             {
                 hero.GrabTime = 1.1f;
-                world.Presentation.Cue(new CueEvent(world.Tick, CueKind.ZombieGrab, hero.Pos, null, r.Attacker));
+                world.Presentation.Cue(new CueEvent(world.Tick, CueKind.ZombieGrab, hero.Pos, null, r.Attacker, world.Enemies.Get(r.Attacker) is { } grip && Enemies.Parts.ArkenKing.Is(grip) ? "tendril" : null));
             }
             hero.InvulnTime = world.Defs.Rules.Hero?.InvulnAfterHit ?? 0.25f;
             if (!held) hero.HitFlashTime = HitFlash;
@@ -263,6 +281,14 @@ public sealed class DamageResolveSystem : ISimSystem
                 hero.RecoilTick = world.Tick;
                 hero.RecoilDir = incoming == Vector2.Zero ? -hero.Facing : incoming;
                 hero.RecoilFacing = hero.Facing;
+                // 조작은 뺏지 않는다. 크게 맞은 순간만 아주 짧게 멈추고 상체를 크게 젖혀, 맞은 줄 모르고 지나가지 않게 한다.
+                float share = applied / MathF.Max(1f, hero.MaxHp);
+                hero.RecoilHeavy = share >= HeroHeavyHit && (r.Flags & DamageFlags.FromHazard) == 0;
+                if (hero.RecoilHeavy && world.Tick >= world.Combat.HeroHitReadyTick)
+                {
+                    world.Freeze(share >= HeroGraveHit ? HeroGraveStop : HeroHeavyStop);
+                    world.Combat.HeroHitReadyTick = world.Tick + MathX.SecondsToTicks(.6f, World.Dt);
+                }
             }
             var element = (r.Flags & (DamageFlags.Chill | DamageFlags.Cold)) != 0 ? Element.Cold : Element.Magic;
             world.Presentation.Damage(new DamageNumber(world.Tick, EntityId.Hero, hero.Pos, applied, false, true)
@@ -292,7 +318,9 @@ public sealed class DamageResolveSystem : ISimSystem
             {
                 hero.Hp = 0f;
                 hero.Dead = true;
-                world.FatalEnemy = world.Enemies.TryGet(r.Attacker, out var killer) ? killer.Def.Name : null;
+                var killer = world.Enemies.TryGet(r.Attacker, out var by) ? by.Def : null;
+                world.FatalEnemy = killer?.Name;
+                world.FatalEnemyId = killer?.Id;
                 world.FatalCause = r.Cause;
                 hero.Intent = MoveIntent.Hold;
                 hero.Anim.Play(ClipKind.Die, loop: false);

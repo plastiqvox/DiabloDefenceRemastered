@@ -257,6 +257,18 @@ public sealed class DataRulesTests
         Assert.Equal("$.stages[0].events[0].set[0]", e.JsonPath);
     }
 
+    [Fact]
+    public void Grade_OutsideRange_IsError()
+    {
+        var f = new LoaderFixture();
+        f.Stage["lighting"]!["grade"] = LoaderFixture.Obj("""{ "shadow": [0.4, 1, 1] }""");
+        Assert.Equal("$.stages[0].lighting.grade.shadow", One(f, "색 보정 곱").JsonPath);
+
+        var g = new LoaderFixture();
+        g.Stage["lighting"]!["grade"] = LoaderFixture.Obj("""{ "contrast": 0.6 }""");
+        Assert.Equal("$.stages[0].lighting.grade.contrast", One(g, "대비 0.6").JsonPath);
+    }
+
     // ── 13.5-20 ──
 
     [Fact]

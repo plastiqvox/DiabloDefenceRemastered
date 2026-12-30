@@ -110,6 +110,12 @@
       "channels": 1
     },
     {
+      "path": "own/sound/ossuary/cold_block.wav",
+      "samples": 22048,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
       "path": "own/sound/ossuary/cold_bolt_form.wav",
       "samples": 46746,
       "rate": 44100,
@@ -142,6 +148,18 @@
     {
       "path": "own/sound/ossuary/cold_bolt_release3.wav",
       "samples": 3969,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/ossuary/cold_heave.wav",
+      "samples": 48509,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/ossuary/cold_lock.wav",
+      "samples": 26309,
       "rate": 44100,
       "channels": 1
     },
@@ -190,6 +208,30 @@
     {
       "path": "own/sound/ossuary/cold_orb_spin3.wav",
       "samples": 16317,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/ossuary/cold_orb_swirl1.wav",
+      "samples": 18190,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/ossuary/cold_orb_swirl2.wav",
+      "samples": 18190,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/ossuary/cold_orb_swirl3.wav",
+      "samples": 18190,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/ossuary/cold_shell.wav",
+      "samples": 40178,
       "rate": 44100,
       "channels": 1
     },
@@ -274,6 +316,102 @@
     {
       "path": "own/sound/ossuary/firebolt_trail3.wav",
       "samples": 71001,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/ossuary/frost_nova_ring.wav",
+      "samples": 46746,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/ossuary/ice_blade_break.wav",
+      "samples": 22932,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/ossuary/ice_blade_burst.wav",
+      "samples": 33516,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/ossuary/ice_blade_carry.wav",
+      "samples": 11466,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/ossuary/ice_blade_chilled.wav",
+      "samples": 18522,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/ossuary/ice_blade_form.wav",
+      "samples": 21168,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/ossuary/ice_blade_gale.wav",
+      "samples": 52038,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/ossuary/ice_blade_hit.wav",
+      "samples": 10584,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/ossuary/ice_blade_ready.wav",
+      "samples": 15876,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/ossuary/ice_blade_snap.wav",
+      "samples": 14112,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/ossuary/ice_blade_spin.wav",
+      "samples": 26019,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/ossuary/ice_blade_step.wav",
+      "samples": 8820,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/ossuary/ice_blade_stomp.wav",
+      "samples": 14553,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/ossuary/ice_blade_swing1.wav",
+      "samples": 17199,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/ossuary/ice_blade_swing2.wav",
+      "samples": 14994,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/ossuary/ice_blade_wave.wav",
+      "samples": 12789,
       "rate": 44100,
       "channels": 1
     },

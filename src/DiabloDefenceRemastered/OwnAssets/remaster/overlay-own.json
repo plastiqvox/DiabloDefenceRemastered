@@ -485,6 +485,14 @@
                       "scale": 4
                   },
                   {
+                      "path": "own/icons/skills/freezing_strike.png",
+                      "scale": 4
+                  },
+                  {
+                      "path": "own/icons/skills/freezing_strike_swing.png",
+                      "scale": 4
+                  },
+                  {
                       "path": "own/icons/skills/frost_nova.png",
                       "scale": 4
                   },
@@ -522,10 +530,6 @@
                   },
                   {
                       "path": "own/icons/skills/lightning.png",
-                      "scale": 4
-                  },
-                  {
-                      "path": "own/icons/skills/lightning_wall.png",
                       "scale": 4
                   },
                   {

@@ -10,7 +10,7 @@ using DiabloDefenceRemastered.Tests.Shops;
 namespace DiabloDefenceRemastered.Tests.Progression;
 
 /// <summary>
-/// 육성 개편 1단계(2026-11-18, <c>docs/reviews/progression-review.md</c> 7절): 강화 창(보물 상자 책·정예 상자 → 고르는 창, 같은 횟수)·능력치형 패시브 후보 제외·
+/// 육성 개편 1단계(2026-11-18, 기획 39절): 강화 창(보물 상자 책·정예 상자 → 고르는 창, 같은 횟수)·능력치형 패시브 후보 제외·
 /// 시작 마법서의 시체 주문 제외·문 위 카드 미리 보기·방 정리 기본 파편·클리어 파편 덩이·저장 <c>act_clears</c>.
 /// </summary>
 public class ProgressionStage1Tests

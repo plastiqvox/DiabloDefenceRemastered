@@ -172,6 +172,16 @@ float4 FireWallPS(VSOut i) : COLOR0
 
 technique FireWall { pass P0 { VertexShader = compile VS_SHADERMODEL MainVS(); PixelShader = compile PS_SHADERMODEL FireWallPS(); } };
 
+// 몸을 알아볼 자리의 불과 연기를 걷는다(Clearing.cs 와 같은 식). xy = 가운데(월드 px), zw = 반지름의 역수. 앞은 주인공의 머리와 어깨, 뒤는 쓰러진 보스.
+float4 ClearHero, ClearFallen;
+float2 ClearAmount;
+float Clear(float2 world)
+{
+    float4 d = (world.xyxy - float4(ClearHero.xy, ClearFallen.xy)) * float4(ClearHero.zw, ClearFallen.zw);
+    d.xy = 1.0 - ClearAmount * (1.0 - smoothstep(0.375, 1.0, sqrt(float2(dot(d.xy, d.xy), dot(d.zw, d.zw)))));
+    return d.x * d.y;
+}
+
 // 불정령의 발과 소환 지점을 잇는 불길. 바닥에서 위로 흩어지는 가닥만 남긴다.
 float4 SpiritSpan;
 texture SpriteTexture;
@@ -207,6 +217,7 @@ float4 HydraPS(VSOut i) : COLOR0
     float glow = smoothstep(0.2, 0.72, h) * i.Color.g;
     float3 color = sprite.rgb * (0.90 + 0.30 * n.g + glow * 0.18);
     color += float3(0.34, 0.14, 0.015) * sprite.r * (n.b * (1.0 - h) + glow);
+    color *= lerp(1.0, Clear(i.World), 0.6);   // 불정령은 비치지 않고 밝기만 물러선다
     return float4(color, sprite.a * 0.92) * life;
 }
 
@@ -310,7 +321,10 @@ float4 BrazierPS(VSOut i) : COLOR0
         float dark = smoothstep(0.06, 0.40, soot.r * 1.05 + soot.g * 0.46 - detail * 0.30) * smoothstep(0.08, 0.50, u);
         float a = smoothstep(0.04, 0.63, fuel) * smoothstep(-1.0, 2.0, h) * (1.0 - smoothstep(0.54, 1.0, u));
         float heat = saturate(0.45 + 0.52 * fuel - 0.36 * u + 0.66 * detail + 0.40 * soot.b - 0.40 * dark);
-        fire += (1.0 - fire.a) * float4(Blaze(heat), 1.0) * a * 0.68;
+        // 플레이 중 제사장 화로와 숲 쉼터 모닥불은 G=0. 숯 위 연료가 진한 갈래는 안쪽부터 희게 빛난다.
+        float core = (1 - i.Color.g) * smoothstep(0.32,0.86,fuel + detail*0.36 - u*0.72);
+        float3 glow = Blaze(heat) + float3(0.44,0.84,1.08)*core;
+        fire += (1.0 - fire.a) * float4(glow, 1.0) * a * 0.68;
     }
     return fire;
 }
@@ -679,7 +693,7 @@ float4 BurstPS(VSOut i) : COLOR0
     float fade = 1.0 - smoothstep(0.55, 1.0, a);
     float edge = 1.0 - smoothstep(0.84, 1.0, max(abs(screen.x / 2.4), abs((screen.y + 0.75) / 1.7)));
     if (groundY > FootY + 2.0) return 0;
-    return fire * (fade * edge * (OnHero(i.World, groundY) ? 0.15 : 1.0));
+    return fire * (fade * edge * (OnHero(i.World, groundY) ? 0.15 : 1.0) * Clear(i.World));
 }
 
 // 깨진 껍질. 앞쪽은 금 간 바윗덩이, 뒤쪽은 날아가며 끌리는 불꽃이다. 바닥에 닿을 무렵에는 검게 식는다.
@@ -765,7 +779,7 @@ float4 DetonationPS(VSOut i) : COLOR0
         float jets = smoothstep(0.42, 0.72, sparks) * saturate(1.0 - abs(r - reach) * 6.5);
         cloud.rgb += float3(1.5, 0.84, 0.24) * flash + float3(0.98, 0.39, 0.06) * jets * (1.0 - smoothstep(0.14, 0.48, a));
     }
-    return cloud * cover * (1.0 - smoothstep(0.57, 1.0, a));
+    return cloud * cover * (1.0 - smoothstep(0.57, 1.0, a)) * Clear(i.World);
 }
 
 technique Detonation { pass P0 { VertexShader = compile VS_SHADERMODEL MainVS(); PixelShader = compile PS_SHADERMODEL DetonationPS(); } };
@@ -783,13 +797,15 @@ float4 LavaPS(VSOut i) : COLOR0
     float3 detail = tex3Dlod(NoiseSampler, float4(q * 0.46, seed + 0.37, 0)).rgb - 0.5;
     float d = length(q);
     float rim = 0.92 - d + n.b * 0.48 + detail.r * 0.76 + detail.g * 0.22;
-    float cool = smoothstep(0.065, 0.80, a);
+    // 폭발이 가라앉으면 바로 식어 그을음만 남는다. 오래 타는 주황 금은 보스가 터뜨릴 땅과 헷갈린다
+    float cool = smoothstep(0.05, 0.36, a);
     float heat = saturate(1.12 - cool * 1.12 - d * 0.26 + n.b * 0.40);
     float3 normal = normalize(float3(n.rg * 0.9, 1.0));
     float3 col = Molten(float3(q * 2.5, seed), normal, normalize(float3(-0.40, -0.55, 0.73)), heat, heat * heat * 0.45);
-    float glow = smoothstep(-0.08, 0.1, rim) * (1.0 - smoothstep(0.50, 0.95, a));
+    float glow = smoothstep(-0.08, 0.1, rim) * (1.0 - smoothstep(0.20, 0.42, a));
     float charred = smoothstep(-0.42, 0.14, rim) * 0.67;
     float alpha = max(charred, glow) * smoothstep(0.0, 0.055, a) * (1.0 - smoothstep(0.46, 1.0, a));
+    alpha *= i.Color.a;
     return float4(lerp(float3(0.039,0.026,0.021), col, glow) * alpha, alpha);
 }
 

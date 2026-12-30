@@ -27,7 +27,8 @@ public sealed record BootResult(int? ExitCode, AppServices? Services, StartScree
 /// </summary>
 public static class Boot
 {
-    public static string DataDir => Path.Combine(AppContext.BaseDirectory, "Data");
+    // 시험용: ARKEN_DATA 에 수치만 바꾼 사본을 적으면 그것을 읽는다
+    public static string DataDir => Environment.GetEnvironmentVariable("ARKEN_DATA") is { Length: > 0 } trial ? trial : Path.Combine(AppContext.BaseDirectory, "Data");
 
     /// <summary>모듈을 등록하고 <c>Data\</c> 를 읽는다(<c>--validate-data</c> 와 게임 시작이 같은 길).</summary>
     public static (ModuleContext Modules, DataLoadResult Data) LoadData()
@@ -69,7 +70,7 @@ public static class Boot
         var save = SaveStore.Create(o.SaveDir, o.ProtectUserSave, defs, pending);
 
         var start = o.Stage ?? (o.Room is { } room ? RunPlanner.ActAt(defs, room.Act)?.Id : null) ?? RunPlanner.Root(defs)?.Id ?? "-";
-        var hero = o.Hero ?? KnownHero(defs, save.LastHero) ?? (defs.Rules.Hero?.Class is { IsBound: true } rc ? rc.Def.Id : "-");
+        var hero = o.Hero ?? KnownHero(defs, save.Slots.FirstOrDefault(s => s.Slot == save.LatestSlot)?.HeroId) ?? (defs.Rules.Hero?.Class is { IsBound: true } rc ? rc.Def.Id : "-");
         log.Info(RunHeader.Format(seed, Config, Commit, RunHeader.DataHash(DataDir), hero, start, o.Room, args));
         pending.FlushTo(log);
         log.Info(o.NullAudioDevice ? "AUDIO device=\"No Output\"" : $"AUDIO device=\"{o.SoundDevice ?? "default"}\" muted={(o.Muted ? 1 : 0)}");
@@ -137,10 +138,12 @@ public static class Boot
         HeroClass = o.Hero,
         AutoplayVisit = o.AutoplayVisit,
         AutoplayPlayer = o.AutoplayPlayer,
+        Cutscene = o.Cutscene,
         Preview = o.Preview,
         MetaPreset = o.Meta,
         ExitOnResult = o.ExitOnResult,
         Cheats = o.Cheats,
+        Presses = [.. o.Presses.Select(p => (p.Seconds, Enum.Parse<UiButtons>(p.Button, ignoreCase: true)))],
         DebugNav = o.DebugNav,
         Reveal = o.Reveal,
         TimeScale = o.TimeScale,

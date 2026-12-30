@@ -98,6 +98,41 @@ public static class CryptCombatArt
         return -e.Beat.Direction * move;
     }
 
+    /// <summary>
+    /// 직격에 움찔한 만큼. 두 장 만에 밀렸다가 천천히 제자리로 돌아온다. 무거운 한 방에는 밀린 채 잠깐 버틴다.
+    /// 다 돌아온 뒤에는 남은 비틀거림(<see cref="Recoil"/>)이 이어받는다.
+    /// </summary>
+    public static Vector2 Flinch(Enemy e, int tick)
+    {
+        const int hold = 7;
+        int age = tick - e.FlinchTick, last = e.FlinchHeavy ? Enemy.HeavyFlinchTicks : Enemy.FlinchTicks, held = e.FlinchHeavy ? hold : 1;
+        if (age < 0 || age >= last || e.FrozenTime > 0 || !e.IsAlive || e.InEgg) return default;
+        float back = MathF.Max(0f, (age - held) / (float)(last - held));
+        return e.FlinchPush * (age == 0 ? .6f : (1f - back) * (1f - back));
+    }
+
+    /// <summary>
+    /// 실시간 3D 몸이 밀리는 만큼(머리 높이에서의 화면 px, 위가 +)과 눌리는 몫. 발은 제자리에 두고 가슴과 어깨부터 넘어간다. 머리에서 재므로 몸 전체를 미는 것보다 크게 준다.
+    /// </summary>
+    public static Vector3 Lean(Enemy e, int tick)
+    {
+        var push = Flinch(e, tick);
+        return new Vector3(push.X, -push.Y, 0f) * 1.8f + new Vector3(0f, 0f, e.FlinchHeavy ? .006f * push.Length() : 0f);
+    }
+
+    /// <summary>밀린 몸이 덮는 자리. 머리는 <see cref="Lean"/> 에서 잰 높이보다 위에 있어 조금 더 멀리 간다(<c>Flesh.fx</c> 의 Leant).</summary>
+    public static (Vector2 Low, Vector2 High) Reach(Vector3 lean, Vector2 low, Vector2 high)
+    {
+        var push = new Vector2(lean.X, lean.Y) * 1.6f;
+        return (low + Vector2.Min(push, default), high + Vector2.Max(push, default));
+    }
+
+    /// <summary>그림 한 장짜리 보스가 밀리는 끝(px). 발까지 함께 옮겨 가므로 무거운 한 방에도 이보다 밀지 않는다.</summary>
+    public const float FlatPush = 4.5f;
+
+    /// <summary>움찔한 만큼 몸이 발 쪽으로 눌리는 몫. 그림 한 장짜리 몸은 기울일 수 없어 잠깐 움츠러드는 것으로 대신한다.</summary>
+    public static float Crouch(Vector2 flinch) => MathF.Min(.05f, .01f * flinch.Length());
+
     public static int Transformation(float u) => u switch
     {
         < .17f => CryptSheet.King.Between(8, 9, u / .17f),

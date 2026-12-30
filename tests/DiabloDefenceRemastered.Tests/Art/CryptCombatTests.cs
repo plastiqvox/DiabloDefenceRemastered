@@ -34,12 +34,15 @@ public sealed class CryptCombatTests
         var shots = Wp4Defs.Spawner(t).Projectiles;
         int waves = 0;
         var released = new List<int>();
+        var kicks = new List<float>();
         for (int i = 0; i < 400 && e.Action.Active; i++)
         {
             int before = shots.Count;
             int shotTick = t.World.Tick;
             t.Step();
             var pose = CryptCombatArt.Sample(e, BossWarningArt.Current(e, true), shotTick);
+            float kick = id == "blackash" ? IsellaBody.Kick(e, BossWarningArt.Current(e, true), shotTick).Kick : 0f;
+            if (waves == 0 && !shots.Skip(before).Any(s => s.Owner == e.Id)) Assert.Equal(0f, kick);
             if (!shots.Skip(before).Any(s => s.Owner == e.Id)) continue;
             waves++;
             if (id == "rotfeast")
@@ -54,10 +57,14 @@ public sealed class CryptCombatTests
             {
                 Assert.Same(CryptSheet.Isella, pose.Sheet);
                 released.Add(pose.Index);
+                kicks.Add(kick);
             }
         }
         Assert.Equal(count, waves);
         if (id != "blackash") return;
+        // 시위를 놓는 틱마다 뒤로 튕기고, 발이 이어질수록 커지다 마지막 발이 가장 크다. 한 발만 쏘는 저격은 제 그림이 있다.
+        if (pattern == "piercing_shot") Assert.All(kicks, k => Assert.Equal(0f, k));
+        else Assert.All(kicks.Zip(kicks.Skip(1)), pair => Assert.True(pair.First >= 1f && pair.Second > pair.First));
         // 연사 그림은 다섯 발이다. 더 쏘면 가운데 발을 되풀이하고 마지막 발부터 활을 내린다. 그림이 바뀌는 장은 늘 화살을 놓는 장이다.
         Assert.Equal(pattern switch
         {
@@ -122,104 +129,6 @@ public sealed class CryptCombatTests
         e.Action.PartIndex = 0;
         // 도끼 해골의 연타와 좀비의 공격은 전용 그림이 있다.
         Assert.Same(id == "skeleton" ? CryptSheet.BoneCombo : CryptSheet.Zombie, At(0).Sheet);
-    }
-
-    [Fact]
-    public void Arken_gathers_himself_when_the_second_phase_starts()
-    {
-        var t = Wp4Defs.World(Wp4Data.Defs);
-        var e = Wp4Defs.Spawn(t, "skeleton_king", t.Hero.Pos + Vector2.UnitX * 70, source: SpawnSource.Boss);
-        e.Hp *= .49f;
-        t.Step(2);
-        int start = t.World.Tick;
-        CryptPose Phase(int tick) => CryptCombatArt.Sample(e, null, tick, start);
-        Assert.Same(CryptSheet.King, Phase(start).Sheet);
-        Assert.Equal(10, Phase(start + 43).Index);
-        Assert.Null(Phase(e.InvulnUntilTick).Sheet);
-    }
-
-    /// <summary>연타는 예고 첫 장부터 후딜 끝까지 모든 그림이 4틱씩이다. 2타를 늦출 때는 젖힌 그림을 되짚을 뿐 간격은 같다.</summary>
-    [Theory]
-    [InlineData("royal_cuts", false)]
-    [InlineData("royal_cuts", true)]
-    [InlineData("cursed_cuts", false)]
-    [InlineData("cursed_cuts", true)]
-    public void Arken_combo_shows_every_drawing_for_four_ticks(string id, bool held)
-    {
-        var t = Wp4Defs.World(Wp4Data.Defs);
-        t.Hero.Hp = t.Hero.MaxHp = 10000;
-        var king = Wp4Defs.Spawn(t, "skeleton_king", t.Hero.Pos + Vector2.UnitX * 70, source: SpawnSource.Boss);
-        bool second = id == "cursed_cuts";
-        if (second) king.Hp *= .49f;
-        t.Step(2);
-        king.Parts[king.Kit.SequencerSlot] = new PartSlot { Counter = second ? 3 : 1 };
-        var seen = new List<(int Frame, int Ticks)>();
-        for (int i = 0; i < 320; i++)
-        {
-            t.Step();
-            var pattern = BossWarningArt.Current(king, true);
-            if (pattern?.Def.Id != id) { if (seen.Count > 0) break; continue; }
-            if (king.Action.Count == 2) king.Action.Sub = held ? (byte)1 : (byte)0;
-            var pose = CryptCombatArt.Sample(king, pattern, t.World.Tick);
-            Assert.Same(CryptSheet.Combo, pose.Sheet);
-            if (seen.Count > 0 && seen[^1].Frame == pose.Index) seen[^1] = (pose.Index, seen[^1].Ticks + 1);
-            else seen.Add((pose.Index, 1));
-        }
-        // 처음과 끝은 예고 길이와 다음 상태에 걸려 짧을 수 있다.
-        Assert.All(seen.Skip(1).SkipLast(1), s => Assert.Equal(4, s.Ticks));
-        Assert.Equal(CryptSheet.Combo.Frames - 1, seen[^1].Frame);
-        Assert.InRange(seen[0].Frame, 0, 1);
-        int back = Enumerable.Range(1, seen.Count - 1).Count(i => seen[i].Frame < seen[i - 1].Frame);
-        if (!held) Assert.Equal(Enumerable.Range(seen[0].Frame, CryptSheet.Combo.Frames - seen[0].Frame), seen.Select(s => s.Frame));
-        else Assert.Equal(2, back);
-        Assert.All(Enumerable.Range(1, seen.Count - 1), i => Assert.InRange(Math.Abs(seen[i].Frame - seen[i - 1].Frame), 1, 1));
-    }
-
-    [Fact]
-    public void Arken_plants_his_feet_and_turns_one_column_at_a_time_after_both_passes()
-    {
-        var t = Wp4Defs.World(Wp4Data.Defs);
-        t.Hero.Hp = t.Hero.MaxHp = 10000;
-        var king = Wp4Defs.Spawn(t, "skeleton_king", t.Hero.Pos + Vector2.UnitX * 262, source: SpawnSource.Boss);
-        king.Hp *= .49f;
-        t.Step(2);
-        king.Parts[king.Kit.SequencerSlot] = new PartSlot { Counter = 5 };
-        CryptPose last = default;
-        int stops = 0;
-        for (int i = 0; i < 320; i++)
-        {
-            int tick = t.World.Tick;
-            t.Step();
-            var pose = CryptCombatArt.Sample(king, BossWarningArt.Current(king, true), tick);
-            if (king.Beat.Kind == BodyCue.Brake)
-            {
-                int age = tick - king.Beat.Tick;
-                if (age == 0)
-                {
-                    stops++;
-                    Assert.Equal(last.Index, pose.Index);
-                    Assert.Equal(last.Direction, king.Beat.Direction);
-                }
-                if (age <= 12 || stops == 2 && age <= 18)
-                {
-                    Assert.Same(CryptSheet.King, pose.Sheet);
-                    int turn = Math.Abs(FacingMath.ToColumn(last.Direction, 8) - FacingMath.ToColumn(pose.Direction, 8));
-                    Assert.True(turn <= 1 || turn == 7);
-                }
-                if (stops == 2 && age == 18)
-                {
-                    Assert.Equal(14, pose.Index);
-                    Assert.Equal(FacingMath.ToColumn(king.Facing, 8), FacingMath.ToColumn(pose.Direction, 8));
-                }
-                if (stops == 2 && age == 19)
-                {
-                    Assert.Null(pose.Sheet);
-                    return;
-                }
-            }
-            last = pose;
-        }
-        Assert.Fail("두 번의 연속 돌진과 복귀를 완료하지 못함");
     }
 
     [Fact]

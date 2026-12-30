@@ -55,7 +55,7 @@ public sealed class FireCastArt
         _flares.Add(new Flare(foot, _activeBorn, Math.Max(World.Dt, duration), StableHash.ToUnit(StableHash.Of((uint)_lastTick, 71u))));
     }
 
-    public void Collect(WorldFrame frame, VolumeFireArt? fire)
+    public void Collect(WorldFrame frame, VolumeFireArt? fire, float pivotWeight)
     {
         foreach (var flare in _flares)
         {
@@ -65,9 +65,15 @@ public sealed class FireCastArt
             var life = 1f - Math.Clamp((age - flare.Cast) / Release, 0f, 1f);
             life = MathF.Min(life, Math.Clamp((flare.End - _now) / Cut, 0f, 1f));
             var energy = MathF.Sqrt(rise) * life;
+            var height = (0.25f + 0.75f * rise) * (0.45f + 0.55f * life);
+            // 발을 바꿔 딛는 동안만 이번 시전의 불길을 낮추고 엷게 한다. 먼저 쏜 잔불은 그대로 둔다.
+            if (_charging && _spell?.Id == "firebolt" && flare.Born == _activeBorn)
+            {
+                energy *= 1f - .5f * pivotWeight;
+                height *= 1f - .4f * pivotWeight;
+            }
             if (energy <= 0.01f) continue;
 
-            var height = (0.25f + 0.75f * rise) * (0.45f + 0.55f * life);
             fire?.AddCast(flare.Foot, height, energy, flare.Seed);
             // 양쪽 불길이 번갈아 일렁여도 전체 밝기는 일정하게 유지한다.
             var sway = 0.16f * MathF.Sin(age * 23f + flare.Seed * MathF.Tau);

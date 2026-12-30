@@ -27,7 +27,7 @@
     },
     {
       "path": "own/sound/arken_eclipse2.wav",
-      "samples": 18301,
+      "samples": 17838,
       "rate": 44100,
       "channels": 1
     },
@@ -152,14 +152,212 @@
       "channels": 1
     },
     {
+      "path": "own/sound/effects/arken_beam.wav",
+      "samples": 110250,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/effects/arken_beam_back.wav",
+      "samples": 70560,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/effects/arken_bite.wav",
+      "samples": 30869,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
       "path": "own/sound/effects/arken_eye.wav",
       "samples": 24255,
       "rate": 44100,
       "channels": 1
     },
     {
+      "path": "own/sound/effects/arken_inhale.wav",
+      "samples": 78939,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/effects/arken_lash1.wav",
+      "samples": 26460,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/effects/arken_lash2.wav",
+      "samples": 26460,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/effects/arken_lash3.wav",
+      "samples": 26460,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/effects/arken_paw1.wav",
+      "samples": 10584,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/effects/arken_paw2.wav",
+      "samples": 10584,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/effects/arken_paw3.wav",
+      "samples": 10584,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/effects/arken_paw4.wav",
+      "samples": 10584,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/effects/arken_paw5.wav",
+      "samples": 10584,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/effects/arken_paw6.wav",
+      "samples": 10584,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/effects/arken_pounce.wav",
+      "samples": 66150,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/effects/arken_rend1.wav",
+      "samples": 41895,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/effects/arken_rend2.wav",
+      "samples": 41895,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
       "path": "own/sound/effects/arken_shift.wav",
       "samples": 98563,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/effects/arken_slap1.wav",
+      "samples": 26460,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/effects/arken_slap2.wav",
+      "samples": 26460,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/effects/arken_slap3.wav",
+      "samples": 26460,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/effects/arken_sprout1.wav",
+      "samples": 22932,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/effects/arken_sprout2.wav",
+      "samples": 22932,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/effects/arken_sprout3.wav",
+      "samples": 22932,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/effects/arken_sprout4.wav",
+      "samples": 22932,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/effects/arken_staff1.wav",
+      "samples": 24255,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/effects/arken_staff2.wav",
+      "samples": 24255,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/effects/arken_staff3.wav",
+      "samples": 24255,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/effects/arken_staff4.wav",
+      "samples": 24255,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/effects/arken_stir1.wav",
+      "samples": 25578,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/effects/arken_stir2.wav",
+      "samples": 25578,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/effects/arken_stir3.wav",
+      "samples": 25578,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/effects/arken_writhe1.wav",
+      "samples": 66150,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/effects/arken_writhe2.wav",
+      "samples": 66150,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/effects/arken_writhe3.wav",
+      "samples": 66150,
       "rate": 44100,
       "channels": 1
     },
@@ -184,6 +382,48 @@
     {
       "path": "own/sound/effects/axe_chop3.wav",
       "samples": 23814,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/effects/body_hit1.wav",
+      "samples": 7497,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/effects/body_hit2.wav",
+      "samples": 7497,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/effects/body_hit3.wav",
+      "samples": 7497,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/effects/bone_axe1.wav",
+      "samples": 15876,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/effects/bone_axe2.wav",
+      "samples": 15876,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/effects/bone_axe3.wav",
+      "samples": 15876,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/effects/bone_fall.wav",
+      "samples": 46746,
       "rate": 44100,
       "channels": 1
     },
@@ -278,6 +518,18 @@
       "channels": 1
     },
     {
+      "path": "own/sound/effects/critical_hit.wav",
+      "samples": 14994,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/effects/crypt_chains.wav",
+      "samples": 193158,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
       "path": "own/sound/effects/cursecast.wav",
       "samples": 65136,
       "rate": 44100,
@@ -298,6 +550,18 @@
     {
       "path": "own/sound/effects/cyclonearmor.wav",
       "samples": 70957,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/effects/dash_land.wav",
+      "samples": 13583,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/effects/dash_tired.wav",
+      "samples": 19845,
       "rate": 44100,
       "channels": 1
     },
@@ -370,6 +634,156 @@
     {
       "path": "own/sound/effects/egg_land3.wav",
       "samples": 13043,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/effects/electric_bolt1.wav",
+      "samples": 29106,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/effects/electric_bolt2.wav",
+      "samples": 29106,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/effects/electric_bolt3.wav",
+      "samples": 29106,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/effects/electric_chain1.wav",
+      "samples": 26901,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/effects/electric_chain2.wav",
+      "samples": 26901,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/effects/electric_chain3.wav",
+      "samples": 26901,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/effects/electric_parry1.wav",
+      "samples": 15435,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/effects/electric_parry2.wav",
+      "samples": 15435,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/effects/electric_parry3.wav",
+      "samples": 15435,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/effects/electric_sentry1.wav",
+      "samples": 9261,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/effects/electric_sentry2.wav",
+      "samples": 9261,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/effects/electric_sentry3.wav",
+      "samples": 9261,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/effects/electric_warp1.wav",
+      "samples": 30429,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/effects/electric_warp2.wav",
+      "samples": 30429,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/effects/electric_warp3.wav",
+      "samples": 30429,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/effects/fine_equip.wav",
+      "samples": 90846,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/effects/fire_ball_burst1.wav",
+      "samples": 41454,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/effects/fire_ball_burst2.wav",
+      "samples": 41454,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/effects/fire_ball_burst3.wav",
+      "samples": 41454,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/effects/fire_ball_cast1.wav",
+      "samples": 31752,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/effects/fire_ball_cast2.wav",
+      "samples": 31752,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/effects/fire_ball_cast3.wav",
+      "samples": 31752,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/effects/fire_bolt_cast1.wav",
+      "samples": 21168,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/effects/fire_bolt_cast2.wav",
+      "samples": 21168,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/effects/fire_bolt_cast3.wav",
+      "samples": 21168,
       "rate": 44100,
       "channels": 1
     },
@@ -460,6 +874,12 @@
     {
       "path": "own/sound/effects/hammerlaunch1.wav",
       "samples": 74617,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/effects/heavy_hit.wav",
+      "samples": 22050,
       "rate": 44100,
       "channels": 1
     },
@@ -574,6 +994,192 @@
     {
       "path": "own/sound/effects/item_staff.wav",
       "samples": 17287,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/effects/knight_burst.wav",
+      "samples": 27342,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/effects/knight_cleave.wav",
+      "samples": 37646,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/effects/knight_death.wav",
+      "samples": 114390,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/effects/knight_dig.wav",
+      "samples": 10584,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/effects/knight_drag.wav",
+      "samples": 37075,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/effects/knight_draw.wav",
+      "samples": 40270,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/effects/knight_emerge.wav",
+      "samples": 39690,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/effects/knight_helm.wav",
+      "samples": 52426,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/effects/knight_hit1.wav",
+      "samples": 16154,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/effects/knight_hit2.wav",
+      "samples": 16118,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/effects/knight_lash.wav",
+      "samples": 27191,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/effects/knight_lash_light.wav",
+      "samples": 27191,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/effects/knight_palm.wav",
+      "samples": 34398,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/effects/knight_plant.wav",
+      "samples": 32116,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/effects/knight_rake.wav",
+      "samples": 18522,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/effects/knight_ready.wav",
+      "samples": 16758,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/effects/knight_slam.wav",
+      "samples": 55986,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/effects/knight_slam2.wav",
+      "samples": 58016,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/effects/knight_slap.wav",
+      "samples": 19404,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/effects/knight_spike.wav",
+      "samples": 22650,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/effects/knight_step1.wav",
+      "samples": 17895,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/effects/knight_step2.wav",
+      "samples": 18139,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/effects/knight_stir.wav",
+      "samples": 86927,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/effects/knight_stomp.wav",
+      "samples": 58208,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/effects/knight_swell.wav",
+      "samples": 19933,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/effects/knight_swell_next.wav",
+      "samples": 19624,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/effects/knight_swing1.wav",
+      "samples": 31635,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/effects/knight_swing2.wav",
+      "samples": 31984,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/effects/knight_thrust.wav",
+      "samples": 34715,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/effects/lamp_heal.wav",
+      "samples": 86877,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/effects/lamp_out.wav",
+      "samples": 40131,
       "rate": 44100,
       "channels": 1
     },
@@ -728,6 +1334,18 @@
       "channels": 1
     },
     {
+      "path": "own/sound/effects/low_pulse.wav",
+      "samples": 25226,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/effects/mana_short.wav",
+      "samples": 20375,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
       "path": "own/sound/effects/meteorimpact.wav",
       "samples": 54155,
       "rate": 44100,
@@ -788,14 +1406,38 @@
       "channels": 1
     },
     {
+      "path": "own/sound/effects/oath_pages.wav",
+      "samples": 45864,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/effects/oath_paid.wav",
+      "samples": 53802,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
       "path": "own/sound/effects/poisonnova.wav",
       "samples": 78366,
       "rate": 44100,
       "channels": 1
     },
     {
+      "path": "own/sound/effects/portal_enter.wav",
+      "samples": 26901,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
       "path": "own/sound/effects/potion_cork.wav",
       "samples": 12753,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/effects/potion_denied.wav",
+      "samples": 14553,
       "rate": 44100,
       "channels": 1
     },
@@ -814,6 +1456,12 @@
     {
       "path": "own/sound/effects/rally_armor.wav",
       "samples": 49216,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/effects/shard_spend.wav",
+      "samples": 52700,
       "rate": 44100,
       "channels": 1
     },
@@ -1106,7 +1754,25 @@
       "channels": 1
     },
     {
+      "path": "own/sound/effects/tome_cold.wav",
+      "samples": 50274,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/effects/tome_fire.wav",
+      "samples": 72765,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
       "path": "own/sound/effects/tome_land.wav",
+      "samples": 53802,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/effects/tome_lightning.wav",
       "samples": 53802,
       "rate": 44100,
       "channels": 1
@@ -1150,12 +1816,6 @@
     {
       "path": "own/sound/effects/venom_slosh.wav",
       "samples": 39690,
-      "rate": 44100,
-      "channels": 1
-    },
-    {
-      "path": "own/sound/effects/wall_arc.wav",
-      "samples": 22927,
       "rate": 44100,
       "channels": 1
     },
@@ -1280,14 +1940,50 @@
       "channels": 1
     },
     {
+      "path": "own/sound/isella_burst.wav",
+      "samples": 49172,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/isella_cut.wav",
+      "samples": 10055,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
       "path": "own/sound/isella_draw.wav",
-      "samples": 44100,
+      "samples": 40131,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/isella_fall.wav",
+      "samples": 14245,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/isella_fan.wav",
+      "samples": 39029,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/isella_incoming.wav",
+      "samples": 36471,
       "rate": 44100,
       "channels": 1
     },
     {
       "path": "own/sound/isella_lance.wav",
-      "samples": 50714,
+      "samples": 72765,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/isella_land.wav",
+      "samples": 29988,
       "rate": 44100,
       "channels": 1
     },
@@ -1298,20 +1994,44 @@
       "channels": 1
     },
     {
+      "path": "own/sound/isella_phase.wav",
+      "samples": 101430,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
       "path": "own/sound/isella_rain.wav",
-      "samples": 54684,
+      "samples": 56889,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/isella_redraw.wav",
+      "samples": 19537,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/isella_vanish.wav",
+      "samples": 19625,
       "rate": 44100,
       "channels": 1
     },
     {
       "path": "own/sound/isella_volley.wav",
-      "samples": 15126,
+      "samples": 15965,
       "rate": 44100,
       "channels": 1
     },
     {
       "path": "own/sound/isella_volley2.wav",
-      "samples": 14200,
+      "samples": 16009,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/isella_wake.wav",
+      "samples": 21389,
       "rate": 44100,
       "channels": 1
     },
@@ -1324,6 +2044,90 @@
     {
       "path": "own/sound/knife_draw.wav",
       "samples": 27342,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/morden_brace.wav",
+      "samples": 35810,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/morden_breach.wav",
+      "samples": 47099,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/morden_charge.wav",
+      "samples": 33869,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/morden_dive.wav",
+      "samples": 29988,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/morden_gather.wav",
+      "samples": 42072,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/morden_jump.wav",
+      "samples": 29371,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/morden_pour.wav",
+      "samples": 63945,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/morden_rise.wav",
+      "samples": 43659,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/morden_roar.wav",
+      "samples": 74309,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/morden_spit.wav",
+      "samples": 23373,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/morden_spray1.wav",
+      "samples": 12834,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/morden_spray2.wav",
+      "samples": 14774,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/morden_sweep.wav",
+      "samples": 35280,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/morden_swing.wav",
+      "samples": 20154,
       "rate": 44100,
       "channels": 1
     },

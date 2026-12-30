@@ -128,6 +128,63 @@ public class CameraMathTests
     }
 
     [Fact]
+    public void BossSight_MovesOnlyAsFarAsTheBodyIsHidden()
+    {
+        var view = CameraMath.ViewRect(new Vector2(700, 500), Map, View);
+        RectF Body(float x, float y) => new(x - 40, y - 120, x + 40, y + 8);
+        Assert.Equal(Vector2.Zero, CameraMath.BossSight(view, Body(700, 480)));
+        // 머리가 보스 막대 뒤로 넘어가면 위로, 발이 주문 칸 뒤로 넘어가면 아래로
+        var up = CameraMath.BossSight(view, Body(700, view.Y0 + 150));
+        Assert.Equal(0f, up.X);
+        Assert.InRange(up.Y, -40f, -20f);
+        Assert.InRange(CameraMath.BossSight(view, Body(700, view.Y1 - 60)).Y, 20f, 60f);
+        Assert.InRange(CameraMath.BossSight(view, Body(view.X1 - 20, 480)).X, 30f, 60f);
+        // 아주 멀면 한도까지만
+        Assert.Equal(new Vector2(-CameraMath.BossSightLimit.X, -CameraMath.BossSightLimit.Y), CameraMath.BossSight(view, Body(-500, -500)));
+        // 공격하는 동안에는 더 멀리 보되, 주인공은 화면의 1/4 안쪽에 남는다. 이미 보이는 보스는 어느 쪽이든 그대로다
+        Assert.Equal(-CameraMath.BossAttackLimit, CameraMath.BossSight(view, Body(-500, -500), attacking: true));
+        Assert.Equal(Vector2.Zero, CameraMath.BossSight(view, Body(700, 480), attacking: true));
+        Assert.True(View.X / 2 - CameraMath.BossAttackLimit.X >= View.X / 4 && View.Y / 2 - CameraMath.BossAttackLimit.Y >= View.Y / 4);
+    }
+
+    [Fact]
+    public void BossTurn_LooksBetweenBothAndKeepsTheHeroNearTheMiddle()
+    {
+        var view = new RectF(0, 0, 960, 540);
+        var near = CameraMath.BossTurn(view, new RectF(560, 170, 600, 270));
+        Assert.Equal(60f, near.X, 2);
+        Assert.Equal(-30f, near.Y, 2);
+        var far = CameraMath.BossTurn(view, new RectF(-900, 900, -800, 1000));
+        Assert.Equal(-230.4f, far.X, 2);
+        Assert.Equal(129.6f, far.Y, 2);
+    }
+
+    [Fact]
+    public void BossGaze_GlidesToTheGoalAndBack()
+    {
+        var gaze = new BossGaze();
+        var goal = new Vector2(0, -80);
+        gaze.Step(goal, 5f);
+        Assert.Equal(Vector2.Zero, gaze.Offset);                          // 첫 화면에서는 움직이지 않는다
+        float t = 5f, last = 0f, fastest = 0f;
+        for (int i = 0; i < 120; i++)
+        {
+            float y = gaze.Step(goal, t += 1 / 60f).Y;
+            Assert.InRange(y, -80.01f, last + 1e-3f);                     // 지나치거나 되돌아오지 않는다
+            fastest = MathF.Max(fastest, last - y);
+            last = y;
+        }
+        Assert.InRange(last, -80.01f, -79f);
+        Assert.InRange(fastest, .5f, 4.7f);
+        Assert.Equal(gaze.Offset, gaze.Step(goal, t));                    // 판이 멈추면 시선도 멈춘다
+        Assert.InRange(gaze.Step(goal, t - .9f / 60f).Y, -80.01f, last);  // 보간 값이 한 틱 안에서 되돌아가도 튀지 않는다
+        for (int i = 0; i < 240; i++) gaze.Step(Vector2.Zero, t += 1 / 60f);
+        Assert.Equal(Vector2.Zero, gaze.Offset);
+        gaze.Step(goal, 0f);
+        Assert.Equal(Vector2.Zero, gaze.Offset);
+    }
+
+    [Fact]
     public void Centered_WhenFarFromEdges()
     {
         var r = CameraMath.ViewRect(new Vector2(775, 495), Map, View);

@@ -43,7 +43,7 @@
     {
       "path": "own/sound/arken_eclipse2.wav",
       "generation_id": "gs2t4amErQjpU8jfA6xn",
-      "sha256": "e6f99b9fca771517ecb726d337d67a5c6528ec01f4cba55915942159f637a92c",
+      "sha256": "9578c47de4cff0e64d833b4665940c146da7e1a49375c32782217a203faa1239",
       "additional_generation_ids": [
         "iUarIXCgg6LcnVvr0r1O",
         "eeJBa6iOUWMYWDB8R7x2"
@@ -243,14 +243,6 @@
       "path": "own/sound/effects/bride_weep.wav",
       "generation_id": "qDHGk2FrTxiQTGNRW1kU",
       "sha256": "3364c29183bc487374e02fb61932202a1ed0df6266ca50cf4b04a0a09f5ac02b"
-    },
-    {
-      "path": "own/sound/effects/burning_fuse.wav",
-      "generation_id": "8ZXfHl0uuBgHLY99eXxm",
-      "sha256": "69bc1091e1b5b24782d8fd4ad0c98fc689cd88b8185a077b48c779512175ce89",
-      "additional_generation_ids": [
-        "BMRWScJGJVBp5D9uCq6K"
-      ]
     },
     {
       "path": "own/sound/effects/chargedbolt1.wav",
@@ -1295,11 +1287,6 @@
       "sha256": "d189a1429932378606080a06929419742dffacb1a4721e8f7b6345dc33eab0e2"
     },
     {
-      "path": "own/sound/effects/wall_arc.wav",
-      "generation_id": "H1v6Qop9V6xEUOHOy2AI",
-      "sha256": "e871d079bfc6d89bb533dc91fba7d225efd601354964708421797628031ef0f8"
-    },
-    {
       "path": "own/sound/effects/waypointignite2.wav",
       "generation_id": "v9JHxGmkRgWQeKAEhRpM",
       "sha256": "f07a4b87f43fa8ee8fb64c62a1df6d15aa78c27864e862999b52e2814a558269"
@@ -1454,55 +1441,9 @@
       ]
     },
     {
-      "path": "own/sound/isella_draw.wav",
-      "generation_id": "Yd6YcCWOzmUuwUJMuEi0",
-      "sha256": "26a56304fc0fd4a299b689014e4572e0e0db8f48973246f71c40f251170e9642",
-      "additional_generation_ids": [
-        "NyDSknkn6u7iggTtDhI1"
-      ]
-    },
-    {
-      "path": "own/sound/isella_lance.wav",
-      "generation_id": "LDIutwrwR0nRRr0hYKbB",
-      "sha256": "f977c51709e7c5db9e8c0ff451f4341396818fc1cbd943fdaa2c3c7258a970fd",
-      "additional_generation_ids": [
-        "iXGY2hZUHegz911ZC8AH",
-        "t6weV4RAFgcLeFSO9DrW",
-        "jPaKqGXBBmZTwnvle92h"
-      ]
-    },
-    {
       "path": "own/sound/isella_lock.wav",
       "generation_id": "fxljzZXK9CunyT0QgFmj",
       "sha256": "d1c42ed28560bcfc709610fa02efac9c7cc0c5cada09bde7bd7694a613d44380"
-    },
-    {
-      "path": "own/sound/isella_rain.wav",
-      "generation_id": "jPaKqGXBBmZTwnvle92h",
-      "sha256": "47abad15381c9a4521948cbe474f041109d0c45b39c77b96a82a0fc3dae66bff",
-      "additional_generation_ids": [
-        "t6weV4RAFgcLeFSO9DrW",
-        "LDIutwrwR0nRRr0hYKbB",
-        "iUarIXCgg6LcnVvr0r1O"
-      ]
-    },
-    {
-      "path": "own/sound/isella_volley.wav",
-      "generation_id": "iXGY2hZUHegz911ZC8AH",
-      "sha256": "4ae52324974e21715ee54dbd4c10c793fa90b39c6e58c5820c1fd66db56cb226",
-      "additional_generation_ids": [
-        "LDIutwrwR0nRRr0hYKbB",
-        "gs2t4amErQjpU8jfA6xn"
-      ]
-    },
-    {
-      "path": "own/sound/isella_volley2.wav",
-      "generation_id": "iXGY2hZUHegz911ZC8AH",
-      "sha256": "081d8ea7000dccffef493698a4e195a0634b1841d8768eaf796de3870ec71d8d",
-      "additional_generation_ids": [
-        "LDIutwrwR0nRRr0hYKbB",
-        "gs2t4amErQjpU8jfA6xn"
-      ]
     },
     {
       "path": "own/sound/judgment_draw.wav",
@@ -1519,6 +1460,71 @@
       "additional_generation_ids": [
         "mBib2sfn8LzQru68rDpg"
       ]
+    },
+    {
+      "path": "own/sound/forest/brush.wav",
+      "generation_id": "eOHOlACLNjFDc80kunYR",
+      "sha256": "b49b26c6ae3874d251b0dc281a227e63f7c57660e516b9779464703d3855b2f3"
+    },
+    {
+      "path": "own/sound/forest/crow.wav",
+      "generation_id": "J37BsV0ARIDtyzQlqdqa",
+      "sha256": "0a09f30b4b43508bb0a65e6b7a021bc38f87ad434bd81d8abcbe1eb201809301"
+    },
+    {
+      "path": "own/sound/forest/dig.wav",
+      "generation_id": "M8V2HKZo3TD9MwLxJe6A",
+      "sha256": "2c2c122b2b2e66ffc20e58284d6c2e11d4f73e75c75c19d06c63d9683c3da2b3"
+    },
+    {
+      "path": "own/sound/forest/drop.wav",
+      "generation_id": "cODYeWj9Hi7wveNuMwFC",
+      "sha256": "b20fbd298dcb44b172e659f4a9f6be101915b0f2b3637154dd0dd95c4cb2f37e"
+    },
+    {
+      "path": "own/sound/forest/leaves.wav",
+      "generation_id": "qg9zEtVCeWsrBGxDZ5XH",
+      "sha256": "0ba9490461a31115461cffe8bc9c3912feacb5058ce802898f90ad4475704cf4"
+    },
+    {
+      "path": "own/sound/forest/step1.wav",
+      "generation_id": "ciUGKW4c7nwxdRftryWB",
+      "sha256": "176993f5d784d8f1db69ec02dbfafbdce6079a6bfd69bbefe1a653c6c94319ca"
+    },
+    {
+      "path": "own/sound/forest/step2.wav",
+      "generation_id": "ciUGKW4c7nwxdRftryWB",
+      "sha256": "89e369dea12c33a0782bd316cb85f6605e080d167deba5609208ec1e76c18a69"
+    },
+    {
+      "path": "own/sound/forest/step3.wav",
+      "generation_id": "ciUGKW4c7nwxdRftryWB",
+      "sha256": "207e7f7a929b8a6da3392bf39ba1cc56153851d0497741d512ec954938639beb"
+    },
+    {
+      "path": "own/sound/forest/step4.wav",
+      "generation_id": "ciUGKW4c7nwxdRftryWB",
+      "sha256": "4804f8aea17daa14d70d19c1c53cac339d5a3e7414db4f3f5511963e48771c84"
+    },
+    {
+      "path": "own/sound/forest/step5.wav",
+      "generation_id": "ciUGKW4c7nwxdRftryWB",
+      "sha256": "e6b6b99864f548240e25a60cd9a2dafa19dc38df7625a36c1b2fe3770942c487"
+    },
+    {
+      "path": "own/sound/forest/step6.wav",
+      "generation_id": "ciUGKW4c7nwxdRftryWB",
+      "sha256": "05db3c5a2840ff98bf24d64ee467a82ab0dcab9b5a7f3629053027364810d29e"
+    },
+    {
+      "path": "own/sound/forest/wind.wav",
+      "generation_id": "DlEEn04c93wBnFWLaqQT",
+      "sha256": "f356a7470f15dedcee4f3266b0b67eca1893da5162ffc1ccfb81bcaea7957ae7"
+    },
+    {
+      "path": "own/sound/forest/wood.wav",
+      "generation_id": "75KAufzluxJtFOpGT9jP",
+      "sha256": "4c4ab6e76de714cf76c79d38ac743010935495ba22e122a870e2b4aef11377f6"
     },
     {
       "path": "own/sound/ossuary/blizzard_cast.wav",
@@ -2002,6 +2008,16 @@
       "additional_generation_ids": [
         "wpi5RNl14CqPEmq8A6qb"
       ]
+    },
+    {
+      "path": "own/sound/morden_charge.wav",
+      "generation_id": "6LXTd6jJJnFLDV1nOqiS",
+      "sha256": "11ce8681a201ad9ac477d3ffd2cb7c3f7ef2785123d9b8a1642b2a2bb6b8a5fe"
+    },
+    {
+      "path": "own/sound/morden_roar.wav",
+      "generation_id": "tN3JfGjiK22QW9Ti1v80",
+      "sha256": "83f08c05a090d195dde0c7789d5db8139fc1f1f44fc3bf4bd6f87757413c475b"
     },
     {
       "path": "own/sound/venom_crush.wav",

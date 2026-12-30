@@ -52,6 +52,16 @@ public static class SkillInfo
             lines.Add($"같은 적에게 겹친 폭발은 피해 {(repeat * 100f).ToString("0.#", Inv)}%");
         if (def.Pattern == "teleport")
             lines.Add($"전방 {stats.Range:0}px 순간이동 · 적마다 1회 타격");
+        if (def.Strike)
+        {
+            lines.Add($"처음 누르면 지팡이에 얼음 검이 맺히고, 박자에 맞춰 다시 누를 때마다 내디디며 {HeroStrike.Swings}번까지 벰");
+            lines.Add("검을 든 동안 다른 주문은 잠김 · 다 베거나 검이 부서지면 풀림");
+            lines.Add($"언 적을 베면 폭발 · 폭발 피해 {stats.BurstDamage:0} · 반경 {stats.BurstRadius:0}");
+            lines.Add($"세 번째는 한 바퀴 돌며 피해와 폭발 {HeroStrike.Of(HeroStrike.Swings).DamageMul * 100f:0}%");
+            lines.Add($"둔화만 걸린 적(보스 포함)도 세 번째에는 폭발 · 언 적의 {HeroStrike.ChilledDamage * 100f:0}% 피해");
+            lines.Add($"칼에 닿지 않은 앞쪽 적에게 얼음가루 검기가 {HeroStrike.WaveOf(1).Run:0}px 더 나아가 피해 {HeroStrike.WaveOf(1).DamageMul * 100f:0}%, 세 번째는 {HeroStrike.WaveOf(HeroStrike.Swings).Run:0}px · {HeroStrike.WaveOf(HeroStrike.Swings).DamageMul * 100f:0}%");
+            lines.Add($"칼이 앞을 지나기 전에 서둘러 누르거나 벤 뒤 {HeroStrike.Grace:0.#}초를 넘기면 검이 부서지고, 쓴 횟수만큼만 쿨다운");
+        }
         if (def.Pattern == "ice_volley")
             lines.Add($"얼음 화살 {stats.Count}발 소환 · {def.Base["launch_delay"]:0.#}초 뒤 순차 발사");
         if (def.Base.ContainsKey("burst_min_range"))

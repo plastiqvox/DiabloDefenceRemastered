@@ -24,6 +24,7 @@ float Time;
 float PhaseSeed;
 float Discharge;
 float GhoulGlow;
+float4 Folds;               // 어두운 몸에서 드는 면의 색(rgb)과 발에서 어깨까지의 높이(월드 px)
 float2 BurnAnchor;
 float BurnScale;            // 불씨와 불꽃의 크기(보스 = 1)
 float FlameReach;           // 윤곽 위로 솟는 높이(크기 1에서 월드 px)
@@ -174,6 +175,29 @@ float4 Smoulder(VSOut input, float body)
     return float4((embers + flame * lerp(0.53 + 0.63 * skin, 0.42 + 0.50 * skin, Flare)) * body * bare + tip, soot * body * bare);
 }
 
+// 몸을 알아볼 자리의 불을 걷는다(Clearing.cs 와 같은 식). xy = 가운데(월드 px), zw = 반지름의 역수. 주인공의 머리와 어깨다.
+float4 ClearHero;
+float2 ClearAmount;
+float Clear(float2 world)
+{
+    return 1.0 - ClearAmount.x * (1.0 - smoothstep(0.375, 1.0, length((world - ClearHero.xy) * ClearHero.zw)));
+}
+
+// 밝은 불 앞에서 검은 깃이 한 덩이로 뭉치지 않게 머리와 어깨의 깃 가운데 빛을 받는 면만 중간 밝기로 든다. 윤곽에는 아무것도 더하지 않는다.
+// 정점 색 = 둘레 불빛의 색 × 세기
+float4 PlumagePS(VSOut input) : COLOR0
+{
+    float3 skin = tex2Dlod(SpriteSampler, float4(input.Tex, 0, 0)).rgb;
+    float tone = dot(skin, float3(0.33,0.54,0.13));
+    // 가장 밝은 깃 끝까지 들면 흰 줄이 테두리처럼 뜬다. 중간 밝기의 면을 주로 든다.
+    float feather = 0.45 + 1.05 * smoothstep(0.07, 0.24, tone) * (1.0 - 0.62 * smoothstep(0.26, 0.60, tone));
+    float high = smoothstep(16.0, 46.0, FootY - input.World.y);
+    float4 g = tex2Dlod(GroundSampler, float4((input.World - Camera) / ViewSize, 0, 0));
+    float seen = g.a > 0.5 && GroundY(g) > FootY + 2.0 ? 0.0 : 1.0;
+    // 깃의 색이 드러나되 주황에 물들지 않게 반쯤 바랜 빛으로 든다.
+    return float4(lerp(tone.xxx, skin, 0.55) * input.Color.rgb * (feather * high * Body(input.Tex) * seen), 0);
+}
+
 float4 StatusLight(VSOut input, bool burning)
 {
     float2 uv = (input.Tex - SrcMin) / max(SrcMax - SrcMin, 0.00001);
@@ -196,6 +220,17 @@ float4 StatusLight(VSOut input, bool burning)
         float3 skinLight = lerp(float3(0.48,0.42,0.29), float3(0.76,0.31,0.065), warn);
         float3 rim = lerp(float3(0.39,0.34,0.235), float3(0.62,0.34,0.105), warn);
         light += GhoulGlow * (skinLight * (0.08 + value * value * 1.45) + rim * edge);
+    }
+
+    // 어두운 옷과 살가죽이 바닥에 묻히지 않게, 위를 보는 면(바로 아래보다 밝은 자리)만 한 단계 든다. 어깨로 갈수록 세다.
+    if (Folds.w > 0)
+    {
+        float3 skin = tex2Dlod(SpriteSampler, float4(input.Tex, 0, 0)).rgb;
+        float tone = dot(skin, float3(0.33,0.54,0.13));
+        float drop = tone - 0.5 * (Tone(input.Tex + float2(0, pixel.y * 1.6), tone) + Tone(input.Tex + float2(0, pixel.y * 3.4), tone));
+        float plane = 0.30 + 0.95 * smoothstep(-0.02, 0.11, drop);
+        float high = 0.42 + 0.58 * smoothstep(0.25, 0.85, (FootY - input.World.y) / Folds.w);
+        light += Folds.rgb * (plane * high * smoothstep(0.035, 0.20, tone) * (1.0 - 0.55 * smoothstep(0.34, 0.70, tone)) * (0.45 + 1.1 * tone));
     }
 
     // 불규칙하게 꺾이는 두 줄기. 같은 틱에서는 같은 모양을 유지한다.
@@ -245,7 +280,7 @@ float4 StatusLight(VSOut input, bool burning)
     {
         // 얼어붙은 몸에서는 불이 사그라든다.
         float4 fire = Smoulder(input, mask) * input.Color.g * (1.0 - 0.7 * input.Color.b);
-        light = min(light + fire.rgb, 1.1);
+        light = min(light + fire.rgb * Clear(input.World), 1.1);
         soot = fire.a;
     }
     return float4(light, soot) * visible;
@@ -254,12 +289,36 @@ float4 StatusLight(VSOut input, bool burning)
 float4 StatusPS(VSOut input) : COLOR0 { return StatusLight(input, false); }
 float4 SmoulderPS(VSOut input) : COLOR0 { return StatusLight(input, true); }
 
+// 화로를 향한 깃털과 어깨에 얇은 테보다 넓은 반사광을 얹는다.
+float Lift;
+float4 HearthPS(VSOut input) : COLOR0
+{
+    float2 off = LightDir * float2(ddx(input.Tex.x),ddy(input.Tex.y)) * RimPixels;
+    float4 g = tex2Dlod(GroundSampler, float4((input.World-Camera)/ViewSize,0,0));
+    if (g.a > 0.5 && GroundY(g) > FootY + 2) return 0;
+    float high = smoothstep(8,45,FootY-Lift-input.World.y);
+    float edge = 1 - 0.45*Body(input.Tex+off*2) - 0.35*Body(input.Tex+off*4) - 0.20*Body(input.Tex+off*7);
+    float fiber = tex2Dlod(SpriteSampler, float4(input.Tex,0,0)).g;
+    return float4(input.Color.rgb * Body(input.Tex) * high * (edge + fiber*0.54),0);
+}
+
+technique Hearth { pass P0 { VertexShader = compile VS_SHADERMODEL MainVS(); PixelShader = compile PS_SHADERMODEL HearthPS(); } };
+
 technique Rim
 {
     pass P0
     {
         VertexShader = compile VS_SHADERMODEL MainVS();
         PixelShader = compile PS_SHADERMODEL RimPS();
+    }
+};
+
+technique Plumage
+{
+    pass P0
+    {
+        VertexShader = compile VS_SHADERMODEL MainVS();
+        PixelShader = compile PS_SHADERMODEL PlumagePS();
     }
 };
 

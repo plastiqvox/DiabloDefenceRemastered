@@ -52,6 +52,16 @@ float Cover(float2 world)
     return (abs(y-HeroFoot.y) < 0.1 && abs(world.x-HeroFoot.x) < 38.0) ? 0.16 : 1.0;
 }
 
+// 몸을 알아볼 자리의 불과 연기를 걷는다(Clearing.cs 와 같은 식). xy = 가운데(월드 px), zw = 반지름의 역수. 앞은 주인공의 머리와 어깨, 뒤는 쓰러진 보스.
+float4 ClearHero, ClearFallen;
+float2 ClearAmount;
+float Clear(float2 world)
+{
+    float4 d = (world.xyxy - float4(ClearHero.xy, ClearFallen.xy)) * float4(ClearHero.zw, ClearFallen.zw);
+    d.xy = 1.0 - ClearAmount * (1.0 - smoothstep(0.375, 1.0, sqrt(float2(dot(d.xy, d.xy), dot(d.zw, d.zw)))));
+    return d.x * d.y;
+}
+
 // 짙은 재와 불꽃 사이에 달아오른 주황색 띠가 드러난다.
 float3 Heat(float h)
 {
@@ -126,6 +136,8 @@ sampler2D StoneSampler : register(s3) = sampler_state
 };
 
 float TickAge;
+float Ember;          // 찍힌 자리의 붉은 기운(아르켄의 지팡이 1, 문지기 기사 0)
+float Hollow;         // 찍은 손이 덮고 있어 먼지가 비는 반경(먼지 그림의 단위 길이). 없으면 0
 
 // 용암 위에서 피어오른 가는 연무. 분출 직후에는 아래쪽에만 주황빛이 남는다.
 float4 VaporPS(VSOut i) : COLOR0
@@ -154,7 +166,7 @@ float4 VaporPS(VSOut i) : COLOR0
         soot += float3(0.52,0.124,0.012) * exp(-h * 3.5) * (0.48 + 0.52 * sin(Progress * 3.14159));
         smoke += (1.0 - smoke.a) * float4(soot, 1.0) * density * 0.82;
     }
-    return smoke * (fade * cover) * i.Color;
+    return smoke * (fade * cover) * i.Color * Clear(i.World);
 }
 
 // 빛 합성까지 끝난 바닥 그림. 깨진 조각이 이 그림을 그대로 싣고 꺼지거나 들린다.
@@ -545,7 +557,7 @@ float4 BreakPS(VSOut i) : COLOR0
 
     // 붉은 기운은 찍힌 자리에서 금을 타고 번졌다가 바깥부터 식는다.
     float late = secs - span * 0.035;
-    float heat = smoothstep(0.0, 0.03, late) * exp(-max(late, 0.0) * (1.25 + 0.95 * span)) * (1.0 - smoothstep(1.0, 2.0, span + n.r)) * close;
+    float heat = smoothstep(0.0, 0.03, late) * exp(-max(late, 0.0) * (1.25 + 0.95 * span)) * (1.0 - smoothstep(1.0, 2.0, span + n.r)) * close * Ember;
     float mottle = saturate(0.55 + 1.5 * grit.b + 0.8 * n.b);
     // 틈 속은 텅 빈 검정이 아니라 부서진 돌이 찬 그늘이다.
     float3 deep = lerp(here * 0.30 * rock + 0.004, Royal(saturate(heat * (0.55 + 0.75 * mottle))), saturate(heat * 2.4) * (0.35 + 0.65 * mottle));
@@ -620,7 +632,7 @@ float4 ImpactPS(VSOut i) : COLOR0
     cloud.rgb += float3(2.4,1.74,0.82)*exp(-dot(core,core)*4.2-t*17.0);
     float fade = 1.0-smoothstep(0.43,1.0,t);
     float edge = 1.0-smoothstep(0.82,1.0,max(abs(i.Tex.x-0.5),abs(i.Tex.y-0.5))*2.0);
-    return cloud*cover*fade*edge*i.Color;
+    return cloud*cover*fade*edge*i.Color*lerp(1.0,Clear(i.World),smoothstep(0.05,0.22,t));
 }
 
 // 독액이 용암에 닿으면 황색 섬광이 터지고 탁한 올리브색 가장자리만 남는다.
@@ -666,7 +678,7 @@ float4 SmokePS(VSOut i) : COLOR0
         * saturate(0.45+detail.b) * (1.0-smoothstep(0.0,0.38,abs(dustR-1.27*spread)));
     smoke += (1.0-smoke.a)*float4(0.34,0.21,0.12,1.0)*dust;
     float edge = 1.0-smoothstep(0.80,1.0,max(abs(i.Tex.x-0.5),abs(i.Tex.y-0.5))*2.0);
-    return smoke * edge * cover * i.Color;
+    return smoke * edge * cover * i.Color * Clear(i.World);
 }
 
 // 튄 돌 밑의 접지 그늘
@@ -724,12 +736,50 @@ float4 SkirtPS(VSOut i) : COLOR0
         float body = band * (1.0 - smoothstep(0.35, 1.0, h / top + n.b * 0.9));
         float a = saturate(body * (0.80 + 2.7 * n.r + 2.2 * fine.r)) * 0.74;
         float3 c = lerp(float3(0.185, 0.163, 0.146), float3(0.760, 0.688, 0.610), saturate(0.34 + 1.4 * n.b + 1.5 * fine.b + 0.52 * h / top));
-        c += float3(0.80, 0.16, 0.10) * exp(-t * 8.0) * exp(-r * 1.3) * (0.35 + 0.65 * (1.0 - h / top));
+        c += Ember * float3(0.80, 0.16, 0.10) * exp(-t * 8.0) * exp(-r * 1.3) * (0.35 + 0.65 * (1.0 - h / top));
         dust += (1.0 - dust.a) * float4(c, 1.0) * a;
     }
     float fade = pow(saturate(1.0 - t), 1.10) * smoothstep(0.0, 0.03, t);
     float2 rim = abs(i.Tex - 0.5) * 2.0;
     fade *= 1.0 - smoothstep(0.86, 1.0, max(rim.x, rim.y));
+    // 먼지는 손 밑에서 밀려 나온다. 손등 위로는 덮지 않는다.
+    float palm = length(float2(p.x, (p.y + 0.12) * 1.7)) + 0.16 * Noise(float3(p * 0.8, Seed * 9.0)).r;
+    fade *= Hollow > 0.0 ? smoothstep(0.72 * Hollow, 1.12 * Hollow, palm) : 1.0;
+    return dust * (fade * cover) * i.Color.a;
+}
+
+// 들려 터진 땅 한 자리의 흙먼지. Ember 0 은 위로 뭉쳐 솟는 먼지, 1 은 Aim(바닥 방향) 쪽으로 길게 쏟아지는 흙이다.
+// 한가운데까지 차 있고, 옅어지기보다 성긴 데부터 뜯겨 나가며 사라진다.
+float4 UpheavePS(VSOut i) : COLOR0
+{
+    float cover = Cover(i.World);
+    if (cover <= 0.0) return 0;
+    float t = Progress;
+    float2 p = (i.Tex - 0.5) * float2(5.2, 3.9) - float2(0.0, 0.80);
+    float spread = 1.0 - exp(-5.2 * t);
+    float top = lerp(0.30 + 0.95 * spread, 0.22 + 0.30 * spread, Ember);
+    float far = 0.50 + 2.60 * spread;
+    float4 dust = 0;
+    [unroll] for (int k = 0; k < 6; ++k)
+    {
+        float up = 1.0 - (k + 0.5) / 6.0;
+        float h = top * up;
+        float2 g = float2(p.x, (p.y + h) * 2.0);
+        float along = dot(g, Aim), across = dot(g, float2(-Aim.y, Aim.x));
+        float2 heap = (g - Aim * (0.55 * spread * up)) / ((0.55 + 1.05 * spread) * (1.0 - 0.52 * up));
+        float2 fan = float2((along - 0.40 * far) / (0.62 * far), across / (0.30 + 0.62 * spread * saturate(0.2 + along / far)));
+        float2 roll = lerp(float2(0.0, -0.9 * spread), Aim * float2(1.0, 0.5) * 1.3 * spread, Ember);
+        float3 n = Noise(float3(p * float2(0.34, 0.42) - roll * 0.32, h * 0.9 - t * 0.35 + Seed * 9.0));
+        float3 fine = Noise(float3(p * float2(0.86, 1.05) - roll * 0.70 + n.xy * 0.40, h * 1.7 - t * 0.60 + Seed * 4.0));
+        float x = 1.05 - length(lerp(heap, fan, Ember)) + n.r * 1.35 + fine.g * 0.55 - 0.55 * t * t;
+        float a = saturate(smoothstep(0.0, 0.80, x) * (0.95 + 1.8 * n.b + 1.4 * fine.r)) * (0.84 - 0.30 * up);
+        float3 c = lerp(float3(0.120, 0.102, 0.088), float3(0.590, 0.512, 0.436), saturate(0.28 + 1.3 * n.b + 1.5 * fine.b + 0.40 * up));
+        c += float3(0.80, 0.16, 0.10) * (0.45 * exp(-t * 9.0) * (1.0 - up));
+        dust += (1.0 - dust.a) * float4(c, 1.0) * a;
+    }
+    float fade = (1.0 - smoothstep(0.45, 1.0, t)) * smoothstep(0.0, 0.04, t);
+    float2 rim = abs(i.Tex - 0.5) * 2.0;
+    fade *= 1.0 - smoothstep(0.82, 1.0, max(rim.x, rim.y));
     return dust * (fade * cover) * i.Color.a;
 }
 
@@ -755,4 +805,5 @@ technique Smoke { pass P0 { VertexShader = compile VS_SHADERMODEL MainVS(); Pixe
 technique Contact { pass P0 { VertexShader = compile VS_SHADERMODEL MainVS(); PixelShader = compile PS_SHADERMODEL ContactPS(); } };
 technique Dust { pass P0 { VertexShader = compile VS_SHADERMODEL MainVS(); PixelShader = compile PS_SHADERMODEL DustPS(); } };
 technique Skirt { pass P0 { VertexShader = compile VS_SHADERMODEL MainVS(); PixelShader = compile PS_SHADERMODEL SkirtPS(); } };
+technique Upheave { pass P0 { VertexShader = compile VS_SHADERMODEL MainVS(); PixelShader = compile PS_SHADERMODEL UpheavePS(); } };
 technique Core { pass P0 { VertexShader = compile VS_SHADERMODEL MainVS(); PixelShader = compile PS_SHADERMODEL CorePS(); } };

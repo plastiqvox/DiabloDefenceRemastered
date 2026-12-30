@@ -30,7 +30,7 @@ public sealed partial class World
     /// 주인공은 들어온 문 진입점(<c>inside</c>)에서 <c>center</c> 쪽 방위로 서고, 첫 틱 전에 그 액트의 지난 <c>light_change</c>(<c>RoomSchedule.Replay</c>)를 다시 적용한다.
     /// </summary>
     public World(GameDefs defs, RoomStart room)
-        : this(defs, room.Plan.RoomSeed, room.Run.Act.Act, room.Run.HeroClass, room)
+        : this(defs, room.Plan.RoomSeed ^ room.Run.Road.Falls * 0x9E3779B97F4A7C15UL, room.Run.Act.Act, room.Run.HeroClass, room)
     {
     }
 
@@ -75,12 +75,18 @@ public sealed partial class World
             }
         }
         InnerRoomPresence.Reset(InnerRooms.Rooms.Count);
+        if (room is not null && stage?.Road is { } road) Road = new Road.RoadState(road, Resolved!, room.Run.Road);
 
         Hero.Reset();
         Hero.Radius = HeroClass?.Radius ?? 14f;
         if (Resolved is { } r)
         {
-            if (room is not null)
+            if (Road is not null)
+            {
+                Hero.Pos = Hero.PrevPos = Road.Start;
+                Hero.Facing = FacingMath.ToVector(r.HeroFacing);
+            }
+            else if (room is not null)
             {
                 var start = r.Entry(room.Plan.GateIn).Inside;
                 Hero.Pos = Hero.PrevPos = start;
@@ -198,6 +204,8 @@ public sealed partial class World
 
     /// <summary>히트 스톱 남은 앱 틱. 그동안 스테이지 시계가 멈춘다.</summary>
     public int FreezeTicks { get; set; }
+    /// <summary>마지막 앱 틱을 히트 스톱으로 보냈다. 그동안 그림은 멈춘 틱의 끝에 붙들린다(<see cref="StageStepper.Alpha"/>).</summary>
+    public bool FreezeHeld { get; internal set; }
     /// <summary>슬로모션 배율·남은 앱 틱·늘임 누적값(0..1, 보간 alpha). <see cref="StageStepper"/> 가 센다.</summary>
     public float SlowMoScale { get; set; } = 1f;
     public int SlowMoAppTicks { get; set; }
@@ -222,6 +230,8 @@ public sealed partial class World
     /// </summary>
     public RunStats RunStats { get; }
     public string? FatalEnemy { get; internal set; }
+    /// <summary>죽인 적의 정의 ID(2026-12-26 — 죽은 판 기록은 바뀔 수 있는 이름 대신 이것을 남긴다).</summary>
+    public string? FatalEnemyId { get; internal set; }
     public DamageCause FatalCause { get; internal set; }
 
     /// <summary>회복 후 체력을 적용하고 실제 증가분만 센다. 시작 체력과 장비 교체는 제외한다.</summary>
@@ -245,6 +255,10 @@ public sealed partial class World
     /// 이 방의 흐름 상태(v0.7). 방 없는 월드는 null(<c>RoomFlow</c> 꺼짐). 쓰기는 생성자와 <c>RoomFlowSystem</c>(16단계)뿐.
     /// </summary>
     public RoomState? Room { get; }
+    /// <summary>길 스테이지의 구간과 거기 머무는 무리. 다른 방은 null.</summary>
+    public Road.RoadState? Road { get; }
+    /// <summary>지금 막힌 길목(월드 px). 걷기·투사체·시야가 지나지 못한다.</summary>
+    public List<Road.Barrier> Barriers { get; } = [];
 
     /// <summary>
     /// 방 전투가 끝났나(보상 단계부터 — 2026-11-24 사용자 "전투가 끝나면 피나 마나 회복은 안 되게"). 남은 적을 정리하는 단계까지는 전투다.

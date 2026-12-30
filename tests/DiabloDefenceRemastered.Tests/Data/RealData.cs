@@ -17,7 +17,10 @@ public static class RealData
     /// <summary>실제 tilesets·maps(한 번 읽어 둔다).</summary>
     public static MapDataResult Maps => MapsLazy.Value;
 
-    public static MapDef Cathedral => Maps.Maps.Single(m => m.Id == "cathedral_arena");
+    public static MapDef Map(string id) => Maps.Maps.Single(m => m.Id == id);
+
+    /// <summary>액트 1 보스 방(아르켄의 묘실). 안쪽 벽과 방이 없다 — 벽 뒤나 창살을 볼 시험은 <c>cathedral_room_g</c>·<c>cathedral_room_b</c> 를 쓴다.</summary>
+    public static MapDef Cathedral => Map("cathedral_arena");
 
     public static TilesetDef L1 => Maps.Tilesets.Single(t => t.Id == "l1");
 
@@ -40,13 +43,12 @@ public static class RealData
     }
 
     /// <summary>
-    /// 실제 맵·타일셋으로 된 시험 월드: 합성 정의(<see cref="TestDefs.Basic"/> — 직업·그림·적)에 실제 <c>cathedral_arena</c> 와 실제 <c>rules.sight</c>,
+    /// 실제 맵·타일셋으로 된 시험 월드: 합성 정의(<see cref="TestDefs.Basic"/> — 직업·그림·적)에 실제 맵 <paramref name="map"/> 과 실제 <c>rules.sight</c>,
     /// 스테이지 1 빛 반경 420(기획 10.3)을 끼운다. 주인공은 맵의 <c>hero_start</c>.
     /// </summary>
-    public static TestWorld CathedralWorld(float heroLight = 420f)
+    public static TestWorld World(MapDef map, float heroLight = 420f)
     {
         var basic = TestDefs.Basic();
-        var map = Cathedral;
         var stage = TestDefs.Stage(map, lighting: new LightingDef { HeroLight = new HeroLightDef { Radius = heroLight } });
         var defs = new GameDefs
         {
@@ -63,6 +65,8 @@ public static class RealData
         };
         return new TestWorldBuilder().WithDefs(defs).Build();
     }
+
+    public static TestWorld CathedralWorld(float heroLight = 420f) => World(Cathedral, heroLight);
 
     /// <summary>저장소 뿌리(<c>DiabloDefenceRemastered.sln</c> 이 있는 폴더) — 시험 실행 폴더에서 위로 올라가며 찾는다.</summary>
     public static string RepoRoot()

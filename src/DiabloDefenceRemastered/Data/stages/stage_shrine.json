@@ -1,0 +1,17 @@
+// 절벽 위 제사장(docs/story.md 5절). 숲길의 성문을 지나면 여기다. 싸움이 없는 길 스테이지라 legs 가 비어 있다.
+// 서쪽 묘지 철문은 늘 열려 있다. 그 안의 계단을 내려가 crypt 선을 넘으면 납골당 판이 1번 방부터 새로 시작한다.
+// 처음에는 남쪽 끊긴 다리에서 북쪽을 보고 서고, 납골당에서 죽거나 이기고 돌아오면 관 곁(맵의 hero_start)에서 깨어난다. altar 앞에서는 어둠 파편으로 영구 강화를 한다. 자리 이름은 maps/isle.json 의 앵커다. 그 파일은 tools/Room3D/island.py 가 굽는다.
+{
+  "stages": [
+    { "id": "stage_shrine", "name": "절벽 위 제사장",
+      "room_maps": { "passage": "isle" },
+      "rooms": [ { "kind": "passage", "from": "00:00", "number": 1 } ],
+      "road": { "spell": "firebolt", "start": "bridge", "altar": "altar", "door": { "sill": "crypt", "to": "stage_cathedral" } },
+      "lighting": { "ambient": [200, 200, 215], "darkness": 0.87,
+                    "hero_light": { "color": [255, 240, 220], "radius": 300, "draw_scale": 0.8 },
+                    "unit_min_light": 0.6, "enemy_min_light": 0.35,
+                    // 남색 그늘과 금빛 불
+                    "grade": { "shadow": [0.86, 0.97, 1.24], "high": [1.12, 1.03, 0.80], "saturation": 1.14, "contrast": 0.12 } },
+      "scaling": { "hp": [1.0, 0], "damage": [1.0, 0] } }
+  ]
+}

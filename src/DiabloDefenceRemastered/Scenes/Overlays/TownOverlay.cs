@@ -6,7 +6,7 @@ using DiabloDefenceRemastered.UI;
 namespace DiabloDefenceRemastered.Scenes.Overlays;
 
 /// <summary>
-/// 메뉴형 마을(2026-11-20 육성 2단계 — 사용자 결정 "메뉴형 마을 먼저", 2026-11-15 임시 '성장' 화면을 바꿈). 타이틀 <c>마을</c>.
+/// 메뉴형 마을(2026-11-20 육성 2단계 — 사용자 결정 "메뉴형 마을 먼저", 2026-11-15 임시 '성장' 화면을 바꿈). 제사장의 제단에서 <c>F</c> 로 연다(2026-12-28).
 /// 왼쪽 = 마을 NPC 탭(<c>rules.meta.npcs</c>), 오른쪽 = 고른 NPC 의 해금을 계층별로(1계층 → 2계층, 잠긴 계층은 조건 말과 함께 흐리게).
 /// 한 줄 = 아이콘·이름·단계(지금/최대)·설명·다음 비용. 고르면(Enter·클릭) <see cref="MetaProgress.Buy"/> → 저장(<c>SetMeta</c>). ←/→ 사람 바꾸기, Esc 닫기.
 /// 해금이 없는 NPC 는 <c>empty</c> 말. 걷는 마을이 생기면 같은 데이터를 그 자리 NPC 에 붙인다(데이터 주도 — 그림 교체 가능).
@@ -109,7 +109,7 @@ public sealed class TownOverlay(GameFlow flow) : IScene
         {
             _refundAllArmed = false;
             _notice = null;
-            if (flow.App.Save.PeekRun() is not null)
+            if (flow.App.Save.HasRun)
             {
                 _notice = "이어 할 모험이 남아 있습니다. 모험을 마친 뒤 초기화하세요.";
                 return;
@@ -158,7 +158,7 @@ public sealed class TownOverlay(GameFlow flow) : IScene
             return false;
         }
         save.SetMeta(ranks, shards);
-        flow.App.Audio?.PlayUi("menu_select");
+        flow.App.Audio?.PlayUi(Core.Audio.UiKeys.ShardSpend);
         flow.Log.Info($"META buy={u.Id} rank={ranks[u.Id]} shards={shards}");
         _notice = $"{u.Name} {ranks[u.Id]}단계";
         return true;
@@ -255,7 +255,7 @@ public sealed class TownOverlay(GameFlow flow) : IScene
         var shards = flow.App.Save.MetaShards;
         c.Begin(rc);
         Ui.Backdrop(c, new RectF(TabLeft - 16f, Top - 30f, Right + 16f, Theme.Height - 8f));
-        c.Text("트리스트럼", new Vector2(TabLeft, Top - 26f), Theme.TitleText, Theme.Gold);   // 왼쪽 맞춤(2026-11-28 UI 리뷰 — 제목만 가운데라 정렬이 섞였다)
+        c.Text("절벽 위 제단", new Vector2(TabLeft, Top - 26f), Theme.TitleText, Theme.Gold);   // 왼쪽 맞춤(2026-11-28 UI 리뷰 — 제목만 가운데라 정렬이 섞였다)
         var currency = meta?.Currency;
         var amount = $"{currency?.Name ?? "어둠 파편"} {shards.ToString(CultureInfo.InvariantCulture)}";
         Ui.Right(c, amount, Right, Top + 16f, Theme.MenuText, new Rgb(200, 160, 255));

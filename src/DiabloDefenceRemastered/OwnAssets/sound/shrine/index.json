@@ -1,0 +1,29 @@
+{
+  "format": 1,
+  "files": [
+    {
+      "path": "own/sound/shrine/brazier.wav",
+      "samples": 616518,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/shrine/grate1.wav",
+      "samples": 105840,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/shrine/grate2.wav",
+      "samples": 82467,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/shrine/wind.wav",
+      "samples": 1146600,
+      "rate": 44100,
+      "channels": 2
+    }
+  ]
+}

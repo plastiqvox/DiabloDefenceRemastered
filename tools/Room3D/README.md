@@ -56,14 +56,14 @@ blender -b --factory-startup --python-exit-code 1 -P tools/Room3D/floor_sculpt.p
 
 ## 부러진 기둥과 왕실 장식
 
-부러진 기둥은 받침과 몸통(`stump`), 옆으로 쓰러진 두 토막(`splinter`), 머리돌(`fallen_cap`)을 따로 배치한다. CRY1 재질 12번은 방의 `rubble` 버퍼에 합친다. `broken_pillar`는 이전 돌 배치의 난수 순서를 유지해 다른 석관, 벽과 잔해 위치가 바뀌지 않도록 한다.
+부러진 기둥은 받침과 몸통(`stump`), 옆으로 쓰러진 두 토막(`splinter`), 머리돌(`fallen_cap`)을 따로 배치한다. CRY1 재질 12번은 방의 `rubble` 버퍼에 합친다. `broken_pillar`는 이전 돌 배치의 난수 순서를 유지해 다른 석관, 벽과 잔해 위치가 바뀌지 않도록 한다. 방마다 첫 기둥 하나가 부러져 있고, `LOW_PILLARS`에 적은 기둥도 부러뜨린다. 기둥 숲(`cathedral_room_f`)의 두 앞기둥은 뒤 기둥과 화면 세로줄이 같아 무리 가운데를 가렸다. 자리와 충돌 판정, 촛불은 그대로 두고 높이만 낮춘다.
 
 왕묘의 융단과 깃발은 방 메시에 해진 가장자리를 만들고, 중앙 문장 둘레의 황동 띠에는 받침돌이 드러나는 틈을 둔다. `RoomMesh.fx`의 `Relic`에서 직물의 탈색과 금박 마모를 계산한 뒤 `PhaseColor`에서 아르켄의 남은 체력과 페이즈에 따라 문장과 균열을 물들인다.
 
-기존 방을 갱신할 때는 위 원형 생성 명령을 먼저 실행하고, 다음 명령으로 기둥이 있는 일반 방 네 곳과 거울판, 왕묘를 다시 굽는다. 한 번 갱신하면 원형 조형만 바꿀 때는 해당 `.bin`만 다시 굽는다.
+기존 방을 갱신할 때는 위 원형 생성 명령을 먼저 실행하고, 다음 명령으로 기둥이 있는 일반 방 네 곳과 중간 보스 방, 그 거울판, 왕묘를 다시 굽는다. 한 번 갱신하면 원형 조형만 바꿀 때는 해당 `.bin`만 다시 굽는다.
 
 ```sh
-BLENDER=blender sh tools/Room3D/build_rooms.sh src/DiabloDefenceRemastered/Assets/r3d/tex cathedral_room_a cathedral_room_b cathedral_room_e cathedral_room_f cathedral_arena
+BLENDER=blender sh tools/Room3D/build_rooms.sh src/DiabloDefenceRemastered/Assets/r3d/tex cathedral_room_a cathedral_room_b cathedral_room_e cathedral_room_f cathedral_court cathedral_arena
 ```
 
 ## 납골당 조각과 방 이동 (2026-12-14)
@@ -80,6 +80,7 @@ BLENDER=blender sh tools/Room3D/build_rooms.sh src/DiabloDefenceRemastered/Asset
 | f | 열두 잎 | 첨탑 열주, 석관 덮개 |
 | g | 휘어진 여덟 갈래 | 붙임기둥, 사슬 향로 |
 | h | 네 잎 클로버 | 사슬 향로, 석관 덮개 |
+| court | 휘어진 열 잎 | 붙임기둥, 사슬 향로, 석관 덮개 |
 
 `crypt_detail.py`는 BMesh로 단면과 잎맥을 빚은 뒤 Subdivision Surface 3단계, Bevel, Displace(Clouds 또는 Voronoi)를 순서대로 적용한다. 기둥의 받침돌과 몸통은 세분한 정점을 파서 깨진 귀와 갈라진 홈을 만든다. 평평한 부분을 정리한 뒤 조립된 원형 하나당 삼각형 10,000개 미만이면 내보내기를 중단한다.
 
@@ -102,7 +103,7 @@ blender -b --factory-startup --python-exit-code 1 -P tools/Room3D/crypt_detail.p
 - 벽과 유골 더미의 두개골은 안쪽 마감까지 삼각형 854개에 남은 치아당 26개를 더한다(최대 6개). 바닥에 따로 놓인 두개골은 눈과 코 안쪽에 한 단을 더 두고 뒤통수까지 64개 점을 네 단으로 잇는다. 삼각형 1,390개에 남은 치아당 60개를 더한다(최대 8개).
 - 긴 뼈는 가운데를 휘고 양끝 마디를 두껍게 만든다.
 - `bone_stack`의 색상과 법선 질감을 얼굴별로 나누어 입히고 두개골마다 기울기와 앞뒤 위치를 바꾼다. 질감 배열을 바꿀 때에는 `FACE_CENTERS`와 `sculpt_skull`의 얼굴 범위, `bone`·`fragments`의 뼈 조각 범위를 함께 조정한다.
-- `scatter_bones`는 벽과 석관 주변 빈칸에 두개골과 긴 뼈를 놓는다. 바닥용 `loose_bones`는 선반과 같은 조각을 쓰되 뒤통수를 더 촘촘하게 만들고 기울어진 두개골의 최저점을 바닥에 맞춘다. 눈과 코 안쪽은 `mortar`에 들어간다. 원판과 거울판을 포함한 17개 방을 다시 내보내야 반영된다.
+- `scatter_bones`는 벽과 석관 주변 빈칸에 두개골과 긴 뼈를 놓는다. 바닥용 `loose_bones`는 선반과 같은 조각을 쓰되 뒤통수를 더 촘촘하게 만들고 기울어진 두개골의 최저점을 바닥에 맞춘다. 눈과 코 안쪽은 `mortar`에 들어간다. 원판과 거울판을 포함한 19개 방을 다시 내보내야 반영된다.
 - 앞벽은 기존 `front_bones` 조명을 유지한다. 벽감마다 별도의 난수를 사용한다. 눈썹뼈와 눈구멍이 뭉개지지 않도록 두개골은 별도 메시로 모으고 긴 뼈와 잔뼈만 배치 후 면을 줄인다. 방 전체를 다시 내보낼 때 `torches.json`의 좌표가 바뀌지 않는지 확인한다.
 - `cathedral_room_d`의 `tp 2 11`에서 뒤쪽 아치, `tp 4 12`에서 두 단짜리 선반, `cathedral_room_a`의 `tp 28 24`에서 앞벽을 볼 수 있다.
 
@@ -123,18 +124,18 @@ blender -b --factory-startup -P tools/Room3D/export_room.py -- "$game/Assets/d1/
 - 유골 더미의 윗면은 질감 좌표를 한 방향으로 이어 붙인다. 표면을 세분화해 굴곡을 만든 뒤 높이를 샘플링해 두개골과 긴 뼈를 얹는다. 부위별 세부 모양을 만든 뒤 평평한 부분의 면을 줄인다. `pile_details`는 별도 난수를 쓰므로 뼈 개수와 방향을 바꿔도 방 배치가 바뀌지 않는다.
 - 유골 더미의 두개골도 벽감과 같은 얼굴 모델과 `OwnAssets/r3d/tex/bone_stack/diff.png` 첫 줄을 쓴다. `pile_details`에서 표면 위치와 방향을 정하고, 더미와 긴 뼈의 면을 줄인 뒤 얼굴을 따로 얹는다. 수의는 천이 묶인 부분과 접힌 자국을 입체로 만들고, 촛농과 벽감의 뼈는 곡면에 맞춰 빛이 이어지게 한다.
 - 선반 양끝과 기둥에 돌림띠를 두고 바닥 철살과 돌틀은 양쪽 모서리를 깎는다. 철격자의 가장 높은 지점은 0.028칸으로 높이 지도 기준인 0.03칸보다 낮다.
-- 적용할 때는 아래 방법으로 원판·거울판 17개를 내보낸 뒤 게임을 빌드한다. `cathedral_room_d`의 `tp 4 12`에서 유골 더미와 선반·철격자를, `cathedral_room_a`의 `tp 3 12`에서 수의와 유골 더미를 한 화면에서 확인할 수 있다.
+- 적용할 때는 아래 방법으로 원판·거울판 19개를 내보낸 뒤 게임을 빌드한다. `cathedral_room_d`의 `tp 4 12`에서 유골 더미와 선반·철격자를, `cathedral_room_a`의 `tp 3 12`에서 수의와 유골 더미를 한 화면에서 확인할 수 있다.
 
 ## 납골당 회랑 (2026-12-12)
 
 - 첫 번째 무너진 기둥을 남기고 나머지는 받침돌, 주초, 세로 홈이 파인 몸통, 아칸서스 주두에 유골함이나 첨탑을 올린다. 뒤 벽에는 문과 벽감의 두 원호를 따라 쐐기돌을 쌓고, 관 위에는 유골을 채웠다.
 - 안쪽 벽은 무너지지 않은 부분에만 선반을 붙인다. 앞벽 선반은 기존 창과 빛이 새는 틈을 피한다. `RoomMeshRenderer`가 앞벽과 그 선반의 `front_bones`에 같은 조명을 쓴다.
 - 네 통로 양쪽에는 묘판과 철격자를 놓고, 중앙에는 가장 가까운 장애물까지 거리에 맞춰 둥근 납골 공간을 만든다. 바닥 장식은 높이 지도의 기준인 0.03칸보다 낮다. 중앙과 앞벽, 기둥의 촛불 위치도 `torches.json`으로 내보낸다.
-- `OwnAssets/r3d/tex/grave_slab/`의 왼쪽은 수의 부조, 오른쪽은 날개 달린 해골 묘판이다. 원화와 법선의 생성 기록은 `OwnAssets/r3d/texture-manifest.json`에 있다. 기존 방에서 갱신할 때는 아래 명령으로 원판과 거울판 17개를 다시 내보내고 게임을 빌드한다. 작은 방의 적용 로그는 `texture_overrides=19`다.
+- `OwnAssets/r3d/tex/grave_slab/`의 왼쪽은 수의 부조, 오른쪽은 날개 달린 해골 묘판이다. 원화와 법선의 생성 기록은 `OwnAssets/r3d/texture-manifest.json`에 있다. 기존 방에서 갱신할 때는 아래 명령으로 원판과 거울판 19개를 다시 내보내고 게임을 빌드한다. 작은 방의 적용 로그는 `texture_overrides=19`다.
 
 ### 9번 방 왕의 묘실
 
-`cathedral_arena`만 중앙 납골 띠를 왕관 문장으로 바꾸고 네 문까지 진홍색 융단을 깐다. 주인공이 들어오는 남서쪽 앞벽에는 화로와 깃발 한 쌍이 있고, 해골왕이 등장하는 북동쪽 아치에는 왕좌가 있다. 뒷문 중심은 방 크기에 맞춰 작은 방 15.5칸, 보스 방 19.5칸이다. 문과 기둥의 충돌 칸은 맵 데이터가 정한 그대로다.
+`cathedral_arena`만 중앙 납골 띠를 왕관 문장으로 바꾸고 네 문까지 진홍색 융단을 깐다. 주인공이 들어오는 남서쪽 앞벽에는 화로와 깃발 한 쌍이 있고, 해골왕이 등장하는 북동쪽 아치에는 왕좌가 있다. 방 가운데의 기둥 둘은 화로를 얹어 문장 좌우를 밝힌다. 뒷문 중심은 방 크기에 맞춰 작은 방 15.5칸, 보스 방 19.5칸이다. 문과 기둥의 충돌 칸은 맵 데이터가 정한 그대로다.
 
 `royal_seal`과 `royal_velvet`은 색 질감만 쓴다. 앞벽 깃발은 같은 질감을 공유하며 뒤에서 오는 빛을 받도록 `front_seal`과 `front_velvet`으로 구분한다. 화로의 불은 `torches.json`의 횃불 위치로 그린다. 이 방만 갱신할 때는 아래 명령의 맵 id에 `cathedral_arena`를 주고, 게임 로그에서 `texture_overrides=21`을 확인한다.
 
@@ -186,9 +187,63 @@ BLENDER=<blender 실행 파일> sh tools/Room3D/build_rooms.sh <질감 폴더> [
 
 4시·7시 앞벽(`front`, 2026-11-29)은 `OwnAssets/r3d/tex/front_wall_stone/diff.png`가 있으면 그 전용 색상 질감을 먼저 쓴다. 박리·균열·거친 석재 입자가 앞벽의 작은 돌에서도 보이도록 만든 1254×1254 albedo다. 프롬프트·생성 출처·해시는 같은 폴더에 둔다. UV·높이·그림자는 그대로다(돌 쌓기·법선 빛은 2026-12-03 바뀜 — 위 앞 두 변 항목). 다른 재질의 `rock_surface`는 바꾸지 않으며, 파일이 없으면 앞벽도 메시의 기존 색상 질감으로 돌아간다. `texture_overrides=11`로 전용 색상 질감 하나가 추가로 읽힌 것을 확인한다(2026-12-03 앞 턱을 없앤 뒤로는 `stone_block_wall` 한 쌍을 안 읽어 9). 기존 17개 원판·거울판에 공통 적용되어 Blender 재출력은 필요 없다.
 
+## 바깥 배경: 숲길과 절벽 위 제사장
+
+벽으로 둘러싼 방이 아닌 배경은 맵 하나를 스크립트 하나가 통째로 짓는다. `wild.py`가 공통 부품(바위·나무·돌길·주변광 가림 굽기·내보내기·걷는 칸 계산)을 맡는다.
+
+```sh
+<blender> -b --factory-startup --python-exit-code 1 -P tools/Room3D/forest.py -- <CC0 자산 폴더>
+<blender> -b --factory-startup --python-exit-code 1 -P tools/Room3D/island.py -- <CC0 자산 폴더>
+<blender> -b --factory-startup --python-exit-code 1 -P tools/Room3D/brier.py -- <CC0 자산 폴더>
+```
+
+- `island.py`는 제사장(`isle`)과 서쪽 묘지 입구, 철문 안에서 납골당으로 내려가는 계단을 만든다. 계단(`descent`)은 배치 난수를 더 쓰므로 맨 끝에 짓는다. 앞에서 지으면 뒤에 놓이는 돌과 풀이 모두 자리를 옮긴다. 절벽 아래에는 `OwnAssets/r3d/isle/moon_valley.png`를 쓴다. 이 그림은 다시 구울 때도 보존한다. `sky.json`의 `valley` 경로로 읽어 호수 반사광과 물안개를 그린다.
+- `hewn.py`는 제사장의 돌 한 장 한 장이다. 이가 빠진 벽돌(`block`), 귀퉁이가 깨진 포석과 디딤돌(`flag`), 부조(`panel`·`tablet`), 띠 장식(`band`·`drum`)을 진짜 면으로 짓는다.
+  - 목표는 무겁고 삭은 실사 폐허다. 미니어처나 아기자기한 모습이 되지 않게 한다(사용자 2026-12-28). 모서리의 둥글기는 0.02칸을 넘기지 않고, 포석 한 장은 사람 걸음보다 작게 가른다(`island.py`의 `split`). 사람 키는 약 1.9칸이고 초의 굵기와 불꽃 크기도 여기에 맞춘다.
+  - 이끼·풀·덩굴·나무의 채도를 낮게 둔다. 돌마다 색을 다르게 하기보다 `S.grime`이 여러 돌에 걸친 때와 빗물 자국을 가림 값에 곱해 한 덩어리로 묶는다.
+  - 생김새에는 `hewn.G` 난수만 쓴다. 자리를 정하는 `S.rng`를 쓰면 섬 전체의 배치가 바뀐다. 예전 돌이 쓰던 만큼은 `hewn.skip`이 헛뽑는다.
+- `shrine_tex.py`는 제사장의 돌·포석·젖은 돌·절벽·흙 질감(`tex/shrine_*`)과 띠 장식의 높이 그림(`shrine_frieze.npz`)을 굽는다(약 15초). 원본은 GPT 그림 생성으로 만든 사진풍 질감이고 프롬프트는 `OwnAssets/r3d/texture-manifest.json`에 있다. 원본 PNG가 든 폴더를 `--` 뒤에 준다.
+- `S.trim`을 켜면 `hewn.solid` 표시가 있는 돌에서 카메라를 등진 면과 돌 사이에 파묻힌 면을 내보내지 않는다. 가림을 구울 때는 그 면도 빛을 막는다. 숲길은 켜지 않는다. 점도 세모에 처음 나오는 차례로 놓아 파일이 16%쯤 작아진다. `RoomPackTests`가 방 파일을 50MB까지만 받으므로(제사장은 47.3MB) 돌을 더할 때 크기를 함께 본다.
+- `gothic.py`는 제사장의 고딕 석재다. 쇠시리를 두른 뾰족 홍예, 다발 기둥, 창살 무늬, 박공 벽감, 막힌 홍예 난간, 덩굴, 풀꽃을 짓는다. `island.py`가 자리에 놓는다.
+  - 모습의 기준은 `OwnAssets/cutscene/cliff_shrine.png`다. 구조를 고칠 때는 `--preview walk --map isle` 화면과 나란히 놓고 본다.
+  - 막힌 칸은 `S.block`·`inside`·`stand`로만 정한다. 돌의 생김새를 바꿔도 `Data/maps/isle.json`과 `walk.bin`은 그대로여야 한다. 걷는 칸 위로 돌이 나오지 않게 한다.
+  - 벽감 위로는 나선 계단의 층참이 지나간다. 막힌 칸은 위에서 본 한 겹뿐이므로 벽감 속을 막으면 계단이 끊긴다. 걷기 미리보기는 벽을 무시해 이것이 드러나지 않으니 `ShrineMapTests`로 확인한다.
+  - 절벽은 가장자리보다 안으로 들이지 않는다. 가장자리에 쌓은 돌이 높이 지도에 들어 있어서, 그 밑으로 들어간 바위는 아래까지 새까만 그늘이 된다.
+  - 초를 모아 세우는 `trio`는 가운데 하나만 둘레를 비춘다. `torches.json`의 `candles` 넷째 값이 비추는 정도이고 0이면 불꽃만 그린다. 한 프레임의 빛은 64개까지다.
+  - 화로 불은 타이틀의 손불과 같은 `VolumeFire.fx`의 `Brazier`다. `sky.json`의 `fires`에 `haze`로 아지랑이의 세기를 준다(없으면 1, 제사장은 0.35).
+  - `sky.json`의 `candle`은 촛불 불꽃 크기의 배율, `shafts`는 불빛이 공기에 번지는 정도의 배율이다(없으면 1).
+  - `sky.json`의 `wet`은 돌바닥에 고인 빗물의 양(0~1, 없으면 마른 바닥), `webs`는 거미줄을 칠 두 끝점과 크기다. 자리는 `island.py`의 `WEBS`가 정하고 `cobwebs()`가 칸 좌표로 옮긴다.
+- 자산 폴더에는 Poly Haven의 `tex/<이름>/diff.jpg`·`nor.jpg`와 `model/<이름>/<이름>.gltf`를 둔다. 쓰는 이름과 원본 주소는 `OwnAssets/r3d/texture-manifest.json`의 `wild/…` 항목에 있다.
+- `forest.py`에 `--water`를 붙이면 고인 물의 그림만 다시 뽑는다(약 7초). 이미 구운 `room.r3d`에서 비칠 나무를 읽으므로 방을 고쳤으면 방부터 굽는다. 물은 방 메시에 넣지 않고 게임이 `StillWater.fx`로 그린다.
+  - `water.png`: 빨강은 깊이(128이 물가이고 한 단계가 `sky.json`의 `water.depth`칸), 초록은 물낯에 비치는 둘레의 밝기(하늘이 1), 파랑은 비치는 것까지의 거리(`water.afar`칸이 1)다. 한 점은 바닥에서 `water.texel`칸이다.
+  - `mirror`가 숲 메시를 되비친 시선으로 눌러 비치는 그림을 만든다. 카메라가 30° 내려다보는 정사영이라 높이 z의 점은 남쪽으로 √3·z 내려온 물낯에 비친다. 방 밖은 `backdrop`이 안개 낀 줄기와 가지로 채운다.
+  - 웅덩이의 자리와 크기는 `POOLS`, 물가 모양은 `depth`에서 바꾼다.
+- `forest.py`에 `--map`을 붙이면 막힌 칸과 자리(`Data/maps/forest_road.json`)만 다시 쓴다(약 40초). 겉보기에 빈 땅인데 길 가장자리 곡선에 걸려 막힌 자리는 `OPEN`에서 연다. 길의 모양(`edge_np`)을 고치면 숲 전체의 배치가 바뀐다.
+- `heap.py`는 빈터 뒤의 관 산이다. 관과 뚜껑을 물리로 쏟아 얻은 자세를 `coffin_heap.json`에 저장하고 `forest.py`는 그 자세로 짓는다. 봉우리(`PEAKS`)나 관 수를 바꿨을 때만 `heap.py`를 따로 돌려 다시 쏟는다.
+- `remains.py`는 말라붙은 시체다. 자세 다섯과 천 시뮬레이션으로 덮은 수의를 `remains.npz`에 저장한다. 놓는 자리는 `forest.py`의 `fallen`이 고른다. 주인공의 모형이나 옷은 쓰지 않는다(`docs/story.md` 2.0).
+- 관 산과 시체는 다른 배치가 끝난 뒤 저마다의 난수로 얹는다. 앞에서 난수를 쓰면 숲 전체의 자리가 바뀐다.
+- `door.py`는 성문의 문짝이다. 성문 컷신이 끝나면 게임 속 문이 이어 열리므로 `OwnAssets/cutscene/gate_path.png`의 문과 같은 문으로 보여야 한다. 컷신의 문을 바꾸면 함께 바꾼다.
+  - 문짝은 닫힌 채로 굽고, 게임이 문 자리의 재질(`wild_door`·`wild_gate_*`·`wild_void`)을 떼어 연다(`Rendering/SwingGate.cs`). 재질 이름을 바꾸면 함께 고친다. 자리·너비·문턱 높이·문 너머 불빛은 `forest.py`의 `DOOR`가 `sky.json`의 `door`로 내보낸다.
+  - 문을 지나는 칸은 `doorway`가 연다. 닫힌 동안에는 앵커 `door`·`door_to`의 선이 막고, `sill`·`sill_to`를 넘으면 제사장으로 건너간다.
+  - 쇠 장식은 `tracery`에 있다. 점은 컷신 그림에서 문만 잘라 가로 1400px로 키운 그림의 왼쪽 문짝에서 쟀고, `at`이 문짝 자리로 옮긴다. 오른쪽은 거울상이다.
+  - 널은 `tex/forest_gate`에서 덩굴과 왕관이 없는 곳(`CLEAN`)만 쓴다. 왕관은 컷신의 문에 없어 뺐다(사용자 2026-12-27).
+  - 널에 붙은 쇠와 자물쇠 판은 `shade`로 밝기를 정한다. 가림을 구우면 가장자리 점이 0이 되어 통째로 검게 묻힌다.
+- `paving.py`는 성문 앞 포석과 문턱이다. 돌 한 장마다 석판 질감(`tex/gate_flag`) 속 석판 하나를 골라 가장자리끼리 맞춰 입힌다.
+  - 돌은 땅과 거의 나란하다(사용자 2026-12-27 "너무 튀어 나왓는데"). 모서리의 굴곡은 질감의 법선이 맡으므로 `Slab.rise`의 높이를 키우지 않는다. 걷는 자리의 윗면은 바닥 판정 0.03칸을 넘지 않아야 한다.
+  - 바깥으로 갈수록 `sink`가 돌을 흙 밑으로 가라앉힌다. 얕게 고인 물은 `paving.POOLS`에서 바꾼다.
+  - 난수는 이 파일 것만 쓴다. `forest.py`의 `R.getrandbits(32 * n)` 두 줄은 예전 포석과 문턱이 쓰던 만큼을 건너뛰는 것이라 지우면 숲 전체의 자리가 바뀐다.
+  - 질감은 `flag_tex.py`로 굽는다(약 5초). `monastery_stone_floor`를 바꾸면 다시 굽는다.
+- 점 속성 `shade`가 있는 메시는 구운 주변광 가림에 그 값을 곱한다. 음수면 구운 값을 버리고 크기만 쓴다(`wild.py`의 `pack`). 흙에 살짝 묻힌 점이 새까매지는 것을 막는다.
+- `brier.py`는 싸우는 동안 길목을 막는 덤불(`brier.bin`)을 굽는다. 줄기와 가지는 `thicket.py`가 짓고, 자리는 지도의 `bar_n` 앵커에서 읽는다.
+- 결과는 `OwnAssets/r3d/<맵 id>/`의 `room.r3d`·`sky.json`·`torches.json` 등과 `Data/maps/<맵 id>.json`의 걷는 칸·앵커다. 납골당 방과 달리 모두 직접 만든 자산이라 `OwnAssets`에 둔다.
+- `forest.py`와 `island.py`는 환경 변수 `AO`로 주변광 가림을 구울 때 쏘는 광선 수를 받는다. 기본 48이 최종 품질이고 `AO=10`은 배치를 볼 때 쓰는 초안이다. `AO_GPU=1`을 주면 가림을 OptiX로 굽는다(제사장 전체 약 70초).
+- 높이 지도는 위에서 본 칸마다 가장 높은 값 하나만 담는다. 홍예나 튀어나온 갓돌이 들어가면 그 아래 면이 모두 그늘에 묻히므로, 그런 돌은 높이 지도에서 빠지는 재질(이름이 `wild_vault`로 시작)로 짓는다. 덩굴(`wild_ivy`)과 사이프러스(`wild_cypress`)도 빠진다.
+
 ## room.r3d 형식
 
 `R3D2`는 서명 바로 뒤에 배치 수(int)와 각 원형의 이름, 위치, 크기, 회전각(XYZ 라디안, 각각 float3)을 쓴다. 이후 재질 목록은 R3D1과 같다. `CRY1` 원형 파일에는 표면 수와 표면별 재질 번호(0 돌, 1 금속 상감, 2 철), 정점 수, 인덱스 수, 정점과 인덱스를 담는다.
+
+`R3D3`은 R3D2의 정점과 인덱스를 재질마다 손실 없이 줄여 담는다. 재질의 머리는 같고, 그 뒤에 줄인 길이(int)와 zlib 묶음이 온다. 묶음을 풀면 정점의 위치·법선·접선(부호 포함)·UV가 값끼리 모여 있고 인덱스가 이어진다. 저장소에 드는 바깥 방(`forest_road`, `isle`)이 이 형식이다. GitHub은 100MB가 넘는 파일을 받지 않으므로 줄이지 않은 채 커밋하지 않는다. `wild.py`의 내보내기와 `forest.py`가 `roompack.py`로 읽고 쓰므로 따로 할 일은 없다. 손으로 줄이거나 풀 때는 `python roompack.py [--open] <room.r3d>`를 쓴다.
 
 처음 쓰는 원형만 읽고 재사용한다. 현재 방의 재질별 버퍼에 배치를 합치며 이전 방의 GPU 버퍼는 내린다. `reload room`은 원형과 질감 캐시까지 비운다. `ROOM3D` 로그의 `tris`는 배치를 포함한 삼각형 수, `cached_models`는 누적 원형 수다.
 

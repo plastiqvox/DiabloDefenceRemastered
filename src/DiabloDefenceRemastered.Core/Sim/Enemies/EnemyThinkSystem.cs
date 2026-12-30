@@ -334,7 +334,7 @@ public sealed class EnemyThinkSystem : ISimSystem
         foreach (var s in kit.Positioning)
             if (kit.Part(e.PhaseIdx, s) is IPositioningPart pos && (!hunting || pos is not Kite) &&
                 pos.TryPosition(ctx, ref e.Parts[s], out var intent)) return intent;
-        return MoveIntent.SeekHero();
+        return MoveIntent.SeekHero(ctx.Pace);
     }
 
     /// <summary>진행 중 행동을 끊는다(공포·죽음).</summary>
@@ -371,6 +371,9 @@ public sealed class EnemyThinkSystem : ISimSystem
             _ => w.Hero.Pos - e.Pos,
         };
         if (e.Action.Active && e.Action.Dir.LengthSquared() < 1e-6f) face = w.Hero.Pos - e.Pos;
+        // 문지기 기사는 옆으로 돌 때도 상대를 보고, 무거운 몸을 천천히 돌린다.
+        if (!e.Action.Active && e.Def.Id == GateKnight.Id) face = GateKnight.Watch(e, w.Hero.Pos);
+        else if (!e.Action.Active && e.Def.Id == "skeleton_king" && ArkenKing.Is(e)) face = ArkenKing.Watch(e, w.Hero.Pos);
         e.Facing = MathX.NormalizeOr(face, e.Facing);
 
         // 행동 중이 아닐 때의 애니메이션(행동 클립은 부품이 진행)
@@ -430,10 +433,10 @@ public sealed class EnemyThinkSystem : ISimSystem
         {
             if (e.Action.Active && e.Kit.Part(e.PhaseIdx, e.Action.PartIndex) is SelfDestruct { Params.Fuse: > 0f } fuse)
                 v.Ignition = Math.Clamp(e.Action.T / fuse.Params.Fuse, 0f, 1f);
-            var t = v.Ignition;
-            var pulse = 0.5f - 0.5f * MathF.Cos(MathF.Tau * (t + 1.5f * t * t));
-            v.GlowColor = new Rgb(255, (byte)(85 + 130 * t), (byte)(30 + 85 * t * t));
-            v.GlowAlpha = 0.32f + 0.36f * t + 0.22f * pulse;
+            // 처음부터 온몸을 물들이면 자세가 붉게 뭉개진다. 웅크리는 동안 불빛을 거두고 터지기 직전에만 덮는다.
+            var heat = Art.IgnitionPose.Heat(v.Ignition);
+            v.GlowColor = new Rgb(255, (byte)(120 + 90 * heat), (byte)(40 + 110 * heat));
+            v.GlowAlpha = MathX.Lerp(v.GlowAlpha * (1f - Art.IgnitionPose.Char(v.Ignition)), 0.82f, heat);
             v.ForceShown = true;
         }
         if (e.ChargeWarn)

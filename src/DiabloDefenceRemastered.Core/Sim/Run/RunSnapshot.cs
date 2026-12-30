@@ -6,7 +6,8 @@ using DiabloDefenceRemastered.Core.Data.Json;
 namespace DiabloDefenceRemastered.Core.Sim.Run;
 
 /// <summary>
-/// 계단 저장 한 칸(v0.8 → v0.8.1, 설계서 3.6 결정 4 "계단 저장"·8.3 — 계약·구현 WP1f, 파일 <c>run.json</c> 은 WP7). STJ 로 그대로 쓰고 읽는다(저장 파일 모양 = 이 record).
+/// 멈춘 판 하나(v0.8 → v0.8.1, 설계서 3.6 결정 4 "계단 저장"·8.3 — 계약·구현 WP1f, 파일 <c>run.json</c> 은 WP7). STJ 로 그대로 쓰고 읽는다(저장 파일 모양 = 이 record).
+/// 2026-12-28 부터는 방에 들어설 때마다 <see cref="RunSession.Checkpoint"/> 가 만들고, 게임은 이것을 쓴다. 이때 <see cref="Room"/> 이 있고 <see cref="NextActId"/> 는 그 방의 액트다.
 /// <see cref="RunSession.Suspend"/> 가 계단 문으로 나간 틱의 정산 뒤에 만들고, 이어 하기 생성자가 다음 액트 1번 방부터 잇는다 — 이어 한 판 = 끊지 않은 판.
 /// <list type="bullet">
 /// <item><see cref="Carry"/> 는 <see cref="IHeroCarry"/> 가 없는 판(WP3 없는 시험)에서만 null — 등록 여부와 null 여부가 다르면 불일치.</item>
@@ -16,9 +17,10 @@ namespace DiabloDefenceRemastered.Core.Sim.Run;
 /// </summary>
 /// <param name="NextActRoomsHash">다음 액트 <c>rooms</c> 표 해시(<see cref="RoomsHash"/> — 8.3 깊이 기록과 같은 식).</param>
 /// <param name="MerchantsMet">v0.9: 이 판에 들어간 상인 방의 상인 ID(서수 순 — <c>RunState.MerchantsMet</c>). 액트마다 세는 상인 수는 다음 액트에서 0 이라 넣지 않는다.</param>
+/// <param name="Room">방 입구에서 멈춘 판이면 그 방에 들어설 때의 값. 계단에서 멈춘 판이면 null(다음 액트의 첫 방부터).</param>
 public sealed record RunSnapshot(int Format, ulong Seed, string StartActId, string? HeroClassId, string NextActId, int NextActNumber, string NextActRoomsHash,
                                  HeroCarry? Carry, RunStats Stats, FairnessCounters Fairness, int ElapsedTicks, RunDepth Depth, IReadOnlyList<RoomRecord> Rooms,
-                                 IReadOnlyList<string> MerchantsMet)
+                                 IReadOnlyList<string> MerchantsMet, RoomEntry? Room = null)
 {
     /// <summary>
     /// 지금 저장 모양의 판(v0.8.1 → v0.9 WP1g: 2 — 짐에 장비·지갑·물약 칸·만렙 순번, <c>RunStats.GoldSpent</c>·<c>PotionsDrunk</c>, <c>RoomRecord</c> 새 열, <c>MerchantsMet</c>).
@@ -27,19 +29,34 @@ public sealed record RunSnapshot(int Format, ulong Seed, string StartActId, stri
     /// 액트 1 보스 방 문 단계의 계단 저장(<c>RunSession.CanSuspend</c> — 다음 액트가 있으면 열림)으로 판 2 저장을 해 둔 사용자는 그 판 하나를 잃는다(8.3, 6.20 ⑮ 가 받아들임).
     /// 4 — <c>StatKey.BlinkDistance</c>(2026-11-13 순간이동 1칸·96px 시작, 숙련이 거리를 늘림). 옛 판 3 의 계단 저장은 같은 식으로 버려진다.
     /// </summary>
-    public const int CurrentFormat = 20;   // 20: 마력 비축 키를 끝에 추가(19 호환), 19: 보조 패시브·영구 성장 능력치 추가, 18: 결과 화면 전투·주문·방 기록, 17: StatKey 바람 연계 whirl_burst·caught_pct(2026-12-04 — 뒤에 더함), 16: StatKey 바람 숙련 wind_pct·wind_pull(2026-12-04 — 뒤에 더함), 15: StatKey 패시브 재편(2026-12-03 — 옛 발동 키 9 빼고 원소 숙련·연계 키 13), 14: StatKey.CritDamage(2026-12-03 육성 재설계 — 정밀 카드), 13: StatKey.FrostSlow 없앰(2026-11-29 자동 스킬·서리 손길 없앰 — 뒤 키 번호가 당겨짐), 12: StatKey.ThornsDamage(2026-11-21 가시 패시브), 11: RoomRecord.Collapsed 없앰(2026-11-19 정리 안전장치 없앰), 10: StatKey.BlinkInvuln(2026-11-18 순간이동 숙련 Lv3), 9: StatKey 발동 패시브·CC 11(2026-11-15), 8: 짐 ManaPotions·RejuvPotions(2026-11-15 마나·회복 물약), 7: 무기 그릇 6 → 8(DamageByWeapon·짐 칸 길이 — 액티브 4 + 자동 4)
+    public const int CurrentFormat = 21;   // 21: 방 입구 저장 Room(없으면 앞 판과 같은 모양이라 20 호환), 20: 마력 비축 키를 끝에 추가(19 호환), 19: 보조 패시브·영구 성장 능력치 추가, 18: 결과 화면 전투·주문·방 기록, 17: StatKey 바람 연계 whirl_burst·caught_pct(2026-12-04 — 뒤에 더함), 16: StatKey 바람 숙련 wind_pct·wind_pull(2026-12-04 — 뒤에 더함), 15: StatKey 패시브 재편(2026-12-03 — 옛 발동 키 9 빼고 원소 숙련·연계 키 13), 14: StatKey.CritDamage(2026-12-03 육성 재설계 — 정밀 카드), 13: StatKey.FrostSlow 없앰(2026-11-29 자동 스킬·서리 손길 없앰 — 뒤 키 번호가 당겨짐), 12: StatKey.ThornsDamage(2026-11-21 가시 패시브), 11: RoomRecord.Collapsed 없앰(2026-11-19 정리 안전장치 없앰), 10: StatKey.BlinkInvuln(2026-11-18 순간이동 숙련 Lv3), 9: StatKey 발동 패시브·CC 11(2026-11-15), 8: 짐 ManaPotions·RejuvPotions(2026-11-15 마나·회복 물약), 7: 무기 그릇 6 → 8(DamageByWeapon·짐 칸 길이 — 액티브 4 + 자동 4)
 
     /// <summary>
     /// <see cref="CurrentFormat"/> 의 모양 지문(v0.8.1, R41) — <see cref="ComputeShapeFingerprint"/> 가 이 값이어야 한다(시험). WP3·WP4 가 <c>RunStats</c> 조각에 멤버를 더하거나
     /// 짐 모양을 바꾸면 계산 값이 달라져 시험이 깨진다 → 고치는 사람이 <see cref="CurrentFormat"/> 을 올리고 이 값을 새 계산 값으로 바꾼다(옛 저장은 버려진다).
     /// </summary>
-    public const string ShapeFingerprint = "e8a37235";   // 20: 마력 비축 (19 = "0eeee6a1"), 19: 성장 개편 (18 = "5804156c"), 18: 결과 화면 통계 (17 = "1e831000") 17: StatKey 바람 연계 (16 = "c029a110" — StatKey 바람 숙련) (15 = "8d988274" — StatKey 패시브 재편) (14 = "335b55df" — StatKey.CritDamage) (13 = "83a41f88" — StatKey.FrostSlow 없앰) (12 = "a3e05d16" — StatKey.ThornsDamage) (11 = "85527ddb" — RoomRecord.Collapsed 없앰) (10 = "1c8054b8" — StatKey.BlinkInvuln) (9 = "8b6b55c8" — StatKey 발동 패시브·CC) (8 = "935376f8" — 짐 마나·회복 물약 (7 은 모양 같음 — 무기 그릇 길이만) (6 = "c3e9aa44" — StatKey.MaxMana·ManaRegen(2026-11-15 마나) (5 = "b8df6b56" — RunStats.Shards·DeathDefiance(2026-11-15 영구 성장) (4 = "5bf3231e" — StatKey.BlinkDistance, 3 = "505f4283" — 보스 묶음 B 순간이동 키 셋·RunStats.Blinks, 2 = "4bf0bbef" — v0.9 WP1g)
+    public const string ShapeFingerprint = "24a8ab9d";   // 21: 방 입구 저장 (20 = "e8a37235"), 20: 마력 비축 (19 = "0eeee6a1"), 19: 성장 개편 (18 = "5804156c"), 18: 결과 화면 통계 (17 = "1e831000") 17: StatKey 바람 연계 (16 = "c029a110" — StatKey 바람 숙련) (15 = "8d988274" — StatKey 패시브 재편) (14 = "335b55df" — StatKey.CritDamage) (13 = "83a41f88" — StatKey.FrostSlow 없앰) (12 = "a3e05d16" — StatKey.ThornsDamage) (11 = "85527ddb" — RoomRecord.Collapsed 없앰) (10 = "1c8054b8" — StatKey.BlinkInvuln) (9 = "8b6b55c8" — StatKey 발동 패시브·CC) (8 = "935376f8" — 짐 마나·회복 물약 (7 은 모양 같음 — 무기 그릇 길이만) (6 = "c3e9aa44" — StatKey.MaxMana·ManaRegen(2026-11-15 마나) (5 = "b8df6b56" — RunStats.Shards·DeathDefiance(2026-11-15 영구 성장) (4 = "5bf3231e" — StatKey.BlinkDistance, 3 = "505f4283" — 보스 묶음 B 순간이동 키 셋·RunStats.Blinks, 2 = "4bf0bbef" — v0.9 WP1g)
 
     /// <summary>모양 지문에 드는 형(<see cref="RunSnapshot"/> 에서 닿는 형 전부).</summary>
     public static IReadOnlyList<Type> ShapeTypes { get; } =
-        [typeof(RunSnapshot), typeof(HeroCarry), typeof(CarriedSlot), typeof(CarriedStat), typeof(CarriedEffect),
+        [typeof(RunSnapshot), typeof(RoomEntry), typeof(RoomCard), typeof(HeroCarry), typeof(CarriedSlot), typeof(CarriedStat), typeof(CarriedEffect),
          typeof(CarriedEquip), typeof(EquipItem), typeof(RolledAffix),
          typeof(RunStats), typeof(SpellTally), typeof(FairnessCounters), typeof(RoomRecord), typeof(RunDepth)];
+
+    // 폐기된 라이트닝 월은 같은 4서클의 볼 라이트닝으로 잇는다. 이미 있으면 기존 칸을 유지한다.
+    internal RunSnapshot UpgradeLightningWall()
+    {
+        if (Carry?.Weapons is not { } slots || !slots.Any(w => w.Id == "lightning_wall")) return this;
+        var weapons = slots.ToArray();
+        var hasBall = weapons.Any(w => w.Id == "ball_lightning");
+        for (var i = 0; i < weapons.Length; i++)
+        {
+            if (weapons[i].Id != "lightning_wall") continue;
+            weapons[i] = hasBall ? new CarriedSlot("", 0, false) : weapons[i] with { Id = "ball_lightning" };
+            hasBall = true;
+        }
+        return this with { Carry = Carry with { Weapons = weapons } };
+    }
 
     // 기존 능력치 번호는 유지했다. 구형 패시브 여섯 종은 중복 없이 대응하는 보조 능력으로 이관한다.
     internal RunSnapshot UpgradePassives(GameDefs defs)
@@ -148,9 +165,25 @@ public sealed record RunSnapshot(int Format, ulong Seed, string StartActId, stri
 }
 
 /// <summary>
+/// 방 입구 저장(2026-12-28): 고른 문을 지나 방에 들어서는 순간의 값. 같은 방을 처음부터 다시 연다.
+/// </summary>
+/// <param name="Index">액트 <c>rooms</c> 의 자리(0 부터).</param>
+/// <param name="RewardId">이 방의 보상(고른 문에 걸려 있던 것).</param>
+/// <param name="Card">문 위에 보였던 카드.</param>
+/// <param name="Risk">위험 문으로 들어왔다.</param>
+/// <param name="Tag">문에 표시된 원소.</param>
+/// <param name="MerchantRooms">이 방에 들어서기 전까지 이 액트에서 들른 상인 방 수.</param>
+/// <param name="MerchantShown">이 액트에서 상인 문이 한 번이라도 보였다.</param>
+public sealed record RoomEntry(int Index, string? RewardId = null, RoomCard? Card = null, bool Risk = false, Element? Tag = null,
+                               int MerchantRooms = 0, bool MerchantShown = false);
+
+/// <summary>문 위에 보였던 카드(<see cref="CardPreview"/>)의 종류와 주문·패시브 ID.</summary>
+public sealed record RoomCard(CardKind Kind, string Id);
+
+/// <summary>
 /// 이어 하기 정의 불일치(v0.8 → v0.8.1, 3.6 "정의가 안 맞으면"): <c>Format</c> 다름, 시작·다음 액트·직업 없음, <c>rooms_hash</c>·액트 번호 다름, 짐의 정의 ID 없음,
 /// <c>DamageByWeapon</c> 길이 ≠ 8, <c>IHeroCarry</c> 등록 여부와 <c>Carry</c> null 여부가 다름, <c>IHeroCarry.Validate</c> 가 이유를 돌려줌. 모두 <c>Restore</c> 전에 본다.
 /// v0.9: 짐 장비의 기본 아이템·접사 ID, 만난 상인 ID 가 없음도 불일치.
-/// 앱은 저장을 버리고(이미 <c>TakeRun</c> 이 지움) 로그 한 줄 + 타이틀 한 줄(8.3).
+/// 앱은 그 판을 <c>run.json.bad</c> 로 치우고 제사장에서 시작한다(8.3).
 /// </summary>
 public sealed class RunSnapshotMismatchException(string message) : Exception(message);

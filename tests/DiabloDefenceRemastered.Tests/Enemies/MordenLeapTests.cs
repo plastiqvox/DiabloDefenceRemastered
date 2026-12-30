@@ -64,6 +64,31 @@ public sealed class MordenLeapTests
         return new(blows, nearest, hidden, hurt);
     }
 
+    [Fact]
+    public void Submerge_has_one_warning_at_the_destination_then_a_breach_even_on_miss()
+    {
+        var t = new TestWorldBuilder().WithDefs(Defs).WithModules(FakeArena.Modules(weapons: false)).Build();
+        var start = t.Hero.Pos - Vector2.UnitX * 200f;
+        var boss = EnemyFactory.Create(t.World, Only("submerge"), EnemyRank.Normal, [], start, new SpawnContext(SpawnSource.Miniboss, EntityId.None));
+        t.World.Presentation.Enabled = true;
+        Assert.True(BossKit.StepUntil(t, () => boss.Life == LifeState.Emerging, 600));
+        var target = boss.Pos;
+        // 솟구친 뒤의 돌진과 착지 범위까지 벗어나도 예고와 돌파음이 나야 한다.
+        t.PlaceHero(target + Vector2.UnitY * 500f);
+        var hp = t.Hero.Hp;
+        Assert.True(BossKit.StepUntil(t, () => !boss.Action.Active, 600));
+        Assert.Equal(hp, t.Hero.Hp);
+        var cues = t.World.Presentation.Cues.AsSpan().ToArray().Where(c => c.Source == boss.Id).ToArray();
+        var dive = Assert.Single(cues, c => c.Kind == CueKind.MordenDive);
+        var rise = Assert.Single(cues, c => c.Kind == CueKind.MordenRise);
+        var burst = Assert.Single(cues, c => c.Kind == CueKind.MordenBreach);
+        Assert.Equal(target, rise.Pos);
+        Assert.Equal(target, burst.Pos);
+        Assert.True(dive.Tick < rise.Tick);
+        Assert.InRange(burst.Tick - rise.Tick, World.TicksPerSecond - 1, World.TicksPerSecond + 1);
+        Assert.DoesNotContain(cues, c => c.Kind is CueKind.SwampStep or CueKind.EnemyAttack);
+    }
+
     private static Vector2 Side(Vector2 away) => new(-away.Y, away.X);
 
     /// <summary>

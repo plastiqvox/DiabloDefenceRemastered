@@ -228,4 +228,6 @@ public sealed record ExplosionDef
     public float DamageMul { get; init; } = 1f;
     public float? Radius { get; init; }
     public EffectRef? Effect { get; init; }
+    /// <summary>무거운 한 방인지. 맞은 적이 더 깊게 오래 밀린다(<see cref="Sim.Contracts.DamageFlags.Heavy"/>).</summary>
+    public bool Heavy { get; init; }
 }
