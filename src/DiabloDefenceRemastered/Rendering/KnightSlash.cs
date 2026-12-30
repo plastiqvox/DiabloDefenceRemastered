@@ -64,7 +64,7 @@ internal sealed class KnightSlash : IDisposable
     }
 
     /// <summary>안쪽과 바깥쪽 선 사이를 채운다. <paramref name="along"/> 은 0 이 오래된 쪽, 1 이 지금 날이 있는 곳이고 <paramref name="powers"/> 는 자리마다의 세기, <paramref name="faces"/> 는 칼이 도는 면이 얼마나 이쪽을 보는가(0 이면 옆모습)다. 날 끝의 밝은 줄은 폭의 <paramref name="core"/> 자리에 놓인다.</summary>
-    public void Band(ReadOnlySpan<Vector2> inner, ReadOnlySpan<Vector2> outer, ReadOnlySpan<float> along, ReadOnlySpan<float> lifts, ReadOnlySpan<float> powers, ReadOnlySpan<float> faces, float power, float core, float blood, float seed)
+    public void Band(ReadOnlySpan<Vector2> inner, ReadOnlySpan<Vector2> outer, ReadOnlySpan<float> along, ReadOnlySpan<float> lifts, ReadOnlySpan<float> powers, ReadOnlySpan<float> faces, float power, float core, float seed)
     {
         if (inner.Length < 2 || power <= .01f) return;
         int needed = _paned + (inner.Length - 1) * 6;
@@ -89,7 +89,7 @@ internal sealed class KnightSlash : IDisposable
         {
             int before = Math.Max(0, i - 1), after = Math.Min(inner.Length - 1, i + 1);
             Vector2 ray = Unit(outer[i] - inner[i]), go = Unit(Vector2.Lerp(inner[after], outer[after], core) - Vector2.Lerp(inner[before], outer[before], core));
-            var color = new Color(Math.Clamp(power * powers[i] * .5f, 0f, 1f), core, blood, faces[i]);
+            var color = new Color(Math.Clamp(power * powers[i] * .5f, 0f, 1f), core, 0f, faces[i]);
             var turn = new XnaVector4(ray.X, ray.Y, go.X, go.Y);
             _low = Vector2.Min(_low, Vector2.Min(inner[i], outer[i]));
             _high = Vector2.Max(_high, Vector2.Max(inner[i], outer[i]));
@@ -100,12 +100,12 @@ internal sealed class KnightSlash : IDisposable
     }
 
     /// <summary>날아가는 쇳가루나 날을 타고 흐르는 빛 하나. <paramref name="streak"/> 쪽이 앞이다.</summary>
-    public void Fleck(Vector2 at, Vector2 streak, float width, float power, float lift, float blood = 0f)
+    public void Fleck(Vector2 at, Vector2 streak, float width, float power, float lift)
     {
         if (power <= .02f) return;
         if (_count + 6 > _points.Length) Array.Resize(ref _points, _points.Length * 2);
         var side = new Vector2(-streak.Y, streak.X) * (width / MathF.Max(1e-3f, streak.Length()));
-        var color = new Color(Math.Clamp(power * .5f, 0f, 1f), 0f, blood, 1f);
+        var color = new Color(Math.Clamp(power * .5f, 0f, 1f), 0f, 0f, 1f);
         Vector2 back = at - streak, front = at + streak * .16f;
         Point a = new(Place(back - side, lift), color, new(0f, 0f)), b = new(Place(back + side, lift), color, new(0f, 1f)),
             c = new(Place(front - side, lift), color, new(1f, 0f)), d = new(Place(front + side, lift), color, new(1f, 1f));

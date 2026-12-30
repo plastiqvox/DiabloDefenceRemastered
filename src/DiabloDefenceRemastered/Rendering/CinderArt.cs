@@ -889,7 +889,7 @@ internal sealed class CinderArt : IDisposable
             (_inner[i], _outer[i]) = (at + inward * WindIn, at - inward * WindOut);
             (_fresh[i], _lifts[i], _powers[i], _faces[i]) = (1f - age, floorY - at.Y, Smooth(u / .12f), 1f);
         }
-        slash.Band(_inner, _outer, _fresh, _lifts, _powers, _faces, ebb, WindIn / (WindIn + WindOut), 0f, Unit(s.Seed, cut, 41) * 60f);
+        slash.Band(_inner, _outer, _fresh, _lifts, _powers, _faces, ebb, WindIn / (WindIn + WindOut), Unit(s.Seed, cut, 41) * 60f);
     }
 
     // 불꼬리를 끌고 떨어져 바닥을 찧는다.
