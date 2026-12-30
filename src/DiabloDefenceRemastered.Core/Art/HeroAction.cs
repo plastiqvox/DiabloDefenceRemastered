@@ -48,8 +48,7 @@ public static class HeroAction
     public const int Settle = 1, Launch = 2, Pivot = 3, Brake = 4;
     public const int Fire = 5, Cold = 9, Lightning = 13, Count = 16;
 
-    /// <param name="lead">쏘기 이만큼 전(초)부터 쏘는 자세를 고른다. 자세를 이어 가는 3D 주인공만 쓴다(<see cref="HeroBlend.Lead"/>).</param>
-    public static HeroResponse? Sample(Hero hero, ClipKind clip, int frame, Vector2 facing, float tick, HeroResponse? response, float lead = 0f)
+    public static HeroResponse? Sample(Hero hero, ClipKind clip, int frame, Vector2 facing, float tick, HeroResponse? response)
     {
         if (hero.Dead || hero.ChannelSlot >= 0 || clip is ClipKind.Dash or ClipKind.Die) return null;
         if (response is { } transition)
@@ -74,7 +73,6 @@ public static class HeroAction
         if (hero.SpellCast > .25f) return null;
         if (hero.SpellCast > 0f)
         {
-            if (hero.SpellCast <= lead) return new(first + 2, facing);
             // 짧은 주문에서도 준비가 한 틱만 번쩍이지 않게 남은 시간 비율로 두 자세를 나눈다.
             float windup = MathF.Min(hero.SpellCastTotal, .25f);
             return new(first + (hero.SpellCast > windup * .56f ? 0 : 1), facing);

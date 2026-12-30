@@ -219,6 +219,8 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
     internal Vector2? DripAt(Vector2 hero, float time) => Outdoors ? null : _ambient?.DripAt(hero, time);
     internal Vector2? ForestDrop { get; private set; }
     internal Vector2? ForestTakeoff { get; private set; }
+    /// <summary>보이는 3D 주인공이 지금까지 디딘 걸음의 수. 3D 몸을 그리지 않으면 null.</summary>
+    internal int? HeroFalls => _liveHero is { Shown: true } body ? body.Falls : null;
     /// <summary>이번 프레임에 문지기 기사가 디딘 발.</summary>
     internal IReadOnlyList<Vector2> KnightSteps => _knight?.Steps ?? [];
     /// <summary>벽 없는 바깥 방(숲·섬)이면 낙수·사슬·거미줄·쥐 같은 실내 기척을 두지 않는다.</summary>
@@ -511,8 +513,8 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         if (_liveHero is { } body && HeroFrame(world) is { } posed)
             body.Prepare(device, batch, posed.Sprite.Action, posed.Dir, posed.Frame, Vector2.Lerp(world.Hero.PrevPos, world.Hero.Pos, _alphaInterp), (f.StageTick + _alphaInterp) * World.Dt, s, posed.Hit, posed.HitShare, _emerge is null ? HeroBlade.Sample(world.Hero, _alphaInterp, (f.StageTick + _alphaInterp) * World.Dt) : null,
                 _emerge is null && _room?.Sky?.Valley is not null && _arena is not null ? (_arena.Iso, f.HeroLift) : null,
-                _emerge is null && world.Hero.Anim.Clip == ClipKind.Walk
-                    ? (world.Hero.Anim.Time - (1f - _alphaInterp) * World.Dt * world.Hero.Anim.Rate, world.Hero.Facing, _heroSet!.BaseSpeed) : null, posed.Thrust);
+                _emerge is null && world.Hero.Anim.Clip is ClipKind.Walk or ClipKind.Run && _heroSet!.Clips.Get(world.Hero.Anim.Clip)?.FrameTime is null or > 0f
+                    ? ((world.Hero.Anim.Time - (1f - _alphaInterp) * World.Dt * world.Hero.Anim.Rate) / (_heroSet!.Clips.Get(world.Hero.Anim.Clip)?.FrameTime ?? _heroSet.FrameTime), world.Hero.Facing, _heroSet.BaseSpeed) : null, posed.Cast, world.Hero.SpellCast);
         if (_liveHero is { Shown: true } armed) _frostBlade?.Follow(f, armed, ArtScale.RoundToTarget(f.HeroDraw - new Vector2(0f, f.HeroLift), _scale), _alphaInterp);
 
         // ── 0~5층 ───────────────────────────────────────────────
@@ -1082,7 +1084,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
     private (ClipKind Clip, AnimClock Anim, Vector2 Facing, float Alpha, int Frame)? HeroPose(World w, SpriteSetDef set)
     {
         var hero = w.Hero;
-        var (clip, anim, facing, alpha) = (hero.Anim.Clip, hero.Anim, hero.Facing, 1f);
+        var (clip, anim, facing, alpha) = (hero.Anim.Clip, hero.Anim, HeroCast.Toward(w), 1f);
         if (_emerge is { } em)
         {
             if (em.Alpha <= 0.01f) return null;   // 포탈이 열리는 동안은 아직 없음
@@ -1098,7 +1100,12 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         // 처음 조작으로 방향이 바뀌거나 서 있기가 아닌 동작을 할 때까지 앞쪽을 본 채로 그린다(그리기만 — 판의 방향은 그대로)
         else if (_arrivalTick >= 0 && clip == ClipKind.Idle && hero.Facing == _arrivalFacing) facing = EmergeFacing;
         // 시전 중 바라본 쪽(발사 프레임 보장이 씀 — 쏜 틱에 바로 걸으면 판의 방향은 이미 걷는 쪽이다)
-        if (hero.SpellCast > 0f || clip is ClipKind.CastFire or ClipKind.CastLightning or ClipKind.CastMagic && !anim.Done) _castFacing = hero.Facing;
+        (_castFacing, _castFired) = HeroCast.Look(hero, HeroCast.Toward(w), clip, anim.Done, (_castFacing, _castFired));
+        if (set.Clips.Channel is not null && HeroCast.Opening(hero) is { } along)
+        {
+            _castFacing = along;
+            return (ClipKind.Channel, new AnimClock { Clip = ClipKind.Channel, Rate = 1f, Loop = true }, _castFacing, alpha, 0);
+        }
         // 발사 프레임 보장(2026-12-03): 쏜 직후 바로 걸어도 단계 시전 그림의 발사 프레임을 ReleaseHold 초 보인다(그리기만 — 판은 이미 걷기).
         // 방향은 시전 때 그대로 — 걷는 쪽으로 그리면 발사 자세가 번개·탄과 딴 데를 겨눴다(2026-12-03 번개 지팡이 끝 캡처)
         if (clip is ClipKind.Walk or ClipKind.Run or ClipKind.Idle && _emerge is null && hero.CastReleaseTick >= 0 && hero.CastAnimSpell is { } spell
@@ -1118,25 +1125,25 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
     private const float ReleaseHold = HeroResponse.ReleaseHold;
     /// <summary>마지막으로 시전하던 때 바라본 쪽(그리기만 — 발사 프레임 보장).</summary>
     private Vector2 _castFacing = new(0f, 1f);
+    private int _castFired = -1;      // 그때 마지막으로 쏜 틱
 
     // 광원과 본체가 같은 칸을 읽어야 지팡이 보석과 주문 시작점이 분리되지 않는다.
-    private (SpriteDef Sprite, SpriteHandle Handle, int Dir, int Frame, Vector2 Facing, float Alpha, int Hit, float HitShare, HeroBlend.Thrust Thrust)? HeroFrame(World w)
+    private (SpriteDef Sprite, SpriteHandle Handle, int Dir, int Frame, Vector2 Facing, float Alpha, int Hit, float HitShare, HeroCast.Shot? Cast)? HeroFrame(World w)
     {
         if (_heroSet is not { } set || HeroPose(w, set) is not { } pose) return null;
         int hit = 0;
         float hitShare = 0f;
-        HeroBlend.Thrust thrust = default;
+        HeroCast.Shot? cast = null;
         if (_emerge is null && set.Clips.Dash?.Sprite.Id == "staff_dash")
         {
             float tick = w.Tick + _alphaInterp;
             HeroResponse? response, action;
             if (_liveHero is not null)
             {
-                // 3D 몸은 자세를 이어 가므로 사이 그림 대신 걸음의 시계를 그대로 보인다
-                var chosen = HeroBlend.Choose(w.Hero, pose.Clip, pose.Frame, pose.Facing, tick, _castFacing);
-                response = chosen.Action ? null : chosen.Extra;
-                action = chosen.Action ? chosen.Extra : null;
-                (pose.Facing, hit, hitShare, thrust) = (chosen.Facing, chosen.Hit, chosen.Share, chosen.Thrust);
+                // 3D 몸은 나서고 돌아서고 쏘는 장을 따로 갖고 있어 사이 그림 대신 동작의 시계를 그대로 넘긴다
+                var chosen = HeroBlend.Choose(w.Hero, pose.Clip, pose.Facing, tick, _castFacing);
+                (response, action) = (chosen.Extra, null);
+                (pose.Facing, hit, hitShare, cast) = (chosen.Facing, chosen.Hit, chosen.Share, chosen.Cast);
             }
             else
             {
@@ -1146,7 +1153,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
             if ((action ?? response) is { } pick
                 && w.Defs.Sprites.TryGet(action.HasValue ? HeroAction.Sprite : HeroResponse.Sprite, out var extra)
                 && Art.TryGetSprite(extra, "", out var sheet))
-                return (extra, sheet, FacingMath.ToColumn(pick.Facing, extra.Directions), pick.Frame, pick.Facing, pose.Alpha, hit, hitShare, thrust);
+                return (extra, sheet, FacingMath.ToColumn(pick.Facing, extra.Directions), pick.Frame, pick.Facing, pose.Alpha, hit, hitShare, cast);
         }
 
         var c = set.Clips.Get(pose.Clip) ?? set.Clips.Idle ?? set.Clips.Walk;
@@ -1154,7 +1161,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         var sprite = c.Sprite.Def;
         var frame = pose.Frame >= 1 ? Math.Min(pose.Frame, sprite.Frames) : pose.Anim.Frame(c.FrameTime ?? set.FrameTime, sprite.Frames) + 1;
         var dir = sprite.Directions > 1 ? FacingMath.ToColumn(pose.Facing, sprite.Directions) : 0;
-        return (sprite, handle, dir, frame, pose.Facing, pose.Alpha, hit, hitShare, default);
+        return (sprite, handle, dir, frame, pose.Facing, pose.Alpha, hit, hitShare, cast);
     }
 
     private Vector2? HeroTip(World w, Vector2 heroDraw)

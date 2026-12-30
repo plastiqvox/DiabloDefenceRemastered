@@ -29,7 +29,7 @@ def ctx(i,d,head=False):
     c=dict(BASE[i]); c['D'],c['right']=V8[d]; c['S']=V8[LOOK[i][0 if head else 1][d]][0]; return c
 def spread_cape(m,f,d):
     """망토가 뒤로 펴져 날릴 때는 앞에서도 그 겉이 보인다. 더 그릴 쪽"""
-    low=m=='dash' and f<6 or m=='die' and f>=12 or m=='action' and f in (1,2) or m=='response' and f in (8,9,13,17); run=m=='run' or m=='response' and (4<=f<8 or 17<=f<21)
+    low=m=='dash' and f<6 or m=='die' and f>=12 or m=='response' and f in (8,9,13,17); run=m in ('run','jog','run_on','push_run') or m=='run_off' and f%6<1 or m=='response' and (4<=f<8 or 17<=f<21)
     return {0:4,1:3,7:5}.get(d) if low else 4 if run and d==0 else None
 # 부르는 값을 엿들어 어디에 매단 점인지 얻는다
 CALL=[]; blow=h.blow
@@ -108,7 +108,7 @@ for p in h.PARTS:
             if p.foot: ok=p.foot['pick'](ctx(i,d))[0]==p.foot['im']
             elif p.name[:4]=='boot': ok=False                                    # 정면 그림에서 뜬 납작한 장화는 내려다보는 카메라에서 쓰지 않는다
             else:
-                k=(LOOK[i][0 if head else 1][d],m)
+                k=(LOOK[i][0 if head else 1][d],m,h.calm(BASE[i]))
                 if k not in memo: memo[k]=bool(p.show is None or p.show(ctx(i,d,head)))
                 ok=memo[k]
                 if cape_ and not ok and (e:=spread_cape(m,f,d)) is not None:

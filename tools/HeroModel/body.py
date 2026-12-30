@@ -59,7 +59,7 @@ def planted(u): return FRONT-STRIDE*u,-15*(1-float(ss(0,.085,u)))+PUSH*max(0,(u-
 def ends(f,u,e=1e-4): return f(u),(f(u+e)-f(u-e))/(2*e)
 _y=lambda u:roll_foot(*planted(u))[0]; _z=lambda u:roll_foot(*planted(u))[1]; _p=lambda u:planted(u)[1]
 _t=[HOLD,.50,.63,.76,.885,1.0]; (y0,yv),(z0,zv),(p0,pv)=(ends(f,HOLD) for f in (_y,_z,_p)); y1=_y(0); z1=_z(0)
-SWING=(spline(_t,[y0,-13.2,-3.2,6.6,12.4,y1],yv,-STRIDE*.9),spline(_t,[z0,9.6,8.4,5.9,4.6,z1],zv,-8),spline(_t,[p0,50,25,2,-12,-15],pv*.35,8))
+SWING=(spline(_t,[y0,-13.2,-3.2,6.6,12.4,y1],yv,-STRIDE*.9),spline(_t,[z0,9.8,9.0,7.4,6.2,z1],zv,-9),spline(_t,[p0,50,25,0,-16,-15],pv*.35,8))          # 앞으로 나온 발은 닿기 직전까지 들려 있어야 한다. 낮게 끌고 가면 디딘 채 미끄러지는 것처럼 보인다
 def foot(u):
     """(발목 앞뒤, 발목 높이, 발의 각, 발가락 굽힘)"""
     u%=1.0
@@ -72,12 +72,18 @@ GRIP=49.0
 def carry(u):
     """(손의 앞뒤·높이, 지팡이가 앞으로 기운 각). 높이는 걸음마다 똑같이 흔들린다"""
     w=2*math.pi*u; return 7.6+2.6*math.cos(w-.35),52.6+.55*math.cos(2*w-2.2),rad(4.5+2.6*math.cos(w-.8))
+# 한 걸음(여덟 장) 동안의 골반 높이. 발이 닿은 뒤 한 장까지 가라앉아 몸무게를 받고, 그 다리를 펴며 올라섰다가 다음 발로 떨어진다. 발을 뗄 무렵(4~6번)을 더 높이면 뒤에 남은 다리가 모자라 발이 뜬다
+SINK=(36.15,35.95,36.60,37.35,37.35,36.90,36.35,36.20)
+SETTLE=.4          # 상체가 발이 닿은 무렵에 머무는 몫. 디딜 때 천천히, 다리가 지나갈 때 빨리 움직인다
+def bob(u):
+    """SINK 를 이음매까지 매끈하게 이은 곡선"""
+    k=np.fft.rfft(SINK)/8; t=4*math.pi*u; return float(k[0].real+2*sum((k[i]*np.exp(1j*i*t)).real for i in range(1,4)))
 def walk(u):
-    w=2*math.pi*u; c=math.cos; s=math.sin; x=HIP-.45*BUILD; high=37.4-1.2*c(2*w+1.7); up=high-(36.95-.75*c(2*w+.75)); fl,tl=put(-x,u,-8); fr,tr=put(x,u+.5,10); hy,hz,a=carry(u); chest=-7.5*c(w-.45)
+    w=2*math.pi*u; w-=SETTLE*.5*math.sin(2*w-.5); c=math.cos; s=math.sin; x=HIP-.45*BUILD; high=bob(u); up=high-(36.95-.75*c(2*w+.75))+.7; fl,tl=put(-x,u,-8); fr,tr=put(x,u+.5,10); hy,hz,a=carry(w/(2*math.pi)); chest=-7.5*c(w-.45)
     ax=unit(V(-.02+.02*s(w),s(a),c(a))); hand=V(16.6+.6*BUILD,hy,hz+up)
     p=key(pelvis=(-1.2*s(w-.35),.4+.5*c(2*w-.6),high),butt=hand-ax*GRIP,axis=ax,gr=GRIP,
           lh=(-11.6-3.0*BUILD+1.6*c(w),1.8-8.4*c(w-.2),42.6-1.7*c(w-.2)+1.0*c(2*w-.4)+up),fl=fl,fr=fr,
-          hip=12.5*c(w-.1),chest=chest,tip=4.6+1.2*c(2*w-.3),lean=8.6+1.8*c(2*w-1.4),roll=-1.4*s(w-.45),head=-1.5+1.1*c(2*w-1.8),look=-.3*chest,curl=0.8)
+          hip=12.5*c(w-.1),chest=chest,tip=4.6+2.64*c(2*w-.3),lean=8.6+3.96*c(2*w-1.4),roll=-1.4*s(w-.45),head=-1.5+2.42*c(2*w-1.8),look=-.3*chest,curl=0.8)
     p['toe']=(tl,tr); p['list']=4.8*s(w-.25); return p
 rig.pose=pose
 def limb(a,b,hint):
@@ -166,6 +172,9 @@ def azim(c):
     S=c.get('S',c['D']); return math.degrees(math.atan2(S[0],S[1]))
 rear=lambda c:abs(azim(c))>=120
 plain=lambda c:abs(azim(c))<20 and c['motion']=='idle'
+def calm(c):
+    """지팡이를 든 팔이 몸 곁에 있는 장. 서고 걷고 돌아서는 동안과, 나서고 멈추고 쏘는 장 가운데 손을 앞으로 뻗지 않은 것"""
+    m=c['motion']; f=int(round(c['t']/rig.STEP[m])); return m in ('idle','walk','jog','walk_on','walk_off','pivot','turn_walk','turn_run','push_walk') or m=='run_on' and f<4 or m=='run_off' and f%6>=3 or m in ('fire','cold','bolt') and f in (0,8,9) or m=='channel_off' and f>0
 fore=lambda c:abs(azim(c))<120
 mid=lambda c:60<=abs(azim(c))<120          # 옆 두 방향은 옆모습 그림(right.png·left.png)에서 뜬 것으로 그린다
 front=lambda c:abs(azim(c))<60
@@ -244,14 +253,14 @@ def body():
         ringed('bracerL',along('SL','EL','WL'),lambda s,x,z:[('VL',1.0)],deep=.95,show=vis,tex=b)
     n,m=9,16; a=np.linspace(-np.pi,np.pi,m+1); k=np.linspace(-.03,.62,n); t=unit(Q0['EL']-Q0['SL']); x=unit(np.cross(V(0,1,0),t)); y=np.cross(t,x); r=np.interp(k,[-.03,.06,.25,.62],[.3,1.7,2.6,3.5])          # 치켜든 왼팔의 어깨 쪽. 그림에서는 망토에 가려 없던 자리다
     P=(Q0['SL']+(Q0['EL']-Q0['SL'])*k[:,None])[:,None]+(r[:,None]*np.sin(a))[...,None]*x+(r[:,None]*np.cos(a))[...,None]*y; uv=np.stack([.5+.45*np.sin(a)[None]*np.ones((n,1)),np.interp(k,[-.03,.62],[.02,.30])[:,None]*np.ones((1,m+1))],-1).reshape(-1,2)
-    add('capL','sleeveL',quads(n,m+1,False),lambda c,P=P:skin(c,P,[('UL',1.0)]).reshape(-1,3),uv,tint=(np.interp(k,[-.03,.2,.62],[.10,.22,.62])[:,None]*np.ones((1,m+1))).ravel(),ident='sleeveL',show=lambda c:c['motion'] not in ('idle','walk') and not rear(c) and azim(c)<60)
+    add('capL','sleeveL',quads(n,m+1,False),lambda c,P=P:skin(c,P,[('UL',1.0)]).reshape(-1,3),uv,tint=(np.interp(k,[-.03,.2,.62],[.10,.22,.62])[:,None]*np.ones((1,m+1))).ravel(),ident='sleeveL',show=lambda c:not calm(c) and not rear(c) and azim(c)<60)
     e=Q0['ER'][1]; w=Q0['WR'][1]
     ringed('sleeveR',[e+2.4,e+.8,e+.6,e+1.6],two('UR','VR',.05,.6),deep=.9,show=plain)
     ringed('bracerR',[e+1.2,e+1.8,(e+w)/2+.6,w-.8],lambda s,x,z:[('VR',1.0)],deep=.85,show=plain)
     lp=lambda a,b,k:a+(b-a)*k; turned=lambda c:fore(c) and not plain(c)
     for sf,sl,br,vis in (('','sleeveL','bracerL',turned),('B','sleeveL','bbracerR',rear)):
      high=lambda c,sf=sf:.5 if sf or abs(azim(c))>60 else .42 if abs(azim(c))<20 else .26          # 뒤나 왼쪽에서 보면 치켜든 어깨가 망토 위로 삐져나오므로 윗팔 아래만 그린다
-     pipe('armR'+sf,sl,lambda q,c,high=high:(lambda k:[lp(q['SR'],q['ER'],-.22+k)+q['C'][:,0]*-1.2,lp(q['SR'],q['ER'],max(.12,k)),lp(q['SR'],q['ER'],max(.5,k+.18)),lp(q['SR'],q['ER'],.92)+V(0,0,-.3),lp(q['ER'],q['WR'],.18),lp(q['ER'],q['WR'],.42)])(high(c)),[.6,2.6,3.7,4.3,4.6,4.7,4.6,4.2,3.1],tint=(np.interp(np.linspace(0,1,22),[0,.12,.30],[.12,.42,1])[:,None]*np.ones((1,25))).ravel(),ident='sleeveR',show=lambda c,vis=vis:vis(c) and not(mid(c) and azim(c)<0 and c['motion'] in ('idle','walk')),rough=.03,slim=lambda c:.74 if azim(c)>60 else 1.0)          # 뒤와 오른쪽에서는 소매가 망토에 덮인다
+     pipe('armR'+sf,sl,lambda q,c,high=high:(lambda k:[lp(q['SR'],q['ER'],-.22+k)+q['C'][:,0]*-1.2,lp(q['SR'],q['ER'],max(.12,k)),lp(q['SR'],q['ER'],max(.5,k+.18)),lp(q['SR'],q['ER'],.92)+V(0,0,-.3),lp(q['ER'],q['WR'],.18),lp(q['ER'],q['WR'],.42)])(high(c)),[.6,2.6,3.7,4.3,4.6,4.7,4.6,4.2,3.1],tint=(np.interp(np.linspace(0,1,22),[0,.12,.30],[.12,.42,1])[:,None]*np.ones((1,25))).ravel(),ident='sleeveR',show=lambda c,vis=vis:vis(c) and not(mid(c) and azim(c)<0 and calm(c)),rough=.03,slim=lambda c:.74 if azim(c)>60 else 1.0)          # 뒤와 오른쪽에서는 소매가 망토에 덮인다
      pipe('cuffarmR'+sf,br,lambda q,c:[lp(q['ER'],q['WR'],.30),lp(q['ER'],q['WR'],.6),lp(q['ER'],q['WR'],.96)],[3.45,3.25,2.9,2.55],ident='bracerR',show=vis,v=(.05,.95))
     ringed('handR',[Q0['butt'][1]]*3,lambda s,x,z:[('grip',1.0)],deep=.95,show=fore); ringed('handR',[Q0['butt'][1]]*3,lambda s,x,z:[('grip',1.0)],deep=.95,show=rear,tex='bhandR')
     # 옆에서는 배를 앞판(side 의 front) 쪽으로 조금 옮겨, 걸을 때 앞판과 몸통 사이가 비지 않게 한다. 깊이로 메우면 배가 나와 보이므로 허리는 가슴보다 깊지 않게 둔다
@@ -455,6 +464,7 @@ def feathers():
         uv=np.stack([np.broadcast_to(.5+.5*t[None],(n,5)),np.broadcast_to(np.linspace(0,1,n)[:,None],(n,5))],-1)
         add(n_,n_,quads(n,5,False),lambda c_,p=p,N=facing(p),q=len(PARTS)*2.4:blow(c_,p,np.linspace(0,1,p.shape[0])[:,None]*np.ones((1,5)),q,N).reshape(-1,3),uv.reshape(-1,2),alpha=True,ident=n_,show=lambda c,xm=float(np.median(xc)),m=k[0]=='m':front(c) and not(azim(c)>20 and (xm<-11 or m)),thin=.17)          # 오른쪽 앞에서 보면 왼 자락과 왼 어깨깃은 날이 서서 머리 뒤에 부스러기로 흩어진다
     X,Y=np.meshgrid(np.linspace(0,1024,70),np.linspace(200,1360,80)); x,z=GX(X),GZ(Y); y=np.interp(np.abs(x),[0,7,14],[-7.5,-7.0,-5.5])-.45*np.maximum(0,np.abs(x)-13)
+    neck=ss(60,68,z); y=y+3.2*neck; z=z-.62*np.maximum(0,z-61)-.85*ss(44,58,z)*np.clip(np.abs(x)-6,0,14)          # 판판한 바탕의 윗모서리. 가슴을 틀거나 숙이면 두건 옆으로 네모나게 솟으므로 목 쪽으로 눕히고 어깨선을 따라 바깥으로 갈수록 처지게 한다
     P=np.stack([x,y,z],-1); F_=quads(80,70,False); far=x.reshape(-1)[np.asarray(F_)].mean(1)<-12.5
     # 왼쪽으로 길게 나부끼는 자락은 따로: 걷는 동안 오른쪽 앞에서 보면 날이 서서 부스러기로 보인다
     for fs,sh in ((F_[~far],lambda c:abs(azim(c))<100),(F_[far],lambda c:-100<azim(c)<20)):
@@ -540,7 +550,7 @@ def solve(name,t):
         R,o=q['foot'+k]; J=q['P']+H@V(HIP*s,0,-.5); A=o-(q['A'+k]-(q['A'+k]))+R@V(0,0,ANKLE)
         T_=rot(f[4],f[3]); piv=V(0,BALL,0) if f[3]>0 else V(0,-2.5,0); flat=f[:3]+rot(f[4])@piv; A=flat+T_@(V(0,0,ANKLE)-piv); o=flat-T_@piv
         q['K'+k],A2=rig.bone2(J,A,rig.THIGH,rig.SHIN,rot(v['hip']*.25+f[4]*.8)@V(0,1,.05)); q['J'+k],q['A'+k]=J,A2; q['foot'+k]=(T_,o+A2-A)
-    if name!='idle': q['ER'],q['WR']=rig.bone2(q['SR'],q['WR'],rig.UPPER,rig.FORE,q['C']@V(.46,-.45,-.75)); q['EL'],q['WL']=rig.bone2(q['SL'],q['WL'],rig.UPPER,rig.FORE,q['C']@V(-.42,-.62,-.66))
+    if name!='idle': q['ER'],q['WR']=rig.bone2(q['SR'],q['WR'],rig.UPPER,rig.FORE,q['C']@V(*p.get('elbow',(.46,-.45,-.75)))); q['EL'],q['WL']=rig.bone2(q['SL'],q['WL'],rig.UPPER,rig.FORE,q['C']@V(-.42,-.62,-.66))
     return q
 import moves          # 달리기·구르기·시전·죽음(moves.py)
 rig.STEP.update(moves.STEP); rig.FRAMES.update(moves.FRAMES); rig.LOOP=rig.LOOP+('run','channel'); MOTION.update(moves.MOTION); GROUPS=moves.GROUPS

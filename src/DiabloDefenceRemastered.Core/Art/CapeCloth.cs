@@ -14,7 +14,7 @@ public sealed class CapeCloth
     private const float Thick = .7f, Floor = .35f, TopSpeed = 300f;
     private const float Loose = .6f, Rear = .9f;                               // 등 한가운데 긴 깃이 제 모양으로 돌아가려는 힘과 몸을 따라가는 몫에서 덜어 내는 몫
     private const float Catch = 14f, Kick = 70f;                               // 들리는 뒤꿈치에 걸린 자락이 올라가는 세기와, 그 뒤꿈치 빠르기의 끝(px/초)
-    private const float MostTwist = .95f;                                      // 그림 속 몸이 먼저 돌았을 때 끝단이 남는 각의 끝(라디안)
+    private const float MostTwist = .8f;                                       // 그림 속 몸이 먼저 돌았을 때 끝단이 남는 각의 끝(라디안)
     private const int Sub = 8;
 
     private readonly record struct Link(int A, int B, float Length, float Soft);
@@ -93,7 +93,7 @@ public sealed class CapeCloth
 
     /// <summary>
     /// 그림 속 몸이 천을 푸는 몸보다 <paramref name="ahead"/>(라디안)만큼 먼저 돌아 있을 때 그 점을 그릴 자리(그림 속 몸에서 본 좌표).
-    /// 어깨는 몸을 따라가고, 끝단은 세상에 남은 채 늦게 따라온다. 그대로 얹으면 긴 깃까지 한 번에 돌아 튀어 보인다.
+    /// 어깨와 등의 깃은 몸을 따라가고, 아래쪽 끝단은 세상에 남은 채 늦게 따라온다. 그대로 얹으면 긴 깃까지 한 번에 돌아 튀어 보인다.
     /// </summary>
     public Vector3 Trailing(int point, float ahead, float dip = 0f)
     {
@@ -105,10 +105,19 @@ public sealed class CapeCloth
             p.X *= 1f - .10f * lift;
             p.Z += 4.5f * lift;
         }
-        float angle = Math.Clamp(ahead, -MostTwist, MostTwist) * Smooth(58f, 24f, _rest[point].Z);
+        float angle = Math.Clamp(ahead, -MostTwist, MostTwist) * Smooth(46f, 18f, _rest[point].Z);
         if (angle == 0f) return p;
         var (sin, cos) = MathF.SinCos(-angle);
         return new(p.X * cos - p.Y * sin, p.X * sin + p.Y * cos, p.Z);
+    }
+
+    /// <summary>
+    /// 자세가 사이 없이 <paramref name="from"/> 에서 <paramref name="to"/> 로 갈아 끼워졌다. 어깨 쪽 천은 몸과 함께 옮기고 끝단은 조금만 옮긴다.
+    /// 천이 뒤늦게 따라오게 두면 그동안 어깨와 등이 망토를 뚫고 나온다.
+    /// </summary>
+    public void Jump(CapeBody from, CapeBody to)
+    {
+        for (int i = 0; i < _x.Length; i++) _x[i] += (to.Carry(_rest[i]) - from.Carry(_rest[i])) * (.2f + .8f * Smooth(18f, 50f, _rest[i].Z));
     }
 
     /// <summary>몸이 갑자기 빨라지거나 멎었다. 천에 남은 빠르기를 몸에서 본 <paramref name="speed"/>(px/초)만큼 더한다. 몸에 붙은 줄은 그대로다.</summary>
@@ -118,7 +127,10 @@ public sealed class CapeCloth
     }
 
     /// <summary>한 걸음(<see cref="Dt"/>). 몸은 <paramref name="from"/> 에서 <paramref name="to"/> 로 가고, <paramref name="wind"/> 는 몸에서 본 바람(px/초)이다.</summary>
-    public void Step(CapeBody from, CapeBody to, Vector3 wind)
+    /// <param name="free">몸이 크게 도는 중이라 자락이 팔과 지팡이에 걸리지 않는다. 걸리면 끝이 어깨 위로 솟는다.</param>
+    /// <param name="wrap">몸을 돌아 앞섶을 덮지 못하게 막는 몫(0~1).</param>
+    /// <param name="aloft">등 뒤 끝단이 적어도 들려 있을 각(라디안). 곧게 드리우면 0이다.</param>
+    public void Step(CapeBody from, CapeBody to, Vector3 wind, bool free = false, float wrap = 0f, float aloft = 0f)
     {
         const float h = Dt / Sub, damp = Drag * h;
         int pins = _pinned * _cols;
@@ -165,7 +177,51 @@ public sealed class CapeCloth
                 float far = d.LengthSquared();
                 if (far > _reach[i] * _reach[i]) _x[i] = root + d * (_reach[i] / MathF.Sqrt(far));
             }
-            Collide(from, to, u, h, pins);
+            Collide(from, to, u, h, pins, free);
+        }
+        if (wrap > 0f) Unwrap(to, wrap, pins);
+        if (aloft > 0f) Hoist(to, aloft, pins);
+    }
+
+    // 뛰다 돌아서면 맞바람이 잠깐 멎어 날리던 망토가 골반과 두 다리를 덮으며 처진다. 위에서부터 마디마다 뒤로 들어 이어 붙이므로 길이는 그대로다. 이미 더 들린 마디는 돌리지 않는다
+    private void Hoist(CapeBody to, float aloft, int pins)
+    {
+        for (int i = pins; i < _x.Length; i++)
+        {
+            var home = to.Carry(_rest[i]) - to.Carry(new Vector3(0f, 0f, _rest[i].Z));
+            float least = aloft * Smooth(60f, 44f, _rest[i].Z) * Smooth(-.7f, .2f, -home.Y / MathF.Max(1f, MathF.Sqrt(home.X * home.X + home.Y * home.Y)));
+            int up = i - _cols;
+            var d = _x[i] - (up < pins ? _x[up] : _old[up]);
+            _old[i] = _x[i];
+            float now = MathF.Atan2(-d.Y, -d.Z);
+            var (sin, cos) = now < least && now > -MathF.PI / 2f ? MathF.SinCos(least - now) : (0f, 1f);
+            var v = _v[i];
+            _x[i] = _x[up] + new Vector3(d.X, d.Y * cos + d.Z * sin, d.Z * cos - d.Y * sin);
+            _v[i] = new(v.X, v.Y * cos + v.Z * sin, v.Z * cos - v.Y * sin);
+        }
+    }
+
+    // 몸이 휙 돌면 뒤에 남은 천이 옆구리를 돌아 가슴과 허리를 덮는다. 제 자리보다 앞섶 쪽으로 넘어온 깃은 몸과 함께 돌린다. 등 쪽으로는 막지 않는다
+    private void Unwrap(CapeBody to, float wrap, int pins)
+    {
+        for (int i = pins; i < _x.Length; i++)
+        {
+            float z = _rest[i].Z;
+            var axis = to.Carry(new Vector3(0f, 0f, z));
+            var (home, d) = (to.Carry(_rest[i]) - axis, _x[i] - axis);
+            if (home.X * home.X + home.Y * home.Y < 4f || d.X * d.X + d.Y * d.Y < 4f) continue;
+            // 등 한가운데가 0이고 양옆으로 갈수록 크다. 앞섶의 한가운데를 넘어간 깃이 반대쪽에서 온 것으로 읽히지 않게 제 자리에서 돈 만큼으로 잰다
+            float rest = MathF.Atan2(home.X, -home.Y), now = rest + MathF.IEEERemainder(MathF.Atan2(d.X, -d.Y) - rest, MathF.Tau);
+            float side = Math.Clamp(rest / .5f, -1f, 1f), slack = .12f + .4f * Smooth(48f, 16f, z), wide = slack + .8f;
+            float right = rest + slack + (wide - slack) * (1f - MathF.Max(0f, side)), left = rest - slack - (wide - slack) * (1f + MathF.Min(0f, side));
+            right += (rest + MathF.PI - right) * (1f - wrap);
+            left += (rest - MathF.PI - left) * (1f - wrap);
+            float kept = Math.Clamp(now, left, right);
+            if (kept == now) continue;
+            var (sin, cos) = MathF.SinCos(kept - now);
+            var v = _v[i];
+            _x[i] = axis + new Vector3(d.X * cos - d.Y * sin, d.X * sin + d.Y * cos, d.Z);
+            _v[i] = new(v.X * cos - v.Y * sin, v.X * sin + v.Y * cos, v.Z);
         }
     }
 
@@ -182,7 +238,7 @@ public sealed class CapeCloth
         return Catch * lift * Smooth(34f, 14f, _rest[i].Z);
     }
 
-    private void Collide(CapeBody from, CapeBody to, float u, float h, int pins)
+    private void Collide(CapeBody from, CapeBody to, float u, float h, int pins, bool free)
     {
         Span<Vector3> root = stackalloc Vector3[CapeBody.Capsules], axis = stackalloc Vector3[CapeBody.Capsules];
         Span<float> square = stackalloc float[CapeBody.Capsules];
@@ -198,6 +254,7 @@ public sealed class CapeCloth
             bool touch = false;
             for (int k = 0; k < CapeBody.Capsules; k++)
             {
+                if (free && to.Out[k] != default) continue;
                 float t = Math.Clamp(Vector3.Dot(p - root[k], axis[k]) * square[k], 0f, 1f);
                 var d = p - root[k] - axis[k] * t;
                 float r = to.Ra[k] + (to.Rb[k] - to.Ra[k]) * t + Thick;
@@ -237,6 +294,17 @@ public sealed class CapeBody
     public readonly Vector3[] Out = new Vector3[Capsules];
 
     public Vector3 Carry(Vector3 p) => X * p.X + Y * p.Y + Z * p.Z + At;
+
+    /// <summary>다리는 두고 허리 위를 <paramref name="waist"/> 둘레로 튼다(라디안, <see cref="HeroMesh.Follow"/>의 <c>aim</c>과 같은 쪽).</summary>
+    public void Twist(Vector3 waist, float aim)
+    {
+        if (aim == 0f) return;
+        var (sin, cos) = MathF.SinCos(aim);
+        (X, Y, Z, At) = (Spin(X), Spin(Y), Spin(Z), waist + Spin(At - waist));
+        for (int i = HeroMesh.Shanks; i < Capsules; i++) (A[i], B[i], Out[i]) = (waist + Spin(A[i] - waist), waist + Spin(B[i] - waist), Spin(Out[i]));
+
+        Vector3 Spin(Vector3 v) => new(v.X * cos - v.Y * sin, v.X * sin + v.Y * cos, v.Z);
+    }
 
     /// <summary>두 자세 사이.</summary>
     public void Blend(CapeBody a, CapeBody b, float t)

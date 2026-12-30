@@ -1,4 +1,5 @@
 using DiabloDefenceRemastered.Core.Art;
+using DiabloDefenceRemastered.Tests.Data;
 
 namespace DiabloDefenceRemastered.Tests.Art;
 
@@ -47,6 +48,24 @@ public class CapeClothTests
         Assert.Equal(cloth.Points[4 * Columns], cloth.Trailing(4 * Columns, 0f, 1.8f));
         Assert.Equal(cloth.Points[0], cloth.Trailing(0, 0f, 1.8f));
         Assert.Equal(hem, cloth.Trailing(corner, 0f));
+    }
+
+    /// <summary>크게 도는 동안에는 자락이 팔을 없는 것처럼 지나간다. 평소에는 팔에 걸린다.</summary>
+    [Fact]
+    public void Free_PassesTheArm()
+    {
+        var (bare, armed) = (Body(), Body());
+        // 망토가 지나는 자리에 가로놓인 팔
+        (armed.A[4], armed.B[4], armed.Ra[4], armed.Rb[4], armed.Out[4]) = (new(-30f, -16f, 36f), new(30f, -16f, 36f), 3f, 3f, -Vector3.UnitY);
+        var (alone, caught, free) = (Hung(bare), Hung(armed), Hung(armed));
+        for (int i = 0; i < 20; i++)
+        {
+            alone.Step(bare, bare, default);
+            caught.Step(armed, armed, default);
+            free.Step(armed, armed, default, free: true);
+        }
+        Assert.True(alone.Points.SequenceEqual(free.Points));
+        Assert.False(alone.Points.SequenceEqual(caught.Points));
     }
 
     /// <summary>끝단의 평균 자리.</summary>
@@ -209,6 +228,105 @@ public class CapeClothTests
         Assert.Equal(cloth.Points[end], cloth.Trailing(end, 0f));
     }
 
+    /// <summary>몸이 휙 돌아도 뒤에 남은 자락이 옆구리를 돌아 앞섶을 덮지 않는다. 막지 않으면 넘어온다. 가만히 드리운 망토는 막아도 그대로다.</summary>
+    [Fact]
+    public void Wrap_KeepsTheFrontOpen()
+    {
+        var body = Body();
+        var (loose, kept, still, held) = (Hung(body), Hung(body), Hung(body), Hung(body));
+        // 등 한가운데를 0으로 하는 각이 펼친 모양의 끝(90도)보다 얼마나 앞으로 넘어왔나
+        static float Over(CapeCloth cloth) => cloth.Points[(Pinned * Columns)..].ToArray().Max(p => MathF.Abs(MathF.Atan2(p.X, -p.Y))) - MathF.PI / 2f;
+        float open = 0f, shut = 0f;
+        for (int i = 0; i < 60; i++)
+        {
+            still.Step(body, body, default);
+            held.Step(body, body, default, wrap: 1f);
+            if (i is >= 20 and < 30)
+                foreach (var cloth in (CapeCloth[])[loose, kept]) cloth.Turn(MathF.PI / 10f);
+            loose.Step(body, body, default);
+            kept.Step(body, body, default, wrap: i < 20 ? 0f : 1f);
+            Whole(loose, body);
+            if (i < 20) continue;
+            (open, shut) = (MathF.Max(open, Over(loose)), MathF.Max(shut, Over(kept)));
+            foreach (var p in kept.Points) Assert.True(float.IsFinite(p.X + p.Y + p.Z));
+        }
+        Assert.True(open > .8f, $"막지 않아도 {open:F2}라디안만 넘어온다");
+        Assert.True(shut < .53f, $"{shut:F2}라디안 넘어왔다");
+        Assert.True(still.Points.SequenceEqual(held.Points));
+    }
+
+    /// <summary>주인공의 망토처럼 한쪽 자락이 옆구리를 지나 앞까지 와 있어도, 앞섶 너머로 넘어간 깃은 넘어온 쪽으로 되돌린다. 반대쪽에서 온 것으로 읽으면 등 뒤로 한 바퀴 튄다.</summary>
+    [Theory]
+    [InlineData(1f)]
+    [InlineData(-1f)]
+    public void Wrap_BringsTheLongSideBackTheWayItCame(float side)
+    {
+        var body = Body();
+        // 등 한가운데가 0일 때 한쪽은 1.2, 긴 쪽은 2.4라디안까지 두른 망토
+        var rest = Rest();
+        static float Around(Vector3 p) => MathF.Atan2(p.X, -p.Y);
+        for (int i = 0; i < rest.Length; i++)
+        {
+            float a = side * (1.8f * (i % Columns / (Columns - 1f)) * 2f - 1.2f), reach = MathF.Sqrt(rest[i].X * rest[i].X + rest[i].Y * rest[i].Y);
+            rest[i] = new(reach * MathF.Sin(a), -reach * MathF.Cos(a), rest[i].Z);
+        }
+        var cloth = new CapeCloth(rest, Rows, Columns, Pinned);
+        cloth.Reset(body);
+        // 끝이 앞섶의 한가운데를 넘어가도록 돌린다
+        cloth.Turn(-side * 1.1f);
+        int end = 6 * Columns - 1;
+        Assert.True(Around(cloth.Points[end]) * side < 0f);
+        cloth.Step(body, body, default, wrap: 1f);
+        for (int r = Pinned; r < Rows; r++)
+        {
+            int i = (r + 1) * Columns - 1;
+            float past = side * MathF.IEEERemainder(Around(cloth.Points[i]) - Around(rest[i]), MathF.Tau);
+            Assert.InRange(past, 0f, .6f);
+        }
+    }
+
+    /// <summary>뛰다 돌아서는 동안에는 바람이 없어도 등 뒤의 끝단이 들려 있다. 어깨에 붙은 줄은 그대로이고, 바람에 이미 더 들린 망토는 거의 그대로다.</summary>
+    [Fact]
+    public void Aloft_KeepsTheHemOffTheLegs()
+    {
+        var body = Body();
+        var (loose, kept, blown, both) = (Hung(body), Hung(body), Hung(body), Hung(body));
+        var gale = new Vector3(0f, -230f, 0f);
+        for (int i = 0; i < 60; i++)
+        {
+            loose.Step(body, body, default);
+            kept.Step(body, body, default, aloft: 1f);
+            blown.Step(body, body, gale);
+            both.Step(body, body, gale, aloft: i < 30 ? 0f : .3f);
+            Whole(kept, body);
+        }
+        Assert.True(Hem(kept).Z > Hem(loose).Z + 10f && Hem(kept).Y < Hem(loose).Y - 10f, $"{Hem(loose)} → {Hem(kept)}");
+        Assert.True(loose.Points[..(Pinned * Columns)].SequenceEqual(kept.Points[..(Pinned * Columns)]));
+        int middle = (Rows - 1) * Columns + Columns / 2;
+        Assert.InRange(Vector3.Distance(blown.Points[middle], both.Points[middle]), 0f, 1f);
+    }
+
+    /// <summary>상체를 틀면 망토가 걸린 자리와 팔은 허리 둘레로 함께 돌고, 다리는 그대로다.</summary>
+    [Fact]
+    public void Twist_CarriesTheShouldersAndLeavesTheLegs()
+    {
+        var mesh = HeroMesh.Read(File.OpenRead(Path.Combine(RealData.RepoRoot(), "src", "DiabloDefenceRemastered", "OwnAssets", "heroes", "crow.mesh")));
+        var fire = mesh.Find("fire")!;
+        int cell = fire.First + HeroCast.Release - 1;
+        var (body, was, waist) = (new CapeBody(), mesh.Body(cell), mesh.Waist(cell, -1));
+        body.Blend(was, was, 0f);
+        body.Twist(waist, .7f);
+        var turn = Matrix4x4.CreateRotationZ(.7f);
+        foreach (var p in new[] { new Vector3(0f, -9f, 62f), new Vector3(12f, 3f, 58f) })
+            Assert.InRange(Vector3.Distance(waist + Vector3.TransformNormal(was.Carry(p) - waist, turn), body.Carry(p)), 0f, .01f);
+        for (int i = 0; i < HeroMesh.Shanks; i++) Assert.Equal((was.A[i], was.B[i]), (body.A[i], body.B[i]));
+        // 그리는 몸(Follow)의 수정도 같은 쪽으로 같은 만큼 돈다
+        mesh.Follow(cell, 1f, planted: true);
+        var gem = mesh.LiveGem;
+        mesh.Follow(cell, 1f, planted: true, aim: .7f);
+        Assert.InRange(Vector3.Distance(waist + Vector3.TransformNormal(gem - waist, turn), mesh.LiveGem), 0f, .05f);
+    }
+
     [Fact]
     public void SameMotion_SameCloth_NoGarbage()
     {
@@ -217,9 +335,9 @@ public class CapeClothTests
         one.Step(a, b, new Vector3(20f, -40f, 0f));
         two.Step(a, b, new Vector3(20f, -40f, 0f));
         long before = GC.GetAllocatedBytesForCurrentThread();
-        for (int i = 0; i < 60; i++) one.Step(i % 2 == 0 ? b : a, i % 2 == 0 ? a : b, new Vector3(20f, -40f, 0f));
+        for (int i = 0; i < 60; i++) one.Step(i % 2 == 0 ? b : a, i % 2 == 0 ? a : b, new Vector3(20f, -40f, 0f), wrap: 1f, aloft: 1f);
         Assert.Equal(0, GC.GetAllocatedBytesForCurrentThread() - before);
-        for (int i = 0; i < 60; i++) two.Step(i % 2 == 0 ? b : a, i % 2 == 0 ? a : b, new Vector3(20f, -40f, 0f));
+        for (int i = 0; i < 60; i++) two.Step(i % 2 == 0 ? b : a, i % 2 == 0 ? a : b, new Vector3(20f, -40f, 0f), wrap: 1f, aloft: 1f);
         Assert.Equal(one.Points.ToArray(), two.Points.ToArray());
     }
 
