@@ -390,42 +390,78 @@ public class HeroStepsTests
         Assert.All(cells, c => Assert.InRange(Vector3.Distance(mesh.Gem(c), mesh.Gem(cells[0])), 0f, 2.6f));
     }
 
-    /// <summary>어느 쪽으로 걸어도 두 발이 함께 땅에서 미끄러지는 때가 짧다. 위아래로는 화면에서 같은 빠르기라도 땅을 두 배 가므로 다리가 닿는 데까지 보폭을 늘린다.</summary>
+    /// <summary>어느 쪽으로 걷고 뛰어도 디딘 발은 옆으로 갈 때만큼 땅에 붙어 있다. 위아래로는 화면에서 같은 빠르기라도 땅을 두 배 가므로, 걸음을 앞당기고 보폭을 늘려 따라잡는다.</summary>
     [Theory]
-    [InlineData(1, 0)]
-    [InlineData(0, 1)]
-    [InlineData(0, -1)]
-    [InlineData(1, 1)]
-    [InlineData(-1, -1)]
-    public void Walk_KeepsAFootDownInEveryDirection(int x, int y)
+    [InlineData("walk", 66f, 1, 0, 7.5f)]
+    [InlineData("walk", 66f, 0, 1, 7.5f)]
+    [InlineData("walk", 66f, 0, -1, 7.5f)]
+    [InlineData("walk", 66f, 1, 1, 7.5f)]
+    [InlineData("walk", 66f, -1, -1, 7.5f)]
+    [InlineData("run", 148f, 1, 0, 1.5f)]
+    [InlineData("run", 148f, 0, 1, 1.5f)]
+    [InlineData("run", 148f, 0, -1, 1.5f)]
+    [InlineData("run", 148f, 1, 1, 1.5f)]
+    [InlineData("run", 148f, -1, -1, 1.5f)]
+    public void Steps_HoldTheGroundInEveryDirection(string name, float speed, int x, int y, float most)
     {
         var mesh = Mesh();
-        var walk = mesh.Find("walk")!;
+        var motion = mesh.Find(name)!;
         var way = Vector2.Normalize(new(x, y));
-        int dir = FacingMath.ToColumn(way, 8);
-        const float speed = 66f;
+        int dir = FacingMath.ToColumn(way, 8), falls = 0;
         var (steps, pos) = (new HeroSteps(), Vector2.Zero);
         steps.Reset(dir);
-        var was = new Vector2[2];
-        int loose = 0, run = 0, longest = 0, frames = 0;
-        // 그림의 걸음은 95px/초로 만들었고, 게임은 실제 빠르기에 맞춰 시계를 늦춘다
-        for (int i = 0; i < 320; i++)
+        var was = new Vector2?[4];
+        float slid = 0f, perTick = name == "run" ? World.Dt / motion.Step : World.Dt / motion.Step * speed / 95f;
+        for (int i = 0; i < 480; i++)
         {
             pos += way * speed * World.Dt;
-            var shot = steps.Show(mesh, walk, 0, 2f + i * World.Dt / walk.Step * speed / 95f, dir, null, pos, World.Dt, way, 95f);
+            var shot = steps.Show(mesh, motion, 0, HeroGait.First + .4f + i * perTick, dir, null, pos, World.Dt, way, 95f);
             mesh.Follow(shot.Cell, 1f, next: shot.Next, part: shot.Part, stride: shot.Feet, planted: true);
-            Vector2[] now = [pos + mesh.OnFloor(mesh.LiveFeet.Right, shot.Face).Ground, pos + mesh.OnFloor(mesh.LiveFeet.Left, shot.Face).Ground];
-            bool slides = MathF.Min(Moved(0), Moved(1)) > .6f;
-            was = now;
-            if (i < 80) continue;
-            frames++;
-            loose += slides ? 1 : 0;
-            run = slides ? run + 1 : 0;
-            longest = Math.Max(longest, run);
-
-            float Moved(int side) => ((now[side] - was[side]) * new Vector2(1f, 2f)).Length();
+            if (i == 120) (falls, slid) = (steps.Falls, 0f);
+            for (int side = 0; side < 2; side++)
+            {
+                var (heel, ball) = side == 0 ? (mesh.LiveFeet.Right, mesh.LiveBalls.Right) : (mesh.LiveFeet.Left, mesh.LiveBalls.Left);
+                bool down = MathF.Min(heel.Z, ball.Z) < 1.1f;
+                Vector2 h = pos + mesh.OnFloor(heel with { Z = 0f }, shot.Face).Ground, b = pos + mesh.OnFloor(ball with { Z = 0f }, shot.Face).Ground;
+                // 뒤꿈치와 앞꿈치 가운데 땅에 닿은 쪽
+                var (at, held) = heel.Z < ball.Z - .15f ? (h, was[side]) : (b, was[side + 2]);
+                if (down && held is { } last) slid += Vector2.Distance(at, last);
+                (was[side], was[side + 2]) = (down ? h : null, down ? b : null);
+            }
         }
-        Assert.True(longest <= 22 && loose < .55f * frames, $"{longest}프레임 잇따라, 모두 {loose}/{frames}");
+        falls = steps.Falls - falls;
+        Assert.InRange(falls, 8, 40);
+        Assert.True(slid / falls < most, $"한 걸음에 {slid / falls:F1}px");
+    }
+
+    /// <summary>땅을 더 가는 위아래로는 걸음이 잦다. 옆으로는 만들어 둔 걸음 그대로고, 어느 쪽이든 박자는 고르다.</summary>
+    [Theory]
+    [InlineData("walk", 66f)]
+    [InlineData("run", 148f)]
+    public void Steps_QuickenWhereTheGroundIsLonger(string name, float speed)
+    {
+        Assert.Equal(1f, HeroBlend.Cadence(name, Vector2.UnitX), 4);
+        Assert.InRange(HeroBlend.Cadence(name, Vector2.UnitY), 1.2f, 1.5f);
+        var mesh = Mesh();
+        var motion = mesh.Find(name)!;
+        foreach (var way in new[] { Vector2.UnitX, Vector2.UnitY, -Vector2.UnitY, Vector2.Normalize(Vector2.One) })
+        {
+            int dir = FacingMath.ToColumn(way, 8);
+            var steps = new HeroSteps();
+            steps.Reset(dir);
+            var ticks = new List<int>();
+            float perTick = name == "run" ? World.Dt / motion.Step : World.Dt / motion.Step * speed / 95f;
+            for (int i = 0; i < 600; i++)
+            {
+                int was = steps.Falls;
+                // 판의 시계는 한 바퀴마다 되감긴다
+                steps.Show(mesh, motion, 0, (HeroGait.First + .4f + i * perTick) % motion.Frames, dir, null, way * (speed * World.Dt * i), World.Dt, way, 95f);
+                if (steps.Falls != was) ticks.Add(i);
+            }
+            float half = motion.Frames / 2f / perTick / HeroBlend.Cadence(name, way);
+            for (int i = 2; i < ticks.Count; i++) Assert.InRange(ticks[i] - ticks[i - 1], half - 1.6f, half + 1.6f);
+            Assert.InRange(ticks.Count, (int)(600 / half) - 1, (int)(600 / half) + 1);
+        }
     }
 
     /// <summary>원소 자세가 없는 짧은 주문도 나가기 전에 다 돌아서 있다.</summary>
@@ -641,7 +677,7 @@ public class HeroStepsTests
     public void WalkClock_WrapsBothWays()
     {
         var walk = Mesh().Find("walk")!;
-        var extra = HeroBlend.WalkExtra(-Vector2.UnitY);
+        var extra = HeroBlend.WalkExtra("walk", -Vector2.UnitY);
         for (float at = 0f; at < 16f; at += .25f)
         {
             var here = HeroBlend.Plant(walk, at, extra, 66f);

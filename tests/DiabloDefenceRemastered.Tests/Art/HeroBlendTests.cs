@@ -13,7 +13,7 @@ public class HeroBlendTests
         var motion = mesh.Find(name)!;
         float at = time / motion.Step;
         var shot = gait.Show(mesh, motion, at, dt);
-        var stride = name == "walk" ? HeroBlend.Plant(mesh, motion, at, shot.Cell, extra, speed / mesh.Size) : default;
+        var stride = HeroBlend.Plant(mesh, motion, at, shot.Cell, extra, speed / mesh.Size);
         mesh.Follow(shot.Cell, 1f, next: shot.Walks ? shot.Next : -1, part: shot.Walks ? shot.Part : 0f, stride: stride, planted: true);
         return (shot, at);
     }
@@ -55,7 +55,8 @@ public class HeroBlendTests
         var walk = mesh.Find("walk")!;
         var direction = Vector2.Normalize(new(x, y));
         float yaw = HeroMesh.Yaw(FacingMath.ToColumn(direction, 8));
-        var extra = HeroBlend.WalkExtra(direction);
+        var extra = HeroBlend.WalkExtra("walk", direction);
+        float pace = 95f / HeroBlend.Cadence("walk", direction);    // 걸음을 앞당긴 만큼 한 장에 몸이 덜 간다
         if (y == 0) Assert.Equal(Vector2.Zero, extra);
         foreach (int start in new[] { 0, walk.Frames / 2 })
         {
@@ -67,7 +68,7 @@ public class HeroBlendTests
                 Step(mesh, ref gait, "walk", time, 0f, extra);
                 var foot = start == 0 ? mesh.LiveFeet.Left : mesh.LiveFeet.Right;
                 var toe = start == 0 ? mesh.LiveBalls.Left : mesh.LiveBalls.Right;
-                Vector2 ground = direction * (95f * time);
+                Vector2 ground = direction * (pace * time);
                 var h = ground + mesh.OnFloor(foot, yaw).Ground;
                 var b = ground + mesh.OnFloor(toe, yaw).Ground;
                 heel ??= h;
@@ -89,7 +90,7 @@ public class HeroBlendTests
     {
         var mesh = Mesh();
         var walk = mesh.Find("walk")!;
-        var extra = HeroBlend.WalkExtra(Vector2.Normalize(new(x, y)));
+        var extra = HeroBlend.WalkExtra("walk", Vector2.Normalize(new(x, y)));
         foreach (int fall in new[] { walk.Frames, walk.Frames * 3 / 2 })
         {
             float landed = Height(fall + .5f), over = Height(fall + 3.5f);
@@ -109,7 +110,7 @@ public class HeroBlendTests
     {
         var mesh = Mesh();
         var walk = mesh.Find("walk")!;
-        var extra = HeroBlend.WalkExtra(Vector2.UnitY);
+        var extra = HeroBlend.WalkExtra("walk", Vector2.UnitY);
         var gait = new HeroGait();
         for (int i = 0; i <= walk.Frames * 8; i++)
         {
@@ -213,7 +214,7 @@ public class HeroBlendTests
         var mesh = Mesh();
         var walk = mesh.Find("walk")!;
         int held = mesh.Find(HeroBlade.Held)!.First;
-        var stride = HeroBlend.Plant(walk, .5f, HeroBlend.WalkExtra(Vector2.UnitY), 95f / mesh.Size);
+        var stride = HeroBlend.Plant(walk, .5f, HeroBlend.WalkExtra("walk", Vector2.UnitY), 95f / mesh.Size);
         mesh.Follow(walk.First, 1f, next: walk.First + 1, part: .5f, stride: stride, planted: true);
         var feet = mesh.LiveFeet;
         var gem = mesh.LiveGem;

@@ -26,7 +26,8 @@ public struct HeroGait
     private string? _set;           // 갈아 끼운 묶음
     private float _age;             // 멈춘 뒤로 지난 시간
     private int _step;              // 멈추는 장 가운데 보인 것
-    private float _shift;           // 판의 시계에 더할 장. 돌아서며 디딘 발이 있던 자리에서 걸음을 잇는다
+    private float _shift;           // 판의 시계에 더할 장. 돌아서며 디딘 발이 있던 자리에서 걸음을 잇고, 땅을 더 가는 쪽으로는 걸음을 앞당긴다
+    private float _clock;           // 지난번에 받은 판의 시계
 
     /// <summary>다른 동작을 보였다. 거기서 돌아올 때는 나서거나 멈추는 장을 끼우지 않는다.</summary>
     public void Clear() => this = default;
@@ -43,7 +44,7 @@ public struct HeroGait
     public void Leave(string motion, float at, bool lunged)
     {
         this = default;
-        (_shift, _last) = (First + .4f - at, lunged ? motion : "idle");
+        (_shift, _clock, _last) = (First + .4f - at, at, lunged ? motion : "idle");
         // 앞무릎을 굽힌 채 첫발을 민다
         if (lunged) (_set, _start, _left) = (motion == "run" ? "push_run" : "push_walk", First, 2);
     }
@@ -63,7 +64,7 @@ public struct HeroGait
             if (off < gap) (best, gap, y) = (i, off, along);
         }
         this = default;
-        (_last, _at) = (motion.Name, at);
+        (_last, _at, _clock) = (motion.Name, at, at);
         if (best < 0) return;
         float step = y - Along((best + 1) % motion.Frames);
         _shift = best + (step > 1e-3f ? Math.Clamp((y - ahead) / step, 0f, .9f) : 0f) - at;
@@ -72,7 +73,7 @@ public struct HeroGait
 
         float Along(int i)
         {
-            var stride = motion.Name == "walk" ? HeroBlend.Plant(motion, i, extra, speed) : default;
+            var stride = HeroBlend.Plant(motion, i, extra, speed);
             return mesh.Sole(motion.First + i, side).Y + (side == 0 ? stride.Right : stride.Left).Y;
         }
     }
@@ -88,7 +89,8 @@ public struct HeroGait
     }
 
     /// <param name="at">걸음의 시계를 장으로 바꾼 값(소수). 서 있으면 보일 장의 번호(0부터).</param>
-    public Shot Show(HeroMesh mesh, HeroMesh.Motion motion, float at, float dt)
+    /// <param name="cadence">걸음을 판의 시계보다 빨리 옮기는 배율(<see cref="HeroBlend.Cadence"/>).</param>
+    public Shot Show(HeroMesh mesh, HeroMesh.Motion motion, float at, float dt, float cadence = 1f)
     {
         var last = _last;
         float was = _at;
@@ -97,6 +99,8 @@ public struct HeroGait
             (_last, _at, _shift) = (motion.Name, at, 0f);
             return Stand(mesh, motion, last, was, at, dt);
         }
+        if (last is "walk" or "run") _shift += (cadence - 1f) * Math.Clamp(MathF.IEEERemainder(at - _clock, motion.Frames), 0f, 4f);
+        _clock = at;
         at += _shift;
         (_last, _at) = (motion.Name, at);
 

@@ -50,6 +50,7 @@ public sealed class HeroSteps
     private bool _walked;                   // 지난번에 걷는 장을 보였나
     private float _faced;                   // 지난번에 보인 각
     private Vector2 _extra;                 // 걷는 방향에 맞춰 더할 보폭
+    private float _cadence = 1f;            // 걷는 방향에 맞춰 걸음을 앞당기는 배율
     private float _channel;                 // 채널을 시작하거나 멈춘 뒤로 지난 시간
 
     private bool _reins;                    // 뛰다가 멈춰 쏘는 중인가
@@ -87,8 +88,10 @@ public sealed class HeroSteps
     public Shot Show(HeroMesh mesh, HeroMesh.Motion motion, int frame, float at, int dir, HeroCast.Shot? cast, Vector2 pos, float dt, Vector2? way = null, float speed = 0f, float left = 0f)
     {
         // 걷다가 방향을 조금 틀면 보폭도 이어서 바꾼다. 막 걷기 시작했으면 지난 걸음의 것을 쓰지 않는다
-        var goal = motion.Name == "walk" && way is { } going ? HeroBlend.WalkExtra(going) : default;
-        _extra = _walked && _last == "walk" && Vector2.DistanceSquared(_extra, goal) >= 1e-6f ? Vector2.Lerp(_extra, goal, 1f - MathF.Exp(-30f * dt)) : goal;
+        float cadence = way is { } to ? HeroBlend.Cadence(motion.Name, to) : 1f;
+        var goal = motion.Name is "walk" or "run" && way is { } going ? HeroBlend.WalkExtra(motion.Name, going) : default;
+        float near = _walked && _last is "walk" or "run" ? 1f - MathF.Exp(-30f * dt) : 1f;
+        (_extra, _cadence) = (Vector2.DistanceSquared(_extra, goal) >= 1e-6f ? Vector2.Lerp(_extra, goal, near) : goal, _cadence + (cadence - _cadence) * near);
         float linger = _linger;
         bool known = _last is not null;
         int rested = _rests;
@@ -188,10 +191,10 @@ public sealed class HeroSteps
             return new(pose, -1, pose, 0f, false, face, rooted ? mesh.Stay(pose, OnBody(mesh, pos - _spot, face)) : default, 0f);
         }
         _rooted = false;
-        var shot = _gait.Show(mesh, motion, at, dt);
+        var shot = _gait.Show(mesh, motion, at, dt, _cadence);
         if (!walks && pose >= 0) return new(pose, -1, pose, 0f, false, face, default, 0f);
         if (!walks) return new(shot.Cell, pose, shot.Next, shot.Part, false, face, Halted(mesh, shot.Cell, face, pos), 0f);
-        return Keep(mesh, new Shot(shot.Cell, pose, shot.Next, shot.Part, shot.Walks, face, name == "walk" ? HeroBlend.Plant(mesh, motion, shot.At, shot.Cell, extra, speed / mesh.Size) : default, 0f), pos);
+        return Keep(mesh, new Shot(shot.Cell, pose, shot.Next, shot.Part, shot.Walks, face, HeroBlend.Plant(mesh, motion, shot.At, shot.Cell, extra, speed / mesh.Size), 0f), pos);
     }
 
     // 돌아서다가 멈춘다. 디디고 있던 발의 걸음에서 멈추는 장을 고른다
