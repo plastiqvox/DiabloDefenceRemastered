@@ -137,6 +137,7 @@ sampler2D StoneSampler : register(s3) = sampler_state
 
 float TickAge;
 float Ember;          // 찍힌 자리의 붉은 기운(아르켄의 지팡이 1, 문지기 기사 0)
+float Hollow;         // 찍은 손이 덮고 있어 먼지가 비는 반경(먼지 그림의 단위 길이). 없으면 0
 
 // 용암 위에서 피어오른 가는 연무. 분출 직후에는 아래쪽에만 주황빛이 남는다.
 float4 VaporPS(VSOut i) : COLOR0
@@ -741,6 +742,9 @@ float4 SkirtPS(VSOut i) : COLOR0
     float fade = pow(saturate(1.0 - t), 1.10) * smoothstep(0.0, 0.03, t);
     float2 rim = abs(i.Tex - 0.5) * 2.0;
     fade *= 1.0 - smoothstep(0.86, 1.0, max(rim.x, rim.y));
+    // 먼지는 손 밑에서 밀려 나온다. 손등 위로는 덮지 않는다.
+    float palm = length(float2(p.x, (p.y + 0.12) * 1.7)) + 0.16 * Noise(float3(p * 0.8, Seed * 9.0)).r;
+    fade *= Hollow > 0.0 ? smoothstep(0.72 * Hollow, 1.12 * Hollow, palm) : 1.0;
     return dust * (fade * cover) * i.Color.a;
 }
 

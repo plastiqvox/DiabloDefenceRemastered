@@ -51,11 +51,15 @@ public sealed class FxSystem : IWorldBound
     public readonly record struct Crush(Vector2 Pos, float Radius, int Tick);
     internal Queue<Crush> Crushes { get; } = new(2);
 
-    /// <summary>문지기 기사가 땅을 울린 자리와, 촉수가 밀어 올리고 솟는 자리. 그리는 쪽이 저마다 한 번씩 읽게 잠깐만 남긴다.</summary>
+    /// <summary>문지기 기사가 땅을 울린 자리와, 손이 밀어 올리고 솟는 자리. 그리는 쪽이 저마다 한 번씩 읽게 잠깐만 남긴다.</summary>
     internal Queue<CueEvent> KnightCues { get; } = new(8);
     internal Queue<Knock> Knocks { get; } = new(8);
-    // Settle 이 0 보다 크면 밀려난 돌먼지가 그때(초)까지 걷힌다
-    internal readonly record struct Knock(Vector2 At, Vector2 Dir, float Radius, int Tick, float Settle = 0f);
+    /// <param name="Clear">찍은 손이 덮고 있어 돌과 먼지가 나지 않는 반경(px). 칼과 발은 0 이다.</param>
+    /// <param name="Settle">0 보다 크면 밀려난 돌먼지가 그때(초)까지 걷힌다.</param>
+    internal readonly record struct Knock(Vector2 At, Vector2 Dir, float Radius, int Tick, float Clear = 0f, float Settle = 0f);
+    /// <summary>기사의 손톱이 바닥을 긁고 가는 길. 자리마다 <c>Delay</c> 초 뒤에 잔돌이 밀려난다.</summary>
+    internal Queue<Scrape> Scrapes { get; } = new(2);
+    internal readonly record struct Scrape((Vector2 Foot, Vector2 Dir, float Delay)[] Path, int Tick);
 
     public DamageNumberPool Numbers { get; } = new();
     internal HitImpactArt Impacts { get; } = new();
@@ -214,10 +218,15 @@ public sealed class FxSystem : IWorldBound
                 if (royal && cue is { Kind: CueKind.KnightSpike, Pattern: "gore" })
                     for (var i = 0; i < 7; i++) Marks.AddDeath(cue.Pos + (i == 0 ? Vector2.Zero : MathX.FromAngle(i * 1.05f) * new Vector2(58f, 29f)), now);
                 if (cue.Kind != CueKind.KnightSlam && !royal) KnightCues.Enqueue(cue);
-                if (cue.Kind != CueKind.KnightSwell && _world?.Enemies.Get(cue.Source) is { } knight)
+                if (cue.Kind == CueKind.KnightSwell)
+                {
+                    if (!royal) Knocks.Enqueue(new(cue.Pos, Vector2.Zero, 18f, cue.Tick, 12f));      // 손이 솟을 자리가 먼저 갈라진다
+                }
+                else if (_world?.Enemies.Get(cue.Source) is { } knight)
                 {
                     var (size, points) = royal ? ArkenKing.Crater(cue.Pattern) : GateKnight.Crater(knight.Action);
-                    if (size > 0f) Knocks.Enqueue(new(cue.Pos, points ? knight.Action.Dir : Vector2.Zero, size, cue.Tick, royal && cue.Pattern is "quake" or "bite" ? ArkenBody.CalmBy : 0f));
+                    float palm = cue.Pattern switch { nameof(KnightMove.Flail) => 27f, nameof(KnightEncore.Slap) => 23f, nameof(KnightMove.Burrow) => 25f, _ => 0f };
+                    if (size > 0f) Knocks.Enqueue(new(cue.Pos, points ? knight.Action.Dir : Vector2.Zero, size, cue.Tick, palm, royal && cue.Pattern is "quake" or "bite" ? ArkenBody.CalmBy : 0f));
                 }
             }
             else if (cue.Kind == CueKind.ProjectileLanded && RotAcidMotion.Small(cue.Subject?.Id))
@@ -311,6 +320,7 @@ public sealed class FxSystem : IWorldBound
         Crushes.Clear();
         KnightCues.Clear();
         Knocks.Clear();
+        Scrapes.Clear();
         _flashTick = int.MinValue / 2;
         _flashStrength = 0f;
         FlashRadiusMultiplier = 1f;

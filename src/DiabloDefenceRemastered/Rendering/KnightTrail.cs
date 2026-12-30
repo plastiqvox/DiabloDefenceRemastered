@@ -30,7 +30,7 @@ internal sealed class KnightTrail(GraveSweep sweep, KnightSlash slash)
         public uint Key, Seed;
         public Shape Shape;
         public bool Heavy, Done;
-        public float Blood, Alpha;
+        public float Alpha;
         /// <summary>칼이 간 쪽의 어느 옆이 바깥인가(+1·−1).</summary>
         public float Side;
         /// <summary>처음부터 끝까지 적을 칸 수.</summary>
@@ -51,7 +51,7 @@ internal sealed class KnightTrail(GraveSweep sweep, KnightSlash slash)
     private const float Least = 30f, Edgewise = 64f, Lance = 32f;
     // 모형 높이 하나가 화면에서 올라가는 px
     private const float Rise = GateKnightRig.Unit * .8660254f;
-    private static readonly Rgb SteelLight = new(186, 208, 250), BloodLight = new(236, 112, 100);
+    private static readonly Rgb SteelLight = new(186, 208, 250);
 
     private readonly List<Swipe> _swipes = [];
     private readonly Stack<Swipe> _spare = new();
@@ -77,7 +77,7 @@ internal sealed class KnightTrail(GraveSweep sweep, KnightSlash slash)
             Gleam(blow);
             Write(n, blow.On - .05f, blow.Off + .03f, move == KnightMove.Thrust && n == 0 ? Shape.Thrust : Shape.Cut, blow.Damage >= 1.3f);
         }
-        // 훑는 촉수는 쇳빛 없이 공기만 비튼다.
+        // 바닥을 쓰는 손은 쇳빛 없이 공기만 비튼다.
         if (move == KnightMove.Sweep) Write(7, GateKnightBody.LashAt - .09f, GateKnightBody.LashAt + .17f, Shape.Lash, false);
 
         void Write(int n, float on, float off, Shape shape, bool heavy)
@@ -92,7 +92,7 @@ internal sealed class KnightTrail(GraveSweep sweep, KnightSlash slash)
                 if (time > off) return;
                 swipe = _spare.TryPop(out var spare) ? spare : new Swipe();
                 swipe.Path.Clear();
-                (swipe.Key, swipe.Seed, swipe.Shape, swipe.Heavy, swipe.Done, swipe.Blood, swipe.Whole) = (id, StableHash.Of(id, (uint)frame.StageTick), shape, heavy, false, GateKnight.Unhelmed(e) ? 1f : 0f, (int)((off - on) * Beat) + 1);
+                (swipe.Key, swipe.Seed, swipe.Shape, swipe.Heavy, swipe.Done, swipe.Whole) = (id, StableHash.Of(id, (uint)frame.StageTick), shape, heavy, false, (int)((off - on) * Beat) + 1);
                 float side = 0f;
                 for (var i = 3; i < swipe.Whole; i += 3)
                 {
@@ -143,9 +143,9 @@ internal sealed class KnightTrail(GraveSweep sweep, KnightSlash slash)
             if (run is <= 0f or >= 1f && hot <= 0f) return;
             var (hilt, tip) = GateKnightBody.Blade(move, time);
             Vector2 grip = Screen(origin, hilt), edge = Screen(origin, tip) - grip;
-            float lift = MathF.Max(0f, tip.Z) * Rise, blood = GateKnight.Unhelmed(e) ? 1f : 0f;
+            float lift = MathF.Max(0f, tip.Z) * Rise;
             if (run is > 0f and < 1f) slash.Fleck(grip + edge * (.05f + .95f * run), edge * .30f, 2.6f, alpha * MathF.Sin(run * MathF.PI) * (blow.Damage >= 1.3f ? 1.6f : 1.1f), lift);
-            if (hot > 0f) slash.Fleck(grip + edge, edge * .94f, 3.2f, alpha * hot * .8f, lift, blood * .6f);
+            if (hot > 0f) slash.Fleck(grip + edge, edge * .94f, 3.2f, alpha * hot * .8f, lift);
         }
 
         Vector2 Screen(Vector2 foot, Vector3 p) => foot + GateKnightBody.Floor(new(p.X, p.Y), action.Dir) - new Vector2(0f, p.Z * Rise);
@@ -215,7 +215,7 @@ internal sealed class KnightTrail(GraveSweep sweep, KnightSlash slash)
                 _u[k] = MathF.Min(.965f, left * (.36f + .64f * q));
                 (_lifts[k], _powers[k], _faces[k]) = (float.Lerp(from.Lift, to.Lift, q), Ease(0f, .22f, q), .30f);
             }
-            slash.Band(_inner.AsSpan(0, parts + 1), middle, _u.AsSpan(0, parts + 1), _lifts.AsSpan(0, parts + 1), _powers.AsSpan(0, parts + 1), _faces.AsSpan(0, parts + 1), s.Alpha * (s.Heavy ? 1.2f : 1f), 1f, s.Blood, seed + hand);
+            slash.Band(_inner.AsSpan(0, parts + 1), middle, _u.AsSpan(0, parts + 1), _lifts.AsSpan(0, parts + 1), _powers.AsSpan(0, parts + 1), _faces.AsSpan(0, parts + 1), s.Alpha * (s.Heavy ? 1.2f : 1f), 1f, seed + hand);
         }
     }
 
@@ -313,7 +313,7 @@ internal sealed class KnightTrail(GraveSweep sweep, KnightSlash slash)
             if (count >= 2)
             {
                 if (lash) sweep.Bend(_inner.AsSpan(0, count), _outer.AsSpan(0, count), _u.AsSpan(0, count), s.Alpha * 1.6f);
-                else slash.Band(_inner.AsSpan(0, count), _outer.AsSpan(0, count), _u.AsSpan(0, count), _lifts.AsSpan(0, count), _powers.AsSpan(0, count), _faces.AsSpan(0, count), s.Alpha * (s.Heavy ? 1.2f : 1f), Core, s.Blood, seed);
+                else slash.Band(_inner.AsSpan(0, count), _outer.AsSpan(0, count), _u.AsSpan(0, count), _lifts.AsSpan(0, count), _powers.AsSpan(0, count), _faces.AsSpan(0, count), s.Alpha * (s.Heavy ? 1.2f : 1f), Core, seed);
             }
             count = 0;
         }
@@ -367,7 +367,7 @@ internal sealed class KnightTrail(GraveSweep sweep, KnightSlash slash)
             var at = p.Tip + p.Fan * (.10f - .55f * R(4) * R(5)) + speed * went + new Vector2(0f, fall * .5f * age * age);
             var now = speed * MathF.Exp(-drag * age) + new Vector2(0f, fall * age);
             float left = 1f - age / life, big = R(9);
-            slash.Fleck(at, now * .018f + Vector2.Normalize(now + new Vector2(1e-3f, 0f)) * 1.8f, .8f + 1.8f * big * big, s.Alpha * MathF.Sqrt(left) * (.7f + 1.4f * R(10)), p.Lift, R(13) < .6f ? s.Blood : 0f);
+            slash.Fleck(at, now * .018f + Vector2.Normalize(now + new Vector2(1e-3f, 0f)) * 1.8f, .8f + 1.8f * big * big, s.Alpha * MathF.Sqrt(left) * (.7f + 1.4f * R(10)), p.Lift);
         }
     }
 
@@ -388,14 +388,13 @@ internal sealed class KnightTrail(GraveSweep sweep, KnightSlash slash)
             var at = p.Tip + p.Fan * (Keen + .06f - .62f * R(9) * R(9)) + p.Go * (.012f + .034f * R(10)) * slow + new Vector2(MathF.Sin(phase + turn * age) - MathF.Sin(phase), 0f) * swing - new Vector2(0f, climb * age);
             var now = p.Go * (.012f + .034f * R(10)) * 5f * (1f - slow) + new Vector2(MathF.Cos(phase + turn * age) * turn * swing, -climb);
             float left = 1f - age / life, blink = .55f + .45f * MathF.Sin(phase + age * (16f + 22f * R(11))), big = R(12);
-            slash.Fleck(at, now * .012f + Vector2.Normalize(now + new Vector2(1e-3f, 0f)) * 1.3f, .7f + 1.3f * big * big * big, s.Alpha * left * blink * Math.Clamp(age * 20f, 0f, 1f) * (.5f + 1.1f * R(13)), p.Lift, s.Blood);
+            slash.Fleck(at, now * .012f + Vector2.Normalize(now + new Vector2(1e-3f, 0f)) * 1.3f, .7f + 1.3f * big * big * big, s.Alpha * left * blink * Math.Clamp(age * 20f, 0f, 1f) * (.5f + 1.1f * R(13)), p.Lift);
         }
     }
 
     // 날과 함께 달리는 빛, 그 뒤에 남는 여린 빛
     private static void Lights(WorldFrame frame, Swipe s, float clock)
     {
-        var tint = s.Blood > 0f ? BloodLight : SteelLight;
         float gone = Math.Clamp((clock - s.Now.T) / .22f, 0f, 1f), much = s.Heavy ? 1.25f : .95f;
         Put(s.Now, s.Heavy ? 150f : 122f, (1f - gone) * (1f - gone) * much);
         for (var i = 1; i <= 2; i++)
@@ -408,7 +407,7 @@ internal sealed class KnightTrail(GraveSweep sweep, KnightSlash slash)
 
         void Put(in Slice p, float radius, float power)
         {
-            if (p.Open && power > .02f) frame.ShortLights.Add(new PointLight(p.Tip + new Vector2(0f, p.Lift), radius, tint, s.Alpha * power, p.Lift));
+            if (p.Open && power > .02f) frame.ShortLights.Add(new PointLight(p.Tip + new Vector2(0f, p.Lift), radius, SteelLight, s.Alpha * power, p.Lift));
         }
     }
 }

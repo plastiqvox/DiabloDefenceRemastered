@@ -83,6 +83,7 @@ public sealed class RoomMesh : IDisposable
     {
         /// <summary>바깥 방 재질의 화면 조각들. 비어 있으면 통째로 그린다.</summary>
         internal Chunk[] Chunks { get; init; } = [];
+        internal bool Paved { get; init; }
         /// <summary>바깥 방의 땅은 두 질감(낙엽·흙)을 섞는다.</summary>
         public Texture2D? Diffuse2 { get; init; }
         public Texture2D? Normal2 { get; init; }
@@ -197,17 +198,147 @@ public sealed class RoomMesh : IDisposable
         }
     }
 
-    /// <summary>비 온 뒤 물이 고일 수 있는 돌(제사장의 포석과 단).</summary>
+    // 숲의 비탈에서도 뿌리와 묘비의 실제 밑동을 따라 흙 그늘이 붙는다. 접선의 부호는 유지한다.
+    private static void ShadeBase(RoomVertex[] vertices, EarthMap earth)
+    {
+        for (int i = 0; i < vertices.Length; i++)
+        {
+            ref var v = ref vertices[i];
+            if (earth.At(v.Pos.X, -v.Pos.Y) is not { } ground) continue;
+            float depth = Math.Clamp(1f - (v.Pos.Z - ground) / 0.38f, 0f, 1f);
+            if (depth <= 0f) continue;
+            var tangent = v.Tangent;
+            tangent.W *= 1f - 0.68f * depth * depth;
+            v = new RoomVertex(v.Pos, v.Normal, tangent, v.Uv);
+        }
+    }
+
+    /// <summary>제사장의 포석과 단. 숲은 성문 앞의 wild_pave만 따로 고른다.</summary>
     internal static bool IsPaving(string part) => part is "wild_slab" or "wild_slab_old" or "wild_stone" or "wild_mossy";
 
-    /// <summary>걷는 바닥보다 높거나 낮은 면의 법선을 짧게 줄여 물이 고이지 않을 자리로 표시한다. 방향은 그대로라 빛에는 영향이 없다.</summary>
-    private static void DryLedges(RoomVertex[] stones, RoomWalk walk)
+    // 방 파일은 같은 재질의 돌을 하나로 합친다. UV 경계에서 나뉜 정점까지 이어 돌 한 장씩 줄눈을 좁힌다.
+    private static void TightenJoints(RoomVertex[] stones, int[] indices, RoomWalk? walk)
     {
-        for (var i = 0; i < stones.Length; i++)
+        var parent = new int[stones.Length];
+        var first = new Dictionary<Vector3, int>(stones.Length);
+        for (int i = 0; i < stones.Length; i++)
         {
+            var p = stones[i].Pos;
+            var key = new Vector3(p.X, p.Y, p.Z);
+            parent[i] = first.TryAdd(key, i) ? i : first[key];
+        }
+        int Root(int i)
+        {
+            while (parent[i] != i)
+            {
+                parent[i] = parent[parent[i]];
+                i = parent[i];
+            }
+            return i;
+        }
+        for (int i = 0; i < indices.Length; i += 3)
+        {
+            int a = Root(indices[i]), b = Root(indices[i + 1]), c = Root(indices[i + 2]);
+            parent[a] = parent[b] = parent[c] = Math.Min(a, Math.Min(b, c));
+        }
+
+        var bounds = new Dictionary<int, (XnaVector3 Min, XnaVector3 Max)>();
+        // 숲의 돌은 그림에도 굵은 줄눈이 있다. 한 장 안쪽을 향해 UV를 조금 좁혀 이중 테를 없앤다.
+        var uv = walk is null ? new Dictionary<int, (XnaVector2 Sum, int Count)>() : null;
+        for (int i = 0; i < stones.Length; i++)
+        {
+            int id = parent[i] = Root(i);
+            var p = stones[i].Pos;
+            if (uv is not null)
+            {
+                var (sum, count) = uv.GetValueOrDefault(id);
+                uv[id] = (sum + stones[i].Uv, count + 1);
+            }
+            bounds[id] = bounds.TryGetValue(id, out var box)
+                ? (XnaVector3.Min(box.Min, p), XnaVector3.Max(box.Max, p)) : (p, p);
+        }
+        var fit = new Dictionary<int, (XnaVector3 Center, float Scale)>();
+        foreach (var (id, box) in bounds)
+        {
+            var size = box.Max - box.Min;
+            var center = (box.Min + box.Max) * 0.5f;
+            // 같은 재질로 만든 담·난간과 작은 파편은 제자리에 둔다.
+            float width = MathF.Max(size.X, size.Y);
+            if (walk is not null && (width is < 0.32f or > 2.7f || size.Z is < 0.10f or > 0.46f ||
+                MathF.Abs(box.Max.Z - walk.At(new TileCoord(center.X, -center.Y))) > 0.22f)) continue;
+            float extra = walk is null ? 0.069f : 0.040f;
+            fit[id] = (center, MathF.Min(0.060f, extra / MathF.Max(0.1f, width)));
+        }
+        for (int i = 0; i < stones.Length; i++)
+        {
+            if (!fit.TryGetValue(parent[i], out var slab)) continue;
             ref var s = ref stones[i];
-            if (MathF.Abs(s.Pos.Z - walk.At(new TileCoord(s.Pos.X, -s.Pos.Y))) < 0.20f) continue;
-            s = new RoomVertex(s.Pos, s.Normal * 0.8f, s.Tangent, s.Uv);
+            var p = s.Pos;
+            p.X += (p.X - slab.Center.X) * slab.Scale;
+            p.Y += (p.Y - slab.Center.Y) * slab.Scale;
+            var sample = s.Uv;
+            if (uv is not null)
+            {
+                var (sum, count) = uv[parent[i]];
+                sample = XnaVector2.Lerp(sample, sum / count, 0.058f);
+            }
+            s = new RoomVertex(p, s.Normal, s.Tangent, sample);
+        }
+    }
+
+    // 같은 위치의 정점은 UV 경계 양쪽에서 똑같이 움직인다. 높이 지도도 이 위치로 만든다.
+    private static RoomVertex Settle(RoomVertex s, float dz)
+    {
+        // 걷는 면은 경사로라서 계단 코가 그보다 약 0.15칸 높다. 드러난 코를 더 깊게 깎는다.
+        float weight = Math.Clamp(MathF.Min((0.16f + dz) * 10f, (0.20f - dz) * 20f), 0f, 1f);
+        if (weight <= 0f) return s;
+        var p = s.Pos;
+        // 여러 장에 걸친 완만한 침하와 국소적으로 떨어져 나간 돌 조각. 경사로 법선도 돌린다.
+        var (a, da) = MathF.SinCos(2.3f * p.X + 1.1f * p.Y);
+        var (b, db) = MathF.SinCos(1.6f * p.X - 3.2f * p.Y);
+        var (c, dc) = MathF.SinCos(11f * p.X + 7f * p.Y + b);
+        var (d, dd) = MathF.SinCos(5f * p.X - 15f * p.Y + 2f * a);
+        float chip = MathF.Max(0, c + d - 1.40f);
+        float bite = 0.098f + 0.15f * Math.Clamp((dz - 0.04f) * 10f, 0f, 1f);
+        float cut = bite * chip * chip;
+        p.Z += weight * (0.011f * a + 0.008f * b - 0.006f - cut);
+        // 움푹 팬 곳은 정점 간격보다 좁아 실제 기울기의 절반만 법선에 반영한다.
+        var slopeA = new Vector2(2.3f, 1.1f) * da;
+        var slopeB = new Vector2(1.6f, -3.2f) * db;
+        var fracture = (new Vector2(11f, 7f) + slopeB) * dc + (new Vector2(5f, -15f) + 2f * slopeA) * dd;
+        var slope = 0.011f * slopeA + 0.008f * slopeB - bite * chip * fracture;
+        var n = s.Normal - new XnaVector3(slope.X, slope.Y, 0) * (weight * s.Normal.Z);
+        return new RoomVertex(p, XnaVector3.Normalize(n), s.Tangent, s.Uv);
+    }
+
+    // 파일의 48바이트 정점은 그대로 두고 포석만 GPU에 올릴 때 색을 덧붙인다.
+    [StructLayout(LayoutKind.Sequential, Pack = 1)]
+    private readonly struct PavingVertex(RoomVertex stone, Color mask)
+    {
+        public readonly RoomVertex Stone = stone;
+        public readonly Color Mask = mask;
+        public static readonly VertexDeclaration Declaration = new(
+            [.. RoomVertex.Declaration.GetVertexElements(),
+             new VertexElement(RoomVertex.Declaration.VertexStride, VertexElementFormat.Color, VertexElementUsage.Color, 0)]);
+
+        public static VertexBuffer Upload(GraphicsDevice device, RoomVertex[] stones, RoomWalk? walk)
+        {
+            var painted = new PavingVertex[stones.Length];
+            for (var i = 0; i < stones.Length; i++)
+            {
+                ref var s = ref stones[i];
+                // 숲의 포석은 흙과 수면에 이미 맞춰져 있어 높이를 유지한다.
+                float level = walk?.At(new TileCoord(s.Pos.X, -s.Pos.Y)) ?? 0f;
+                if (walk is not null) s = Settle(s, s.Pos.Z - level);
+                float dz = s.Pos.Z - level;
+                // R은 발 디딜 높이에서 팬 깊이, G는 닳는 모따기, B는 담과 난간을 뺀 바닥.
+                float depth = Math.Clamp((0.022f - dz) / 0.060f, 0f, 1f);
+                float bevel = Math.Clamp(1f - MathF.Abs(s.Normal.Z - 0.78f) * 4.8f, 0f, 1f);
+                painted[i] = new(s, new Color(depth, bevel, walk is null || MathF.Abs(dz) < 0.20f ? 1f : 0f, 1f));
+            }
+            var buffer = new VertexBuffer(device, Declaration, painted.Length, BufferUsage.WriteOnly);
+            buffer.SetData(painted);
+            return buffer;
         }
     }
 
@@ -311,24 +442,35 @@ public sealed class RoomMesh : IDisposable
         });
         var lid = sky?.Lid is { } mark ? new LooseLid(mark) : null;
         var gate = sky?.Door is { } way ? new SwingGate(way) : null;
+        var walk = RoomWalk.Read(Path.Combine(folder, "walk.bin"));
         void Upload(string name, Texture2D? diffuse, Texture2D? normal, XnaVector4 color, RoomVertex[] verts, int[] idx, float rough = 0f, Texture2D? diffuse2 = null, Texture2D? normal2 = null)
         {
             if (verts.Length == 0 || idx.Length < 3) return;
+            var paved = diffuse is not null && normal is not null &&
+                ((sky is { Wet: > 0f } && walk is not null && IsPaving(name)) || (sky?.Door is not null && name == "wild_pave"));
+            VertexBuffer vb;
+            if (paved)
+            {
+                TightenJoints(verts, idx, walk);
+                vb = PavingVertex.Upload(device, verts, walk);
+            }
+            else
+            {
+                vb = new VertexBuffer(device, RoomVertex.Declaration, verts.Length, BufferUsage.WriteOnly);
+                vb.SetData(verts);
+            }
             // 매달린 물체를 바닥부터 찬 벽으로 해석하면 아래 촛불까지 차단된다. 천장 그림자는 VolumeLight에서 투영한다.
             // 바깥 방에서는 머리 위 가지와 얇은 잎, 덩굴, 사이프러스, 벽 밖으로 튀어나온 돌과 벽감의 천장(wild_vault*), 절벽, 땅 자체도 뺀다(가지 그림자는 Moonlight 가 미리 구운 그림으로 드리운다).
             if (name is not ("runner" or "pall" or "emblem" or "vault" or "wild_ground" or "wild_bough" or "wild_leaf" or "wild_fern" or "wild_stick" or "wild_cliff" or "wild_face1" or "wild_face2" or "wild_ivy" or "wild_cypress") && !name.StartsWith("wild_vault", StringComparison.Ordinal) && !name.StartsWith("glow_", StringComparison.Ordinal) && !(floor == 2 && name is ("effigy" or "ormolu" or "links")))
                 CollectRaised(verts, idx, raised);
-            var vb = new VertexBuffer(device, RoomVertex.Declaration, verts.Length, BufferUsage.WriteOnly);
-            vb.SetData(verts);
             // 바깥 방은 화면보다 몇 배 넓다. 화면 조각마다 모아 두고 보이는 조각만 그린다.
             var chunks = name.StartsWith("wild_", StringComparison.Ordinal) ? Chunk.Split(verts, ref idx) : [];
             var ib = new IndexBuffer(device, IndexElementSize.ThirtyTwoBits, idx.Length, BufferUsage.WriteOnly);
             ib.SetData(idx);
-            parts.Add(new Part(name, diffuse, normal, color, vb, ib, idx.Length / 3) { Rough = rough, Diffuse2 = diffuse2, Normal2 = normal2, Chunks = chunks });
+            parts.Add(new Part(name, diffuse, normal, color, vb, ib, idx.Length / 3) { Rough = rough, Diffuse2 = diffuse2, Normal2 = normal2, Chunks = chunks, Paved = paved });
         }
         RoomVertex[]? earth = null;
         EarthMap? land = null;
-        var walk = RoomWalk.Read(Path.Combine(folder, "walk.bin"));
         var perches = new Dictionary<(int, int), Vector3>();
         var carrion = new Dictionary<(int, int), Vector3>();
         Action? layEarth = null;
@@ -365,7 +507,8 @@ public sealed class RoomMesh : IDisposable
             }
             gate?.Beyond(name, ref verts, ref idx);
             if (name == "wild_fern" && land is not null) Measure(verts, land);
-            if (sky is { Wet: > 0f } && walk is not null && IsPaving(name)) DryLedges(verts, walk);
+            if (gate is not null && land is not null && name is ("wild_trunk" or "wild_bank" or "wild_stone" or "wild_stone_old"))
+                ShadeBase(verts, land);
             if (name is "wild_stump1" or "wild_stump2" or "wild_log" or "wild_oldwood") FindPerches(verts, perches);
             if (name is "wild_shroud" or "wild_rag") FindPerches(verts, carrion, 0.12f);
             if (lid?.Take(device, name, verts, ref idx) is { } loose)
@@ -384,6 +527,10 @@ public sealed class RoomMesh : IDisposable
             Upload(name, diffuse, normal, color, verts, idx, rough, diffusePath.Length > 1 ? Tex(diffusePath[1]) : null, normalPath.Length > 1 ? Tex(normalPath[1]) : null);
         }
         layEarth?.Invoke();
+        // 재질 순서와 무관하게 땅과 같은 흙 질감과 법선을 쓴다.
+        if (parts.Find(p => p.Name == "wild_ground") is { Diffuse2: { } soil, Normal2: { } grain })
+            for (int i = 0; i < parts.Count; i++)
+                if (parts[i].Paved) parts[i] = parts[i] with { Diffuse2 = soil, Normal2 = grain };
         foreach (var (name, texture, color, normal) in RoomCarvings.Finishes)
         {
             var (verts, idx) = carvings.ReadPart(Stream.Null, name, 0, 0);
@@ -576,7 +723,7 @@ public sealed class RoomMeshRenderer : IDisposable
         _ => new(0.85f, 0.85f, 0f, 1f),
     };
     private readonly Effect _fx;
-    private Texture2D? _floorWear;
+    private Texture2D? _floorWear, _stoneGrain;
 
     private RoomMeshRenderer(Effect fx) => _fx = fx;
 
@@ -700,12 +847,13 @@ public sealed class RoomMeshRenderer : IDisposable
         p["FloorIndex"]?.SetValue((float)mesh.Floor);
         p["SurfaceTime"]?.SetValue(SurfaceTime);
         p["WearTexture"]?.SetValue(_floorWear ??= FloorWear.Create(device));
-        p["FlakeTexture"]?.SetValue(mesh.FlakedStone ?? _floorWear);
+        p["FlakeTexture"]?.SetValue(mesh.Sky is null ? mesh.FlakedStone ?? _floorWear : (_stoneGrain ??= FloorWear.StoneGrain(device)));
         p["NormalStrength"]?.SetValue(NormalStrength);
         p["ParallaxRange"]?.SetValue(mesh.Sky is null ? new XnaVector2(ParallaxLow, ParallaxHigh) : new XnaVector2(PavedLow, PavedHigh));
-        _wet = mesh.Sky?.Wet ?? 0f;
         _sway = mesh.HasCypress ? CypressSway : WindSway;
-        p["Rain"]?.SetValue(_wet);
+        _forest = mesh.Sky?.Door is not null;
+        _valley = mesh.Sky?.Valley is not null;
+        p["Rain"]?.SetValue(mesh.Sky?.Wet ?? 0f);
         // 불가의 돌은 말라 있다
         p["Warmth"]?.SetValue(mesh.Sky?.Fires is [var fire, ..] ? new XnaVector3(fire.At.X, fire.At.Y, 1.9f * fire.Size) : new XnaVector3(0f, 0f, 0.001f));
         p["CutPos"]?.SetValue(_cutFoot is { } cf ? new XnaVector3(cf.X, cf.Y, 1f) : XnaVector3.Zero);
@@ -789,7 +937,7 @@ public sealed class RoomMeshRenderer : IDisposable
     {
         var p = _fx.Parameters;
         var ground = part.Name == "wild_ground";
-        var paved = _wet > 0f && RoomMesh.IsPaving(part.Name) && part is { Diffuse: not null, Normal: not null };
+        var paved = part.Paved && part.Diffuse2 is not null && part.Normal2 is not null;
         _fx.CurrentTechnique = _fx.Techniques[pass switch
         {
             Pass.Color => ground ? "WildGround" : paved ? "WildPaved" : "Wild",
@@ -806,6 +954,19 @@ public sealed class RoomMeshRenderer : IDisposable
         p["Walkers"]?.SetValue(Walkers);
         p["NormalLength"]?.SetValue(1f);
         p["Roughness"]?.SetValue(new XnaVector4(part.Rough, part.Rough, 0f, 1f));
+        if (pass == Pass.Ground)
+        {
+            var stone = _valley && (RoomMesh.IsPaving(part.Name) || part.Name is "wild_vault" or "wild_vault_old" or "wild_cliff");
+            p["ValleyStone"]?.SetValue(stone ? 1f : 0f);
+        }
+        p["ForestSurface"]?.SetValue(!_forest ? XnaVector4.Zero : part.Name switch
+        {
+            "wild_trunk" or "wild_bank" => XnaVector4.UnitX,
+            "wild_stone" or "wild_stone_old" => XnaVector4.UnitY,
+            "wild_door" or "wild_gate_arch" => XnaVector4.UnitZ,
+            "wild_gate_strap" or "wild_gate_brass" or "wild_gate_lock" => XnaVector4.UnitW,
+            _ => XnaVector4.Zero,
+        });
         p["MatColor"]?.SetValue(part.Color);
         p["HasDiffuse"]?.SetValue(part.Diffuse is null ? 0f : 1f);
         p["HasNormal"]?.SetValue(part.Normal is null ? 0f : 1f);
@@ -825,7 +986,8 @@ public sealed class RoomMeshRenderer : IDisposable
     private const float CypressSway = 0.013f;
     /// <summary>제사장 포석의 팬 자국: 색 질감 밝기의 바닥·윗면과 깊이(질감 UV 단위). 돌 사이의 틈은 메시에 이미 있어 얕게 둔다.</summary>
     private const float PavedLow = 0.20f, PavedHigh = 0.36f, PavedDepth = 0.010f;
-    private float _wet, _sway = WindSway;
+    private float _sway = WindSway;
+    private bool _forest, _valley;
 
     private static readonly BlendState GlowAdd = new()
     {
@@ -888,6 +1050,7 @@ public sealed class RoomMeshRenderer : IDisposable
     {
         foreach (var gate in Gates) gate.Dispose();
         _floorWear?.Dispose();
+        _stoneGrain?.Dispose();
         _royalVeins?.Dispose();
         _fx.Dispose();
     }

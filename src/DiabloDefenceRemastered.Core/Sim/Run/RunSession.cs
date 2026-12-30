@@ -82,7 +82,7 @@ public sealed class RunSession
         _rules = defs.Rules.Rooms ?? throw new InvalidOperationException("판(RunSession)에는 rules.rooms 가 있어야 한다(6.10)");
         _nextOptions = NextRoomOptions(options);
 
-        snapshot = snapshot.UpgradePassives(defs);
+        snapshot = snapshot.UpgradePassives(defs).UpgradeLightningWall();
         var (startAct, nextAct, heroClass) = CheckSnapshot(defs, modules, snapshot);
         var plan = RunPlanner.PlanAct(nextAct, snapshot.NextActNumber, snapshot.Seed, _rules);
         Run = new RunState(snapshot.Seed, startAct, heroClass, plan, snapshot.Stats, snapshot.Fairness)

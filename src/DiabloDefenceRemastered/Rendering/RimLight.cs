@@ -91,7 +91,13 @@ public sealed class RimLight : IDisposable
 
     public int Count => _targets.Count;
 
-    public void Clear() => _targets.Clear();
+    internal (Vector2 Floor, float GlowY, float Lift, float Heat)? Hearth;
+
+    public void Clear()
+    {
+        _targets.Clear();
+        Hearth = null;
+    }
 
     public void Add(Texture2D texture, Rectangle source, RectF dest, Vector2 foot, float alpha, Affliction status = default, bool hero = false)
     {
@@ -102,7 +108,7 @@ public sealed class RimLight : IDisposable
     /// 지금 걸린 타깃(<c>WorldRT</c>)에 더한다. <paramref name="toTarget"/> = 월드 → 타깃 px, <paramref name="flatHeight"/> = 높이 0 인 빛을 볼 높이(월드 px), <paramref name="indoors"/> = 벽으로 둘러싸인 방인가.
     /// </summary>
     public void Draw(SpriteBatch batch, Matrix toTarget, Int2 targetSize, ReadOnlySpan<PointLight> lights, Vector2 camera, Vector2 viewSize,
-                     RenderTarget2D ground, float flatHeight, float time, bool indoors)
+                     RenderTarget2D ground, float flatHeight, float time, bool indoors, float valleyLift)
     {
         if (_targets.Count == 0) return;
         var p = _effect.Parameters;
@@ -122,7 +128,9 @@ public sealed class RimLight : IDisposable
         batch.Begin(SpriteSortMode.Immediate, Light, SamplerState.PointClamp, DepthStencilState.None, RasterizerState.CullNone, _effect);
         foreach (var t in _targets)
         {
-            var chest = (t.Foot.Y - t.Dest.Y0) * 0.5f;
+            // 등불 높이는 평면 기준이고 그림은 이미 계단을 올라선 자리다.
+            var lift = t.Hero ? valleyLift : 0f;
+            var chest = lift + (t.Foot.Y - lift - t.Dest.Y0) * 0.5f;
             var n = 0;
             var lit = 0f;
             for (var i = 0; i < lights.Length; i++)
@@ -130,7 +138,7 @@ public sealed class RimLight : IDisposable
                 var (pos, radius, color, k, height, lantern) = lights[i];
                 var lh = height > 0f ? height : flatHeight;
                 var floor = new Vector2(pos.X - t.Foot.X, pos.Y - t.Foot.Y);
-                var v = 1f - new Vector3(floor.X, floor.Y, lh - chest).Length() / radius;
+                var v = 1f - new Vector3(floor.X, floor.Y * lights[i].FloorAspect, lh - chest).Length() / radius;
                 if (v <= 0f) continue;
                 if (!lantern) lit += v * v * k;
                 var dir = new Vector2(floor.X, floor.Y - lh + chest);
@@ -193,6 +201,22 @@ public sealed class RimLight : IDisposable
                 BatchX.Blit(batch, tex, t.Dest, t.Source, new Color(c.X, c.Y, c.Z, 1f));
             }
             if (!t.Hero) continue;
+            if (Hearth is { } fire)
+            {
+                var delta = fire.Floor - t.Foot;
+                var fall = 1f - (delta * new Vector2(1, 2)).Length() / 320f;
+                var dir = new Vector2(delta.X, fire.GlowY - (t.Foot.Y - fire.Lift - 42f));
+                if (fall > 0 && dir.LengthSquared() > 0.01f)
+                {
+                    dir = Vector2.Normalize(dir);
+                    var k = fall * fall * (0.29f + 0.14f * fire.Heat) * t.Alpha;
+                    _effect.CurrentTechnique = _effect.Techniques["Hearth"];
+                    p["LightDir"].SetValue(new XnaVector2(dir.X, dir.Y));
+                    p["Lift"].SetValue(fire.Lift);
+                    BatchX.Blit(batch, tex, t.Dest, t.Source, new Color(k, k * 0.43f, k * 0.14f, 1f));
+                    _effect.CurrentTechnique = rim;
+                }
+            }
             var goal = Fray ? Math.Clamp((lit - LiftFrom) / (LiftFull - LiftFrom), 0f, 1f) : 0f;
             var step = time - _liftAt;
             _lift = step is < 0f or > .5f ? goal : _lift + (goal - _lift) * (1f - MathF.Exp(-step / LiftTime));
@@ -205,9 +229,11 @@ public sealed class RimLight : IDisposable
                 _effect.CurrentTechnique = rim;
             }
             var dark = Math.Clamp(1f - lit, MoonLeast, 1f) * (indoors ? MoonIndoors : 1f) * t.Alpha;
+            // 제사장에서는 탑으로 올라갈수록 호수 쪽 달빛을 등지고 선다. 화로 곁은 원래 비율을 유지한다.
+            var open = Math.Clamp((lift / RoomHeightMap.ZPx - 1f) / 4f, 0f, 1f);
             foreach (var (dir, power) in Moon)
             {
-                var c = MoonColor * (power * dark);
+                var c = MoonColor * ((power + open * (dir.X > 0f ? .42f : -.24f)) * dark);
                 p["LightDir"]?.SetValue(new XnaVector2(dir.X, dir.Y));
                 BatchX.Blit(batch, tex, t.Dest, t.Source, new Color(c.X, c.Y, c.Z, 1f));
             }

@@ -129,7 +129,7 @@ public enum CueKind : byte
     BurningFuse, GuardBlock, ZombieGrab, GraveFlight, LancePass, DevourHeal, DeathDefiance,
     ArkenEye, LarvaSpawn, RallyArmor,
     IsellaLock, GhoulPounce, GuardBreak, TendrilSweep, TendrilSnap, StaffArc, VeilVanish, VeilReturn, JudgmentDraw, IsellaDraw,
-    LavaIgnition, WallArc, MorgDoor,
+    LavaIgnition, MorgDoor,
     /// <summary>모르덴의 돌진길에서 독늪이 솟기 시작함 / 독늪을 디딘 한 걸음. Subject = EnemyDef, Pos = 발 자리.</summary>
     SwampRise, SwampStep,
     /// <summary>뿜어낸 알이 바닥에 떨어짐 / 알에서 벌레가 나오기 시작함 / 알이 맞았지만 버팀 / 깨기 전에 알이 터짐. Subject = 알 속 적의 EnemyDef.</summary>
@@ -146,11 +146,13 @@ public enum CueKind : byte
     PilgrimWake,
     /// <summary>순례자가 지팡이를 휘두르기 직전 힘을 짜낸다.</summary>
     PilgrimEffort,
-    /// <summary>문지기 기사. 석상 균열 · 발도 · 칼바람 · 지면 충격(Pos = 착지점, Pattern = 칼집·발·투구를 구분하는 동작명) · 투구 파열 · 지면 전조(Pos) · 촉수 돌출(Pos).</summary>
+    /// <summary>문지기 기사. 석상 균열 · 발도 · 칼바람 · 지면 충격(Pos = 착지점, Pattern = 칼집·발·투구를 구분하는 동작명) · 투구 파열 · 지면 전조(Pos) · 솟는 손(Pos).</summary>
     KnightStir, KnightDraw, KnightSwing, KnightSlam, KnightBurst, KnightSwell, KnightSpike,
     DashLanded, ManaShort, LampRestored, LampExpired,
-    /// <summary>문지기 기사가 달려들며 칼끝을 끌거나 촉수로 후려친다.</summary>
+    /// <summary>문지기 기사가 달려들며 칼끝을 끌거나 목의 손을 휘두른다.</summary>
     KnightDrag, KnightLash,
+    /// <summary>문지기 기사의 손이 치기 전에 사슬이 당겨짐 · 손톱이 바닥을 긁음 · 벗겨진 투구가 바닥에 떨어짐 · 목에서 팔이 펴져 나옴.</summary>
+    KnightReady, KnightRake, KnightHelmet, KnightEmerge,
     /// <summary>문지기 기사의 대검 찌르기와 내려베기. 바닥에 닿는 소리는 KnightSlam이 맡는다.</summary>
     KnightThrust, KnightCleave,
     /// <summary>이셀라의 재장전·불비 낙하·기습·두 번째 페이즈 점화. 착지와 칼자국 폭발은 별개다.</summary>

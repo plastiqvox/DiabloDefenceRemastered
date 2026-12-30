@@ -56,11 +56,12 @@ public static class BossKit
         Enemy(id) with { Rank = DefRank.Boss, Radius = 30f, Hp = 10000f, Speed = 55f, Patterns = [pattern with { Cooldown = pattern.Cooldown ?? 100f }] };
 
     /// <summary>조건까지 틱(최대 <paramref name="max"/>). 닿았으면 참.</summary>
-    public static bool StepUntil(TestWorld t, Func<bool> done, int max = 600)
+    public static bool StepUntil(TestWorld t, Func<bool> done, int max = 600, Action? each = null)
     {
         for (var i = 0; i < max; i++)
         {
             if (done()) return true;
+            each?.Invoke();
             t.Step();
         }
         return done();

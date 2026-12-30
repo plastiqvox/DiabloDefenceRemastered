@@ -1,6 +1,7 @@
 namespace DiabloDefenceRemastered.Core.Defs;
 
-public sealed record DialogueCaption(float At, string Text);
+/// <summary>PhaseAfter는 현재 문장을 마치고 페이즈 대사로 넘어갈 수 있는 원음 기준 시각(초).</summary>
+public sealed record DialogueCaption(float At, string Text, float? PhaseAfter = null);
 
 /// <summary>단발음의 재생 끝(앞을 자른 뒤 초)과 최대 진폭. 0인 항목은 원음을 유지한다.</summary>
 public readonly record struct SoundEnvelope(float FadeEnd, float TargetPeak);

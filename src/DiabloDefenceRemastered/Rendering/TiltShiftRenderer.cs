@@ -68,7 +68,7 @@ public sealed class TiltShiftRenderer : IDisposable
         {
             if (!actor.Caster || actor.Alpha <= 0f) continue;
             var h = Math.Clamp(actor.Dest.Height, 54f, 160f);
-            Protect(actor.Foot - Vector2.UnitY * (0.38f*h), h*0.81f, h, actor.Alpha);
+            Protect(actor.Foot - Vector2.UnitY * (actor.Lift + 0.38f*h), h*0.81f, h, actor.Alpha);
         }
         foreach (var p in frame.World.Projectiles.Items)
         {
@@ -89,7 +89,8 @@ public sealed class TiltShiftRenderer : IDisposable
 
     public void Apply(SpriteBatch batch, RenderTarget2D world, WorldFrame frame, float alpha, int artScale, Texture2D spot)
     {
-        var focus = Math.Clamp((frame.HeroDraw.Y - 30f - frame.Camera.Y) / frame.World.ViewSize.Y, 0f, 1f);
+        // 카메라와 같은 높이에서 초점을 잡는다. HeroDraw는 계단 높이가 반영되지 않은 평면 좌표다.
+        var focus = Math.Clamp((frame.HeroDraw.Y - frame.HeroLift - 30f - frame.Camera.Y) / frame.World.ViewSize.Y, 0f, 1f);
         if (_tmp is null || _tmp.Width != world.Width || _tmp.Height != world.Height)
         {
             _tmp?.Dispose();

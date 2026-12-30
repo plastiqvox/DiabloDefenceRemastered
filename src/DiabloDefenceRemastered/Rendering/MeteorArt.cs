@@ -27,7 +27,7 @@ public sealed class MeteorArt : IDisposable
     private readonly List<Impact> _impacts = new(4);
     internal ClearingShade Shade;
     private const float SlamLife = 3.4f, SkirtLife = 0.95f, HeaveLife = 1.10f, SlamUnit = 0.90f;   // Unit = 깨진 바닥 그림의 단위 길이(효과 반경 배)
-    private readonly record struct Slam(Vector2 Foot, Vector2 Aim, float Radius, int Tick, uint Seed, float Ember = 1f, float Settle = 0f, int Shape = -1);
+    private readonly record struct Slam(Vector2 Foot, Vector2 Aim, float Radius, int Tick, uint Seed, float Ember = 1f, float Clear = 0f, float Settle = 0f, int Shape = -1);
     private readonly List<Slam> _slams = new(2);
 
     public void ClearImpacts()
@@ -37,7 +37,7 @@ public sealed class MeteorArt : IDisposable
         _debris?.Clear();
     }
 
-    private readonly record struct Layer(string Technique, Vector2 Foot, Vector2 Center, Vector2 Size, float Progress, float Seed, float Alpha, float TickAge = 0f, Vector2 Aim = default, float Ember = 1f)
+    private readonly record struct Layer(string Technique, Vector2 Foot, Vector2 Center, Vector2 Size, float Progress, float Seed, float Alpha, float TickAge = 0f, Vector2 Aim = default, float Ember = 1f, float Hollow = 0f)
     {
         /// <summary>원래 바닥 그림을 실은 판이 움직인다.</summary>
         public bool Breaks => Technique is "Crater" or "Break";
@@ -222,8 +222,8 @@ public sealed class MeteorArt : IDisposable
             var seed = StableHash.Of((uint)k.Tick, BitConverter.SingleToUInt32Bits(k.At.X), BitConverter.SingleToUInt32Bits(k.At.Y));
             var floor = new Vector2(k.Dir.X, k.Dir.Y * 2f);
             var aim = floor.LengthSquared() > 1e-4f ? Vector2.Normalize(floor) : Vector2.UnitY;
-            _slams.Add(new(k.At, aim, k.Radius, k.Tick, seed, Ember: 0f, k.Settle));
-            _debris?.AddSlab(k.At, aim, k.Radius, k.Tick, seed, arena, glow: 0f);
+            _slams.Add(new(k.At, aim, k.Radius, k.Tick, seed, Ember: 0f, Clear: k.Clear, Settle: k.Settle));
+            _debris?.AddSlab(k.At, aim, k.Radius, k.Tick, seed, arena, glow: 0f, clear: k.Clear);
         }
         foreach (ref readonly var fx in effects)
         {
@@ -271,8 +271,8 @@ public sealed class MeteorArt : IDisposable
         _debris?.AddRing(foot, lanes, range, speed, tick, seed, arena);
 
     /// <summary>틈을 비집고 나오는 벌레에 밀려나는 잔돌.</summary>
-    public void AddSpill(IReadOnlyList<(Vector2 Foot, Vector2 Dir, float Delay)> holes, int tick, uint seed, ArenaGrid? arena) =>
-        _debris?.AddSpill(holes, tick, seed, arena);
+    public void AddSpill(IReadOnlyList<(Vector2 Foot, Vector2 Dir, float Delay)> holes, int tick, uint seed, ArenaGrid? arena, float late = .30f) =>
+        _debris?.AddSpill(holes, tick, seed, arena, late);
 
     /// <summary>찍힌 순간의 불빛. 놋쇠가 돌에 부딪힌 번쩍임 뒤에 붉은 기운이 짧게 남는다.</summary>
     public static bool AddSlamLight(WorldFrame frame, ActiveFx fx, EffectLightDef light, float age)
@@ -304,7 +304,7 @@ public sealed class MeteorArt : IDisposable
                 continue;
             }
             _scatter.Add(new("Skirt", s.Foot, s.Foot - Vector2.UnitY * (0.45f * unit), new Vector2(5.2f, 3.2f) * unit, age / SkirtLife,
-                StableHash.ToUnit(s.Seed), s.Settle > 0f ? Math.Clamp((s.Settle - age) / .20f, 0f, 1f) : 1f, Aim: s.Aim, Ember: s.Ember));
+                StableHash.ToUnit(s.Seed), s.Settle > 0f ? Math.Clamp((s.Settle - age) / .20f, 0f, 1f) : 1f, Aim: s.Aim, Ember: s.Ember, Hollow: s.Clear / unit));
         }
     }
 
@@ -443,6 +443,7 @@ public sealed class MeteorArt : IDisposable
             p["TickAge"].SetValue(layer.TickAge);
             p["Aim"].SetValue(layer.Aim.ToXna());
             p["Ember"].SetValue(layer.Ember);
+            p["Hollow"].SetValue(layer.Hollow);
             p["Seed"].SetValue(layer.Seed);
             p["FootY"].SetValue(layer.Foot.Y);
             p["Unit"].SetValue(layer.Size.X / 4.6f);

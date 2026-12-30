@@ -8,18 +8,6 @@
       "channels": 1
     },
     {
-      "path": "own/sound/arken_barrage.wav",
-      "samples": 400546,
-      "rate": 44100,
-      "channels": 1
-    },
-    {
-      "path": "own/sound/arken_challenge.wav",
-      "samples": 552171,
-      "rate": 44100,
-      "channels": 1
-    },
-    {
       "path": "own/sound/arken_death.wav",
       "samples": 621034,
       "rate": 44100,
@@ -32,44 +20,8 @@
       "channels": 1
     },
     {
-      "path": "own/sound/arken_poison.wav",
-      "samples": 393150,
-      "rate": 44100,
-      "channels": 1
-    },
-    {
-      "path": "own/sound/arken_ritual.wav",
-      "samples": 382056,
-      "rate": 44100,
-      "channels": 1
-    },
-    {
-      "path": "own/sound/arken_slam.wav",
-      "samples": 215639,
-      "rate": 44100,
-      "channels": 1
-    },
-    {
-      "path": "own/sound/arken_summon.wav",
-      "samples": 419037,
-      "rate": 44100,
-      "channels": 1
-    },
-    {
-      "path": "own/sound/arken_sweep.wav",
-      "samples": 356169,
-      "rate": 44100,
-      "channels": 1
-    },
-    {
       "path": "own/sound/arken_victory.wav",
       "samples": 186670,
-      "rate": 44100,
-      "channels": 1
-    },
-    {
-      "path": "own/sound/arken_wounded.wav",
-      "samples": 433830,
       "rate": 44100,
       "channels": 1
     },

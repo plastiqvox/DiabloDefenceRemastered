@@ -113,6 +113,26 @@ public sealed class CheckpointTests
         Assert.True(cards + tags > 0, "문 위 카드나 원소 표시가 있는 방을 하나도 지나지 않았다");
     }
 
+    [Theory]
+    [InlineData("fireball")]
+    [InlineData("ball_lightning")]
+    public void RetiredLightningWall_ResumesWithoutDuplicatingBallLightning(string other)
+    {
+        var saved = Start(RunOptions.Default).Checkpoint!;
+        var carry = new HeroCarry
+        {
+            Level = 14, Xp = 0, RerollsLeft = 0, Hp = 100, WeaponSlotsOpen = 4, PassiveSlotsOpen = 4,
+            Weapons = [new(other, 2, false), new("lightning_wall", 4, false), new("ice_bolt", 3, false)]
+        };
+        var resumed = Resume(saved with { Carry = carry }, RunOptions.Default);
+        var slots = resumed.World.Hero.Weapons;
+        Assert.Equal((other, 2), (slots[0].Def!.Id, slots[0].Level));
+        if (other == "ball_lightning") Assert.True(slots[1].IsEmpty);
+        else Assert.Equal(("ball_lightning", 4), (slots[1].Def!.Id, slots[1].Level));
+        Assert.Equal(("ice_bolt", 3), (slots[2].Def!.Id, slots[2].Level));
+        Assert.DoesNotContain(resumed.Checkpoint!.Carry!.Weapons, w => w.Id == "lightning_wall");
+    }
+
     [Fact]
     public void Checkpoint_OfAChangedGame_IsRejected()
     {

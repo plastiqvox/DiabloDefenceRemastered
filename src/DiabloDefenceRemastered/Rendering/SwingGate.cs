@@ -55,6 +55,14 @@ internal sealed class SwingGate
         var moved = new Dictionary<(int, sbyte), int>();
         int Add(RoomVertex v, sbyte leaf)
         {
+            // 닫힌 문을 기준으로 판재의 중앙 틈과 문설주 옆을 눌러 둔다. 문이 돌아도 그늘이 따라간다.
+            if (material == "wild_door")
+            {
+                float x = MathF.Abs(Of(v.Pos).X);
+                var tangent = v.Tangent;
+                tangent.W *= 0.36f + 0.64f * Math.Clamp(MathF.Min(x, Half - x) / 0.14f, 0f, 1f);
+                v = new RoomVertex(v.Pos, v.Normal, tangent, v.Uv);
+            }
             model.Add(v);
             side.Add(leaf);
             return model.Count - 1;

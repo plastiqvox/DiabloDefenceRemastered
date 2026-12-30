@@ -121,7 +121,7 @@ public sealed class HeroSoundsTests
     {
         var sounds = _w.Defs.Sounds;
         Assert.Empty(sounds.Get("snd_critical_hit").Files.Intersect(sounds.Get("snd_guard_break").Files));
-        Assert.Equal(["snd_knight_drag", "snd_knight_stir", "snd_knight_swell"],
+        Assert.Equal(["snd_knight_drag", "snd_knight_ready", "snd_knight_stir", "snd_knight_swell", "snd_knight_swell_next"],
             sounds.All.Where(s => s.Alert && s.Id.StartsWith("snd_knight_", StringComparison.Ordinal)).Select(s => s.Id).Order(StringComparer.Ordinal));
     }
 

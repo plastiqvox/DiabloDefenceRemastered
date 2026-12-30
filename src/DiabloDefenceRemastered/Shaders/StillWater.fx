@@ -144,7 +144,8 @@ float Woods(float2 uv, float2 slope)
     return 0.4 * Sheet(uv + off).g + 0.3 * Sheet(uv + off * 0.72).g + 0.3 * Sheet(uv + off * 1.28).g;
 }
 
-float Foot(float4 g) { return (g.r * 65280.0 + g.g * 255.0) / 16.0 - 512.0 + Camera.y; }
+// a 가 1 보다 작으면 그만큼 발보다 앞에 뻗어 있다(GroundWrite.fx 의 Reach)
+float Foot(float4 g) { return (g.r * 65280.0 + g.g * 255.0) / 16.0 - 512.0 + Camera.y + (1.0 - g.a) * 512.0; }
 
 float4 WaterPS(VSOut i) : COLOR0
 {
@@ -187,7 +188,8 @@ float4 WaterPS(VSOut i) : COLOR0
     // 물결이 시선을 하늘 높이 돌리면 밝고 숲 아래로 돌리면 어둡다
     float woods = Woods(i.Tex, slope);
     float3 mirrored = Fill * float3(0.79, 0.80, 0.83) * (woods * (0.35 + 0.65 * woods) * lerp(0.55, 1.0, shade) * clamp(1.0 + 4.0 * (r.z - 0.5), 0.4, 2.0));
-    // 서 있는 것: 발치 y 가 F 이고 화면 y 가 S 인 점은 2F − S 에 거꾸로 비친다. 위로 훑어 이 픽셀에 비칠 점을 찾는다
+    // 서 있는 것: 발치 y 가 F 이고 화면 y 가 S 인 점은 2F − S 에 거꾸로 비친다. 위로 훑어 이 픽셀에 비칠 점을 찾는다.
+    // 훑는 자리의 색을 그대로 쓰면 걸음 폭만큼 톱니가 진다. 걸린 것의 발치로 정확한 높이를 되구해 그 자리를 읽는다.
     float reach = 0.0;
     for (int k = 0; k < REFLECT_STEPS; k++)
     {
@@ -197,12 +199,19 @@ float4 WaterPS(VSOut i) : COLOR0
         float2 tuv = (to - Camera) / ViewSize;
         float4 s = tex2Dlod(GroundSampler, float4(tuv, 0, 0));
         // 시선이 그 겉면을 막 지났을 때만 맞은 것이다. 훨씬 뒤로 지나갔으면 공중에 뜬 가지를 비켜 간 것이다
-        float foot = Foot(s), over = 2.0 * foot - to.y - i.World.y + slope.y * reach * 2.3;
-        if (s.a > 0.5 && tuv.y > 0.0 && foot <= i.World.y + 2.0 && over >= -1.0 && over <= stride + 2.0)
+        float foot = Foot(s), tilt = 1.0 + 2.3 * slope.y, exact = 2.0 * (i.World.y - foot) / tilt;
+        // 가는 칼처럼 걸음 사이에 낀 것도 놓치지 않게 두 걸음까지 살핀다
+        if (s.a > 0.5 && tuv.y > 0.0 && foot <= i.World.y + 2.0 && abs(reach - exact) * tilt <= 2.0 * stride + 2.0)
         {
-            // 화면 위 끝에 걸린 것은 스크롤에 따라 불쑥 나타나지 않게 서서히 비친다
-            mirrored = lerp(mirrored, tex2Dlod(SceneSampler, float4(tuv, 0, 0)).rgb, smoothstep(0.0, 26.0, to.y - Camera.y));
-            break;
+            to = i.World - float2(slope.x * exact * 1.15, exact);
+            tuv = (to - Camera) / ViewSize;
+            s = tex2Dlod(GroundSampler, float4(tuv, 0, 0));
+            if (s.a > 0.5 && tuv.y > 0.0 && abs(2.0 * Foot(s) - to.y - i.World.y + slope.y * exact * 2.3) <= stride + 2.0)
+            {
+                // 화면 위 끝에 걸린 것은 스크롤에 따라 불쑥 나타나지 않게 서서히 비친다
+                mirrored = lerp(mirrored, tex2Dlod(SceneSampler, float4(tuv, 0, 0)).rgb, smoothstep(0.0, 26.0, to.y - Camera.y));
+                break;
+            }
         }
     }
     water = lerp(water, mirrored, mirror);

@@ -1,4 +1,5 @@
 ﻿using DiabloDefenceRemastered.Core.Defs;
+using DiabloDefenceRemastered.Core.Sim.Enemies.Parts;
 using DiabloDefenceRemastered.Loading;
 using DiabloDefenceRemastered.Rendering;
 using DiabloDefenceRemastered.UI;
@@ -167,8 +168,8 @@ public sealed class LoreOverlay(GameFlow flow) : IScene
             }
             var boss = def.Rank != DefRank.Normal;
             c.Text($"{i + 1:00}", new(row.X0 + 11, row.Y0 + 5), 12, current ? Theme.Focus : Theme.Brass);
-            // 보스는 칭호를 떼고 이름만 적는다. '문지기 기사'처럼 이름이 따로 없으면 그대로 둔다.
-            var label = boss && def.Name.AsSpan().Count(' ') > 1 ? def.Name[(def.Name.LastIndexOf(' ') + 1)..] : def.Name;
+            // 보스는 칭호를 떼고 이름만 적는다. '문이 된 기사'는 이름이 따로 없으므로 그대로 둔다.
+            var label = boss && def.Id != GateKnight.Id && def.Name.AsSpan().Count(' ') > 1 ? def.Name[(def.Name.LastIndexOf(' ') + 1)..] : def.Name;
             c.Text(label, new(row.X0 + 40, row.Y0 + 4), 14, current || Hover(row) ? Theme.Focus : boss ? Theme.Gold : Theme.Text);
         }
 

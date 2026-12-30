@@ -160,11 +160,19 @@ public sealed class ConsoleOverlay(GameFlow flow, PlayScene play) : IScene
 
     /// <summary>
     /// 그림 쪽 명령이면 처리해 결과 문구, 아니면 null(콘솔 창·<c>--cheat</c> 가 같이 씀): <c>portal [open|close] [red]</c> — 시험 포탈,
-    /// <c>fog [on|off]</c> — 바닥 안개 전환, <c>view [ao|light|normal|ground|height|marks|off]</c> — 디버그 화면, <c>reload room</c> — 방 메시 다시 읽기.
+    /// <c>fps [on|off]</c> — 초당 프레임 표시, <c>fog [on|off]</c> — 바닥 안개 전환, <c>view [ao|light|normal|ground|height|marks|off]</c> — 디버그 화면, <c>reload room</c> — 방 메시 다시 읽기.
     /// </summary>
     public static string? RunPortal(PlayScene play, string line)
     {
         var words = line.Trim().ToLowerInvariant().Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        if (words is ["fps", ..])
+        {
+            if (words is not (["fps"] or ["fps", "on" or "off"])) return "fps [on|off] — 초당 프레임 표시";
+            var enabled = words.Length == 1 ? play.Fps is null : words[1] == "on";
+            if (enabled) play.Fps ??= new FpsCounter();
+            else play.Fps = null;
+            return enabled ? "FPS 표시 켬" : "FPS 표시 끔";
+        }
         if (words is ["fog", ..])
         {
             if (words is not (["fog"] or ["fog", "on" or "off"])) return "fog [on|off] — 바닥 안개 전환";

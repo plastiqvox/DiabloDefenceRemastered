@@ -128,14 +128,11 @@ public sealed class BossApproachTests
         Assert.IsType<FistBlow>(Assert.Single(BossWarningArt.Current(rot)!.Actions));
     }
 
-    /// <summary>가까우면 제 걸음, 멀거나 벽을 돌아가야 하면 재촉하는 걸음.</summary>
+    /// <summary>가까우면 제 걸음, 멀거나 벽을 돌아가야 하면 재촉하는 걸음. 아르켄의 걸음은 <see cref="ArkenKingTests"/> 가 본다.</summary>
     [Theory]
     [InlineData("rotfeast", 120f, false, 1f)]
     [InlineData("rotfeast", 290f, false, 1.8f)]
     [InlineData("rotfeast", 120f, true, 1.8f)]
-    [InlineData("skeleton_king", 130f, false, 1f)]
-    [InlineData("skeleton_king", 330f, false, 1.35f)]
-    [InlineData("skeleton_king", 130f, true, 1.35f)]
     [InlineData("blackash", 400f, false, 1.5f)]
     public void Bosses_hurry_when_far_or_walled_off(string id, float distance, bool wall, float expected)
     {

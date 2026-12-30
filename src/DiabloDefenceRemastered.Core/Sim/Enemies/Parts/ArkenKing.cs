@@ -437,7 +437,8 @@ public sealed partial class ArkenKing(ArkenKingParams p) : IAbilityPart, IPositi
             }
             if (Passed(blows[n].On - .16f)) Cue(ctx, CueKind.EnemyAttack, self.Pos);
             if (thud && Passed(ArkenBody.ThudAt(move, n))) Thud(ctx, ref action, move, n);
-            if ((action.Count >> n & 1) != 0 || !ArkenBody.Touches(move, n, before, now, self.Pos, action.Dir, ctx.HeroPos, Body(ctx))) continue;
+            // 벽 너머로 지나간 지팡이는 맞힌 것으로 적지 않는다. 적으면 뒤이은 지진의 첫 진동까지 지나친다
+            if ((action.Count >> n & 1) != 0 || !ArkenBody.Touches(move, n, before, now, self.Pos, action.Dir, ctx.HeroPos, Body(ctx)) || !ctx.World.Nav.ProjectileLineClear(self.Pos, ctx.HeroPos)) continue;
             action.Count |= 1 << n;
             Hit(ctx, (thud ? Tap(move) : Chop(move)) * Fury(move), action.Dir, thud ? 12f : 28f);
         }

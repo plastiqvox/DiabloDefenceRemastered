@@ -638,8 +638,152 @@
       "channels": 1
     },
     {
+      "path": "own/sound/effects/electric_bolt1.wav",
+      "samples": 29106,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/effects/electric_bolt2.wav",
+      "samples": 29106,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/effects/electric_bolt3.wav",
+      "samples": 29106,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/effects/electric_chain1.wav",
+      "samples": 26901,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/effects/electric_chain2.wav",
+      "samples": 26901,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/effects/electric_chain3.wav",
+      "samples": 26901,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/effects/electric_parry1.wav",
+      "samples": 15435,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/effects/electric_parry2.wav",
+      "samples": 15435,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/effects/electric_parry3.wav",
+      "samples": 15435,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/effects/electric_sentry1.wav",
+      "samples": 9261,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/effects/electric_sentry2.wav",
+      "samples": 9261,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/effects/electric_sentry3.wav",
+      "samples": 9261,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/effects/electric_warp1.wav",
+      "samples": 30429,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/effects/electric_warp2.wav",
+      "samples": 30429,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/effects/electric_warp3.wav",
+      "samples": 30429,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
       "path": "own/sound/effects/fine_equip.wav",
       "samples": 90846,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/effects/fire_ball_burst1.wav",
+      "samples": 41454,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/effects/fire_ball_burst2.wav",
+      "samples": 41454,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/effects/fire_ball_burst3.wav",
+      "samples": 41454,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/effects/fire_ball_cast1.wav",
+      "samples": 31752,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/effects/fire_ball_cast2.wav",
+      "samples": 31752,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/effects/fire_ball_cast3.wav",
+      "samples": 31752,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/effects/fire_bolt_cast1.wav",
+      "samples": 21168,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/effects/fire_bolt_cast2.wav",
+      "samples": 21168,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/effects/fire_bolt_cast3.wav",
+      "samples": 21168,
       "rate": 44100,
       "channels": 1
     },
@@ -854,6 +998,12 @@
       "channels": 1
     },
     {
+      "path": "own/sound/effects/knight_burst.wav",
+      "samples": 27342,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
       "path": "own/sound/effects/knight_cleave.wav",
       "samples": 37646,
       "rate": 44100,
@@ -866,6 +1016,12 @@
       "channels": 1
     },
     {
+      "path": "own/sound/effects/knight_dig.wav",
+      "samples": 10584,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
       "path": "own/sound/effects/knight_drag.wav",
       "samples": 37075,
       "rate": 44100,
@@ -874,6 +1030,12 @@
     {
       "path": "own/sound/effects/knight_draw.wav",
       "samples": 40270,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/effects/knight_emerge.wav",
+      "samples": 39690,
       "rate": 44100,
       "channels": 1
     },
@@ -902,14 +1064,50 @@
       "channels": 1
     },
     {
+      "path": "own/sound/effects/knight_lash_light.wav",
+      "samples": 27191,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/effects/knight_palm.wav",
+      "samples": 34398,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
       "path": "own/sound/effects/knight_plant.wav",
       "samples": 32116,
       "rate": 44100,
       "channels": 1
     },
     {
+      "path": "own/sound/effects/knight_rake.wav",
+      "samples": 18522,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/effects/knight_ready.wav",
+      "samples": 16758,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
       "path": "own/sound/effects/knight_slam.wav",
       "samples": 55986,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/effects/knight_slam2.wav",
+      "samples": 58016,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/effects/knight_slap.wav",
+      "samples": 19404,
       "rate": 44100,
       "channels": 1
     },
@@ -945,7 +1143,13 @@
     },
     {
       "path": "own/sound/effects/knight_swell.wav",
-      "samples": 21949,
+      "samples": 19933,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/effects/knight_swell_next.wav",
+      "samples": 19624,
       "rate": 44100,
       "channels": 1
     },
@@ -1612,12 +1816,6 @@
     {
       "path": "own/sound/effects/venom_slosh.wav",
       "samples": 39690,
-      "rate": 44100,
-      "channels": 1
-    },
-    {
-      "path": "own/sound/effects/wall_arc.wav",
-      "samples": 22927,
       "rate": 44100,
       "channels": 1
     },

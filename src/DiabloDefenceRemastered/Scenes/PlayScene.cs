@@ -596,6 +596,9 @@ public sealed class PlayScene : IScene
     /// <summary>치트 콘솔에서 실행한 명령(오래된 것부터 — ↑/↓ 로 다시 불러옴, 2026-11-28). 열고 닫아도 남음.</summary>
     public List<string> ConsoleHistory { get; } = [];
 
+    /// <summary>콘솔에서 켠 동안만 측정한다. 방을 옮겨도 유지한다.</summary>
+    internal Core.Dev.FpsCounter? Fps { get; set; }
+
     /// <summary>치트 방 이동(콘솔 <c>next</c>·<c>room</c>·<c>boss</c>·<c>shop</c>): <see cref="Advance"/> 와 같은 붙이기를 어두워짐 없이 바로.</summary>
     public void CheatWarp(int index, RewardDef? shopReward = null)
     {
@@ -791,6 +794,7 @@ public sealed class PlayScene : IScene
         _hud.Minimap.PlayerFacing = _renderer?.HeroDrawFacing ?? world.Hero.Facing;
         _hud.BossScreenBounds = _renderer?.BossScreenBounds;
         _hud.BossFaceBounds = _renderer?.BossFaceBounds;
+        _hud.BossHandBounds = _renderer?.BossHandBounds;
         _hud.HeroScreenBounds = _renderer?.HeroScreenBounds;
         _hud.VisibleBodies = _renderer?.VisibleBodies;
         _hud.Draw(c, rc, _session.Run, tips: _stack?.Top == this && _transitionAge < 0 && !_finished && !shopOpen);
@@ -808,6 +812,12 @@ public sealed class PlayScene : IScene
             c.Fill(Ui.Screen, Theme.Black, Math.Clamp(dark, 0f, 1f));
         }
         else if (_dawn > 0) c.Fill(Ui.Screen, Theme.Black, _dawn / (float)DawnTicks);
+        if (Fps is { } fps)
+        {
+            var label = fps.Sample(System.Diagnostics.Stopwatch.GetTimestamp());
+            c.Fill(new RectF(764, 7, 840, 30), Theme.Black, 0.7f);
+            Ui.Centered(c, label, 802, 10, Theme.BodyText, Theme.Focus);
+        }
         c.End();
     }
 }

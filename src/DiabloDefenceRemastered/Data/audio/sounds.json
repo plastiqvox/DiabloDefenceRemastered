@@ -14,16 +14,17 @@
     {"id": "snd_passive_seal", "files": ["own/sound/ossuary/passive_seal1.wav", "own/sound/ossuary/passive_seal2.wav"], "category": "ui", "volume": 0.71},
     // 무기 발사(발동 한 번에 하나, 기획 12.7)
     {"id": "snd_cbolt", "files": ["d2/sound/chargedbolt1.wav"], "category": "weapon_fire"},
-    // 파이어 볼트는 타는 소리를 살린 채 0.75초부터 줄인다. 파이어 볼은 원래 길이와 재생 칸을 따로 유지한다.
-    {"id": "snd_fbolt", "files": ["d2/sound/firebolt1.wav", "d2/sound/firebolt2.wav", "d2/sound/firebolt3.wav"], "category": "weapon_fire", "envelope": {"fade_end": 0.95}, "max_instances": 4, "avoid_repeat": true},
-    {"id": "snd_fireball", "files": ["d2/sound/firebolt1.wav", "d2/sound/firebolt2.wav", "d2/sound/firebolt3.wav"], "category": "weapon_fire"},
+    // 파이어 볼트는 연사 사이에 불티가 꺼지고 파이어 볼은 굵은 불길이 남는다. 보스 화염탄과도 구별한다.
+    {"id": "snd_fbolt", "files": ["own/sound/effects/fire_bolt_cast1.wav", "own/sound/effects/fire_bolt_cast2.wav", "own/sound/effects/fire_bolt_cast3.wav"], "category": "weapon_fire", "max_instances": 4, "avoid_repeat": true},
+    {"id": "snd_fireball", "files": ["own/sound/effects/fire_ball_cast1.wav", "own/sound/effects/fire_ball_cast2.wav", "own/sound/effects/fire_ball_cast3.wav"], "category": "weapon_fire", "avoid_repeat": true},
     {"id": "snd_boss_fireball", "files": ["own/sound/effects/firebolt1.wav", "own/sound/effects/firebolt2.wav", "own/sound/effects/firebolt3.wav"], "category": "weapon_fire", "volume": 1.2},
     {"id": "snd_holybolt", "files": ["d2/sound/holybolt1.wav", "d2/sound/holybolt2.wav", "d2/sound/holybolt3.wav"], "category": "weapon_fire", "volume": 1.5},
-    // 텔레포트는 라이트닝과 시전음을 공유한다.
-    {"id": "snd_lightning", "files": ["d2/sound/lightning1.wav", "d2/sound/lightning2.wav", "d2/sound/lightning3.wav"], "category": "weapon_fire", "max_instances": 2, "avoid_repeat": true,
-      "envelope": {"fade_end": 1.05}},
-    // 라이트닝 센트리: 구체 셋이 0.26초마다 하나씩 쏘고, 쏠 때마다 낸다. 연달아 울려 라이트닝보다 조금 작다.
-    {"id": "snd_sentry_bolt", "files": ["d2/sound/lightning1.wav", "d2/sound/lightning2.wav", "d2/sound/lightning3.wav"], "category": "weapon_fire", "volume": 0.8, "min_interval": 0.1, "max_instances": 3, "pitch_jitter": 0.05},
+    // 같은 방전음이 겹쳐도 이동과 각 주문을 서로 구별할 수 있도록 재생 칸과 음원을 나눈다.
+    {"id": "snd_lightning", "files": ["own/sound/effects/electric_bolt1.wav", "own/sound/effects/electric_bolt2.wav", "own/sound/effects/electric_bolt3.wav"], "category": "weapon_fire", "max_instances": 2, "avoid_repeat": true},
+    {"id": "snd_teleport", "files": ["own/sound/effects/electric_warp1.wav", "own/sound/effects/electric_warp2.wav", "own/sound/effects/electric_warp3.wav"], "category": "weapon_fire", "max_instances": 2, "avoid_repeat": true},
+    {"id": "snd_chain_lightning", "files": ["own/sound/effects/electric_chain1.wav", "own/sound/effects/electric_chain2.wav", "own/sound/effects/electric_chain3.wav"], "category": "weapon_fire", "max_instances": 2, "avoid_repeat": true},
+    // 구체 셋이 0.26초 간격으로 사격한다. 음높이가 내려가도 다음 발 전에 끝난다.
+    {"id": "snd_sentry_bolt", "files": ["own/sound/effects/electric_sentry1.wav", "own/sound/effects/electric_sentry2.wav", "own/sound/effects/electric_sentry3.wav"], "category": "weapon_fire", "volume": 0.8, "min_interval": 0.1, "max_instances": 3, "pitch_jitter": 0.05, "avoid_repeat": true},
     {"id": "snd_fire_wall", "files": ["d2/sound/firecast.wav"], "category": "weapon_fire"},
     // 파이어 월의 지속음은 가까이에서만 들린다.
     // 주인공이 불기둥 가장자리에 붙으면 다 들리고 260px 떨어지면 0(hear_radius)
@@ -38,13 +39,14 @@
     {"id": "snd_cold_bolt_release", "files": ["d2/sound/icebolt_launch1.wav", "d2/sound/icebolt_launch2.wav", "d2/sound/icebolt_launch3.wav"], "category": "weapon_fire", "volume": 0.46, "envelope": {"fade_end": 0.38}, "avoid_repeat": true, "min_interval": 0.07, "max_instances": 6},
     {"id": "snd_cold_bolt_hit", "files": ["own/sound/ossuary/cold_bolt_hit1.wav", "own/sound/ossuary/cold_bolt_hit2.wav"], "category": "weapon_hit", "volume": 1.32, "min_interval": 0.12, "max_instances": 3, "avoid_repeat": true, "pitch_jitter": 0.05},
     {"id": "snd_d2_icebolt", "files": ["d2/sound/coldcast.wav"], "category": "weapon_fire", "volume": 0.6},
-    {"id": "snd_d2_frostnova", "files": ["d2/sound/novaice.wav"], "category": "weapon_fire"},
+    // 고리 하나에 파열음 한 번. 적마다 들어오는 적중 신호와 분리한다.
+    {"id": "snd_frost_nova_ring", "files": ["own/sound/ossuary/frost_nova_ring.wav"], "category": "weapon_fire", "volume": 1.10, "max_instances": 1},
     {"id": "snd_d2_frozen_orb", "files": ["d2/sound/icebolt1.wav"], "category": "weapon_fire"},
     // 파편은 0.052초마다 방출된다. 회전음은 약 네 발에 한 번, 파편 적중음은 한 무리에서 하나만 낸다.
     {"id": "snd_cold_orb_swirl", "files": ["own/sound/ossuary/cold_orb_swirl1.wav", "own/sound/ossuary/cold_orb_swirl2.wav", "own/sound/ossuary/cold_orb_swirl3.wav"], "category": "weapon_fire", "volume": 0.69, "min_interval": 0.19, "max_instances": 2, "avoid_repeat": true},
     {"id": "snd_cold_orb_hit", "files": ["own/sound/ossuary/cold_orb_hit.wav"], "category": "weapon_hit", "volume": 0.54, "min_interval": 0.2, "max_instances": 2, "pitch_jitter": 0.05},
     {"id": "snd_cold_orb_burst", "files": ["own/sound/ossuary/cold_orb_burst.wav"], "category": "weapon_hit", "volume": 1.09, "min_interval": 0.12, "max_instances": 2, "pitch_jitter": 0.05},
-    {"id": "snd_cold_nova_hit", "files": ["own/sound/ossuary/cold_nova_hit.wav"], "category": "weapon_hit", "volume": 0.84, "min_interval": 0.5, "max_instances": 1, "pitch_jitter": 0.05},
+    {"id": "snd_cold_nova_hit", "files": ["own/sound/ossuary/cold_nova_hit.wav"], "category": "weapon_hit", "volume": 0.95, "min_interval": 0.5, "max_instances": 1, "pitch_jitter": 0.05},
     {"id": "snd_cold_lock", "files": ["own/sound/ossuary/cold_lock.wav"], "category": "weapon_hit", "volume": 1.06, "min_interval": 0.22, "max_instances": 2, "pitch_jitter": 0.05},
     // 첫 착지는 짧고 낮게, 두 번째 착지는 파편이 흩어지는 파열음으로 구분한다.
     {"id": "snd_cold_blast_throw", "files": ["own/sound/ossuary/cold_blast_throw.wav"], "category": "weapon_fire", "volume": 0.78},
@@ -69,12 +71,12 @@
     {"id": "snd_strike_melt", "files": ["own/sound/ossuary/ice_blade_break.wav"], "category": "weapon_fire", "volume": 0.65, "min_interval": 0.05, "max_instances": 2},
     {"id": "snd_strike_snap", "files": ["own/sound/ossuary/ice_blade_snap.wav"], "category": "weapon_fire", "volume": 1.02, "min_interval": 0.05, "max_instances": 3},
     // 방패는 얼음막이 생기고 충격을 막고 마지막에 깨지는 소리를 구분한다.
-    // 받아침은 라이트닝 음원을 높여 짧고 날카롭게. 탄막을 이어 받아쳐도 뭉개지지 않게 간격과 겹침을 제한한다.
     {"id": "snd_frost_shield", "files": ["own/sound/ossuary/cold_shell.wav"], "category": "weapon_fire", "volume": 0.98},
     {"id": "snd_shield_hold", "files": ["own/sound/ossuary/cold_block.wav"], "category": "weapon_hit", "volume": 1.12, "min_interval": 0.06, "max_instances": 3, "pitch_jitter": 0.05},
     {"id": "snd_shield_shatter", "files": ["own/sound/ossuary/cold_blast_break.wav"], "category": "weapon_hit", "volume": 1.1, "pitch": 0.9, "min_interval": 0.09, "max_instances": 2, "pitch_jitter": 0.05},
     {"id": "snd_spark_shield", "files": ["d2/sound/chargedbolt1.wav"], "category": "weapon_fire", "volume": 0.8, "pitch": 1.1},
-    {"id": "snd_parry", "files": ["d2/sound/lightning1.wav", "d2/sound/lightning2.wav", "d2/sound/lightning3.wav"], "category": "weapon_hit", "volume": 0.95, "pitch": 1.25, "min_interval": 0.07, "max_instances": 3, "pitch_jitter": 0.05},
+    // 방패가 울리는 소리는 적중음과 구분하고, 탄막을 연이어 받아칠 때 겹침을 제한한다.
+    {"id": "snd_parry", "files": ["own/sound/effects/electric_parry1.wav", "own/sound/effects/electric_parry2.wav", "own/sound/effects/electric_parry3.wav"], "category": "weapon_hit", "volume": 1.14, "min_interval": 0.07, "max_instances": 3, "pitch_jitter": 0.05, "avoid_repeat": true},
     // 메테오는 첫 샘플부터 낙하음을 재생한다. 착지에 맞춰 잦아들고 충돌음은 높낮이를 낮춘다.
     { "id": "snd_d2_meteor",        "files": ["own/sound/effects/meteorlaunch.wav"],  "category": "weapon_fire", "volume": 2.7 },
     { "id": "snd_d2_meteor_impact", "files": ["own/sound/effects/meteorimpact.wav"],  "category": "weapon_hit", "pitch": 0.85, "pitch_jitter": 0.05, "volume": 3.2 },
@@ -96,7 +98,9 @@
     {"id": "snd_blood_star", "files": ["d2/sound/unholybolt1.wav", "d2/sound/unholybolt2.wav", "d2/sound/unholybolt3.wav"], "category": "weapon_fire"},
     // 화염과 전기 적중음.
     {"id": "snd_firimp", "files": ["d2/sound/largefireimpact1.wav", "d2/sound/largefireimpact2.wav", "d2/sound/largefireimpact3.wav"], "category": "weapon_hit", "pitch_jitter": 0.05},
-    // 파이어 볼트 적중. 파이어볼 폭발을 짧고 높게 줄여 발사음과 폭발 사이에 둔다.
+    // 파이어 볼은 한 번에 여러 발이 맞아도 폭발의 첫 타격이 뭉치지 않게 한다.
+    {"id": "snd_fireball_burst", "files": ["own/sound/effects/fire_ball_burst1.wav", "own/sound/effects/fire_ball_burst2.wav", "own/sound/effects/fire_ball_burst3.wav"], "category": "weapon_hit", "pitch_jitter": 0.05, "min_interval": 0.07, "max_instances": 3, "avoid_repeat": true},
+    // 파이어 볼트 적중은 기존 화염 적중음을 짧고 높게 잘라 쓴다.
     {"id": "snd_firebolt_hit", "files": ["own/sound/effects/largefireimpact1.wav", "own/sound/effects/largefireimpact2.wav", "own/sound/effects/largefireimpact3.wav"], "category": "weapon_hit", "volume": 0.6, "pitch": 1.35, "pitch_jitter": 0.05, "min_interval": 0.08, "max_instances": 3, "avoid_repeat": true, "envelope": {"fade_end": 0.24}},
     {"id": "snd_monster_fire_impact", "files": ["own/sound/effects/largefireimpact1.wav", "own/sound/effects/largefireimpact2.wav", "own/sound/effects/largefireimpact3.wav"], "category": "weapon_hit", "pitch_jitter": 0.05},
     {"id": "snd_elecimp", "files": ["d2/sound/zap1.wav", "d2/sound/zap2.wav", "d2/sound/zap3.wav"], "category": "weapon_hit", "pitch_jitter": 0.05},
@@ -155,11 +159,11 @@
     // 납골당 보스 영어 음성. 자막 시작 시각은 각 WAV 기준 초 단위.
     { "id": "snd_rotfeast_arrival", "files": ["own/sound/rotfeast_arrival.wav"], "category": "boss_voice",
       "captions": [
-        {"at": 0, "text": "쉿… 조용히 해."},
-        {"at": 2.8, "text": "저 문 너머에서 네 발소리를 들으면…"},
-        {"at": 6, "text": "또 밥을 달라고 할 거야."},
-        {"at": 9.9, "text": "……아, 참."},
-        {"at": 12.1, "text": "이제 저 문 너머엔… 아무도 없지."}
+        {"at": 0, "text": "쉿… 조용히 해.", "phase_after": 2.6},
+        {"at": 2.8, "text": "저 문 너머에서 네 발소리를 들으면…", "phase_after": 8.7},
+        {"at": 6, "text": "또 밥을 달라고 할 거야.", "phase_after": 8.7},
+        {"at": 9.6, "text": "……아, 참.", "phase_after": 11.7},
+        {"at": 11.9, "text": "이제 저 문 너머엔… 아무도 없지.", "phase_after": 14.7}
       ] },
     { "id": "snd_rotfeast_challenge", "files": ["own/sound/rotfeast_challenge.wav"], "category": "boss_voice",
       "captions": [
@@ -246,56 +250,10 @@
         {"at": 0, "text": "……낯선 발소리로군."},
         {"at": 3.2, "text": "허나… 이보다 더 깊이 들어가는 것은 허락할 수 없네."}
       ] },
-    { "id": "snd_arken_challenge", "files": ["own/sound/arken_challenge.wav"], "category": "boss_voice",
-      "captions": [
-        {"at": 0, "text": "허나… 이보다 더 깊이 들어가는 것은 허락할 수 없네."},
-        {"at": 3.1, "text": "이곳에 잠든 이들은 한때… 짐을 믿고 따르던 백성들이었지."},
-        {"at": 6.9, "text": "그들에게서 모든 것을 빼앗은 짐이…"},
-        {"at": 9.1, "text": "마지막 안식마저 빼앗을 수는 없지 않겠는가."}
-      ] },
-    { "id": "snd_arken_slam", "files": ["own/sound/arken_slam.wav"], "category": "boss_voice",
-      "captions": [
-        {"at": 0, "text": "이 왕관의 무게를… 그대가 감당할 수 있겠는가!"}
-      ] },
-    { "id": "snd_arken_sweep", "files": ["own/sound/arken_sweep.wav"], "category": "boss_voice",
-      "captions": [
-        {"at": 0, "text": "두려워 말거라… 가까이 오너라."},
-        {"at": 3.5, "text": "이번에는 결코… 너희의 손을 놓지 않으마."}
-      ] },
-    { "id": "snd_arken_ritual", "files": ["own/sound/arken_ritual.wav"], "category": "boss_voice",
-      "captions": [
-        {"at": 0, "text": "살을 내어 주고… 피를 내어 주고…"},
-        {"at": 3.5, "text": "마침내 영혼마저 내어 주었거늘…"},
-        {"at": 5.4, "text": "아직도… 짐에게 무엇을 더 바라는 것이냐!"}
-      ] },
-    { "id": "snd_arken_summon", "files": ["own/sound/arken_summon.wav"], "category": "boss_voice",
-      "captions": [
-        {"at": 0, "text": "일어나거라, 나의 충직한 신하들이여."},
-        {"at": 2.9, "text": "그토록 기다리던 왕이…"},
-        {"at": 5.9, "text": "마침내 그대들을 데리러 왔노라."}
-      ] },
     { "id": "snd_arken_phase", "files": ["own/sound/arken_phase.wav"], "category": "boss_voice",
       "captions": [
         {"at": 0, "text": "그만! 이제 그만 두드리거라!"},
         {"at": 3.3, "text": "짐도… 짐도 이 안에 있단 말이다!"}
-      ] },
-    { "id": "snd_arken_barrage", "files": ["own/sound/arken_barrage.wav"], "category": "boss_voice",
-      "captions": [
-        {"at": 0, "text": "짐은 기억하고 있다!"},
-        {"at": 1.6, "text": "그대들의 얼굴을… 그대들의 이름을…"},
-        {"at": 4.3, "text": "그날 밤 문 너머에서 사라져 간 목소리 하나까지도!"}
-      ] },
-    { "id": "snd_arken_poison", "files": ["own/sound/arken_poison.wav"], "category": "boss_voice",
-      "captions": [
-        {"at": 0, "text": "가져가거라! 원하는 만큼 뜯어 가거라!"},
-        {"at": 3.6, "text": "이 썩어 문드러진 육신이라도…"},
-        {"at": 5.9, "text": "그대들의 굶주림을 달랠 수 있다면!"}
-      ] },
-    { "id": "snd_arken_wounded", "files": ["own/sound/arken_wounded.wav"], "category": "boss_voice",
-      "captions": [
-        {"at": 0, "text": "현명한 왕이라…"},
-        {"at": 3.1, "text": "백성들은 한때 짐을 그리 불렀지."},
-        {"at": 5.3, "text": "고작 문 하나를 열 용기조차 없었던 자를…"}
       ] },
     { "id": "snd_arken_victory", "files": ["own/sound/arken_victory.wav"], "category": "boss_voice",
       "captions": [
@@ -445,7 +403,6 @@
     { "id": "snd_grave_chain", "files": ["own/sound/effects/grave_chain.wav"], "category": "monster", "volume": 0.57, "min_interval": 0.49, "max_instances": 1, "pitch_jitter": 0.045 },
     { "id": "snd_bride_weep", "files": ["own/sound/effects/bride_weep.wav"], "category": "ambient", "volume": 0.41, "min_interval": 9, "max_instances": 1 },
     {"id": "snd_lava_ignition", "files": ["own/sound/effects/lava_ignition.wav"], "category": "weapon_hit", "volume": 0.68, "min_interval": 0.5, "max_instances": 1, "pitch_jitter": 0.05},
-    {"id": "snd_wall_arc", "files": ["own/sound/effects/wall_arc.wav"], "category": "weapon_hit", "volume": 0.58, "min_interval": 0.32, "max_instances": 1, "pitch_jitter": 0.05},
     {"id": "snd_morg_door", "files": ["own/sound/effects/morg_door.wav"], "category": "ambient", "volume": 0.95, "min_interval": 2, "max_instances": 1},
     { "id": "snd_rally_armor", "files": ["own/sound/effects/rally_armor.wav"], "category": "monster", "volume": 0.79, "min_interval": 0.55, "max_instances": 1, "pitch_jitter": 0.045 },
     { "id": "snd_grave_dig", "files": ["own/sound/effects/grave_dig.wav"], "category": "monster", "volume": 0.98, "pitch_jitter": 0.048, "min_interval": 0.18, "max_instances": 2 },
@@ -535,8 +492,9 @@
     { "id": "snd_forest_brush", "files": ["own/sound/forest/brush.wav"], "category": "ambient", "volume": 0.56, "hear_radius": 750, "pitch_jitter": 0.07, "min_interval": 14 },
     { "id": "snd_forest_crow", "files": ["own/sound/forest/crow.wav"], "category": "ambient", "volume": 0.43, "hear_radius": 1100, "pitch_jitter": 0.05, "min_interval": 30 },
     { "id": "snd_forest_drop", "files": ["own/sound/forest/drop.wav"], "category": "ambient", "volume": 0.21, "hear_radius": 365, "pitch": 0.89, "pitch_jitter": 0.09, "min_interval": 2.8 },
-    { "id": "snd_forest_step", "category": "ambient", "volume": 0.55, "max_instances": 2, "pitch_jitter": 0.045,
-      "files": ["own/sound/forest/step1.wav", "own/sound/forest/step2.wav", "own/sound/forest/step3.wav", "own/sound/forest/step4.wav", "own/sound/forest/step5.wav", "own/sound/forest/step6.wav"] },
+    { "id": "snd_forest_step", "category": "ambient", "volume": 0.51, "avoid_repeat": true, "max_instances": 2, "pitch_jitter": 0.045,
+      "files": ["own/sound/forest/step1.wav", "own/sound/forest/step2.wav", "own/sound/forest/step3.wav", "own/sound/forest/step4.wav", "own/sound/forest/step5.wav", "own/sound/forest/step6.wav",
+                "own/sound/forest/step7.wav", "own/sound/forest/step8.wav", "own/sound/forest/step9.wav", "own/sound/forest/step10.wav"] },
     { "id": "snd_forest_summon", "files": ["own/sound/forest/staff_summon.wav"], "category": "ambient", "volume": 0.94 },
     // 가시덤불과 순례자. 앞뒤 길목이 동시에 막힐 때는 한 번만 울린다.
     { "id": "snd_road_shut", "alert": true, "files": ["own/sound/forest/thorns_rise.wav"], "category": "boss", "volume": 0.65, "min_interval": 0.3, "max_instances": 2 },
@@ -557,18 +515,26 @@
     { "id": "snd_knight_plant", "files": ["own/sound/effects/knight_plant.wav"], "category": "boss", "volume": 0.98, "min_interval": 1, "max_instances": 1 },
     { "id": "snd_knight_draw", "files": ["own/sound/effects/knight_draw.wav"], "category": "boss", "volume": 1.02, "min_interval": 1, "max_instances": 1 },
     { "id": "snd_knight_drag", "alert": true, "files": ["own/sound/effects/knight_drag.wav"], "category": "boss", "volume": 0.94, "min_interval": 0.4, "max_instances": 1 },
-    { "id": "snd_knight_swing", "avoid_repeat": true, "files": ["own/sound/effects/knight_swing1.wav", "own/sound/effects/knight_swing2.wav"], "category": "boss", "volume": 1.25, "min_interval": 0.1, "max_instances": 2 },
+    { "id": "snd_knight_swing", "avoid_repeat": true, "files": ["own/sound/effects/knight_swing1.wav", "own/sound/effects/knight_swing2.wav"], "category": "boss", "volume": 1.14, "pitch_jitter": 0.035, "min_interval": 0.1, "max_instances": 2 },
     { "id": "snd_knight_thrust", "files": ["own/sound/effects/knight_thrust.wav"], "category": "boss", "volume": 1.04, "min_interval": 0.2, "max_instances": 1 },
     { "id": "snd_knight_cleave", "files": ["own/sound/effects/knight_cleave.wav"], "category": "boss", "volume": 1.25, "min_interval": 0.2, "max_instances": 1 },
-    { "id": "snd_knight_slam", "files": ["own/sound/effects/knight_slam.wav"], "category": "boss", "volume": 0.85, "pitch_jitter": 0.04, "min_interval": 0.12, "max_instances": 2 },
+    { "id": "snd_knight_slam", "avoid_repeat": true, "files": ["own/sound/effects/knight_slam.wav", "own/sound/effects/knight_slam2.wav"], "category": "boss", "volume": 0.85, "pitch_jitter": 0.04, "min_interval": 0.12, "max_instances": 2 },
     { "id": "snd_knight_stomp", "files": ["own/sound/effects/knight_stomp.wav"], "category": "boss", "volume": 0.85, "min_interval": 0.25, "max_instances": 1 },
-    { "id": "snd_knight_burst", "files": ["own/sound/belly_rupture.wav"], "category": "boss", "volume": 1.1, "pitch": 0.84, "min_interval": 1, "max_instances": 1 },
+    { "id": "snd_knight_burst", "files": ["own/sound/effects/knight_burst.wav"], "category": "boss", "volume": 1.1, "min_interval": 1, "max_instances": 1 },
     { "id": "snd_knight_lash", "files": ["own/sound/effects/knight_lash.wav"], "category": "boss", "volume": 1.2, "min_interval": 0.16, "max_instances": 2 },
-    { "id": "snd_knight_helm", "files": ["own/sound/effects/knight_helm.wav"], "category": "boss", "volume": 0.85, "min_interval": 0.25, "max_instances": 1 },
+    { "id": "snd_knight_lash_light", "files": ["own/sound/effects/knight_lash_light.wav"], "category": "boss", "volume": 1.2, "min_interval": 0.16, "max_instances": 2 },
+    { "id": "snd_knight_helm", "files": ["own/sound/effects/knight_helm.wav"], "category": "boss", "volume": 1.0, "min_interval": 0.25, "max_instances": 1 },
+    { "id": "snd_knight_ready", "alert": true, "files": ["own/sound/effects/knight_ready.wav"], "category": "boss", "volume": 1.15, "pitch_jitter": 0.025, "min_interval": 0.3, "max_instances": 1 },
+    { "id": "snd_knight_palm", "files": ["own/sound/effects/knight_palm.wav"], "category": "boss", "volume": 0.95, "min_interval": 0.3, "max_instances": 1 },
+    { "id": "snd_knight_slap", "files": ["own/sound/effects/knight_slap.wav"], "category": "boss", "volume": 0.95, "min_interval": 0.3, "max_instances": 1 },
+    { "id": "snd_knight_rake", "files": ["own/sound/effects/knight_rake.wav"], "category": "boss", "volume": 1.05, "min_interval": 0.3, "max_instances": 1 },
+    { "id": "snd_knight_emerge", "files": ["own/sound/effects/knight_emerge.wav"], "category": "boss", "volume": 1.0, "min_interval": 1, "max_instances": 1 },
+    { "id": "snd_knight_dig", "files": ["own/sound/effects/knight_dig.wav"], "category": "boss", "volume": 0.85, "min_interval": 0.3, "max_instances": 1 },
     { "id": "snd_knight_swell", "alert": true, "files": ["own/sound/effects/knight_swell.wav"], "category": "boss", "volume": 1.02, "min_interval": 0.2, "max_instances": 2 },
+    { "id": "snd_knight_swell_next", "alert": true, "files": ["own/sound/effects/knight_swell_next.wav"], "category": "boss", "volume": 1.02, "min_interval": 0.2, "max_instances": 2 },
     { "id": "snd_knight_spike", "files": ["own/sound/effects/knight_spike.wav"], "category": "boss", "volume": 1.25, "pitch_jitter": 0.05, "min_interval": 0.15, "max_instances": 2 },
-    { "id": "snd_knight_step", "avoid_repeat": true, "files": ["own/sound/effects/knight_step1.wav", "own/sound/effects/knight_step2.wav"], "category": "boss", "volume": 0.5, "pitch_jitter": 0.045, "min_interval": 0.2, "max_instances": 2 },
-    { "id": "snd_knight_hit", "avoid_repeat": true, "files": ["own/sound/effects/knight_hit1.wav", "own/sound/effects/knight_hit2.wav"], "category": "monster_hit", "volume": 0.66, "pitch_jitter": 0.05, "min_interval": 0.38, "max_instances": 1 },
+    { "id": "snd_knight_step", "avoid_repeat": true, "files": ["own/sound/effects/knight_step1.wav", "own/sound/effects/knight_step2.wav"], "category": "boss", "volume": 0.46, "pitch_jitter": 0.045, "min_interval": 0.2, "max_instances": 2 },
+    { "id": "snd_knight_hit", "avoid_repeat": true, "files": ["own/sound/effects/knight_hit1.wav", "own/sound/effects/knight_hit2.wav"], "category": "monster_hit", "volume": 0.60, "pitch_jitter": 0.05, "min_interval": 0.38, "max_instances": 1 },
     { "id": "snd_knight_death", "files": ["own/sound/effects/knight_death.wav"], "category": "boss", "volume": 1.18, "min_interval": 1, "max_instances": 1 },
     { "id": "snd_acid_land", "category": "monster", "volume": 0.88, "max_instances": 3, "min_interval": 0.08,
       "files": ["own/sound/acid_land1.wav", "own/sound/acid_land2.wav", "own/sound/acid_land3.wav"] },
@@ -601,6 +567,7 @@
     // 일반 방 사이에서는 이어 틀고 정예 방에서는 중간 보스가 살아 있는 동안만 전용곡을 튼다.
     { "id": "mus_title",     "file": "own/sound/ossuary_title.wav", "volume": 1.8 },   // 여린 기타로 시작하고 다른 소리가 없어 같은 음량이면 혼자 작게 들린다
     { "id": "mus_cathedral", "file": "own/sound/ossuary_cathedral.wav", "fade_in": 0.5 },   // 반복점이 파형 중간이라 바로 켜면 톡 튄다
+    { "id": "mus_shrine",    "file": "own/sound/shrine_cliff.wav", "fade_in": 2.5 },
     { "id": "mus_morden",    "file": "own/sound/ossuary_morden.wav" },
     { "id": "mus_isella",    "file": "own/sound/ossuary_isella.wav" },
     { "id": "mus_arken_battle", "file": "own/sound/arken_battle.wav" },

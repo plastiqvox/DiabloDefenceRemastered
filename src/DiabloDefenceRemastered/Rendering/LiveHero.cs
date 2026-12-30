@@ -9,9 +9,8 @@ using XnaVector4 = Microsoft.Xna.Framework.Vector4;
 namespace DiabloDefenceRemastered.Rendering;
 
 /// <summary>
-/// 실시간 3D 주인공. 보이는 방향(여덟)과 장은 스프라이트와 똑같이 끊고, 망토와 자락만 그 사이에도 쉬지 않고 물리로 푼다(<see cref="CapeCloth"/>).
-/// 다른 동작으로 넘어갈 때만은 장을 갈아끼우지 않고 지금 자세에서 이어 간다(<see cref="HeroBlend"/>).
-/// 프리징 스트라이크를 휘두르는 동안만은 장도 방향도 끊지 않는다(<see cref="HeroBlade"/>).
+/// 실시간 3D 주인공. 여덟 방향과 장은 스프라이트를 따르고, 망토와 자락은 그 사이에도 물리로 푼다(<see cref="CapeCloth"/>).
+/// 걸을 때와 동작이 바뀔 때 뼈를 잇는다(<see cref="HeroBlend"/>). 프리징 스트라이크는 검의 시계와 방향을 쓴다(<see cref="HeroBlade"/>).
 /// 칸 하나에 그려 스프라이트의 칸을 대신하므로 그림자·빛·테두리·가림은 스프라이트 때와 같다. 장이나 방향이 바뀔 때, 자세를 이어 가는 동안, 그리고 망토가 끊겨 보이지 않게 <see cref="Beat"/>마다 다시 그린다.
 /// 메시(<see cref="HeroMesh"/>)가 없거나 메시에 없는 동작이면 스프라이트로 그린다.
 /// </summary>
@@ -64,12 +63,13 @@ internal sealed class LiveHero : IDisposable
     private int _cell = -1, _drawnCell = -1, _drawnDir = -1, _scale;
     private int _asked;                                                    // 지난번에 판이 정한 방향
     private float _pivot, _pivoted, _drawnTurn;                            // 돌아서기 시작할 때 남은 각, 그 뒤로 지난 시간
+    private HeroBlend.Pivot _stepTurn;
     private float _since, _mix, _over = Skip, _yaw, _owed, _phase;
     private int _hit = -1;                                                 // 상체에 겹친 맞은 자세의 장
     private float _struck;
     private bool _moving;                                                  // 지난번에 그린 뒤로 자세가 움직였나
     private double _drawnAt;
-    private Vector2 _pos, _speed;
+    private Vector2 _pos, _speed, _walkExtra;
     private Vector3 _sway, _swaySpeed, _waist, _waistSpeed;
     private float _trail = 1f;                                             // 돌아설 때 끝단을 남기는 몫. 얼음 검을 휘두르는 동안에는 남기지 않는다
     private double _last = double.NaN;
@@ -118,7 +118,11 @@ internal sealed class LiveHero : IDisposable
     /// <param name="hit">움직이거나 쏘다 맞았을 때 상체에만 겹칠 <see cref="HeroResponse"/>의 장. 없으면 0.</param>
     /// <param name="hitShare">그 장을 겹치는 몫(<see cref="HeroBlend.HitShare"/>).</param>
     /// <param name="blade">프리징 스트라이크를 휘두르거나 얼음 검을 든 모습. 휘두르는 중이면 앞의 동작·방향·장 대신 이것을 따른다.</param>
-    public void Prepare(GraphicsDevice device, SpriteBatch batch, string? action, int dir, int frame, Vector2 at, double now, int scale, int hit = 0, float hitShare = 0f, HeroBlade.Look? blade = null)
+    /// <param name="stairs">제사장의 등각 좌표와 발밑 비탈 높이.</param>
+    /// <param name="walk">발밑 좌표와 같은 시점으로 보간한 걸음 시계(초), 이동 방향과 원본 걸음 속도.</param>
+    /// <param name="thrust">허리 위에 얹는 발사 방향과 반동.</param>
+    public void Prepare(GraphicsDevice device, SpriteBatch batch, string? action, int dir, int frame, Vector2 at, double now, int scale, int hit = 0, float hitShare = 0f, HeroBlade.Look? blade = null,
+                        (IsoMath Iso, float Lift)? stairs = null, (float Time, Vector2 Direction, float Speed)? walk = null, HeroBlend.Thrust thrust = default)
     {
         Shown = false;
         var look = blade ?? HeroBlade.Look.None;
@@ -136,31 +140,54 @@ internal sealed class LiveHero : IDisposable
         else if (cut && (!_cut || _cell < motion.First || _cell >= motion.First + motion.Frames) || _cut && !cut || turned && _slew != 0f) _slew = MathF.IEEERemainder(_face - face, MathF.Tau);
         else _slew *= MathF.Exp(-Slew * dt);
         if (MathF.Abs(_slew) < .01f) _slew = 0f;
-        // 걷거나 쏘다 돌아설 때는 두 방향 사이의 모습을 한두 장 거친다. 판의 방향은 이미 바뀌었으므로 이동과 공격은 늦어지지 않는다
+        // 걷는 중엔 방향 사이를 짧게 거친다. 멈춰서 크게 돌 때만 발을 바꿔 딛는다.
         if (fresh || cut || _slew != 0f) _pivot = 0f;
         else if (turned) (_pivot, _pivoted) = (MathF.IEEERemainder(_face - face, MathF.Tau), 0f);
         else _pivoted += dt;
         _asked = dir;
-        _face = face + _slew + Between();
+        bool plant = MathF.Abs(_pivot) >= MathF.PI / 2f - .001f && (motion.Name is "idle" or "cast" || motion.Name == "action" && frame >= HeroAction.Fire);
+        _stepTurn = plant ? HeroBlend.Pivot.Sample(_pivot, _pivoted) : default;
+        if (plant && _stepTurn == default) _pivot = 0f;
+        _face = face + _slew + (plant ? _stepTurn.Remaining : Between());
         (int column, _turn) = cut || _face != face ? HeroMesh.Column(_face) : (dir, 0f);
         if (cut) dir = column;
         _cut = cut;
 
-        int cell;
+        int cell, next = -1;
+        HeroBlend.Stride stride = default;
         if (cut)
         {
             float at30 = Math.Clamp(look.Frame, 0f, motion.Frames - 1);
             int i = Math.Min((int)at30, Math.Max(0, motion.Frames - 2));
             (cell, _part) = (motion.First + i, at30 - i);
+            next = cell + 1;
+        }
+        else if (motion.Name == "walk" && motion.Step > 0f && walk is { } gait)
+        {
+            (cell, next, _part) = HeroBlend.Walk(motion, gait.Time);
+            var extra = HeroBlend.WalkExtra(gait.Direction);
+            bool starting = fresh || _cell < motion.First || _cell >= motion.First + motion.Frames;
+            _walkExtra = starting || Vector2.DistanceSquared(_walkExtra, extra) < 1e-6f
+                ? extra : Vector2.Lerp(_walkExtra, extra, 1f - MathF.Exp(-30f * dt));
+            stride = HeroBlend.Plant(motion, cell - motion.First + _part, _walkExtra, gait.Speed / _mesh.Size);
         }
         else (cell, _part) = (Cell(motion, dir, frame), 0f);
         Carry(look, motion, frame, dt, fresh);
-        Move(motion, cell, frame, _face, at, dt, fresh, (float)(now % 600d));
+        Move(motion, cell, frame, _face, at, dt, fresh, (float)(now % 600d), thrust.RearTime, stride.Dip);
         Hit(hit, hitShare, dir, dt, fresh);
-        bool still = _mix <= 0f && _struck <= 0f && !cut && _slew == 0f && _armed is 0f or 1f;
+        bool still = _mix <= 0f && _struck <= 0f && next < 0 && _slew == 0f && thrust == default && _armed is 0f or 1f;
         _moving |= !still || _mesh.Iced != look.Form;
         _mesh.Iced = look.Form;
-        _mesh.Follow(cell, 1f - Ease(_mix), _hit, _struck, cut ? cell + 1 : -1, _part, _wield, Ease(_armed), _wield + 1, _raise, look.Right / _mesh.Size, look.Left / _mesh.Size);
+        float share = 1f - HeroBlend.Ease(_mix, thrust.RearTime > 0f, _stepTurn.Remaining);
+        _mesh.Follow(cell, share, _hit, _struck, next, _part, _wield, HeroBlend.Ease(_armed), _wield + 1, _raise, look.Right / _mesh.Size, look.Left / _mesh.Size, thrust, stride);
+        var previous = _stride;
+        _stride = default;
+        if (stairs is { } floor && motion.Name is "walk" or "run" or "idle")
+        {
+            var center = ShrineStairs.Floor(floor.Iso, at);
+            _stride = Step(center, floor.Lift, at, fresh || turned ? default : previous, motion.Name != "idle");
+        }
+        if (_stride.Hips != previous.Hips || _stride.Right.Move != previous.Right.Move || _stride.Left.Move != previous.Left.Move) _moving = true;
         if (_drawnCell != cell || _drawnDir != column || _drawnTurn != _turn || _scale != scale || fresh || _moving || now - _drawnAt is < 0d or >= Beat - .001f || _sheet is null)
         {
             Draw(device, batch, cell, column, scale);
@@ -201,6 +228,51 @@ internal sealed class LiveHero : IDisposable
 
     public HeroMesh Mesh => _mesh;
 
+    internal readonly record struct Footing(Vector2 Ground, float Weight, Vector3 Move, Vector2? Plant);
+    private (Footing Right, Footing Left, float Hips) _stride;
+    internal (Footing Right, Footing Left) Feet => (_stride.Right, _stride.Left);
+
+    // 뒤꿈치에서 앞꿈치로 체중이 옮겨간다. 비탈을 타는 카메라는 그대로 두고 디딘 쪽에 골반을 싣는다.
+    private (Footing Right, Footing Left, float Hips) Step(Vector2 center, float lift, Vector2 at,
+        (Footing Right, Footing Left, float Hips) previous, bool walking)
+    {
+        var grade = ShrineStairs.At(center).Uphill.Length();
+        var heels = _mesh.LiveFeet;
+        var balls = _mesh.LiveBalls;
+        var right = Foot(heels.Right, balls.Right, previous.Right);
+        var left = Foot(heels.Left, balls.Left, previous.Left);
+        var weight = right.Weight + left.Weight;
+        var hips = Math.Clamp((right.Move.Z * right.Weight + left.Move.Z * left.Weight) / MathF.Max(1f, weight), -3.6f, 1.5f);
+        float scale = _mesh.Size * _mesh.Tall * .8660254f;
+        Footing Bend(Footing foot) => foot with { Move = foot.Move with { Z = (foot.Move.Z - hips) / scale } };
+        return (Bend(right), Bend(left), hips);
+
+        Footing Foot(Vector3 heel, Vector3 ball, Footing last)
+        {
+            var sole = Vector3.Lerp(heel, ball, Math.Clamp(.5f + (heel.Z - ball.Z) * .24f, 0f, 1f));
+            var (offset, _) = _mesh.OnFloor(sole, _face);
+            float contact = Math.Clamp(1f - MathF.Min(heel.Z, ball.Z) / 2f, 0f, 1f);
+            Vector2 ground = at + offset;
+            Vector2? plant = null;
+            Vector2 shift = default;
+            if (walking && grade > 0f && contact > .3f)
+            {
+                // 한 장을 유지하는 동안 바닥이 밀려가지 않게 붙잡되 방향 전환과 긴 이동은 따라가지 않는다.
+                plant = last.Plant is { } mark && Vector2.DistanceSquared(mark, ground) < 64f ? mark : ground;
+                var slide = (plant.Value - ground) * (grade * contact);
+                ground += slide;
+                var (sin, cos) = MathF.SinCos(_face);
+                shift = new Vector2(slide.X * cos + 2f * slide.Y * sin, slide.X * sin - 2f * slide.Y * cos) / _mesh.Size;
+            }
+            var step = ShrineStairs.At(center + (ground - at) * new Vector2(1, 2) / 45.2548f);
+            float floor = step.Height * RoomHeightMap.ZPx;
+            float rise = step != default ? Math.Clamp(floor - lift, -5f, 7f) : 0f;
+            // 들어 올린 발끝은 다음 단의 모서리를 넘는다.
+            float bend = rise * MathF.Max(grade, step.Uphill.Length()) + (walking ? 2.6f * grade * (1f - contact) : 0f);
+            return new(ground - new Vector2(0, lift + rise), contact, new Vector3(shift, bend), plant);
+        }
+    }
+
     /// <summary>몸이 보인 화소마다 부품 번호(x, 빈 곳은 0)와 카메라 쪽 거리(y, 월드 px). 칸은 <see cref="Cover"/> 자리에 놓인다.</summary>
     public Texture2D? Depths => Shown ? _data : null;
 
@@ -224,6 +296,7 @@ internal sealed class LiveHero : IDisposable
     }
 
     public bool Shown { get; private set; }
+    public float PivotWeight => Shown ? _stepTurn.Weight : 0f;
 
     /// <summary>칸과 크기가 같은, 면이 보는 쪽의 그림(<see cref="ShaderLight.AddGround"/>의 normal). 그리지 않았으면 null.</summary>
     public Texture2D? Relief => Shown ? _relief : null;
@@ -257,10 +330,9 @@ internal sealed class LiveHero : IDisposable
 
     // ── 망토 ────────────────────────────────────────────────
 
-    private static float Ease(float x) { x = Math.Clamp(x, 0f, 1f); return x * x * (3f - 2f * x); }
     private static Vector3 Limit(Vector3 v, float most) => v.Length() is var n && n > most ? v * (most / n) : v;
 
-    private void Move(HeroMesh.Motion motion, int cell, int frame, float yaw, Vector2 at, float dt, bool fresh, float clock)
+    private void Move(HeroMesh.Motion motion, int cell, int frame, float yaw, Vector2 at, float dt, bool fresh, float clock, float rearTime, float dip)
     {
         bool posed = motion.Step <= 0f;      // 차례가 없는 자세 모음. 다음 장을 미리 알 수 없어 바뀔 때마다 이어 간다
         if (fresh)
@@ -281,7 +353,7 @@ internal sealed class LiveHero : IDisposable
             {
                 _held.Blend(_now, _now, 0f);
                 _mesh.Hold();
-                (_mix, _over) = (1f, other ? HeroBlend.Time(motion.Name, frame) : Skip);
+                (_mix, _over) = (1f, rearTime > 0f ? rearTime : other ? HeroBlend.Time(motion.Name, frame) : Skip);
             }
             _cell = cell;
             _since = 0f;
@@ -306,9 +378,18 @@ internal sealed class LiveHero : IDisposable
             _mix = MathF.Max(0f, _mix - CapeCloth.Dt / _over);
             int next = _cell - motion.First + 1;
             next = posed ? _cell : motion.First + (next < motion.Frames ? next : motion.Loop ? 0 : motion.Frames - 1);
-            _aim.Blend(_mesh.Body(_cell), _mesh.Body(next), posed ? 0f : _cut ? _part : Math.Clamp(_since / motion.Step, 0f, 1f));
+            _aim.Blend(_mesh.Body(_cell), _mesh.Body(next), posed ? 0f : _cut || motion.Name == "walk" ? _part : Math.Clamp(_since / motion.Step, 0f, 1f));
+            if (dip > 0f)
+            {
+                _aim.At.Z -= dip;
+                for (int i = 0; i < CapeBody.Capsules; i++)
+                {
+                    _aim.A[i].Z -= dip;
+                    _aim.B[i].Z -= dip;
+                }
+            }
             (_was, _now) = (_now, _was);
-            _now.Blend(_aim, _held, Ease(_mix));
+            _now.Blend(_aim, _held, HeroBlend.Ease(_mix, rearTime > 0f, _stepTurn.Remaining));
 
             float turn = MathF.IEEERemainder(yaw - _yaw, MathF.Tau) * (1f - MathF.Exp(-(_cut ? Whirl : Turn) * CapeCloth.Dt));
             _yaw += turn;
@@ -351,8 +432,8 @@ internal sealed class LiveHero : IDisposable
         var rest = _cape.Rest;
         // 보이는 몸은 방향이 바뀌는 순간 돌아가지만 천이 걸린 몸은 늦게 따라간다. 그 차이만큼 끝단을 돌던 쪽에 남긴다
         float ahead = _trail * MathF.IEEERemainder(_face - _yaw, MathF.Tau);
-        for (int i = 0; i < _drift.Length; i++) _drift[i] = _cape.Trailing(i, ahead) - _now.Carry(rest[i]);
-        var (count, corners) = _mesh.Pose(cell, dir, _drift, _sway, _phase, live: true, _turn);
+        for (int i = 0; i < _drift.Length; i++) _drift[i] = _cape.Trailing(i, ahead, _stepTurn.Dip) - _now.Carry(rest[i]);
+        var (count, corners) = _mesh.Pose(cell, dir, _drift, _sway, _phase, live: true, _turn, _stride.Right.Move, _stride.Left.Move, _stepTurn);
         var place = _mesh.Points[..count];
         var uv = _mesh.Pictures;
         var kind = _mesh.Kinds;
@@ -372,7 +453,7 @@ internal sealed class LiveHero : IDisposable
             var n = normal[i] / (normal[i].Length() + 1e-9f) * 127.5f + new Vector3(127.5f);
             _build[i] = new Vertex
             {
-                At = new XnaVector3(place[i].X, place[i].Y, place[i].Z),
+                At = new XnaVector3(place[i].X, place[i].Y + _stride.Hips, place[i].Z),
                 Normal = (uint)n.X | (uint)n.Y << 8 | (uint)n.Z << 16 | 0xFF000000u,
                 Kind = kind[i],
                 UV = uv[i],

@@ -1,5 +1,5 @@
 // 문지기 기사의 실시간 3D 몸(GateKnightArt.cs). 칸 하나에 그려 스프라이트처럼 쓴다. 다른 유닛처럼 붓 자국 있는 그림이 아니라 쇠와 돌을 있는 그대로 그린다.
-//  Body: 뼈 하나에 매달린 갑옷 부품. Cloth: CPU 가 푼 천. Flesh: 마디로 푼 촉수. Rock: 촉수가 밀어 올린 돌. 이름 끝의 Depth 는 빛에서 본 깊이만 적는다.
+//  Body: 뼈 하나에 매달린 갑옷 부품. Cloth: CPU 가 푼 천. Arm: 목에서 나온 팔과 떨어진 투구. Rock: 손이 밀어 올린 돌. 이름 끝의 Depth 는 빛에서 본 깊이만 적는다.
 //  첫 타깃은 미리 곱한 알파의 sRGB 색이고 방의 빛은 나중에 곱해진다. 둘째 타깃은 면이 보는 쪽(화면 오른쪽, 위)과 쇠의 몫이다(NormalWrite.fx 의 Body 가 읽는다).
 //  좌표는 모형 단위: x 오른쪽, y 화면 안쪽, z 위. 원점은 발밑이다.
 #if OPENGL
@@ -12,14 +12,11 @@
 #endif
 
 #define BONES 36
-#define RINGS 40
-#define HELM 7                // 투구의 뼈(KnightBones.Helm)
 #define UNDER .04             // 이보다 아래는 땅속이라 보이지 않는다
 float4 Bones[BONES * 3];     // 뼈마다 세 줄(돌림과 옮김)
-float4 Rings[RINGS * 2];     // 촉수의 마디: 가운데와 굵기, 배 쪽과 빨판의 차례
 float4 Frame;                // 칸 안의 발 자리(xy)와 칸 크기(zw), 월드 px
-float4 Unit;                 // 모형 단위의 크기(월드 px), 시각, 보는 면(1 바깥, -1 안쪽), 촉수의 씨앗(몸에서는 투구의 쇠가 번뜩이는 정도)
-float4 Stone;                // 돌인 정도(0 살아 있음, 1 석상), 이끼, 그림마다 다른 자리, 촉수가 마른 정도
+float4 Unit;                 // 모형 단위의 크기(월드 px), 시각, 보는 면(1 바깥, -1 안쪽), 팔을 자르는 자리
+float4 Stone;                // 돌인 정도(0 살아 있음, 1 석상), 이끼, 그림마다 다른 자리, 팔이 마른 정도
 float4 Shade;                // 그림자 그림의 화소 하나, 치우침
 
 texture Skin;
@@ -39,8 +36,8 @@ static const float ShadeSize = 27;
 struct VSOut
 {
     float4 Position : SV_POSITION;
-    float4 UV : TEXCOORD0;       // 그림 자리, 촉수의 배 쪽, 빨판의 차례
-    float3 X : TEXCOORD1;        // 돌림의 첫째·둘째 기둥(촉수는 길이 쪽과 둘레 쪽)
+    float4 UV : TEXCOORD0;       // 그림 자리
+    float3 X : TEXCOORD1;        // 돌림의 첫째·둘째 기둥
     float3 Y : TEXCOORD2;
     float3 Rest : TEXCOORD3;     // 얼룩을 뽑는 몸 위의 자리
     float3 At : TEXCOORD4;
@@ -69,7 +66,7 @@ VSOut BodyWorld(BodyIn i)
     o.Position = 0;
     return o;
 }
-VSOut BodyVS(BodyIn i) { VSOut o = BodyWorld(i); o.Position = Place(o.At); o.UV.z = abs(i.Bone.x - HELM) < .5 ? Unit.w : 0; return o; }
+VSOut BodyVS(BodyIn i) { VSOut o = BodyWorld(i); o.Position = Place(o.At); return o; }
 
 struct ClothIn { float3 At : POSITION0; float2 UV : TEXCOORD0; float3 X : TEXCOORD1; float3 Y : TEXCOORD2; float3 Rest : TEXCOORD3; };
 VSOut ClothWorld(ClothIn i)
@@ -80,24 +77,33 @@ VSOut ClothWorld(ClothIn i)
 }
 VSOut ClothVS(ClothIn i) { VSOut o = ClothWorld(i); o.Position = Place(o.At); return o; }
 
-struct TubeIn { float4 At : POSITION0; };    // 마디 번호, 둘레의 코사인·사인, 둘레 각
-VSOut TubeWorld(TubeIn i)
+// 목에서 나온 팔. 꼭짓점마다 뼈 넷에 나눠 매달린다. Unit.w 보다 어깨 쪽은 갑옷 속이라 자른다.
+struct ArmIn { float4 At : POSITION0; float4 Normal : COLOR0; float4 Color : COLOR1; float4 Bone : BLENDINDICES0; float4 Weight : BLENDWEIGHT0; };
+struct ArmOut
 {
-    VSOut o;
-    int k = (int)(i.At.x + .5);
-    float4 ring = Rings[k * 2], belly = Rings[k * 2 + 1];
-    float3 along = normalize(Rings[min(k + 1, RINGS - 1) * 2].xyz - Rings[max(k - 1, 0) * 2].xyz + float3(0, 0, 1e-5));
-    float3 b = normalize(belly.xyz - along * dot(belly.xyz, along)), side = cross(along, b);
-    float3 n = b * i.At.y + side * i.At.z;
-    o.At = ring.xyz + n * ring.w;
-    o.X = along;
-    o.Y = n;
-    o.UV = float4(i.At.w, ring.w, i.At.y, belly.w);
-    o.Rest = float3(i.At.y * 1.4, i.At.z * 1.4, belly.w * .62) * max(ring.w, .05) + Unit.w * 7.3;
+    float4 Position : SV_POSITION;
+    float4 Color : TEXCOORD0;    // 겉색과 틈의 그늘
+    float4 N : TEXCOORD1;        // 면이 보는 쪽, 쇠의 몫
+    float3 Rest : TEXCOORD2;
+    float3 At : TEXCOORD3;
+};
+ArmOut ArmWorld(ArmIn i)
+{
+    ArmOut o;
+    int4 k = (int4)(i.Bone + .5) * 3;
+    float4 w = i.Weight / dot(i.Weight, 1), p = float4(i.At.xyz, 1);
+    float4 a = Bones[k.x] * w.x + Bones[k.y] * w.y + Bones[k.z] * w.z + Bones[k.w] * w.w;
+    float4 b = Bones[k.x + 1] * w.x + Bones[k.y + 1] * w.y + Bones[k.z + 1] * w.z + Bones[k.w + 1] * w.w;
+    float4 c = Bones[k.x + 2] * w.x + Bones[k.y + 2] * w.y + Bones[k.z + 2] * w.z + Bones[k.w + 2] * w.w;
+    float3 n = i.Normal.xyz * 2 - 1;
+    o.At = float3(dot(a, p), dot(b, p), dot(c, p));
+    o.N = float4(normalize(float3(dot(a.xyz, n), dot(b.xyz, n), dot(c.xyz, n))), i.Normal.w);
+    o.Color = i.Color;
+    o.Rest = i.At.xyz;
     o.Position = 0;
     return o;
 }
-VSOut TubeVS(TubeIn i) { VSOut o = TubeWorld(i); o.Position = Place(o.At); return o; }
+ArmOut ArmVS(ArmIn i) { ArmOut o = ArmWorld(i); o.Position = Place(o.At); return o; }
 
 struct Deep { float4 Position : SV_POSITION; float3 At : TEXCOORD0; float2 UV : TEXCOORD1; };
 Deep Sink(VSOut v, float cut)
@@ -111,7 +117,17 @@ Deep Sink(VSOut v, float cut)
 }
 Deep BodyDepthVS(BodyIn i) { return Sink(BodyWorld(i), 1); }
 Deep ClothDepthVS(ClothIn i) { return Sink(ClothWorld(i), 1); }
-Deep TubeDepthVS(TubeIn i) { return Sink(TubeWorld(i), 0); }
+Deep ArmDepthVS(ArmIn i)
+{
+    ArmOut v = ArmWorld(i);
+    Deep o;
+    float3 c = Cast(v.At);
+    o.Position = float4(c, 1);
+    o.At = c;
+    o.UV = v.Rest.x - Unit.w;
+    return o;
+}
+float4 ArmDepthPS(Deep i) : COLOR0 { clip(i.UV.x); return i.At.z; }
 float4 DepthPS(Deep i) : COLOR0
 {
     clip(i.UV.x < 0 ? 1 : tex2D(SkinSampler, i.UV).a - .25);
@@ -171,13 +187,14 @@ float3 Light(float3 n, float3 at, float3 base, float metal, float rough, float a
     return lit + mirror * lerp(.6, 1.35, metal) + spark * 1.7;
 }
 
+// Relief.a: 이 점이 떠 있는 땅이 발보다 화면 아래로 얼마나 나와 있는가(1 = 발 자리, 512px 에서 0). 앞으로 뻗은 팔과 칼을 웅덩이가 덮지 않게 한다(GroundWrite.fx 의 Reach).
 struct Both { float4 Color : COLOR0; float4 Relief : COLOR1; };
-Both Paint(float3 c, float3 n, float metal)
+Both Paint(float3 c, float3 n, float metal, float3 at)
 {
     Both o;
     o.Color = float4(Tone(c), 1);
     n = dot(n, Eye) < 0 ? n - 2 * dot(n, Eye) * Eye : n;
-    o.Relief = float4(dot(n, Right) * .5 + .5, dot(n, Up) * .5 + .5, metal, 1);
+    o.Relief = float4(dot(n, Right) * .5 + .5, dot(n, Up) * .5 + .5, metal, 1) * (1 - clamp(-at.y * .5 * Unit.x, 0, 220) / 512);
     return o;
 }
 
@@ -215,11 +232,7 @@ Both SolidPS(VSOut i)
     clip(min(skin.a - .25, i.At.z + UNDER));
     float3 n = Turned(i, shape.xyz * 2 - 1) * Unit.z, base = ToLinear(skin.rgb), face = n;
     float ao = shape.a, smooth_ = saturate(skin.a * 2 - 1), crack, crust = Crust(i.Rest, crack), metal = saturate(smooth_ * 1.6);
-    // 휘두르려고 당긴 투구는 어두운 숲에서도 놓치지 않게 갈린 쇠처럼 빛을 받는다. 색을 켜는 것이 아니라 쇠를 드러내는 것이라 그늘진 쪽은 그대로 어둡다
-    smooth_ = lerp(smooth_, .80, .8 * i.UV.z);
-    metal = lerp(metal, 1, .8 * i.UV.z);
-    base = lerp(base, base * .6 + float3(.40, .41, .43), .7 * i.UV.z);
-    if (Unit.z < 0) return Paint(Light(n, i.At, base * .5, 0, .95, .22) * lerp(1, .8, crust), n, 0);    // 안쪽은 늘 그늘이다
+    if (Unit.z < 0) return Paint(Light(n, i.At, base * .5, 0, .95, .22) * lerp(1, .8, crust), n, 0, i.At);    // 안쪽은 늘 그늘이다
     float3 c = Light(n, i.At, base, metal, lerp(.86, .36, smooth_), ao);
     if (crust > 0)
     {
@@ -227,7 +240,7 @@ Both SolidPS(VSOut i)
         metal *= 1 - crust;
     }
     c *= 1 - .88 * crack;
-    return Paint(c, lerp(n, face, crust), metal * .55);
+    return Paint(c, lerp(n, face, crust), metal * .55, i.At);
 }
 Both BodyPS(VSOut i) { return SolidPS(i); }
 
@@ -245,50 +258,52 @@ Both ClothPS(VSOut i)
     float3 c = Light(n, i.At, base, 0, .92, inside > 0 ? .55 : .9) + base * KeyColor * through * (1 - crust);
     if (crust > 0) c = lerp(c, Masonry(n, i.At, i.Rest, base, .85 - .4 * inside, face), crust);
     c *= 1 - .88 * crack;
-    return Paint(c, lerp(n, face, crust), 0);
+    return Paint(c, lerp(n, face, crust), 0, i.At);
 }
 
-// 촉수. 배 쪽에 두 줄 빨판이 어긋나 있고 살은 검붉게 젖었다. 마르면 재처럼 바랜다.
-Both FleshPS(VSOut i)
+// 창백하고 마른 살갗과 녹슨 쇠. 겉색과 틈의 그늘은 꼭짓점에 구워져 있고, 잔주름과 땀구멍만 여기서 얹는다.
+Both ArmPS(ArmOut i)
 {
-    clip(i.At.z + UNDER);
-    float3 along = normalize(i.X), n = normalize(i.Y);
-    float r = i.UV.y, q = i.UV.w, w = i.UV.x > 3.14159 ? i.UV.x - 6.28318 : i.UV.x, dry = Stone.w;
-    float3 around = cross(along, n);
-    // 빨판의 테두리가 솟고 가운데가 패인다
-    float k = floor(q + .5), odd = frac(k * .5) * 2;
-    float2 e = float2((q - k) * .62, w - (odd > .5 ? .42 : -.42)) * (abs(w) < 1.1 ? 1 : 9);
-    float d = length(e) + 1e-4, ring = exp(-(d - .30) * (d - .30) / .0169), cup = exp(-d * d / .029);
-    float2 slope = e / d * (-2 * (d - .30) / .0169 * ring * .17 + 2 * d / .029 * cup * .10) * .30;
-    float3 wrinkle = float3(Mottle(i.Rest * 5.5), Mottle(i.Rest * 5.5 + 13), Mottle(i.Rest * 5.5 + 29)) - .5;
-    float fold = sin(q * 9.0 + 3 * Mottle(i.Rest * 1.7)) * .16 * saturate(abs(w) - .8);
-    n = normalize(n - along * (slope.x + fold) - around * slope.y + wrinkle * lerp(.42, .85, dry));
-    float spot = Mottle(i.Rest * 1.6) * .6 + Mottle(i.Rest * 4.1) * .4, belly = saturate((i.UV.z - .55) * 2.6);
-    float3 base = lerp(lerp(float3(.012, .007, .011), float3(.085, .036, .038), smoothstep(.28, .72, spot)),
-                       lerp(float3(.085, .045, .040), float3(.235, .150, .115), smoothstep(.28, .75, spot)), belly);
-    base = lerp(base, dot(base, .4) * float3(1.5, 1.35, 1.2) + .012, dry);
-    float ao = lerp(1, .45, cup) * lerp(.8, 1, spot);
-    float3 c = Light(n, i.At, base, 0, lerp(.34, .90, dry), ao);
-    float wet = (1 - dry) * lerp(.5, 1, spot);
-    c += (KeyColor * Glint(n, Key, .22) * .10 + RimColor * Glint(n, Rim, .30) * .10) * wet;
-    c += base * float3(.55, .10, .07) * (1 - dry) * saturate(1 - abs(dot(n, Key)) * 2.2) * .9;    // 빛이 얕게 스민다
-    return Paint(c, n, .25 * wet);
+    clip(min(i.Rest.x - Unit.w, i.At.z + UNDER - Stone.y));     // Stone.y = 손목을 묻은 흙의 높이
+    float3 n = normalize(i.N.xyz), rest = i.Rest, face;
+    float iron = smoothstep(.2, .3, i.N.w), horn = saturate(i.N.w * 8) * (1 - iron), dry = Stone.w, ao = lerp(1, i.Color.a, .86);
+    float3 long_ = rest * float3(1.8, 6, 6);
+    float3 wrinkle = float3(Mottle(long_), Mottle(long_ + 13), Mottle(long_ + 29)) - .5, pore = float3(Mottle(rest * 23), Mottle(rest * 23 + 7), Mottle(rest * 23 + 17)) - .5;
+    n = normalize(n + (wrinkle * .17 + pore * .08) * (1 - horn * .8));
+    float3 base = ToLinear(i.Color.rgb) * lerp(1.05, 1.35, Mottle(rest * 4));
+    // 잿빛 석상이나 촛불 앞에서도 손이 묻히거나 누렇게 보이지 않도록 살갗만 조금 밝고 차갑게 적는다
+    base *= (Unit.w < -50 ? 1 : lerp(float3(1.06, 1.12, 1.20), 1, iron));
+    base = lerp(base, dot(base, .33) * float3(.62, .60, .56), dry * .6);
+    float rough = lerp(lerp(.62, .34, horn), .62, iron);
+    float3 c = Light(n, i.At, base, iron * i.N.w, lerp(rough, .92, dry), ao);
+    // 얇은 살을 빛이 얕게 지나온다
+    c += base * float3(.52, .20, .13) * (1 - iron) * (1 - dry) * saturate(1 - abs(dot(n, Key) + .1) * 2.0) * .8 * ao;
+    if (Stone.x > 0)
+    {
+        float crack, crust = Crust(rest * float3(.8, 1, 1), crack);
+        c = lerp(c, Masonry(n, i.At, rest, base * .4, ao, face), crust) * (1 - .88 * crack);
+    }
+    return Paint(c, n, iron * .4, i.At);
 }
 
 Both RockPS(VSOut i)
 {
     clip(i.At.z + UNDER);
-    float3 local = normalize(i.Rest / float3(1, .5625, .1764)), rest = i.Rest * 1.7 + i.UV.x * 60;
-    float3 n = Turned(i, normalize(local + (float3(Mottle(rest * 1.3), Mottle(rest * 1.3 + 9), Mottle(rest * 1.3 + 19)) - .5) * 1.3));
+    // 깨진 면마다 빛을 따로 받아야 모서리가 선다
+    float3 round = normalize(i.Rest / float3(1, .5625, .1764)), local = cross(ddx(i.Rest), ddy(i.Rest)), rest = i.Rest * 1.7 + i.UV.x * 60;
+    local = normalize(normalize(local) * (dot(local, round) < 0 ? -1 : 1) + round * .25);
+    float3 n = Turned(i, normalize(local + (float3(Mottle(rest * 1.3), Mottle(rest * 1.3 + 9), Mottle(rest * 1.3 + 19)) - .5) * .9));
     float grain = Mottle(rest * 2.2 + 5);
-    float3 c = Light(n, i.At, lerp(float3(.040, .036, .032), float3(.115, .104, .090), grain) * (1 + .7 * Stone.x), 0, .95, .8);
-    return Paint(c, n, 0);
+    // 땅에서 갓 뜯겨 들린 돌(Stone.y): 볕을 받던 윗면은 바닥보다 밝고, 흙에 묻혀 있던 옆과 밑은 젖어 검다
+    float top = smoothstep(.20, .62, n.z), bare = lerp(1, lerp(.20, 1.55 * lerp(.42, 1.15, Mottle(rest * 3.7 + 2) * .55 + Mottle(rest * 9 + 4) * .45), top), Stone.y);
+    float3 c = Light(n, i.At + float3(0, 0, 1.0 * Stone.y * top), lerp(float3(.040, .036, .032), float3(.115, .104, .090), grain) * (1 + .7 * Stone.x) * bare, 0, .95, lerp(.8, lerp(.35, 1, top), Stone.y));
+    return Paint(c, n, 0, i.At);
 }
 
 technique Body { pass P0 { VertexShader = compile VS_SHADERMODEL BodyVS(); PixelShader = compile PS_SHADERMODEL BodyPS(); } }
 technique Cloth { pass P0 { VertexShader = compile VS_SHADERMODEL ClothVS(); PixelShader = compile PS_SHADERMODEL ClothPS(); } }
-technique Flesh { pass P0 { VertexShader = compile VS_SHADERMODEL TubeVS(); PixelShader = compile PS_SHADERMODEL FleshPS(); } }
 technique Rock { pass P0 { VertexShader = compile VS_SHADERMODEL BodyVS(); PixelShader = compile PS_SHADERMODEL RockPS(); } }
+technique Arm { pass P0 { VertexShader = compile VS_SHADERMODEL ArmVS(); PixelShader = compile PS_SHADERMODEL ArmPS(); } }
+technique ArmDepth { pass P0 { VertexShader = compile VS_SHADERMODEL ArmDepthVS(); PixelShader = compile PS_SHADERMODEL ArmDepthPS(); } }
 technique BodyDepth { pass P0 { VertexShader = compile VS_SHADERMODEL BodyDepthVS(); PixelShader = compile PS_SHADERMODEL DepthPS(); } }
 technique ClothDepth { pass P0 { VertexShader = compile VS_SHADERMODEL ClothDepthVS(); PixelShader = compile PS_SHADERMODEL DepthPS(); } }
-technique FleshDepth { pass P0 { VertexShader = compile VS_SHADERMODEL TubeDepthVS(); PixelShader = compile PS_SHADERMODEL DepthPS(); } }

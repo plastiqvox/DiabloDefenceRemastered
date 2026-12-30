@@ -95,9 +95,16 @@ public sealed class CapeCloth
     /// 그림 속 몸이 천을 푸는 몸보다 <paramref name="ahead"/>(라디안)만큼 먼저 돌아 있을 때 그 점을 그릴 자리(그림 속 몸에서 본 좌표).
     /// 어깨는 몸을 따라가고, 끝단은 세상에 남은 채 늦게 따라온다. 그대로 얹으면 긴 깃까지 한 번에 돌아 튀어 보인다.
     /// </summary>
-    public Vector3 Trailing(int point, float ahead)
+    public Vector3 Trailing(int point, float ahead, float dip = 0f)
     {
         var p = _x[point];
+        // 돌아서며 몸을 낮출 때 발목이 보이도록 긴 깃만 모아 든다. 천의 속도와 어깨 고정점은 그대로 둔다.
+        if (dip > 0f && point >= _pinned * _cols)
+        {
+            float lift = dip * Smooth(42f, 16f, _rest[point].Z);
+            p.X *= 1f - .10f * lift;
+            p.Z += 4.5f * lift;
+        }
         float angle = Math.Clamp(ahead, -MostTwist, MostTwist) * Smooth(58f, 24f, _rest[point].Z);
         if (angle == 0f) return p;
         var (sin, cos) = MathF.SinCos(-angle);

@@ -76,7 +76,7 @@ def export():
             if not file.is_file() and path.startswith("d2/"):
                 file = GAME / "bin/Release/net9.0/Assets" / path
             provider, model = identify(file, sources.get(path))
-            status = {ELEVEN: "예", ORIGINAL: "아니요", OTHER: "아니요", UNKNOWN: "미확인"}[provider]
+            status = {ELEVEN: "예", "OpenAI": "아니요", ORIGINAL: "아니요", OTHER: "아니요", UNKNOWN: "미확인"}[provider]
             references = " / ".join(use for key in keys for use in uses[key])
             writer.writerow([name, category, status, model, " / ".join(keys), path, references])
             url = quote(Path(os.path.relpath(file, OUTPUT)).as_posix())

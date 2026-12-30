@@ -78,14 +78,6 @@ public sealed class HazardsSystem : ISimSystem
             // 장판 틱 = 지속 피해라 치명 없음(2026-11-25 사용자 "도트딜은 크리티컬 안 터지게" — 탐·독 틱과 같음)
             if (h.TickDamage > 0f)
             {
-                if (!h.ContactSoundPlayed && h.Effect?.Id == "fx_lightning_wall")
-                {
-                    // 한 번에 만든 번개벽은 장판 여러 개로 구성된다. 첫 적중에서만 방전한다.
-                    foreach (var part in world.Hazards.Items)
-                        if (part.SpawnTick == h.SpawnTick && part.WeaponSlot == h.WeaponSlot && part.Effect == h.Effect)
-                            part.ContactSoundPlayed = true;
-                    world.Presentation.Cue(new CueEvent(world.Tick, CueKind.WallArc, e.Pos, null));
-                }
                 // 바람 장판(2026-12-04 볼텍스): 밀치지 않고 장판 가운데로 끌어당긴다(투사체 바람과 같은 Elements.Pull — 가운데를 넘지 않게 남은 거리까지만)
                 var to = h.Pos - e.Pos;
                 var drag = pull > 0f ? MathF.Min(pull, to.Length()) : 0f;

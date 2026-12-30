@@ -272,26 +272,6 @@ public class CombatTests
     }
 
     [Fact]
-    public void LightningWallArcsOnceAcrossSegmentsEnemiesAndDamageTicks()
-    {
-        var t = Quiet();
-        var w = t.World;
-        var pos = t.Hero.Pos + new Vector2(100, 0);
-        var wall = new HazardSpawn(GroundEffect("fx_lightning_wall"), pos, 40, 3, .3f, 1, Faction.Hero, EntityId.None);
-        w.Spawner.SpawnHazard(wall);
-        w.Spawner.SpawnHazard(wall with { Pos = pos + new Vector2(20, 0) });
-        t.Step(3);
-        Assert.Equal(0, Cues(w, CueKind.WallArc));
-        t.AddEnemy(pos, CombatKit.Skeleton);
-        t.AddEnemy(pos + new Vector2(20, 0), CombatKit.Skeleton);
-        t.Step(45);
-        Assert.Equal(1, Cues(w, CueKind.WallArc));
-        w.Spawner.SpawnHazard(wall);
-        t.Step(3);
-        Assert.Equal(2, Cues(w, CueKind.WallArc));
-    }
-
-    [Fact]
     public void Hazard_EnemySide_TicksOnHero()
     {
         var t = Quiet(presentation: false);

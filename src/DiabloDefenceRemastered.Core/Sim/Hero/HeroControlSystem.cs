@@ -99,7 +99,10 @@ public sealed class HeroControlSystem : ISimSystem
             var gait = hero.Sprinting ? ClipKind.Run : ClipKind.Walk;
             hero.Footwork = Art.HeroFootwork.Next(hero, gait, dir, world.Tick);
             hero.Facing = dir;
-            hero.Intent = MoveIntent.Heading(dir, MathF.Min(1f, len));
+            var pace = MathF.Min(1f, len);
+            if (world.Map?.Id == "isle" && world.Arena is { } grid)
+                pace *= ShrineStairs.At(ShrineStairs.Floor(grid.Iso, hero.Pos)).Speed(dir);
+            hero.Intent = MoveIntent.Heading(dir, pace);
             Animate(world, hero, gait, loop: true);
         }
         else

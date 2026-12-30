@@ -129,6 +129,11 @@ public class CheatCommandsTests
         Assert.Equal("fog o", CheatCommands.Complete("fog ", out var fog));
         Assert.Equal(["off", "on"], fog);
         Assert.Equal("fog off", CheatCommands.Complete("FOG of", out _));
+        Assert.Contains("fps [on|off]", CheatCommands.Run(Session(), "help").Message);
+        Assert.Equal("fps ", CheatCommands.Complete("fp", out _));
+        Assert.Equal("fps o", CheatCommands.Complete("fps ", out var fps));
+        Assert.Equal(["off", "on"], fps);
+        Assert.Equal("fps on", CheatCommands.Complete("FPS on", out _));
         Assert.Equal("room", CheatCommands.Complete("ro", out var c2));          // room · rooms
         Assert.Equal(["room", "rooms"], c2);
         Assert.Equal("room", CheatCommands.Complete("room", out var c3));

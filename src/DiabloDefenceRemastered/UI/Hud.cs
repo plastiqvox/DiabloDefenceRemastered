@@ -238,6 +238,7 @@ public sealed class Hud(AppServices app) : IWorldBound
     public Minimap Minimap { get; } = new(app);
     internal RectF? BossScreenBounds { get; set; }
     internal RectF? BossFaceBounds { get; set; }
+    internal RectF? BossHandBounds { get; set; }
     internal RectF? HeroScreenBounds { get; set; }
     internal List<RectF>? VisibleBodies { get; set; }
     internal List<EnemyPlate> Nameplates { get; } = [];
@@ -973,6 +974,9 @@ public sealed class Hud(AppServices app) : IWorldBound
             // 이름 — 그림자, 양옆 선(바깥으로 옅어짐)과 작은 마름모
             var size = bar.Boss ? 17f : 15f;
             nm = c.MeasureText(bar.Name, size);
+            // 치켜든 손의 손가락 사이로 글자와 장식이 겹치면 가장 중요한 예고의 모양이 흐려진다
+            var ink = c.Opacity;
+            if (BossHandBounds is { } palm) c.Opacity *= 0.3f + 0.7f * Clearance(new RectF(cx - nm.X / 2, y, cx + nm.X / 2, y + nm.Y), palm);
             c.Text(bar.Name, new Vector2(cx - nm.X / 2 + 1, y + 1), size, Theme.Black, 0.8f * caption);
             c.Text(bar.Name, new Vector2(cx - nm.X / 2, y), size, BossNameInk, caption);
             var midY = y + nm.Y * 0.55f;
@@ -987,6 +991,7 @@ public sealed class Hud(AppServices app) : IWorldBound
             }
             Diamond(c, new Vector2(cx - nm.X / 2 - 7, midY + 0.5f), 1.5f, nameColor, 0.7f * caption);
             Diamond(c, new Vector2(cx + nm.X / 2 + 7, midY + 0.5f), 1.5f, nameColor, 0.7f * caption);
+            c.Opacity = ink;
             y += nm.Y + 4 + (BossBarArt.Frame(app) is null ? 0f : h * BossBarArt.Above);
         }
 
@@ -1022,6 +1027,7 @@ public sealed class Hud(AppServices app) : IWorldBound
         if (frame is not null && BossScreenBounds is { } boss)
             opacity = 0.32f + 0.68f * Clearance(r, boss);
         opacity = float.Lerp(MathF.Min(opacity, .14f), opacity, face);
+        if (frame is not null && BossHandBounds is { } hand) opacity *= 0.3f + 0.7f * Clearance(r, hand);
         if (frame is null)
         {
             c.Fill(new RectF(r.X0 - 3, r.Y0 - 3, r.X1 + 3, r.Y1 + 3), Theme.Black, 0.55f);

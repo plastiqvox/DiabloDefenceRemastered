@@ -543,24 +543,6 @@
       ]
     },
     {
-      "id": "lightning_wall",
-      "kind": "spell",
-      "name": "라이트닝 월",
-      "source_size": 354,
-      "logical_size": 56,
-      "high_size": 224,
-      "source_sha256": "F89B8458D068B7FEC5E51A652C33773D50E459B598BA1694A057EB2F5387F4EA",
-      "low_sha256": "C57CF2402325BE6887F2992CB33748A3041CF60B2A52BA91567618F4F4A8E27A",
-      "high_sha256": "6B0BC042A2F099043DFCA4C39BC1D750764C3BD611BBE7F7F3FCD2B8D1901025",
-      "source_sheet": "D.png",
-      "crop": [
-        366,
-        366,
-        354,
-        354
-      ]
-    },
-    {
       "id": "lower_resist",
       "kind": "spell",
       "name": "로워 레지스트",

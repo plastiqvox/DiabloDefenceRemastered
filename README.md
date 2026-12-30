@@ -40,12 +40,16 @@
 
 | 문서 | 내용 |
 |---|---|
+| [게임 기획과 제작 자료](https://app.notion.com/p/4458cc968cd181ce8d10ec8bb03881a8) (비공개 노션) | 2026-12-29 기준 게임 개요부터 공개 자료까지 10개 항목. 이야기 콘티, 보스·주문별 GIF, 성장 실측과 음원을 현재 구현·시험판·기획으로 구분해 정리 |
 | [docs/gdd.md](docs/gdd.md) | 기획서 — 게임 규칙과 그렇게 정한 이유. 지금 들어 있는 것은 14절 |
 | [docs/story.md](docs/story.md) | 이야기 초안 — 아직 게임에 들어가지 않음 |
 | [docs/architecture.md](docs/architecture.md) | 설계서 — 코드 구조와 형식 |
 | [docs/brief.md](docs/brief.md) | 처음 요구사항, 원작 분석, 그림 자원 표 |
 | [docs/skill-icon-art.md](docs/skill-icon-art.md) | 주문·패시브 아이콘 만드는 방법 |
+| [그래픽·전투 자료 색인](docs/references/README.md) · [AAA 그래픽 사례](docs/references/aaa-graphics.md) | 배경·캐릭터·마법 이펙트의 공식 제작 자료, 비교 그림과 우리 게임에서 시험할 항목 |
 | [원소 마법 레퍼런스](docs/references/spell-benchmark.md) · [시전 자료실](docs/references/spell-benchmark.html) | 패스 오브 엑자일 1·2와 디아블로 3·4 비교. 전투 방식별 주문 후보 60개와 원작 출처는 마크다운, 캡처·영상은 HTML에서 확인 |
+| [주문 이펙트와 시전 동작 레퍼런스](docs/references/spell-effects.md) | 패스 오브 엑자일 2의 시전 영상을 60프레임으로 재고 우리 주문과 비교 |
+| [보스 동작 레퍼런스](docs/references/boss-benchmark.md) | 다크 소울 3, 엘든 링, 노 레스트 포 더 위키드, 패스 오브 엑자일 2의 보스 공격과 문지기 기사 비교 |
 | [tools/BalanceRun/README.md](tools/BalanceRun/README.md) | 화면 없이 여러 판을 돌려 밸런스를 재는 도구 |
 
 ## 그림·소리 자원

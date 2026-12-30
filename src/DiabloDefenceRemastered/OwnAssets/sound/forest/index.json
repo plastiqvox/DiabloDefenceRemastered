@@ -236,6 +236,12 @@
       "channels": 1
     },
     {
+      "path": "own/sound/forest/step10.wav",
+      "samples": 16758,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
       "path": "own/sound/forest/step2.wav",
       "samples": 12436,
       "rate": 44100,
@@ -262,6 +268,24 @@
     {
       "path": "own/sound/forest/step6.wav",
       "samples": 17155,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/forest/step7.wav",
+      "samples": 16758,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/forest/step8.wav",
+      "samples": 16758,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/forest/step9.wav",
+      "samples": 16758,
       "rate": 44100,
       "channels": 1
     },

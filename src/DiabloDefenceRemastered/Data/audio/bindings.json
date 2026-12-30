@@ -10,8 +10,8 @@
       "arcane_orbit":  { "fire": "snd_holybolt" },
       // 새 주문(2026-11-15). 가디언은 세울 때 한 번(포탑 불 탄은 맞음 소리 fx_fire_explosion 만)
       "lightning":       { "fire": "snd_lightning" },
-      "teleport":        { "fire": "snd_lightning" },
-      "chain_lightning": { "fire": "snd_lightning" },
+      "teleport":        { "fire": "snd_teleport" },
+      "chain_lightning": { "fire": "snd_chain_lightning" },
       "lightning_sentry": { "fire": "snd_cbolt" },   // 2026-12-24 — 세울 때. 쏠 때는 pj_sentry_bolt
       "frost_shield":     { "fire": "snd_frost_shield" },   // 2026-12-24 방패 — 켤 때. 막음·깨짐·받아침은 ui.shield_hold·shield_shatter·parry
       "lightning_shield": { "fire": "snd_spark_shield" },
@@ -23,7 +23,6 @@
       "flame_wave":      { "fire": "snd_flame_wave" },
       "inferno":         { "fire": "snd_d2_firecast", "loop": "snd_d2_infernoloop" },   // 2026-12-02 채널 — 누를 때 불 시전, 누르는 동안 인페르노 반복
       "blood_star":      { "fire": "snd_blood_star" },
-      "lightning_wall":  { "fire": "snd_lightning" },
       "stone_curse":     { "fire": "snd_stone_curse" },
       // 원소와 신성 주문
       "frozen_orb":      { "fire": "snd_d2_frozen_orb" },
@@ -46,7 +45,7 @@
       // 냉기 주문과 히드라.
       "ice_bolt":         { "fire": "snd_d2_icebolt" },
       "ice_blast":        { "fire": "snd_cold_blast_throw" },
-      "frost_nova":       { "fire": "snd_d2_frostnova" },
+      "frost_nova":       { "fire": "snd_frost_nova_ring" },
       "glacial_spike":    { "fire": "snd_cold_spike_lance" },
       "freezing_strike":  { "fire": "snd_strike_form" },   // 2026-12-27 얼음 검이 맺힘. 휘두르기·폭발·부서짐은 ui.strike_*
       "blizzard":         { "fire": "snd_blizzard_cast" },
@@ -102,7 +101,7 @@
       "fx_royal_judgment": "snd_arken_judgment",
       "fx_burning_dead_burst": "snd_monster_fire_impact",
       "fx_firebolt_hit": "snd_firebolt_hit",
-      "fx_fireball_explosion": "snd_firimp",
+      "fx_fireball_explosion": "snd_fireball_burst",
       "fx_bolt_hit":       "snd_elecimp",
       "fx_lightning_arc_hit": "snd_elecimp",
       "fx_ball_burst":     "snd_d2_thunderbolt",
@@ -310,7 +309,6 @@
       "grave_chain": "snd_grave_chain",
       "bride_weep": "snd_bride_weep",
       "lava_ignition": "snd_lava_ignition",
-      "wall_arc": "snd_wall_arc",
       "morg_door": "snd_morg_door",
       "rally_armor": "snd_rally_armor",
       "guard_break": "snd_guard_break",
@@ -327,12 +325,13 @@
       // 숲길: 길목이 덤불로 막힐 때·다시 열릴 때, 순례자가 돌아볼 때
       "forest_road_shut": "snd_road_shut", "forest_road_opened": "snd_road_opened", "forest_pilgrim_wake": "snd_pilgrim_wake",
       "forest_pilgrim_effort": "snd_pilgrim_effort", "forest_murmur": "snd_pilgrim_murmur",
-      // 문지기 기사: 석상이 갈라질 때, 칼을 뽑을 때, 칼이 지나갈 때, 땅을 칠 때, 투구가 떨어질 때, 촉수가 솟기 전과 솟을 때, 쇠 발을 디딜 때
+      // 문지기 기사: 석상이 갈라질 때, 칼을 뽑을 때, 칼이 지나갈 때, 땅을 칠 때, 목이 터질 때, 손이 솟기 전과 솟을 때, 쇠 발을 디딜 때, 벗겨진 투구가 떨어질 때, 목의 손이 치기 전 · 크게 칠 때 · 덧칠 때 · 긁을 때, 팔이 나올 때, 손을 땅에 박을 때
       "knight_stir": "snd_knight_stir", "knight_draw": "snd_knight_draw", "knight_swing": "snd_knight_swing", "knight_slam": "snd_knight_slam",
       "knight_plant": "snd_knight_plant", "knight_drag": "snd_knight_drag", "knight_stomp": "snd_knight_stomp",
       "knight_thrust": "snd_knight_thrust", "knight_cleave": "snd_knight_cleave",
-      "knight_lash": "snd_knight_lash", "knight_helm": "snd_knight_helm",
-      "knight_burst": "snd_knight_burst", "knight_swell": "snd_knight_swell", "knight_spike": "snd_knight_spike", "knight_step": "snd_knight_step",
+      "knight_lash": "snd_knight_lash", "knight_lash_light": "snd_knight_lash_light", "knight_helm": "snd_knight_helm",
+      "knight_ready": "snd_knight_ready", "knight_palm": "snd_knight_palm", "knight_slap": "snd_knight_slap", "knight_rake": "snd_knight_rake", "knight_emerge": "snd_knight_emerge", "knight_dig": "snd_knight_dig",
+      "knight_burst": "snd_knight_burst", "knight_swell": "snd_knight_swell", "knight_swell_next": "snd_knight_swell_next", "knight_spike": "snd_knight_spike", "knight_step": "snd_knight_step",
       "step_light": "snd_step_light",
       "step_medium": "snd_step_medium",
       "step_heavy": "snd_step_heavy",
@@ -360,11 +359,12 @@
     "music": {
       "title": "mus_title",
       "stage_cathedral": "mus_cathedral",
-      // 숲길과 제사장은 음악 없이 간다. 문지기 기사와 싸우는 동안만 아래 gate_knight 두 곡을 튼다.
+      "stage_shrine": "mus_shrine",
       "morden_battle": "mus_morden",
       "isella_battle": "mus_isella",
       "arken_arrival": "mus_arken_battle",
       "arken_phase": "mus_arken_ruin",
+      // 숲길은 문지기 기사와 싸우는 동안만 음악을 튼다.
       "gate_knight_battle": "mus_gate_knight",
       "gate_knight_unhelm": "mus_gate_knight_unhelm"
     }

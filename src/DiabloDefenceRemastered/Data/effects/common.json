@@ -66,7 +66,7 @@
     // 시전마다 이어진 한 줄의 입체 불길. 광원은 지면 길이에 맞춰 분포한다.
     { "id": "fx_fire_wall", "procedural": "fire_wall", "loop": true,
       "light": { "fx": "embers", "color": [255, 135, 52], "radius_mul": 3.0, "intensity": 0.68 } },
-    // 디아1 주문 1묶음(2026-11-17): 라이트닝 월 장판 하나 = 번개 기둥(lghning 반복, 가산 + 푸른 빛), 블러드 스타 터짐 flareexp, 스톤 커스 = 큰 폭발 bigexp 를 잿빛으로(원작은 투사체 그림 없이 적이 굳음)
+    // 디아1 주문 1묶음(2026-11-17): 블러드 스타 터짐 flareexp, 스톤 커스 = 큰 폭발 bigexp 를 잿빛으로(원작은 투사체 그림 없이 적이 굳음)
     // 디아2 주문(2026-11-17): 프로즌 오브 터짐·얼음 조각 맞음(같은 그림 작게), 메테오 터짐·바닥 불(장판 — 반복)
     // 냉기 그림 색조 [100,170,255](2026-11-18 사용자 "빙결은 더 푸르게 — 흰색이라 전기 마법과 구분이 안 됨"): 원본 얼음 그림이 거의 흰색이라 가산이면 번개처럼 보였다. 냉기 투사체(얼음 화살·프로스트 노바·프로즌 오브)도 같은 색
     { "id": "fx_iceorb_explode", "sprite": "d2_iceorbexplode", "frames": [1, 18], "loop": false, "frame_time": 0.04, "scale": 0.7, "tint": [100, 170, 255], "blend": "additive",
@@ -142,8 +142,6 @@
     { "id": "fx_curse_weaken",    "sprite": "d2_curseweaken",    "frames": [1, 24], "loop": true, "frame_time": 0.06, "blend": "additive", "light": { "fx": "none", "color": [200, 80, 200], "radius_mul": 1.0 } },
     { "id": "fx_curse_decrepify", "sprite": "d2_cursedecrepify", "frames": [1, 24], "loop": true, "frame_time": 0.06, "blend": "additive", "light": { "fx": "none", "color": [200, 80, 200], "radius_mul": 1.0 } },
     { "id": "fx_curse_lowerres",  "sprite": "d2_curselowerres",  "frames": [1, 29], "loop": true, "frame_time": 0.06, "blend": "additive", "light": { "fx": "none", "color": [200, 80, 200], "radius_mul": 1.0 } },
-    { "id": "fx_lightning_wall", "sprite": "lghning", "frames": [1, 8], "loop": true, "frame_time": 0.05,
-      "scale": 0.7, "blend": "additive", "light": { "fx": "arcs", "color": [150, 190, 255], "radius_mul": 3.0 } },
     { "id": "fx_blood_star_hit", "sprite": "flareexp", "frames": [1, 7], "loop": false, "frame_time": 0.05, "scale": 0.6, "blend": "additive",
       "light": { "fx": "embers", "color": [255, 70, 60], "radius_mul": 3.0, "duration": 0.3 } },
     { "id": "fx_stone_curse", "sprite": "bigexp", "frames": [1, 16], "loop": false, "frame_time": 0.04,

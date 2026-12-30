@@ -122,11 +122,12 @@ public sealed class HdrScene : IDisposable
         var center = new Vector2(32f * iso.N, iso.H + 16f * iso.N);
         var offset = camera + viewSize * .5f - center;
         var span = new Vector2(16, 9) * MathF.Max(76, MathF.Max(viewSize.X / 16, viewSize.Y / 9));
-        var start = Vector2.Clamp((span - viewSize) * .5f + offset * .18f, Vector2.Zero, span - viewSize);
+        var start = Vector2.Clamp((span - viewSize) * .5f + offset * .13f, Vector2.Zero, span - viewSize);
         var p = _scene.Parameters;
         p["FloorNormals"].SetValue(normals);
         p["GroundTexture"].SetValue(ground);
         p["Vista"].SetValue(valley);
+        p["ValleyOrigin"].SetValue((camera - center).ToXna());
         p["VistaUV"].SetValue(new Microsoft.Xna.Framework.Vector4(start.X / span.X, start.Y / span.Y, viewSize.X / span.X, viewSize.Y / span.Y));
         p["VistaTime"].SetValue(time);
         p["ViewSize"].SetValue(viewSize.ToXna());

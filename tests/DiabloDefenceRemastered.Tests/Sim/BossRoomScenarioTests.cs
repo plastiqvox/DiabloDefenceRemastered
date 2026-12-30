@@ -111,14 +111,13 @@ public sealed class BossRoomScenarioTests(ITestOutputHelper output)
     }
 
     [Fact]
-    public void RealData_SkeletonKing_TwoPhases_StrictLoad_SlotsWithin12()
+    public void RealData_SkeletonKing_StrictLoad_SlotsWithin12()
     {
         var defs = Real;
         foreach (var w in Loaded.Value.Errors) output.WriteLine(w.ToString());   // 경고(소리 없는 새 탄 등)
         var king = defs.Enemies.Get("skeleton_king");
-        Assert.Single(king.Phases);
-        Assert.NotNull(king.Sequence);
-        var kit = EnemyKit.Build(king, 0, []);                                    // 순서 ID 가 목록에 없으면 여기서 예외
+        Assert.Empty(king.Phases);                                                // 세 페이즈는 arken_king 부품 하나가 스스로 넘긴다(ArkenKingTests)
+        var kit = EnemyKit.Build(king, 0, []);
         Assert.True(kit.Count <= 12);
         Assert.Equal(1, kit.Count);
         foreach (var id in new[] { "pj_sk_orb", "pj_sk_orb_big", "pj_ash_arrow", "pj_rot_glob", "pj_rot_spatter", "pj_rot_shot" })

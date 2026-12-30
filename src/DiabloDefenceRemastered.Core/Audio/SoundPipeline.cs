@@ -116,6 +116,7 @@ public sealed class SoundPipeline
         _heroSounds.Reset();
         _forest.Reset();
         _shrine.Reset();
+        _left = false;
         ForestOpening = false;
         _follow.Clear();   // 새 방의 좌표와 섞이지 않게 남은 소리는 마지막 자리에 둔다
         _mixer.ResetCooldowns();
@@ -129,7 +130,8 @@ public sealed class SoundPipeline
     {
         if (!Muted) _follow.Update(world, now, _sink!);
         _router.Route(buffer, world, _mixer, skipBossVoices: true);
-        if (_dialogue.Select(buffer, world) is { } line) _mixer.Request(line);
+        bool holdPhase = Speaking && _captions[_next - 1].PhaseAfter is { } end && _elapsed < end * SoundMixer.TicksPerSecond;
+        if (_dialogue.Select(buffer, world, holdPhase) is { } line) _mixer.Request(line);
         _creatures.Update(buffer, world, _router, _mixer);
         if (!ForestOpening) _heroSounds.Update(buffer, world, _router, _mixer);
         // 도입부에는 낙엽을 장면에 맞춘다. 바람은 재생을 이어 간다.
@@ -183,18 +185,19 @@ public sealed class SoundPipeline
         if (!_router.TryUi(key, out var r)) return false;
         bool step = key is UiKeys.StepLight or UiKeys.StepMedium or UiKeys.StepHeavy;
         bool stone = step && world?.Stage?.Id == ShrineAmbience.Stage;
-        _mixer.Request(r with { Pos = pos, StoneStep = stone, Level = step ? StepLevel(stone) : 1f });
+        float level = step || key == UiKeys.ForestStep ? StepLevel(stone) : 1f;
+        _mixer.Request(r with { Pos = pos, StoneStep = stone, Level = level });
         Flush(now, view, world);
         return true;
     }
 
     private bool _left;
 
-    // 두 발의 세기가 다르다. 같은 간격으로 똑같이 울리면 메트로놈처럼 들린다. 음악도 싸움도 없는 제사장에서는 발소리만 튀지 않게 낮춘다.
+    // 두 발의 세기가 다르다. 같은 간격으로 똑같이 울리면 메트로놈처럼 들린다. 제사장에서는 곡의 여백에 발소리만 튀지 않게 낮춘다.
     private float StepLevel(bool shrine)
     {
         _left = !_left;
-        return (_left ? 1f : .82f) * (shrine ? .84f : 1f);
+        return (_left ? 1f : .82f) * (shrine ? .595f : 1f);
     }
 
     // 피할 틈이 짧은 일반 적의 예고. 이 순간에만 둘레를 비운다. 이어지는 달리기 소리까지 비우면 난전 내내 작아진다.

@@ -132,6 +132,7 @@ public class RealAudioDataTests
             "$.sound_bindings.hazard_loops.fx_blizzard", "$.sound_bindings.hazard_loops.fx_fire_wall", "$.sound_bindings.hazard_loops.fx_meteor_fire", "$.sound_bindings.hazard_loops.fx_poison_pool",
             "$.sound_bindings.hero.sorcerer",
             "$.sound_bindings.music.stage_cathedral",
+            "$.sound_bindings.music.stage_shrine",
             "$.sound_bindings.pickups.elite_chest", "$.sound_bindings.pickups.gem_blue", "$.sound_bindings.pickups.gem_green", "$.sound_bindings.pickups.gem_red",
             "$.sound_bindings.pickups.gold", "$.sound_bindings.pickups.healing_potion",
             "$.sound_bindings.pickups.mana_potion", "$.sound_bindings.pickups.obj_elixir", "$.sound_bindings.pickups.obj_shrine_fascinating", "$.sound_bindings.pickups.obj_tome", "$.sound_bindings.pickups.rejuv_potion",
@@ -145,7 +146,7 @@ public class RealAudioDataTests
             "$.sound_bindings.weapons.amplify_damage", "$.sound_bindings.weapons.arcane_orbit", "$.sound_bindings.weapons.ball_lightning", "$.sound_bindings.weapons.blessed_hammer", "$.sound_bindings.weapons.blizzard", "$.sound_bindings.weapons.blood_star", "$.sound_bindings.weapons.bone_spear", "$.sound_bindings.weapons.bone_spirit", "$.sound_bindings.weapons.chain_lightning", "$.sound_bindings.weapons.charged_bolt", "$.sound_bindings.weapons.corpse_explosion", "$.sound_bindings.weapons.cyclone_armor", "$.sound_bindings.weapons.decrepify",
             "$.sound_bindings.weapons.fire_wall", "$.sound_bindings.weapons.fireball", "$.sound_bindings.weapons.firebolt", "$.sound_bindings.weapons.flame_wave", "$.sound_bindings.weapons.freezing_strike", "$.sound_bindings.weapons.frost_nova", "$.sound_bindings.weapons.frost_shield", "$.sound_bindings.weapons.frozen_orb", "$.sound_bindings.weapons.glacial_spike", "$.sound_bindings.weapons.golem",
             "$.sound_bindings.weapons.hurricane", "$.sound_bindings.weapons.hydra", "$.sound_bindings.weapons.ice_blast", "$.sound_bindings.weapons.ice_bolt", "$.sound_bindings.weapons.inferno",
-            "$.sound_bindings.weapons.lightning", "$.sound_bindings.weapons.lightning_sentry", "$.sound_bindings.weapons.lightning_shield", "$.sound_bindings.weapons.lightning_wall", "$.sound_bindings.weapons.lower_resist", "$.sound_bindings.weapons.meteor", "$.sound_bindings.weapons.nova", "$.sound_bindings.weapons.poison_explosion", "$.sound_bindings.weapons.poison_nova",
+            "$.sound_bindings.weapons.lightning", "$.sound_bindings.weapons.lightning_sentry", "$.sound_bindings.weapons.lightning_shield", "$.sound_bindings.weapons.lower_resist", "$.sound_bindings.weapons.meteor", "$.sound_bindings.weapons.nova", "$.sound_bindings.weapons.poison_explosion", "$.sound_bindings.weapons.poison_nova",
             "$.sound_bindings.weapons.stone_curse", "$.sound_bindings.weapons.teeth", "$.sound_bindings.weapons.teleport", "$.sound_bindings.weapons.thunder_storm", "$.sound_bindings.weapons.tornado", "$.sound_bindings.weapons.twister", "$.sound_bindings.weapons.vortex", "$.sound_bindings.weapons.weaken",
         ];
         Assert.All(ctx.Errors, e => Assert.Equal(DataSeverity.Error, e.Severity));
@@ -222,6 +223,10 @@ public class RealAudioDataTests
                 "snd_morden_breach" => .03f,
                 "snd_isella_volley" => .03f,
                 "snd_isella_fan" => .026f,
+                "snd_arken_sprout" => .07f,
+                "snd_arken_stir" or "snd_arken_slap" => .04f,
+                "snd_arken_tendril_sweep" or "snd_arken_rend" or "snd_arken_staff" or "snd_arken_paw" => .03f,
+                "snd_arken_pounce" or "snd_arken_bite" => .02f,
                 "snd_isella_rain" or "snd_isella_land" => .048f,
                 "snd_isella_wake" => .06f,
                 "snd_isella_vanish" => .045f,
@@ -245,7 +250,9 @@ public class RealAudioDataTests
                 "snd_grave_skull" or "snd_burning_step" or "snd_flippot" => .04f,
                 "snd_step_light" or "snd_step_medium" or "snd_step_heavy" => .04f,
                 "snd_pilgrim_effort" or "snd_pilgrim_swing" or "snd_pilgrim_fire" or "snd_pilgrim_ice" or "snd_pilgrim_death" => .04f,
+                "snd_knight_swing" => .035f,
                 "snd_knight_slam" => .04f,
+                "snd_knight_ready" => .025f,
                 "snd_knight_spike" => .05f,
                 "snd_knight_step" => .045f,
                 "snd_grave_chain" or "snd_tendril_pulse" or "snd_venom_slosh" or "snd_larva_crawl" or "snd_rally_armor" => .045f,
@@ -275,7 +282,7 @@ public class RealAudioDataTests
     [InlineData("blackash", CueKind.BossArrived, "own/sound/blackash_arrival.wav", "그 자리에 멈춰라, 이방인.")]
     [InlineData("blackash", CueKind.BossPhase, "own/sound/blackash_phase.wav", "첫 화살을 놓았을 때는… 손이 몹시도 떨렸지.")]
     [InlineData("skeleton_king", CueKind.BossArrived, "own/sound/arken_arrival.wav", "……낯선 발소리로군.")]
-    [InlineData("skeleton_king", CueKind.BossPhase, "own/sound/arken_phase.wav", "……또 시작되는군.")]
+    [InlineData("skeleton_king", CueKind.BossPhase, "own/sound/arken_phase.wav", "그만! 이제 그만 두드리거라!")]
     public void Boss_CueUsesItsOwnVoiceAndSubtitle(string id, CueKind cue, string file, string subtitle)
     {
         var defs = RealAudioDefs();
@@ -313,16 +320,20 @@ public class RealAudioDataTests
     }
 
     [Fact]
-    public void ClassicSpells_KeepFourDedicatedCastsAndSeparateMonsterSounds()
+    public void ClassicSpells_KeepDedicatedCastsAndSeparateMonsterSounds()
     {
         var defs = RealAudioDefs();
         var b = defs.SoundBindings;
         foreach (var (spell, weapon) in b.Weapons)
         {
-            var dedicated = spell is "ice_blast" or "glacial_spike" or "blizzard" or "meteor" or "frost_shield" or "freezing_strike";
+            var dedicated = spell is "lightning" or "teleport" or "chain_lightning"
+                or "firebolt" or "fireball" or "ice_blast" or "frost_nova" or "glacial_spike" or "blizzard" or "meteor" or "frost_shield" or "freezing_strike";
             Assert.All(defs.Sounds.Get(weapon.Fire!.Id).Files,
                 f => Assert.StartsWith(dedicated ? "own/sound/" : "d2/sound/", f));
         }
+        Assert.Equal("own/sound/ossuary/frost_nova_ring.wav", Assert.Single(defs.Sounds.Get(b.Weapons["frost_nova"].Fire!.Id).Files));
+        Assert.Null(b.Projectiles["pj_frost_nova"].Fire);
+        Assert.Equal("snd_d2_nova", b.Weapons["nova"].Fire!.Id);
         Assert.Equal("snd_fbolt", b.Weapons["firebolt"].Fire!.Id);
         Assert.Equal("snd_fireball", b.Weapons["fireball"].Fire!.Id);
         Assert.Equal("snd_boss_fireball", b.Projectiles["pj_boss_fireball"].Fire!.Id);
@@ -332,23 +343,31 @@ public class RealAudioDataTests
     }
 
     [Fact]
-    public void Firebolt_RapidFireReleasesTailSlotsAndLeavesFireballIntact()
+    public void FireSpells_SeparateLaunchesAndBurstAndVaryConsecutiveShots()
     {
         var defs = RealAudioDefs();
-        var bolt = defs.Sounds.Get(defs.SoundBindings.Weapons["firebolt"].Fire!.Id);
-        var ball = defs.Sounds.Get(defs.SoundBindings.Weapons["fireball"].Fire!.Id);
-        Assert.Equal(ball.Files.ToArray(), bolt.Files.ToArray());
-        var mixer = AudioTestDefs.Mixer(seconds: 3, rules: defs.Rules.Audio);
-        mixer.Request(new SoundRequest(ball, 0));
-        Assert.Equal(180L, Assert.Single(mixer.Mix(0, AudioTestDefs.View)).EndTick);
-        string? previous = null;
-        for (var tick = 0; tick < 24 * 41; tick += 41)
+        var b = defs.SoundBindings;
+        var bolt = defs.Sounds.Get(b.Weapons["firebolt"].Fire!.Id);
+        var ball = defs.Sounds.Get(b.Weapons["fireball"].Fire!.Id);
+        var burst = defs.Sounds.Get(b.Effects["fx_fireball_explosion"].Id);
+        Assert.Equal("snd_firimp", b.Effects["fx_fire_explosion"].Id);
+        Assert.Equal("snd_firebolt_hit", b.Effects["fx_firebolt_hit"].Id);
+        Assert.Equal("snd_fireball_burst", burst.Id);
+        Assert.Equal((.07f, 3), (burst.MinInterval, burst.MaxInstances));
+        var index = SoundIndex.Read(Path.Combine(RealData.RepoRoot(), "src", "DiabloDefenceRemastered", "OwnAssets", "sound", "effects.json"));
+        foreach (var (sound, name, interval) in new[] { (bolt, "fire_bolt_cast", 39), (ball, "fire_ball_cast", 150), (burst, "fire_ball_burst", 150) })
         {
-            mixer.Request(new SoundRequest(bolt, tick));
-            var shot = Assert.Single(mixer.Mix(tick, AudioTestDefs.View));
-            Assert.Equal(57L, shot.EndTick - tick);
-            Assert.NotEqual(previous, shot.File);
-            previous = shot.File;
+            Assert.Equal(Enumerable.Range(1, 3).Select(i => $"own/sound/effects/{name}{i}.wav"), sound.Files);
+            var mixer = new SoundMixer(defs.Rules.Audio!, new SoundIndexDurations(index), 1);
+            string? previous = null;
+            for (var tick = 0; tick < 24 * interval; tick += interval)
+            {
+                mixer.Request(new SoundRequest(sound, tick));
+                var shot = Assert.Single(mixer.Mix(tick, AudioTestDefs.View));
+                Assert.InRange(shot.EndTick - tick, 1L, interval - 1L);
+                Assert.NotEqual(previous, shot.File);
+                previous = shot.File;
+            }
         }
     }
 
@@ -565,11 +584,11 @@ public class RealAudioDataTests
         Assert.Empty(index.Validate());
         var sounds = AudioReach.Sounds(defs, null)
             .Where(s => s.Files.Any(f => f.StartsWith("own/sound/ossuary/", StringComparison.Ordinal))).ToArray();
-        Assert.Equal(46, sounds.Length);
+        Assert.Equal(47, sounds.Length);
         var knock = defs.Sounds.Get(defs.SoundBindings.Ui[UiKeys.LidKnock].Id);
         Assert.Contains(Assert.Single(knock.Files), defs.Sounds.Get(defs.SoundBindings.Ui[UiKeys.CoffinKnock].Id).Files);
         Assert.Equal(.425f, knock.Start);
-        Assert.Equal(83, index.Files.Count);
+        Assert.Equal(84, index.Files.Count);
         Assert.All(sounds.SelectMany(s => s.Files), path => Assert.True(index.TryGet(path, out _), path));
         foreach (var f in index.Files)
         {
@@ -583,6 +602,45 @@ public class RealAudioDataTests
     private static SoundIndex BossIndex() => SoundIndex.Read(Path.Combine(RealData.RepoRoot(), "src",
         "DiabloDefenceRemastered", "OwnAssets", "sound", "boss_voices.json"));
 
+    [Theory]
+    [InlineData("phase")]
+    [InlineData("death")]
+    [InlineData("leave")]
+    public void Morden_PhaseWaitsForWholeSentence_UnlessFightEnds(string ending)
+    {
+        var defs = RealAudioDefs();
+        var audio = new SoundPipeline(defs, defs.Rules.Audio!, new SoundIndexDurations(BossIndex()), 1, true, null);
+        var w = new TestWorldBuilder().WithPresentation().Build().World;
+        var boss = Sim.Wp4Data.Defs.Enemies.Get("rotfeast");
+        void AdvanceTo(int tick)
+        {
+            while (w.Tick < tick)
+            {
+                w.Tick++;
+                audio.TickSubtitle();
+                audio.Consume(w.Presentation, w, w.Tick);
+                w.Presentation.Clear();
+            }
+        }
+
+        w.Presentation.Cue(new CueEvent(0, CueKind.BossArrived, Vector2.Zero, boss));
+        AdvanceTo(240);
+        Assert.StartsWith("저 문 너머", audio.Subtitle);
+        w.Presentation.Cue(new CueEvent(w.Tick, CueKind.BossPhase, Vector2.Zero, boss));
+        AdvanceTo(361);
+        Assert.StartsWith("또 밥을", audio.Subtitle);
+        if (ending == "death")
+            w.Presentation.Corpse(new CorpseSpawned(w.Tick, boss, boss.Sprites.Def, "", Vector2.Zero, Vector2.UnitY,
+                Rgb.White, 1, 1, Rgb.White, 0, DeathStyle.Anim));
+        if (ending == "leave") audio.Attach();
+        AdvanceTo(522);
+        if (ending == "phase") Assert.StartsWith("또 밥을", audio.Subtitle);
+        AdvanceTo(523);
+        if (ending == "phase") Assert.Equal("배가 고파…", audio.Subtitle);
+        else if (ending == "death") Assert.StartsWith("열쇠는", audio.Subtitle);
+        else Assert.Null(audio.Subtitle);
+    }
+
     [Fact]
     public void BossVoice_CaptionsFitAllRecordings()
     {
@@ -590,12 +648,13 @@ public class RealAudioDataTests
         var index = BossIndex();
         Assert.Empty(index.Validate());
         var lines = AudioReach.Sounds(defs, null).Where(s => s.Captions.Count > 0).ToArray();
-        Assert.Equal(25, lines.Length);
+        Assert.Equal(17, lines.Length);
         Assert.Equal(index.Files.Select(f => f.Path), lines.Select(s => s.Files.Single()).Order(StringComparer.Ordinal));
         foreach (var line in lines)
         {
             Assert.True(index.TryGet(line.Files[0], out var info));
             Assert.True(line.Captions[^1].At < info.Seconds);
+            Assert.All(line.Captions, c => Assert.True(c.PhaseAfter is null || c.PhaseAfter < info.Seconds));
         }
     }
 
@@ -682,7 +741,7 @@ public class RealAudioDataTests
         Assert.Null(SoundRouter.BossMusicKey(arrival with { Subject = null }, null));
         var first = SoundRouter.BossMusicKey(arrival, null)!;
         var second = SoundRouter.BossMusicKey(phase, null)!;
-        Assert.Equal(first, SoundRouter.BossMusicKey(arrival, 0.5f));
+        Assert.Equal(first, SoundRouter.BossMusicKey(arrival, 0.7f));
         Assert.Equal(second, SoundRouter.BossMusicKey(arrival, 0.25f));
         Assert.True(music.TryChange("stage_cathedral", out _, out _, out _));
         Assert.True(music.TryChange(first, out var battle, out _, out _));
@@ -693,6 +752,22 @@ public class RealAudioDataTests
         Assert.True(ruin.Loop);
         Assert.False(music.TryChange(second, out _, out _, out _));
         Assert.True(music.TryChange("title", out _, out _, out _));
+    }
+
+    [Fact]
+    public void Shrine_MusicPlaysOnlyInShrineAndRestartsOnReturnFromOssuary()
+    {
+        var music = new MusicChoice(new SoundRouter(RealAudioDefs()), _ => true);
+        Assert.Null(music.Peek(ForestAmbience.Stage));
+        Assert.True(music.TryChange(ShrineAmbience.Stage, out var shrine, out _, out _));
+        Assert.Equal("own/sound/shrine_cliff.wav", shrine!.File);
+        Assert.True(shrine.Loop);
+        Assert.Equal(2.5f, shrine.FadeIn);
+        Assert.False(music.TryChange(ShrineAmbience.Stage, out _, out _, out _));
+        Assert.True(music.TryChange("stage_cathedral", out var battle, out _, out _));
+        Assert.Equal("mus_cathedral", battle!.Id);
+        Assert.True(music.TryChange(ShrineAmbience.Stage, out var returned, out _, out _));
+        Assert.Same(shrine, returned);
     }
 
     [Fact]
@@ -879,7 +954,7 @@ public class RealAudioDataTests
         }
         var shrine = Steps(ShrineAmbience.Stage);
         Assert.InRange(shrine.Second / shrine.First, .75f, .9f);
-        Assert.True(shrine.First < Steps(ForestAmbience.Stage).First);
+        Assert.Equal(.595f, shrine.First / Steps(ForestAmbience.Stage).First, 3);
     }
 
     /// <summary>구울의 돌진은 소리만으로 알아챌 수 있어야 한다: 으르렁 → 맨발로 달리는 소리 → 뛰어오르며 포효 → 접촉.</summary>
@@ -999,7 +1074,6 @@ public class RealAudioDataTests
     [InlineData(CueKind.EggHit, "snd_egg_land")]
     [InlineData(CueKind.EggBurst, "snd_egg_burst")]
     [InlineData(CueKind.LavaIgnition, "snd_lava_ignition")]
-    [InlineData(CueKind.WallArc, "snd_wall_arc")]
     [InlineData(CueKind.MorgDoor, "snd_morg_door")]
     [InlineData(CueKind.SwampRise, "snd_swamp_rise")]
     [InlineData(CueKind.SwampStep, "snd_swamp_step")]
@@ -1138,7 +1212,6 @@ public class RealAudioDataTests
     [InlineData("fx_ember_wake", "snd_isella_wake", 2)]
     [InlineData("fx_ash_rain_burst", "snd_isella_rain")]
     [InlineData("fx_royal_sentence", "snd_arken_sentence")]
-    [InlineData("fx_royal_judgment", "snd_arken_judgment")]
     [InlineData("fx_venom_crush", "snd_venom_crush")]
     [InlineData("fx_morden_slam", "snd_morden_slam", 2)]
     public void BossSpell_PlaysAtImpact(string id, string soundId, int maxInstances = 1)
@@ -1219,7 +1292,7 @@ public class RealAudioDataTests
             .SelectMany(s => s.Files).Distinct()
             .Where(path => path.StartsWith("own/sound/", StringComparison.Ordinal)
                 && !path.StartsWith("own/sound/ossuary/", StringComparison.Ordinal));
-        Assert.Equal(336, index.Files.Count);
+        Assert.Equal(369, index.Files.Count);
         var all = SoundIndex.Merge(index, SoundIndex.Read(Path.Combine(root, "forest", "index.json")),
             SoundIndex.Read(Path.Combine(root, "shrine", "index.json")));
         Assert.All(paths, path => Assert.True(all.TryGet(path, out _), path));
@@ -1233,9 +1306,38 @@ public class RealAudioDataTests
     }
 
     [Fact]
-    public void Teleport_SharesClassicLightningSound()
+    public void ElectricSpells_KeepMovementShotsAndParryDistinct()
     {
-        var b = RealAudioDefs().SoundBindings.Weapons;
-        Assert.Equal(b["lightning"].Fire!.Id, b["teleport"].Fire!.Id);
+        var defs = RealAudioDefs();
+        var b = defs.SoundBindings;
+        var cues = new[]
+        {
+            (b.Weapons["teleport"].Fire!.Id, "warp"),
+            (b.Weapons["lightning"].Fire!.Id, "bolt"),
+            (b.Weapons["chain_lightning"].Fire!.Id, "chain"),
+            (b.Projectiles["pj_sentry_bolt"].Fire!.Id, "sentry"),
+            (b.Ui[UiKeys.Parry].Id, "parry")
+        };
+        foreach (var (id, name) in cues)
+        {
+            var sound = defs.Sounds.Get(id);
+            Assert.Equal(Enumerable.Range(1, 3).Select(i => $"own/sound/effects/electric_{name}{i}.wav"), sound.Files);
+            Assert.True(sound.AvoidRepeat);
+        }
+        Assert.Equal("snd_cbolt", b.Weapons["lightning_sentry"].Fire!.Id);
+        Assert.Equal("snd_elecimp", b.Effects["fx_lightning_arc_hit"].Id);
+    }
+
+    [Fact]
+    public void SentryShots_EndBeforeNextOrbEvenAtLowestPitch()
+    {
+        var defs = RealAudioDefs();
+        var shot = defs.Sounds.Get(defs.SoundBindings.Projectiles["pj_sentry_bolt"].Fire!.Id);
+        var index = SoundIndex.Read(Path.Combine(RealData.RepoRoot(), "src", "DiabloDefenceRemastered", "OwnAssets", "sound", "effects.json"));
+        foreach (var file in shot.Files)
+        {
+            Assert.True(index.TryGet(file, out var info));
+            Assert.True(info.DurationTicks(shot.Pitch * (1f - shot.PitchJitter)) < 0.26f * SoundMixer.TicksPerSecond);
+        }
     }
 }
