@@ -979,9 +979,10 @@ public class RealAudioDataTests
         foreach (int t in ticks) pipeline.PlayUiAt(UiKeys.StepMedium, w.Hero.Pos, 600 + t, w.ViewRect, w);
         var plays = sink.Plays.Where(p => p.Def.Id == "snd_step_medium").ToArray();
         Assert.Equal(ticks.Length, plays.Length);
-        // 두 발의 세기 차이(0.82)를 되돌려 견준다
-        var level = plays.Select((p, i) => p.Volume / (i % 2 == 0 ? 1f : .82f)).ToArray();
-        Assert.Equal(soft, string.Join(',', Enumerable.Range(0, level.Length).Where(i => level[i] < .7f * level[0])));
+        var level = plays.Select(p => p.Volume / plays[0].Volume).ToArray();
+        Assert.Equal(soft, string.Join(',', Enumerable.Range(0, level.Length).Where(i => level[i] < .7f)));
+        // 어느 발이든 5dB 안쪽으로만 여려진다. 두 발의 세기 차이와 겹치면 발이 빠진 것처럼 들린다
+        Assert.All(level, l => Assert.True(l > .56f, $"{l}"));
     }
 
     /// <summary>구울의 돌진은 소리만으로 알아챌 수 있어야 한다: 으르렁 → 맨발로 달리는 소리 → 뛰어오르며 포효 → 접촉.</summary>
@@ -1319,7 +1320,7 @@ public class RealAudioDataTests
             .SelectMany(s => s.Files).Distinct()
             .Where(path => path.StartsWith("own/sound/", StringComparison.Ordinal)
                 && !path.StartsWith("own/sound/ossuary/", StringComparison.Ordinal));
-        Assert.Equal(385, index.Files.Count);
+        Assert.Equal(389, index.Files.Count);
         var all = SoundIndex.Merge(index, SoundIndex.Read(Path.Combine(root, "forest", "index.json")),
             SoundIndex.Read(Path.Combine(root, "shrine", "index.json")));
         Assert.All(paths, path => Assert.True(all.TryGet(path, out _), path));

@@ -891,13 +891,25 @@
     },
     {
       "path": "own/sound/effects/hero_cape_brush2.wav",
-      "samples": 22932,
+      "samples": 23814,
       "rate": 44100,
       "channels": 1
     },
     {
       "path": "own/sound/effects/hero_cape_brush3.wav",
-      "samples": 22932,
+      "samples": 11907,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/effects/hero_cape_brush4.wav",
+      "samples": 27342,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/effects/hero_cape_brush5.wav",
+      "samples": 19404,
       "rate": 44100,
       "channels": 1
     },
@@ -909,25 +921,25 @@
     },
     {
       "path": "own/sound/effects/hero_cape_run2.wav",
-      "samples": 14994,
+      "samples": 8820,
       "rate": 44100,
       "channels": 1
     },
     {
       "path": "own/sound/effects/hero_cape_run3.wav",
-      "samples": 14994,
+      "samples": 15876,
       "rate": 44100,
       "channels": 1
     },
     {
       "path": "own/sound/effects/hero_cape_run4.wav",
-      "samples": 14994,
+      "samples": 16758,
       "rate": 44100,
       "channels": 1
     },
     {
       "path": "own/sound/effects/hero_cape_run5.wav",
-      "samples": 14994,
+      "samples": 20286,
       "rate": 44100,
       "channels": 1
     },
@@ -963,19 +975,31 @@
     },
     {
       "path": "own/sound/effects/hero_cape_walk2.wav",
-      "samples": 15876,
+      "samples": 8379,
       "rate": 44100,
       "channels": 1
     },
     {
       "path": "own/sound/effects/hero_cape_walk3.wav",
-      "samples": 15876,
+      "samples": 10584,
       "rate": 44100,
       "channels": 1
     },
     {
       "path": "own/sound/effects/hero_cape_walk4.wav",
       "samples": 15876,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/effects/hero_cape_walk5.wav",
+      "samples": 13230,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/effects/hero_cape_walk6.wav",
+      "samples": 7497,
       "rate": 44100,
       "channels": 1
     },

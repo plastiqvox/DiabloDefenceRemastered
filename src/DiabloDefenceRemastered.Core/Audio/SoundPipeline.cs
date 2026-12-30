@@ -206,7 +206,7 @@ public sealed class SoundPipeline
         // 쉬었다 나선 첫 간격은 그 걸음의 가장 긴 보폭(옆 걷기 0.67초, 옆 달리기 0.33초)으로 본다
         bool hasty = gap < .62f * Math.Min(_stride, running ? 20 : 40);
         (_lastStep, _stride) = (now, gap);
-        return (_left ? 1f : .82f) * (hasty ? .55f : 1f) * (shrine ? .595f : 1f);
+        return (hasty ? .58f : _left ? 1f : .82f) * (shrine ? .595f : 1f);
     }
 
     // 피할 틈이 짧은 일반 적의 예고. 이 순간에만 둘레를 비운다. 이어지는 달리기 소리까지 비우면 난전 내내 작아진다.
