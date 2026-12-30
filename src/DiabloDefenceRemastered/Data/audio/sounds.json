@@ -15,7 +15,7 @@
     // 무기 발사(발동 한 번에 하나, 기획 12.7)
     {"id": "snd_cbolt", "files": ["d2/sound/chargedbolt1.wav"], "category": "weapon_fire"},
     // 파이어 볼트는 연사 사이에 불티가 꺼지고 파이어 볼은 굵은 불길이 남는다. 보스 화염탄과도 구별한다.
-    {"id": "snd_fbolt", "files": ["own/sound/effects/fire_bolt_cast1.wav", "own/sound/effects/fire_bolt_cast2.wav", "own/sound/effects/fire_bolt_cast3.wav"], "category": "weapon_fire", "max_instances": 4, "avoid_repeat": true},
+    {"id": "snd_fbolt", "files": ["own/sound/effects/fire_bolt_cast1.wav", "own/sound/effects/fire_bolt_cast2.wav", "own/sound/effects/fire_bolt_cast3.wav"], "category": "weapon_fire", "max_instances": 4, "avoid_repeat": true, "pitch_jitter": 0.05},
     {"id": "snd_fireball", "files": ["own/sound/effects/fire_ball_cast1.wav", "own/sound/effects/fire_ball_cast2.wav", "own/sound/effects/fire_ball_cast3.wav"], "category": "weapon_fire", "avoid_repeat": true},
     {"id": "snd_boss_fireball", "files": ["own/sound/effects/firebolt1.wav", "own/sound/effects/firebolt2.wav", "own/sound/effects/firebolt3.wav"], "category": "weapon_fire", "volume": 1.2},
     {"id": "snd_holybolt", "files": ["d2/sound/holybolt1.wav", "d2/sound/holybolt2.wav", "d2/sound/holybolt3.wav"], "category": "weapon_fire", "volume": 1.5},
@@ -38,7 +38,7 @@
     // 소환음은 그대로 두고 0.1초 간격으로 이어지는 발사음은 앞부분을 살려 적중음과 구분한다.
     {"id": "snd_cold_bolt_release", "files": ["d2/sound/icebolt_launch1.wav", "d2/sound/icebolt_launch2.wav", "d2/sound/icebolt_launch3.wav"], "category": "weapon_fire", "volume": 0.46, "envelope": {"fade_end": 0.38}, "avoid_repeat": true, "min_interval": 0.07, "max_instances": 6},
     {"id": "snd_cold_bolt_hit", "files": ["own/sound/ossuary/cold_bolt_hit1.wav", "own/sound/ossuary/cold_bolt_hit2.wav"], "category": "weapon_hit", "volume": 1.32, "min_interval": 0.12, "max_instances": 3, "avoid_repeat": true, "pitch_jitter": 0.05},
-    {"id": "snd_d2_icebolt", "files": ["d2/sound/coldcast.wav"], "category": "weapon_fire", "volume": 0.6},
+    {"id": "snd_d2_icebolt", "files": ["d2/sound/coldcast.wav"], "category": "weapon_fire", "volume": 0.6, "pitch_jitter": 0.06},
     // 고리 하나에 파열음 한 번. 적마다 들어오는 적중 신호와 분리한다.
     {"id": "snd_frost_nova_ring", "files": ["own/sound/ossuary/frost_nova_ring.wav"], "category": "weapon_fire", "volume": 1.10, "max_instances": 1},
     {"id": "snd_d2_frozen_orb", "files": ["d2/sound/icebolt1.wav"], "category": "weapon_fire"},

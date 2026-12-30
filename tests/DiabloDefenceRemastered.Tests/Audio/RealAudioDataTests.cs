@@ -212,7 +212,7 @@ public class RealAudioDataTests
                 Assert.All(defs.Sounds.Get(r!.Id).Files, f => Assert.StartsWith(r.Id == "snd_skelaxe_attack" ? "own/sound/effects/bone_axe" : prefix, f));
         }
 
-        // 반복 충돌과 몬스터 동작음, 물약 낙하음, 숲길 기척에 변주를 준다. 회피 신호의 음높이는 고정한다.
+        // 반복 충돌과 몬스터 동작음, 물약 낙하음, 숲길 기척, 잇따라 쏘는 불과 얼음에 변주를 준다. 회피 신호의 음높이는 고정한다.
         foreach (var s in defs.Sounds.All)
             Assert.Equal(s.Id switch
             {
@@ -243,6 +243,8 @@ public class RealAudioDataTests
                 "snd_swamp_step" or "snd_venom_spray" or "snd_sentry_bolt" or "snd_pilgrim_lash" or "snd_skelaxe_attack" => .05f,
                 "snd_grave_swing" or "snd_potion_land" or "snd_lid_knock" => .035f,
                 "snd_potion_fall" => .025f,
+                "snd_fbolt" => .05f,
+                "snd_d2_icebolt" => .06f,
                 "snd_strike_swing" or "snd_strike_return" => .03f,
                 "snd_egg_land" or "snd_egg_hatch" => .12f,
                 "snd_egg_burst" or "snd_larva_spit" => .1f,

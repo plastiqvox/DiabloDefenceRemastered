@@ -2,24 +2,24 @@ using System.Numerics;
 
 namespace DiabloDefenceRemastered.Core.Audio;
 
-/// <summary>주인공이 실제로 걸은 거리만 센다. 시뮬레이션이 진행된 틱마다 한 번 호출한다.</summary>
+/// <summary>주인공이 실제로 걸은 거리만 센다. 시뮬레이션이 진행된 틱마다 한 번 호출한다. 3D 몸이 보이면 그 발을 따르고(<see cref="Art.HeroSteps.Falls"/>) 이것은 쓰지 않는다.</summary>
 public sealed class Footsteps
 {
-    // 재생 기준 95 px/s, 걷기·달리기 16프레임 × 0.05초에 두 걸음. 첫 착지는 두 프레임 뒤.
-    private const float Stride = 38f;
-    private float _remaining = Stride / 4f;
+    // 재생 기준 95 px/s, 걷기는 16장 × 0.058초에, 달리기는 16장 × 0.065초에 두 걸음. 첫 착지는 두 장 뒤.
+    private const float Walk = 95f * 8f * .058f, Run = 95f * 8f * .065f;
+    private float _remaining = Walk / 4f;
     private int _idleTicks;
 
     public void Reset()
     {
-        _remaining = Stride / 4f;
+        _remaining = Walk / 4f;
         _idleTicks = 0;
     }
 
-    public bool Advance(Vector2 movement, bool walking)
+    public bool Advance(Vector2 movement, bool walking, bool running = false)
     {
         var distance = movement.Length();
-        if (distance > Stride / 2f)
+        if (distance > Walk / 2f)
         {
             Reset();
             return false;
@@ -34,7 +34,7 @@ public sealed class Footsteps
         _idleTicks = 0;
         _remaining -= distance;
         if (_remaining > 0.01f) return false;   // 월드 좌표를 뺄 때 쌓인 오차로 착지가 한 틱 밀리지 않게
-        _remaining += Stride;
+        _remaining += running ? Run : Walk;
         return true;
     }
 

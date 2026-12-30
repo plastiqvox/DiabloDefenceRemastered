@@ -30,15 +30,17 @@ public class FootstepsTests
         var steps = new Footsteps();
         var delta = Vector2.Normalize(new Vector2(x, y)) * (95f / 60f);
         var landings = Enumerable.Range(1, 96).Where(_ => steps.Advance(delta, true)).ToArray();
-        Assert.Equal([6, 30, 54, 78], landings);
+        Assert.Equal([7, 35, 63, 91], landings);
     }
 
-    [Fact]
-    public void FasterWalk_PreservesExcessDistance()
+    [Theory]
+    [InlineData(false, 13)]
+    [InlineData(true, 12)]
+    public void FasterWalk_PreservesExcessDistance(bool running, int landings)
     {
         var steps = new Footsteps();
-        var count = Enumerable.Range(1, 190).Count(_ => steps.Advance(new Vector2(3, 0), true));
-        Assert.Equal(15, count);
+        var count = Enumerable.Range(1, 190).Count(_ => steps.Advance(new Vector2(3, 0), true, running));
+        Assert.Equal(landings, count);
     }
 
     [Fact]
@@ -51,7 +53,7 @@ public class FootstepsTests
             Assert.False(steps.Advance(Vector2.One, false));
         }
         Assert.False(steps.Advance(new Vector2(150, 0), true));
-        Assert.False(steps.Advance(new Vector2(9, 0), true));
+        Assert.False(steps.Advance(new Vector2(10.5f, 0), true));
         Assert.True(steps.Advance(Vector2.UnitX, true));
     }
 
@@ -59,7 +61,7 @@ public class FootstepsTests
     public void BriefStop_KeepsStrideButRoomChangeResetsIt()
     {
         var steps = new Footsteps();
-        var move = new Vector2(5, 0);
+        var move = new Vector2(6, 0);
         Assert.False(steps.Advance(move, true));
         Assert.False(steps.Advance(Vector2.Zero, false));
         Assert.True(steps.Advance(move, true));

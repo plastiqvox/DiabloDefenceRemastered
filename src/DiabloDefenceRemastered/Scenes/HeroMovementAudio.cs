@@ -13,10 +13,12 @@ internal sealed class HeroMovementAudio
     // 환경음은 전투 난수와 분리한다.
     private readonly Random _ambient = new(1221);
     private int _nextKnock, _nextChains, _nextBones;
+    private int? _falls;      // 지난 틱까지 보이는 몸이 디딘 걸음의 수
 
     public void Reset()
     {
         _nextKnock = _nextChains = _nextBones = 0;
+        _falls = null;
         _footsteps.Reset();
         _breathing.Reset();
     }
@@ -50,7 +52,12 @@ internal sealed class HeroMovementAudio
             audio.PlayUi(breath);
 
         var walking = hero.DashTime <= 0f && hero.Anim.Clip is ClipKind.Walk or ClipKind.Run;
-        if (!_footsteps.Advance(hero.Pos - hero.PrevPos, walking)) return;
+        bool landed = _footsteps.Advance(hero.Pos - hero.PrevPos, walking, hero.Anim.Clip == ClipKind.Run);
+        // 3D 몸은 돌아서고 멈추며 걸음의 시계를 따로 이으므로, 보이는 발이 땅에 닿는 때를 따른다
+        var falls = renderer?.HeroFalls;
+        if (falls is not null) landed = _falls is { } last && last != falls;
+        _falls = falls;
+        if (!landed) return;
         var ground = world.Stage?.Id == ForestAmbience.Stage ? UiKeys.ForestStep
             : UiKeys.Step(Core.Sim.Items.HeroLook.BodyWeight(hero.Equipment, world.Defs));
         audio.PlayAt(ground, hero.Pos);
