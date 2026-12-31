@@ -33,6 +33,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
     private const float ProjectileFrameTime = 0.05f;
     private const float HydraBoltFrameTime = 1f / 30f;
     private static readonly Rgb EnemyRim = new(255, 60, 40);
+    private static readonly Rgb GraveEmber = new(236, 108, 44);   // 무덤지기의 평소 등불. 치기 직전에만 정의의 붉은 빛이 된다
     private static readonly Rgb EnemyHalo = new(255, 150, 60);
 
     private readonly AppServices _app;
@@ -42,7 +43,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
     private readonly TendrilArt _tendril = new();
     private readonly StaffArt _staff = new();
     private readonly OssuarySkillArt _skillArt = new();
-    private readonly List<(Enemy Enemy, Vector2 At, float Alpha)> _graveDigs = new(4);
+    private readonly GraveDirtArt _graveDirt = new();
     private readonly List<GraveArt.Skull> _graveSkulls = new(4);
     private readonly List<GlowDraw> _glows = new(256);
     private readonly List<GlowDraw> _additive = new(256);
@@ -63,6 +64,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
     private ArkenKingArt? _arken;
     private MordenFleshArt? _morden;   // 주인은 ArtServices 다
     private IsellaFleshArt? _isella;
+    private GraveFleshArt? _grave;
     private LiveHero? _liveHero;
     private readonly EnemyMagic _enemyMagic = new();
     private readonly LanternAura _lanternAura = new();
@@ -443,7 +445,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         _additive.Clear();
         _alpha7.Clear();
         _boneShards.Clear();
-        _graveDigs.Clear();
+        _graveDirt.Begin(world);
         _graveSkulls.Clear();
         _graveSweep.Clear();
         _tendril.Clear();
@@ -512,6 +514,8 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         _morden?.Prepare(device, batch, f, Fx, _alphaInterp, s);
         _isella = Art.Isella(wake: IsellaFleshArt.Present(world));
         _isella?.Prepare(device, batch, f, Fx, _alphaInterp, s);
+        _grave = Art.Grave(wake: GraveFleshArt.Present(world));
+        _grave?.Prepare(device, batch, f, Fx, _alphaInterp, s);
         if (_liveHero is { } body && HeroFrame(world) is { } posed)
             body.Prepare(device, batch, posed.Sprite.Action, posed.Dir, posed.Frame, Vector2.Lerp(world.Hero.PrevPos, world.Hero.Pos, _alphaInterp), (f.StageTick + _alphaInterp) * World.Dt, s, posed.Hit, posed.HitShare, _emerge is null ? HeroBlade.Sample(world.Hero, _alphaInterp, (f.StageTick + _alphaInterp) * World.Dt) : null,
                 _emerge is null && _room?.Sky?.Valley is not null && _arena is not null ? (_arena.Iso, f.HeroLift) : null,
@@ -594,7 +598,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
             _blood.DrawFootprints(batch, prim.Pixel, _footprints.Prints, bloodTime, f.View, toTarget, new Int2(_worldRT.Width, _worldRT.Height), _room is not null ? _arena?.Iso : null);
             batch.Begin(SpriteSortMode.Deferred, BlendState.AlphaBlend, SamplerState.PointClamp, _room is not null ? DepthRead : null, null, noShadow, toTarget);
         }
-        DrawOutsideEnemies(batch, f, back: true);
+        DrawOutsideEnemies(batch, f, prim, back: true);
         if (_room is null) _arena?.DrawGroup(batch, WallGroup.Back, prim, _shaderLight);
         DrawLayer1(batch, f, prim);
         if (_meteors is { HasGround: true } || _blizzard is { HasStorms: true })
@@ -652,7 +656,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
             breaking.DrawCollapse(batch, _ambient.ChainLink, f, _arena!.Iso, _meteors);
         DrawLayer4(batch, f, prim);
         if (_room is null) _arena?.DrawGroup(batch, WallGroup.Front, prim, _shaderLight);
-        DrawOutsideEnemies(batch, f, back: false);
+        DrawOutsideEnemies(batch, f, prim, back: false);
         DrawGateSeals(batch, f, prim);
         batch.End();
 
@@ -1323,6 +1327,36 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
     private const float LiftHeight = 30f;
 
     // 같은 종 안에서만 색을 조금 달리한다. 정예 표식·보스·빙결의 고유색은 유지한다.
+    // 무덤지기의 몸에 딸린 것: 던지는 갈고리와 사슬, 삽날과 해골에 옮겨붙은 불
+    private void DrawGrave(SpriteBatch batch, WorldFrame f, Enemy e, Vector2 draw, float alpha)
+    {
+        if (Art.Store.Load(GraveHookArt.File) is { } chain) GraveHookArt.Draw(batch, chain, f, e, draw, alpha, _alphaInterp, _grave!, _room is not null);
+        if (_volumeFire is null || alpha < .5f || _grave!.Burning(e.Id.Key) is not { } fire) return;
+        float seed = StableHash.ToUnit(StableHash.Of(e.Id.Key, 53u));
+        if (fire.Skull > 0f && _grave.Skull(e.Id.Key, e.Def.Scale) is { } skull) Burn(skull, 34f, fire.Skull, seed, rise: 14f);   // 얼굴을 가리지 않게 정수리에서 핀다
+        if (fire.Blade > 0f && _grave.Shovel(e.Id.Key, e.Def.Scale) is { } blade) Burn(blade, 25f, fire.Blade * 1.1f, 1f - seed);
+
+        void Burn(GraveFleshArt.Spot spot, float size, float power, float mark, float rise = -4f) =>
+            _volumeFire.AddShovel(draw + spot.At - new Vector2(0f, rise * e.Def.Scale), draw.Y + spot.At.Y + spot.Lift + 3f, size * e.Def.Scale, power, fire.Alarm, mark);
+    }
+
+    // 몸에 가린 등불도 둘레의 먼지를 붉게 물들인다. 몸보다 먼저 그려 어느 방향에서나 실루엣 뒤로 비친다. 치기 직전과 등불이 깨지는 순간에만 보인다.
+    private void GraveHaze(SpriteBatch batch, Primitives prim, Enemy e, Vector2 draw, float alpha)
+    {
+        if (_grave?.Light(e.Id.Key, e.Def.Scale) is not { } ember) return;
+        ref readonly var a = ref e.Action;
+        float since = Gravedigger.Acting(e, out var stage) && stage == Gravedigger.Burst ? a.T - (1f - _alphaInterp) * World.Dt - Gravedigger.LampBreaks : -1f;
+        float flash = since is >= 0f and < .3f ? MathF.Pow(1f - since / .3f, 1.6f) : 0f, power = MathF.Max(ember.Alarm * (Gravedigger.Slot(e).Limp ? .5f : 1f), flash) * alpha;
+        if (power < .02f) return;
+        var color = flash > ember.Alarm ? new Color(255, 150, 70, 0) : new Color(255, 44, 16, 0);
+        float depth = _room is null ? 0f : Math.Clamp((draw.Y - 1f) / 4096f, 1e-5f, 1f), size = 1f + .5f * flash;
+        Glow(draw + ember.At, new Vector2(150f, 132f) * (e.Def.Scale * size), .48f);
+        Glow(draw + new Vector2(ember.At.X * .6f, 0f), new Vector2(176f, 84f) * (e.Def.Scale * size), .42f);
+
+        void Glow(Vector2 at, Vector2 wide, float k) =>
+            batch.Draw(prim.Light, at.ToXna(), null, color * (k * power), 0f, new XnaVector2(prim.Light.Width, prim.Light.Height) * .5f, new XnaVector2(wide.X / prim.Light.Width, wide.Y / prim.Light.Height), SpriteEffects.None, depth);
+    }
+
     private static Rgb MonsterTint(Enemy e)
     {
         var def = e.Def;
@@ -1395,7 +1429,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
     private bool EggAt(World w, Enemy e, ref Vector2 ground, ref float lift) =>
         _larva is { } larva && e.Def.Id == LarvaArt.EnemyId ? larva.Place(e, ref ground, ref lift) : w.Tick >= (e.InEgg ? e.Egg.LandTick : e.Crawl.StartTick);
 
-    private void DrawEnemy(SpriteBatch batch, WorldFrame f, Enemy e)
+    private void DrawEnemy(SpriteBatch batch, WorldFrame f, Enemy e, Primitives prim)
     {
         var w = f.World;
         var firstGlow = _glows.Count;
@@ -1418,13 +1452,8 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
             _graveSweep.AddStaff(f, batch.GraphicsDevice, e, draw, a, _alphaInterp);
         else if (def.Id == GateKnight.Id)
             _graveSweep.Knight.Follow(f, e, draw, a, _alphaInterp);
-        else if (e.IsAlive && e.Action.Active && def.Id == "gravedigger")
-        {
-            if (e.Action.Stage == Gravedigger.Dig)
-                _graveDigs.Add((e, draw, a));
-            else
-                _graveSweep.Add(batch.GraphicsDevice, f, e, draw, a, _alphaInterp);
-        }
+        else if (e.IsAlive && _grave is not null && Gravedigger.Is(e))
+            _graveDirt.Follow(f, e, draw, a, _alphaInterp, _grave, _graveSweep.Slash);
         var isella = def.Id == IsellaFleshArt.Boss;
         var warned = bossPattern?.Def.Telegraph?.Time ?? 0f;
         var aloft = def.Id == "rotfeast" ? MordenBody.Height(e) : isella ? IsellaBody.Height(e, warned) : 0f;
@@ -1465,7 +1494,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         if (flinch == default && combat.Sheet == null && e.Beat.Kind is BodyCue.Stagger or BodyCue.Thaw)
             lifted += CryptCombatArt.Recoil(e, w.Tick - 1);
         // 실시간 3D 보스는 발을 두고 상체부터 밀린다. 몸을 그릴 때 이미 기울였다(CryptCombatArt.Lean, GateKnightBody.Jolt).
-        else if (combat.Sheet == CryptSheet.Morden && _morden is not null || combat.Sheet == CryptSheet.Isella && _isella is not null) { }
+        else if (combat.Sheet == CryptSheet.Morden && _morden is not null || combat.Sheet == CryptSheet.Isella && _isella is not null || combat.Sheet == CryptSheet.Grave && _grave is not null) { }
         else if (def.Id == GateKnight.Id) lifted += flinch * .3f;
         else if (def.Rank != DefRank.Normal && flinch.Length() is > CryptCombatArt.FlatPush and var far) lifted += flinch * (CryptCombatArt.FlatPush / far);
         else lifted += flinch;
@@ -1493,6 +1522,8 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
             _isella?.Apply(e.Id.Key, anchor, def.Scale, ref tex, ref src, ref dest);
             marks += OssuaryPose.MarkOffset(combat) * def.Scale;
         }
+        else if (combat.Sheet == CryptSheet.Grave && _grave?.Apply(e.Id.Key, anchor, def.Scale, ref tex, ref src, ref dest) == true)
+            pose = -1;
         else if (combat.Sheet is { } layout && Art.Store.Meta(layout.MetaFile) is { } meta &&
             meta.Actions["combat"].Rect(FacingMath.ToColumn(combat.Direction, 8), combat.Index + 1) is var rect &&
             Art.FloorSheet(layout.Page(rect.Page)) is { } combatSheet)
@@ -1530,7 +1561,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
             reaches = _knight?.Apply(e, anchor, ref tex, ref src, ref dest, out relief, out soles) == true;
             _knight?.AddSparks(e, _graveSweep.Slash, a, _alphaInterp);
         }
-        if (flinch != default && def.Rank == DefRank.Normal)
+        if (flinch != default && def.Rank == DefRank.Normal && (combat.Sheet != CryptSheet.Grave || _grave is null))
         {
             // 몸을 쓰는 모든 층이 이 자리를 함께 읽으므로 테두리 빛과 그림자도 같이 움츠러든다.
             float crouch = CryptCombatArt.Crouch(flinch), wide = 1f + .5f * crouch;
@@ -1583,7 +1614,22 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
             if (reaches && _knight?.Hand(anchor) is { } hand) BossHandBounds = ScreenBounds(hand, f.Camera);
         }
         if (bride) DrawBride(batch, f, e, tex, src, dest, bodyTint, a, draw);
-        else DrawUnit(batch, tex, src, dest, bodyTint, a, draw.Y);
+        else
+        {
+            // 날에 얹은 해골은 몸의 앞뒤에 맞춰 그린다.
+            var load = e.IsAlive && _grave is not null && Gravedigger.Is(e) ? _grave.Skull(e.Id.Key, def.Scale) : null;
+            if (e.IsAlive && combat.Sheet == CryptSheet.Grave) GraveHaze(batch, prim, e, draw, a);
+            if (load is { } behind && behind.At.Y + behind.Lift < 0f) DrawLoad(behind);
+            DrawUnit(batch, tex, src, dest, bodyTint, a, draw.Y);
+            if (load is { } before && before.At.Y + before.Lift >= 0f) DrawLoad(before);
+
+            void DrawLoad(GraveFleshArt.Spot spot)
+            {
+                if (Art.Store.Load(GraveArt.SkullFile) is { } skull)
+                    GraveArt.DrawSkull(batch, skull, new(draw + new Vector2(spot.At.X, spot.At.Y + spot.Lift), spot.Lift + 6f * def.Scale, new Vector2(e.Facing.X, 0f), 0f, 0f, 0f), a, _room is null ? 0f : draw.Y);
+            }
+        }
+        if (e.IsAlive && _grave is not null && Gravedigger.Is(e)) DrawGrave(batch, f, e, draw, a);
         if (king) _arken?.Spray(batch, e, _room is null ? 0f : Math.Clamp(draw.Y / 4096f, 1e-5f, 1f), a, _alphaInterp);
         if (e.IsAlive)
             _skillArt.Draw(batch, f, e, marks, a, fogA, pose, bossPattern,
@@ -1798,7 +1844,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
     private float _alphaInterp;
 
     /// <summary>맵 밖 입장 중 적: 뒤쪽 바깥(nw·ne 변 밖)은 0b 층(뒷벽보다 먼저), 앞쪽 바깥은 5층(앞 턱 뒤) — 7.3.</summary>
-    private void DrawOutsideEnemies(SpriteBatch batch, WorldFrame f, bool back)
+    private void DrawOutsideEnemies(SpriteBatch batch, WorldFrame f, Primitives prim, bool back)
     {
         if (_arena is null) return;
         var iso = _arena.Iso;
@@ -1809,7 +1855,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
             var t = iso.ToTile(e.Pos);
             var isBack = t.Tx < -0.5f || t.Ty < -0.5f;
             if (isBack != back) continue;
-            DrawEnemy(batch, f, e);
+            DrawEnemy(batch, f, e, prim);
         }
     }
 
@@ -1953,7 +1999,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
             f.GroundLights.Add(blast
                 ? new GroundLight(false, t.Pos, t.End, radius, t.Progress, WarningPalette.Of(magic).Floor, wake ? 0.4f : 0.8f, BossMarkKind.Blast,
                     RoyalSeal: burst == EnemyMagic.SentenceEffect, Magic: magic)
-                : new GroundLight(t.Shape != TelegraphShape.Circle, t.Pos, t.End, radius, t.Progress, color, baseAlpha * TelegraphLight));
+                : new GroundLight(t.Shape != TelegraphShape.Circle, t.Pos, t.End, radius, t.Progress, color, baseAlpha * (wake ? .35f : TelegraphLight)));
             if (t.Shape == TelegraphShape.Circle)
             {
                 f.Shapes.Add(new ShapeDraw(prim.Circle, new Rectangle(0, 0, prim.Circle.Width, prim.Circle.Height),
@@ -2031,7 +2077,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
             if (clip is null) continue;
             // 뒤로 무너지는 빠르기만 시체마다 조금 다르다. 큰 적은 소리와 연출이 그림의 박자에 맞춰져 있어 그대로 둔다.
             var fallTime = clip.Sprite.Def.Frames * (clip.FrameTime ?? set.FrameTime);
-            var pace = c.Enemy.Rank == DefRank.Normal ? CorpsePace.Of(c.Id.Key) : 1f;
+            var pace = c.Enemy.Rank == DefRank.Normal && c.Enemy.Id != Gravedigger.Id ? CorpsePace.Of(c.Id.Key) : 1f;
             var age0 = (f.StageTick - c.Tick) * World.Dt;
             var anim = new AnimClock { Clip = ClipKind.Die, Time = CorpsePace.At(age0, fallTime, pace), Rate = 1f, Loop = false };
             var foot = c.Pos;
@@ -2043,7 +2089,8 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
             Texture2D? relief = null;
             if (c.Enemy.Id == MordenFleshArt.Boss) _morden?.Apply(c.Id.Key, foot, c.Scale, ref corpseTex, ref src, ref dest, ref relief);
             else if (c.Enemy.Id == IsellaFleshArt.Boss) _isella?.Apply(c.Id.Key, foot, c.Scale, ref corpseTex, ref src, ref dest);
-            else if (c.Enemy.Id == "skeleton_king") _arken?.Apply(foot, ref corpseTex, ref src, ref dest, ref relief);
+            var dug = c.Enemy.Id == Gravedigger.Id && _grave?.Apply(c.Id.Key, foot, c.Scale, ref corpseTex, ref src, ref dest) == true;
+            if (c.Enemy.Id == "skeleton_king") _arken?.Apply(foot, ref corpseTex, ref src, ref dest, ref relief);
             var lie = (c.PoseTo - c.PoseFrom + 1) * ZombieBody.FrameTime;
             if (LieDown(c, CorpsePace.At(elapsed, lie, pace), ref corpseTex, ref src, ref dest)) fallTime = lie;
             fallTime = CorpsePace.End(fallTime, pace);
@@ -2124,7 +2171,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
                     var scale = c.Scale > 0f ? c.Scale : 1f;
                     var k = MathF.Min(1f, (age - crumble0) / AshCrumble);
                     // 누운 몸이 그림 칸 어디에 있는지는 그림마다 달라(발 기준점 위로 한참 올라간 것도 있음) 그 프레임의 불투명한 상자로 — 칸 빈 곳에서 시간을 버리거나 한순간에 사라지지 않게
-                    var body = larva ? LarvaArt.Body(dest) : OpaqueBox(corpseTex, src, dest);
+                    var body = larva ? LarvaArt.Body(dest) : dug ? dest : OpaqueBox(corpseTex, src, dest);
                     DrawAsh(c, age, crumble0, body, scale, fogA, prim);
                     if (k >= 1f) continue;
                     if (noShadow is null) a *= 1f - k;
@@ -2151,7 +2198,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
             DrawUnit(batch, corpseTex, src, dest, tint, a);
             var corpseSrc = new Rectangle(src.X0, src.Y0, src.Width, src.Height);
             // 시체는 바닥으로 쳐서 돌바닥의 결과 젖은 반사를 받는다. 모르덴은 서서 무너지고 누워도 높이가 있어, 그대로 두면 바닥이 몸에 비쳐 유령처럼 보인다.
-            if (c.Enemy.Id is "rotfeast" or "blackash" || c.Enemy.Id == "skeleton_king" && _arken?.Body is not null || _bladeWaves?.Covers(c.Pos, c.Tick * World.Dt) == true)
+            if (dug || c.Enemy.Id is "rotfeast" or "blackash" || c.Enemy.Id == "skeleton_king" && _arken?.Body is not null || _bladeWaves?.Covers(c.Pos, c.Tick * World.Dt) == true)
                 _shaderLight?.AddGround(corpseTex, corpseSrc, dest, c.Pos.Y, relief, unit: true, flesh: relief is not null);
             f.Shapes.Add(new ShapeDraw(corpseTex, corpseSrc, dest, c.Pos, a * (1f - front.Z), false, false, FogShape: true));
             // 시체는 바닥과 같은 빛을 받는다. 숨진 순간 갑자기 어두워지지 않도록 적의 최소 밝기를 쓰러지는 동안 서서히 뺀다.
@@ -2658,6 +2705,9 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         for (var i = 0; i < (_arken?.Pieces.Count ?? 0); i++)
             _items.Add(new DrawItem(_arena is null ? _arken!.Pieces[i].At.Y : DrawOrder.UnitSortY(_arena.Table, _arena.Iso, _arken!.Pieces[i].At), int.MinValue + 1 + i, DrawKind.Statue, -1 - i));
         CollectGrates(f);
+        _graveDirt.Settle((f.StageTick + _alphaInterp) * World.Dt);
+        for (var i = 0; i < _graveDirt.Lumps.Count; i++)
+            _items.Add(new DrawItem(_graveDirt.Lumps[i].Foot.Y, int.MinValue + 1000 + i, DrawKind.Clod, i));
         System.Runtime.InteropServices.CollectionsMarshal.AsSpan(_items).Sort(DrawItem.Comparer.Compare);
 
         _heroSprite = null;
@@ -2667,17 +2717,20 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         {
             if (it.Kind == DrawKind.Enemy) veiled |= _heroSprite is not null && Clearing.Veils(f.HeroDraw, enemies[it.Index].Pos);
             else if (it.Kind == DrawKind.Statue && it.Index < 0 && _arken!.Sheer(-1 - it.Index)) (veiled, through) = (veiled || _heroSprite is not null, _heroSprite is not null ? .86f : through);   // 닫히는 문짝은 크고 어두워, 너머의 주인공을 더 또렷이 비춘다
-            else ShowVeiled();   // 창살이나 문은 주인공을 그대로 가린다
+            else if (it.Kind != DrawKind.Clod) ShowVeiled();   // 창살이나 문은 주인공을 그대로 가린다
             switch (it.Kind)
             {
                 case DrawKind.Hero: DrawHero(batch, f); break;
-                case DrawKind.Enemy: DrawEnemy(batch, f, enemies[it.Index]); break;
+                case DrawKind.Enemy: DrawEnemy(batch, f, enemies[it.Index], prim); break;
                 case DrawKind.Merchant:
                     if (it.Index == 0) DrawMerchant(batch, f, prim);
                     else DrawShopDoor(batch, f, prim);
                     break;
                 case DrawKind.Grate: DrawGrate(batch, it, _grateDraws); break;
                 case DrawKind.Resident: DrawResident(batch, f, Residents[it.Index]); break;
+                case DrawKind.Clod:
+                    if (Art.Store.Load(GraveDirtArt.File) is { } clods) GraveDirtArt.DrawLump(batch, prim, clods, _graveDirt.Lumps[it.Index], _room is not null);
+                    break;
                 case DrawKind.Statue: DrawStatue(batch, f, it.Index < 0 ? _arken!.Pieces[-1 - it.Index] : _knight!.Pieces[it.Index]); break;
                 default:
                     // 벽은 늘 불투명(2026-11-13 — 가려진 유닛은 UnitOutlines 윤곽선)
@@ -3528,6 +3581,14 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         foreach (var e in f.World.Enemies.Items)
         {
             if (!e.IsAlive || (e.Def.Light ?? AffixLight(f.World, e) ?? RankLight(f.World, e)) is not { } el) continue;
+            // 무덤지기의 빛은 등불을 따라 죽고 살아난다. 바닥에 비친 붉은 빛이 다음 타격을 알린다.
+            if (Gravedigger.Is(e) && _grave?.Light(e.Id.Key, e.Def.Scale) is { } ember)
+            {
+                f.ShortLights.Add(new PointLight(Vector2.Lerp(e.PrevPos, e.Pos, _alphaInterp) + new Vector2(ember.At.X, 0f), el.Radius * (1f + .25f * ember.Alarm), Lerp(GraveEmber, el.Color, ember.Alarm), el.Intensity * ember.Power * (1f + .8f * ember.Alarm), MathF.Max(12f, -ember.At.Y)));
+                if (_grave.Glint(e.Id.Key, e.Def.Scale) is { } glint)
+                    f.ShortLights.Add(new PointLight(Vector2.Lerp(e.PrevPos, e.Pos, _alphaInterp) + new Vector2(glint.At.At.X, glint.At.At.Y + glint.At.Lift + 12f), GraveFleshArt.GlintRadius, GraveEmber, el.Intensity * 1.8f * glint.Power, glint.At.Lift));
+                continue;
+            }
             // 점화하면 바닥을 비추던 불빛이 먼저 꺼지듯 줄었다가 몸과 함께 밝아진다.
             float heat = IgnitionPose.Heat(e.Visual.Ignition), dim = e.Igniting ? IgnitionPose.Char(e.Visual.Ignition) : 0f;
             var gain = e.Def.Id == "burning_dead" ? float.Lerp(1f, detonationGain, DetonationOverlap(f, e.Pos)) : 1f;
@@ -4956,13 +5017,12 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         foreach (var d in _alpha7) BatchX.Blit(batch, d.Texture, d.Dest, new Rectangle(d.Src.X0, d.Src.Y0, d.Src.Width, d.Src.Height), d.Color.ToXna(d.Alpha));
         foreach (var l in _boneShards) BatchX.Line(batch, prim.Pixel, l.A, l.B, l.Width, l.Color.ToXna(l.Alpha));
         _tendril.DrawVenom(batch, prim);
-        foreach (var (enemy, at, alpha) in _graveDigs)
-            GraveArt.DigGlow(batch, prim, enemy, at, alpha);
         var earth = _room is not null && _arena is not null ? _meteors : null;
+        _graveDirt.Draw(batch, prim, (f.StageTick + _alphaInterp) * World.Dt);
         foreach (var shot in _graveSkulls)
             BatchX.Centered(batch, prim.Light, shot.Foot, new Vector2(44, 21), Color.Black * .64f);
         foreach (var fx in Fx.Effects)
-            if (fx.Event.Def.Procedural is GraveArt.Impact or GraveArt.SkullImpact)
+            if (fx.Event.Def.Procedural is GraveArt.Impact or GraveArt.SkullImpact && !(fx.Event.Def.Id == GraveArt.Dug && _grave is not null))
                 GraveArt.Burst(batch, prim, earth, fx.Event, (f.StageTick - fx.Event.Tick + _alphaInterp) * World.Dt, _arken is null ? null : _arken.Veil);
         // 예고 테두리 한 번 더(2px 선) — 벽 위에서도 범위가 보이게(7.3). 불빛 셰이더가 있으면 경계의 잉걸과 불꽃이 대신한다(2026-11-15 "그림판으로 그린 느낌")
         if (_groundGlow is null)

@@ -1,5 +1,6 @@
 // 문지기 기사의 칼이 지나간 자리(KnightTrail.cs 가 자리를 적고 KnightSlash.cs 가 그린다).
 //  Glass: 칼이 가른 두꺼운 바람. 유리처럼 두께가 있어 뒤 풍경이 결을 따라 꺾이고 색이 갈라지며, 날 끝은 굵게 달아 있다. 미리 곱한 알파로 풍경을 바꿔 그린다.
+//  Earth: 무덤지기의 삽에 밀린 흙(GraveDirtArt.cs). 유리보다 두껍고 탁하며, 테두리가 울퉁불퉁하고 뒤쪽은 부서져 흙가루로 흩어진다.
 //  Fleck: 튀는 쇳가루와 티끌. 더하기 빛이다.
 //  꼭짓점 색: r 세기, g 폭에서 날 끝의 자리, a 칼이 도는 면이 이쪽을 보는 정도(띠만).
 //  꼭짓점 자리: x 오래된 정도(1 = 지금 날이 있는 곳), y 안쪽에서 바깥쪽, z 지나온 길이, w 씨앗. Turn = 바깥쪽 방향과 칼이 간 방향(화면).
@@ -106,6 +107,35 @@ float4 GlassPS(GlassOut i) : COLOR0
     return float4(seen * tint * (1 + .26 * h.x) * cover + light * life * max(1, power), cover);
 }
 
+// 흙은 스스로 빛나지 않는다. 뒤에 비치는 풍경의 밝기로 그 자리의 불빛을 어림한다.
+float4 EarthPS(GlassOut i) : COLOR0
+{
+    float power = i.Color.r * 2, u = i.Way.x, v = i.Way.y, s = i.Way.z, seed = i.Way.w, late = 1 - u;
+    float2 ray = normalize(i.Turn.xy), way = normalize(i.Turn.zw);
+    // 테두리는 덩이져 들쭉날쭉하다.
+    float rough = Noise(float2(s * 4.2 + seed, 3.1)) * .15 + Noise(float2(s * 11 - seed, 7.7)) * .07;
+    float lump = Noise(float2(s * 4.8 - seed, 1.3)) * .13 + Noise(float2(s * 12 + seed, 9.2)) * .06;
+    float body = smoothstep(rough, rough + .20, v) * (1 - smoothstep(1 - lump - .13, 1 - lump, v));
+    // 날이 간 쪽으로 길게 쓸린 흙결. 뒤 40%는 덩이마다 다른 때에 끊겨 나간다.
+    float drag = Noise(float2(s * 1.1 + seed, v * 9)), grain = Noise(float2(s * 15 + seed, v * 24)), torn = Noise(float2(s * 3.4 - seed, v * 5.5));
+    float hold = smoothstep(late * 1.75 - .74, late * 1.75 - .50, torn * .72 + .28 * drag);
+    float cover = body * hold * smoothstep(0, .12, u) * saturate(power);
+    float thick = cover * (.55 + .45 * drag);
+    // 두께의 비탈만큼만 살짝 꺾인다(2~5px).
+    float2 bend = (ray * (v - .5) * 3.2 - way * (1.4 + 3.4 * drag * u)) * thick;
+    float3 seen = tex2D(SceneSampler, i.Uv + bend * ToUv).rgb, around = (tex2D(SceneSampler, i.Uv + 16 * ray * ToUv).rgb + tex2D(SceneSampler, i.Uv - 16 * ray * ToUv).rgb + tex2D(SceneSampler, i.Uv + 16 * way * ToUv).rgb) / 3;
+    float lit = clamp(dot(around, float3(.34, .5, .16)) * 2.2 + .62, .62, 1.35);
+    float3 soil = lerp(float3(.271, .216, .176), float3(.50, .365, .25), saturate(.15 + .85 * drag) * smoothstep(0, .45, body));
+    // 날 끝 쪽 테두리에는 막 부서진 마른 흙이 밝게 몰린다. 어두운 바닥에서도 지나간 길이 읽히게 하는 줄이다.
+    float crest = Bell(v - .80 + lump * .8, .13) * (.35 + .65 * drag) * u;
+    float dense = saturate(thick * (.42 + .34 * u) + crest * cover * .45);
+    soil = lerp(soil, float3(.72, .60, .44), crest * .75);
+    float dust = smoothstep(.66, .90, grain) * cover * (.30 + .60 * u);
+    float3 c = lerp(seen * (1 - .10 * thick), soil * lit, dense);
+    c = lerp(c, float3(.678, .565, .412) * lit, dust * .75);
+    return float4(c * cover, cover);
+}
+
 struct FleckIn { float3 At : POSITION0; float4 Color : COLOR0; float2 Way : TEXCOORD0; };
 struct FleckOut { float4 Position : SV_POSITION; float4 Color : COLOR0; float2 Way : TEXCOORD0; };
 FleckOut FleckVS(FleckIn i)
@@ -125,4 +155,5 @@ float4 FleckPS(FleckOut i) : COLOR0
 }
 
 technique Glass { pass P0 { VertexShader = compile VS_SHADERMODEL GlassVS(); PixelShader = compile PS_SHADERMODEL GlassPS(); } }
+technique Earth { pass P0 { VertexShader = compile VS_SHADERMODEL GlassVS(); PixelShader = compile PS_SHADERMODEL EarthPS(); } }
 technique Fleck { pass P0 { VertexShader = compile VS_SHADERMODEL FleckVS(); PixelShader = compile PS_SHADERMODEL FleckPS(); } }

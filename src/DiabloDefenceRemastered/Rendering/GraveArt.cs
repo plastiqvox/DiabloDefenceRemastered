@@ -1,4 +1,5 @@
 using DiabloDefenceRemastered.Core.Art;
+using DiabloDefenceRemastered.Core.Sim.Enemies.Parts;
 using Microsoft.Xna.Framework.Graphics;
 using Color = Microsoft.Xna.Framework.Color;
 
@@ -7,18 +8,11 @@ namespace DiabloDefenceRemastered.Rendering;
 internal static class GraveArt
 {
     public const string Impact = "grave_earth";
+    /// <summary>무덤지기의 삽이 박힌 자리. 입체 몸이 있으면 흙은 <see cref="GraveDirtArt"/> 가 그리고 여기서는 빛과 흔들림만 쓴다.</summary>
+    public const string Dug = "fx_grave_earth";
     public const string SkullImpact = "grave_skull";
     public const string SkullFile = "own/effects/grave_skull/skull.png";
     public static bool IsThrow(Telegraph t) => t.Blast.Effect?.Effect.Def.Procedural == SkullImpact;
-
-    public static void DigGlow(SpriteBatch batch, Primitives prim, Enemy enemy, Vector2 origin, float alpha)
-    {
-        ref readonly var a = ref enemy.Action;
-        float dig = (a.T - .18f) / .66f;
-        if (dig <= 0f || dig >= 1f) return;
-        var ground = origin + a.Dir * 34f;
-        BatchX.Centered(batch, prim.Light, ground, new Vector2(54, 24), new Color(255, 102, 24) * (MathF.Sin(dig * MathF.PI) * .72f * alpha));
-    }
 
     internal readonly record struct Skull(Vector2 Foot, float Lift, Vector2 Velocity, float Age, float Gravity, float Seed);
 
@@ -27,22 +21,24 @@ internal static class GraveArt
     {
         float t = Math.Clamp((mark.Age + interpolation * World.Dt) / mark.Duration, 0, 1);
         var dir = MathX.NormalizeOr(mark.Pos - mark.End, Vector2.UnitY);
-        var start = mark.End + dir * 30f;
+        // 높이 든 삽날(바닥에서 앞으로 88, 위로 84px)을 떠난다.
+        var start = mark.End + dir * MathF.Min(Gravedigger.OnFloor(dir, 88f).Length(), .6f * Vector2.Distance(mark.End, mark.Pos));
         var foot = Vector2.Lerp(start, mark.Pos, t);
-        float height = (1f - t) * (46f + 272f * t);
-        var velocity = (mark.Pos - start + Vector2.UnitY * (544f * t - 226f)) / mark.Duration;
-        return new Skull(foot, height, velocity, t * mark.Duration, 544f / (mark.Duration * mark.Duration),
+        float height = (1f - t) * (84f + 234f * t);
+        var velocity = (mark.Pos - start + Vector2.UnitY * (468f * t - 150f)) / mark.Duration;
+        return new Skull(foot, height, velocity, t * mark.Duration, 468f / (mark.Duration * mark.Duration),
             StableHash.ToUnit(StableHash.Of(mark.Owner.Key, 37u)));
     }
 
-    public static void DrawSkull(SpriteBatch batch, Texture2D skull, in Skull shot)
+    /// <param name="footY">벽과 몸에 가리는 깊이를 재는 자리. 비우면 그 해골의 바닥이다.</param>
+    public static void DrawSkull(SpriteBatch batch, Texture2D skull, in Skull shot, float alpha = 1f, float? footY = null)
     {
         bool right = shot.Velocity.X > 0f;
         float pitch = MathF.Atan2(shot.Velocity.Y, MathF.Abs(shot.Velocity.X) + 50f) * .43f;
         var center = shot.Foot - Vector2.UnitY * shot.Lift;
-        batch.Draw(skull, center.ToXna(), null, Color.White, right ? pitch : -pitch,
+        batch.Draw(skull, center.ToXna(), null, Color.White * alpha, right ? pitch : -pitch,
             new XnaVector2(skull.Width, skull.Height) * .5f, 32f / skull.Height,
-            right ? SpriteEffects.FlipHorizontally : SpriteEffects.None, Math.Clamp(shot.Foot.Y / 4096f, 1e-5f, 1f));
+            right ? SpriteEffects.FlipHorizontally : SpriteEffects.None, footY == 0f ? 0f : Math.Clamp((footY ?? shot.Foot.Y) / 4096f, 1e-5f, 1f));
     }
 
     // 아르켄 시험: 바닥에 붙어 낮게 튀는 흙과, 촉수가 쓸고 간 자리의 작은 먼지

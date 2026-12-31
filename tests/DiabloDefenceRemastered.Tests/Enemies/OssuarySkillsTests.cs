@@ -90,24 +90,4 @@ public sealed class OssuarySkillsTests
         t.Step(45);
         Assert.Equal(LifeState.Active, e.Life);
     }
-
-    [Fact]
-    public void Gravedigger_delays_only_the_return_then_only_the_slam()
-    {
-        var t = Wp4Defs.World(RealArtDefs.Defs);
-        t.Hero.Hp = t.Hero.MaxHp = 1000;
-        var e = Wp4Defs.Spawn(t, "gravedigger", t.Hero.Pos - new Vector2(56, 0));
-        var hits = new List<int>();
-        for (int i = 0; i < 630; i++)
-        {
-            t.Step();
-            foreach (var hit in t.World.Events.Current.HitLanded.AsSpan())
-                if (hit.Attacker == e.Id && hit.Target == EntityId.Hero) hits.Add(i);
-        }
-        Assert.True(hits.Count == 9, string.Join(", ", hits));
-        Assert.InRange(hits[4] - hits[3], 47, 49);
-        Assert.Equal(hits[2] - hits[1], hits[5] - hits[4]);
-        Assert.Equal(hits[1] - hits[0], hits[7] - hits[6]);
-        Assert.InRange(hits[8] - hits[7], 80, 82);
-    }
 }

@@ -19,6 +19,9 @@ if (args is ["--morden-skins", var skinDir, var skinFile])
 if (args is ["--isella-skins", var bowDir, var bowFile])
     return MordenSkinPack.Build(bowDir, bowFile, "isella", [("cape", 1.1f), ("skirt", 1.1f), ("hair", 1.2f), ("metal", 1f)]);
 
+if (args is ["--grave-skins", var graveSkins, var graveFile])
+    return MordenSkinPack.Build(graveSkins, graveFile, "grave", [("apron", 1.1f), ("skirt", 1.1f), ("hair", 1.2f), ("metal", 1f)]);
+
 if (args is ["--bone-combo", var boneFrames, var boneTables, var boneDir, var boneTable])
     return BoneComboPack.Build(boneFrames, boneTables, boneDir, boneTable);
 

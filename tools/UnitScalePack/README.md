@@ -129,7 +129,17 @@ sh $W/paint/all.sh <frames 폴더>
 TABLE=<tab.json> blender -b --factory-startup -P $W/model/zom.py -- . flail 2 1
 ```
 
-## 무덤지기
+## 무덤지기의 3D 몸 (2026-12-31)
+
+게임이 읽는 파일은 `monsters/gravedigger.rig`(몸, 뼈의 틀, 물리로 푸는 점)와 `monsters/gravedigger.skins`(앞치마·치마·머리카락·쇠붙이의 그림)이다. 도구와 원본은 `G:/Workspace/art-previews/DiabloDefenceRemastered/gravedigger-3d-1231`에 있고, 굽는 순서는 그 폴더의 `README.md`에 있다. 천 그림만 다시 묶을 때는 아래를 쓴다.
+
+```sh
+dotnet run --project tools/UnitScalePack -c Release -- --grave-skins G:/Workspace/art-previews/DiabloDefenceRemastered/gravedigger-3d-1231/skins src/DiabloDefenceRemastered/OwnAssets/monsters/gravedigger.skins
+```
+
+## 무덤지기 (이전 2D 시트)
+
+지금은 3D 몸을 읽지 못했을 때만 쓴다.
 
 `dotnet run --project tools/UnitScalePack -c Release -- --gravedigger <work> <output>`
 

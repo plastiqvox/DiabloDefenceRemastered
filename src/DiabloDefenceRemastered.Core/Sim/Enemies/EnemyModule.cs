@@ -32,10 +32,17 @@ public sealed class EnemyModule : IGameModule
         parts.Register<CounterParams>(B, "rally", p => new Rally(p), (p, c) => Positive(c, "cooldown", p.Cooldown));
         parts.Register<GravediggerParams>(B, "gravedigger", p => new Gravedigger(p), (p, c) =>
         {
-            Positive(c, "throw_cooldown", p.ThrowCooldown);
-            Positive(c, "throw_damage", p.ThrowDamage);
             Positive(c, "slam_damage", p.SlamDamage);
-            if (p.ThrowRange <= Gravedigger.ThrowMin) c.Error("throw_range", "투척 최소 거리보다 커야 한다");
+            Positive(c, "dirt_damage", p.DirtDamage);
+            Positive(c, "throw_damage", p.ThrowDamage);
+            Positive(c, "hook_damage", p.HookDamage);
+            Positive(c, "fissure_damage", p.FissureDamage);
+            Positive(c, "hook_cooldown", p.HookCooldown);
+            Positive(c, "rest", p.Rest);
+            Positive(c, "late_rest", p.LateRest);
+            if (p.ThrowRange <= Gravedigger.Middle) c.Error("throw_range", "흙을 끼얹는 거리보다 커야 한다");
+            if (p.HookRange <= Gravedigger.HookMin) c.Error("hook_range", "갈고리를 쓰기 시작하는 거리보다 커야 한다");
+            if (p.DigBreak is <= 0f or >= 1f) c.Error("dig_break", "0 초과 1 미만이어야 한다");
         });
         parts.Register<PilgrimParams>(B, "pilgrim", p => new Pilgrim(p), (p, c) =>
         {

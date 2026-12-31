@@ -96,6 +96,11 @@ public sealed class SoundRouter(GameDefs defs)
             case CueKind.GuardBlock: sound = Ui(UiKeys.GuardBlock); break;
             case CueKind.ZombieGrab: sound = Ui(cue.Pattern == "tendril" ? UiKeys.ArkenStir : UiKeys.ZombieGrab); break;
             case CueKind.GraveFlight: sound = Ui(UiKeys.GraveFlight); break;
+            case CueKind.GraveDirt: sound = Ui(cue.Pattern == "dig" ? UiKeys.GraveDelve : UiKeys.GraveDirt); break;
+            case CueKind.GraveHook: sound = Ui(UiKeys.GraveHook); break;
+            case CueKind.GraveCatch: sound = Ui(cue.Pattern switch { "shield" => UiKeys.GuardBlock, "loose" => UiKeys.GraveLoose, _ => UiKeys.GraveCatch }); break;
+            case CueKind.GraveBand: sound = Ui(UiKeys.GraveBand); break;
+            case CueKind.GraveLamp: sound = Ui(UiKeys.GraveLamp); break;
             case CueKind.LancePass: sound = Ui(UiKeys.LancePass); break;
             case CueKind.DevourHeal: sound = Ui(UiKeys.DevourHeal); break;
             case CueKind.DeathDefiance: sound = Ui(UiKeys.DeathDefiance); break;
@@ -611,6 +616,8 @@ public static class UiKeys
     public const string StrikeWave = "strike_wave", StrikeGale = "strike_gale", StrikeHit = "strike_hit";
     public const string StrikeBurst = "strike_burst", StrikeChilled = "strike_chilled", StrikeMelt = "strike_melt", StrikeSnap = "strike_snap";
     public const string GraveChain = "grave_chain";
+    /// <summary>무덤지기: 흙을 끼얹음 · 갈고리를 던짐 · 갈고리가 박혀 사슬이 팽팽해짐 · 배의 쇠고리가 풀림 · 가슴 등불이 깨짐.</summary>
+    public const string GraveDirt = "grave_dirt", GraveDelve = "grave_delve", GraveHook = "grave_hook", GraveCatch = "grave_catch", GraveLoose = "grave_loose", GraveBand = "grave_band", GraveLamp = "grave_lamp";
     public const string BrideWeep = "bride_weep";
     public const string LavaIgnition = "lava_ignition";
     public const string MorgDoor = "morg_door";
@@ -737,7 +744,7 @@ public static class UiKeys
         KnifeDraw, WallCrash, RallyCry, BellyRupture, TendrilSever, TendrilHit,
         BurningStep, BurningFuse, GuardBlock, ZombieGrab, GraveFlight, LancePass, DevourHeal, DeathDefiance,
         LavaIgnition, MorgDoor, SwampRise, SwampStep,
-        ArkenShift, ArkenCharge, ArkenLaunch, TendrilPulse, ArkenEye, VenomSlosh, LarvaSpawn, LarvaCrawl, EggLand, EggHatch, EggHit, EggBurst, GraveChain, BrideWeep, RallyArmor,
+        ArkenShift, ArkenCharge, ArkenLaunch, TendrilPulse, ArkenEye, VenomSlosh, LarvaSpawn, LarvaCrawl, EggLand, EggHatch, EggHit, EggBurst, GraveChain, GraveDirt, GraveDelve, GraveHook, GraveCatch, GraveLoose, GraveBand, GraveLamp, BrideWeep, RallyArmor,
         MordenSweep, MordenJump, MordenBrace, MordenRoar, MordenSpit, MordenGather, MordenCharge, MordenDive, MordenRise, MordenBreach, MordenPour,
         IsellaFan, IsellaRedraw, IsellaIncoming, IsellaVanish, IsellaFall, IsellaCut, IsellaLand, IsellaBurst, IsellaPhase,
         IsellaDraw, IsellaLock, GhoulPounce, GhoulStep, GhoulLeap, GuardBreak, TendrilSweep, TendrilSnap, ArkenStir, ArkenSprout, ArkenRend, ArkenSlap, ArkenPounce, ArkenStaff, ArkenPaw, ArkenInhale, ArkenBite, ArkenBeam, ArkenBeamBack, StaffArc, VeilVanish, VeilReturn, JudgmentDraw,

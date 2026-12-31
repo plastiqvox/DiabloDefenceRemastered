@@ -121,14 +121,17 @@ public struct PartSlot
     public byte JabsLeft;
     /// <summary><c>arken_king</c>: 이때부터 다시 땅속으로 다닐 수 있다(틱). 3페이즈에서는 문빛을 다시 쓸 수 있는 때다.</summary>
     public int NextSink;
+    /// <summary><c>gravedigger</c>: 얼음에 갇혀 있었다(풀린 뒤 첫 진행에서 예고를 되돌리고 끈다).</summary>
     public bool Field;
     /// <summary><c>arken_king</c>: 왕이 불러낸 문과 유령 호위대. 처음 부를 때 만든다.</summary>
     public Parts.ArkenCourt? Court;
     /// <summary><c>arken_king</c>: 마법 뒤로 걸어 들어와 칠 동작(없으면 0)과, 그때까지 닿지 못하면 그만두는 때(틱).</summary>
     public byte Next;
     public int NextBy;
-    /// <summary><c>arken_king</c>: 왕이 제 가슴을 붙드는 것을 이미 보였다. 싸움에 한 번뿐이다.</summary>
+    /// <summary><c>arken_king</c>: 왕이 제 가슴을 붙드는 것을 이미 보였다. 싸움에 한 번뿐이다. <c>gravedigger</c>: 지난번에 볼 때 어둠 속에 있었다.</summary>
     public bool Held;
+    /// <summary><c>gravedigger</c>: 파내기로 해골이 올라올 자리.</summary>
+    public Parts.GraveSites Sites;
 }
 
 /// <summary>적마다 부품 슬롯 12칸(정의 부품 + 모든 페이즈 패턴의 합집합 + 접두사 부품).</summary>

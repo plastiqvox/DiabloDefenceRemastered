@@ -150,6 +150,16 @@ public sealed class DirectorSystem : ISimSystem
         return Math.Clamp((room.SurviveTicks - room.ClockTicks) / (float)window, 0f, 1f);
     }
 
+    /// <summary>무덤지기가 살아 있는 동안 일반 적이 나오는 몫. 까다로운 상대의 몸짓이 무리에 묻히지 않게 한다.</summary>
+    public const float GraveCrowd = .6f;
+
+    private static float Crowd(World world)
+    {
+        foreach (var e in world.Enemies.Items)
+            if (e.IsAlive && Enemies.Parts.Gravedigger.Is(e)) return GraveCrowd;
+        return 1f;
+    }
+
     private static void Intervals(World world, DirectorState st)
     {
         if (CurrentInterval(world) is not { } interval || interval.Weights.Count == 0) return;
@@ -158,7 +168,7 @@ public sealed class DirectorSystem : ISimSystem
         if (taper <= 0f) return;
         var maxAlive = world.Room is { } room ? (int)MathF.Round(interval.MaxAlive * room.AreaScale * taper) : interval.MaxAlive;
         var alive = SpawnGate.Alive(world);
-        st.Accumulator += interval.PerSecond * taper * World.Dt;
+        st.Accumulator += interval.PerSecond * taper * Crowd(world) * World.Dt;
         var hold = rules.AccumulatorHold > 0f ? rules.AccumulatorHold : 3f;
         if (alive >= maxAlive)
         {

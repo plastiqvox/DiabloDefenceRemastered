@@ -24,9 +24,9 @@ public static class OssuaryCadence
         float u = a.T / windup;
         float after = a.T - windup;
         // 삽을 들어 올리는 6장과 투척 준비 1장에 이어 실제 발사 틱부터 뻗는다.
-        if (a.Stage == Gravedigger.Dig)
+        if (a.Stage is Gravedigger.Dirt or Gravedigger.Skull or Gravedigger.Hook)
             return a.Hit ? At(18, 4, after / Gravedigger.Recovery(a.Stage)) : At(11, 7, u);
-        if (a.Stage != Gravedigger.Slam) return -1;
+        if (a.Stage is not (Gravedigger.Slam or Gravedigger.Drop)) return -1;
         // 정점에서 힘을 모으고 타격 직전에만 삽을 내린다. 타격 후 땅에 박힌 자세를 유지한다.
         if (!a.Hit) return u switch
         {

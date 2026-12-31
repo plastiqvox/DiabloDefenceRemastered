@@ -52,10 +52,14 @@
     { "id": "gravedigger", "name": "무덤지기", "tags": ["undead", "zombie"],
       "sprites": "set_gravedigger", "variant": "", "elite_eligible": false,
       "light": { "color": [255, 68, 24], "radius": 72, "intensity": 0.5, "height": 48 },
-      "hp": 100, "speed": 46, "damage": 10, "armor": 0, "knockback_resist": 0.65, "xp": 12, "interval_limit": 1, "spawn_group": [1, 1], "movement": "flow", "drop_table": "dt_common",
+      "hp": 700, "speed": 46, "damage": 10, "armor": 0, "knockback_resist": 0.65, "xp": 40, "movement": "flow", "drop_table": "dt_elite",
+      // 시각과 범위는 부품의 상수다. 여기에는 피해와 거리, 쉬는 시간만 둔다.
       "behaviors": [
-        { "type": "gravedigger", "impact": "fx_grave_earth", "slam_damage": 18,
-          "throw_impact": "fx_grave_skull", "throw_damage": 12, "throw_range": 285, "throw_cooldown": 6 } ] },
+        { "type": "gravedigger", "impact": "fx_grave_earth", "slam_damage": 18, "dirt_damage": 5,
+          "throw_impact": "fx_grave_skull", "throw_damage": 12, "throw_range": 420,
+          "hook_damage": 5, "hook_range": 300, "hook_cooldown": 8,
+          "raises": "skeleton", "dig_break": 0.08, "fissure": "fx_grave_fissure", "fissure_damage": 8,
+          "rest": 1.2, "late_rest": 0.9 } ] },
 
     { "id": "mourning_bride", "bleeds": false, "name": "비탄의 신부", "resist": { "fire": -0.25, "cold": 0.25 }, "tags": ["undead", "ranged"],
       "sprites": "set_mourning_bride", "variant": "", "elite_eligible": false,

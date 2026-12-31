@@ -12,6 +12,7 @@ namespace DiabloDefenceRemastered.Rendering;
 /// 이셀라가 불티로 사라졌다가 머리 위에서 떨어지며 난타하는 공격(<see cref="CinderDrop"/>)의 그림.
 /// 칼끝이 지나간 자리(<see cref="IsellaBody.CutPoint"/>)가 공중에 금으로 남아 달아오르다가 판정과 같은 틱에 한꺼번에 터진다.
 /// 입자는 태어난 때와 씨앗에서 자리를 바로 구하므로 상태를 들고 다니지 않는다.
+/// 무덤지기의 불붙은 삽이 바닥에 옮긴 불(<see cref="SeamEffect"/>)도 같은 금과 폭발로 그린다.
 /// 1페이즈에는 불티와 빛을 절반쯤으로 줄이고 활도 빛나지 않는다(<see cref="Force"/>). 피할 자리를 알리는 금과 바닥 자국은 두 페이즈가 같다.
 /// </summary>
 internal sealed class CinderArt : IDisposable
@@ -82,6 +83,9 @@ internal sealed class CinderArt : IDisposable
         public required float Planted;
         public float Burst, Seen, Power = 1f;
         public bool Live, Popped;
+        /// <summary>금이 끝나는 자리와 그 금을 따라 차례로 터질 자리들. 한자리에서 터지는 것은 비어 있다.</summary>
+        public Vector2 End;
+        public Pit[] Spots = [];
     }
 
     /// <summary>광란에 든 뒤 활 끝과 눈이 지나온 자리. 0 이 가장 새롭다.</summary>
@@ -114,7 +118,7 @@ internal sealed class CinderArt : IDisposable
     private const float Swing = .066f, WindLife = .30f, WindIn = 28f, WindOut = 4.5f;
     private const float BlastLife = .66f, ScorchLife = 2.8f, OmenTime = .28f;   // OmenTime = 떨어질 자리가 그을리는 시간
     private const float Tighten = 5.1f * F, Tightest = .30f;                    // 베인 자리가 터지기 전에 오므라드는 시간(그림의 시계)과 정도
-    private const string WakeEffect = "fx_ember_wake";
+    private const string WakeEffect = "fx_ember_wake", SeamEffect = "fx_grave_fissure";
 
     /// <summary>화살이 떨어질 자리와 예고가 무르익은 정도(0~1). 그 자리에 남은 다른 불을 일찍 끄는 데 쓴다.</summary>
     internal IEnumerable<(Vector2 At, float Radius, float Level)> Omens
@@ -123,7 +127,7 @@ internal sealed class CinderArt : IDisposable
     }
 
     /// <summary>폭발과 자국을 이 그림이 맡는 효과인지.</summary>
-    public static bool Owns(EffectDef? def) => def is not null && (def.Procedural == AshRainArt.Burst || def.Id == WakeEffect);
+    public static bool Owns(EffectDef? def) => def is not null && (def.Procedural == AshRainArt.Burst || def.Id is WakeEffect or SeamEffect);
 
     private readonly Effect _fx;
     private readonly Texture3D? _ownedNoise;
@@ -262,6 +266,7 @@ internal sealed class CinderArt : IDisposable
             if (t.Removed || !Owns(t.Blast.Effect?.Effect.Def)) continue;
             float left = t.TimeLeft - interpolation * World.Dt;
             var pit = _pits.Find(p => p.Id == t.Id && !p.Popped);
+            if (pit is null && t.Blast.Effect!.Effect.Def.Id == SeamEffect) _pits.Add(pit = Seam(t, left));
             if (pit is null)
                 _pits.Add(pit = new Pit { Id = t.Id, At = t.Pos, Radius = t.Blast.Radius + f.World.Hero.Radius, Seed = AshRainArt.SeedOf(t), Duration = MathF.Max(.05f, t.Duration),
                     Planted = t.Blast.Effect!.Effect.Def.Id == WakeEffect ? -1f : AshRainArt.Planted(t.Duration), Power = Force(f.World.Enemies.Get(t.Owner)) });
@@ -270,6 +275,53 @@ internal sealed class CinderArt : IDisposable
         // 예고가 제때 사라졌으면 터진 것이고, 일찍 사라졌으면 취소된 것이다.
         foreach (var p in _pits) if (!p.Live && !p.Popped && _time >= p.Burst - 2.5f * World.Dt) p.Popped = true;
         _pits.RemoveAll(p => _time < p.Seen - 1f || p.Popped ? _time - p.Burst > ScorchLife || _time < p.Burst - 1f : !p.Live && _time - p.Seen > .3f);
+    }
+
+    // 삽이 박힌 자리에서 앞으로 뻗은 금. 판정은 한 번에 난다. 불은 그 조금 전에 삽 쪽부터 솟아, 맞는 순간에 금 끝까지 닿는다.
+    private Pit Seam(Telegraph t, float left)
+    {
+        float length = Vector2.Distance(t.Pos, t.End), seed = StableHash.ToUnit(StableHash.Of(t.Id.Key, 19u));
+        var pit = new Pit { Id = t.Id, At = t.Pos, End = t.End, Radius = t.Size * .5f, Seed = seed, Duration = MathF.Max(.05f, t.Duration), Planted = -1f };
+        pit.Spots = new Pit[Math.Max(2, (int)MathF.Round(length / 26f) + 1)];
+        var side = MathX.NormalizeOr(new Vector2(t.Pos.Y - t.End.Y, t.End.X - t.Pos.X), Vector2.UnitX);
+        for (int i = 0; i < pit.Spots.Length; i++)
+        {
+            float k = Unit(seed, i, 0), u = (i + (i == 0 || i == pit.Spots.Length - 1 ? 0f : .5f * (Unit(seed, i, 3) - .5f))) / (pit.Spots.Length - 1);
+            pit.Spots[i] = new Pit { Id = t.Id, At = Vector2.Lerp(t.Pos, t.End, u) + side * (9f * (k - .5f)), Radius = t.Size * (.62f + .24f * Unit(seed, i, 1)), Seed = Unit(seed, i, 2), Duration = pit.Duration, Planted = -1f,
+                Burst = _time + left - .075f * (1f - u), Power = .55f + .2f * k };
+        }
+        return pit;
+    }
+
+    private void Run(Pit p, WorldFrame f)
+    {
+        float t = _time - p.Burst, length = Vector2.Distance(p.At, p.End), u = Math.Clamp(1f + t / p.Duration, 0f, 1f);
+        float fade = p.Popped ? MathF.Exp(-MathF.Max(0f, t) * 4.5f) : p.Live ? Smooth(u / .08f) : Math.Clamp(1f - (_time - p.Seen) / .25f, 0f, 1f);
+        var dir = MathX.NormalizeOr(p.End - p.At, Vector2.UnitX);
+        var side = new Vector2(-dir.Y, dir.X) * (p.Radius * 1.35f);
+        // 금은 앞의 절반 동안 끝까지 달려 나가고, 나머지 동안 제자리에서 달아오른다.
+        XnaVector4 b = new(length + 34f, p.Radius, fade, u < .72f ? 0f : (u - .72f) / .28f);
+        float run = MathF.Min(1f, .30f + 1.5f * u);
+        int Corner(float along, float v) => _lane.Add(new Vertex(p.At + dir * along + side * v, new(along + 14f, v * p.Radius * 1.35f, run, p.Seed), b, default));
+        if (fade > .01f) _lane.Quad(Corner(-14f, -1f), Corner(-14f, 1f), Corner(length + 16f, -1f), Corner(length + 16f, 1f));
+        if (!p.Popped)
+        {
+            var mid = Vector2.Lerp(p.At, p.End, .5f);
+            f.ShortLights.Add(new PointLight(mid, 46f + length * .5f, new Rgb(255, 104, 34), (.18f + .62f * u * u) * fade, 8f));
+            // 금 틈에서 불티가 샌다. 터질 때가 가까울수록 잦다.
+            for (int i = 0; i < 12; i++)
+            {
+                float phase = _time * (1.2f + .8f * Unit(p.Seed, i, 3)) + Unit(p.Seed, i, 4), x = phase - MathF.Floor(phase), along = Unit(p.Seed, i, 5 + 40 * (int)MathF.Floor(phase));
+                if (along > run * 1.1f - .1f || i > 3f + 9f * u) continue;
+                var at = Vector2.Lerp(p.At, p.End, along) + side * ((Unit(p.Seed, i, 6) - .5f) * .8f) - new Vector2(0f, (16f + 22f * u) * x);
+                Spark(at, new Vector2(6f * (Unit(p.Seed, i, 7) - .5f), -34f - 30f * u), .6f + .6f * Unit(p.Seed, i, 8), .86f - .5f * x, fade * MathF.Sin(MathF.PI * x), at.Y + 30f);
+            }
+        }
+        foreach (var spot in p.Spots)
+        {
+            spot.Popped = (p.Popped || p.Live) && _time >= spot.Burst;
+            if (spot.Popped) Emit(spot, f);
+        }
     }
 
     private void Follow(Enemy e, CinderDrop drop, Vector2 at, float lag)
@@ -833,6 +885,11 @@ internal sealed class CinderArt : IDisposable
 
     private void Emit(Pit p, WorldFrame f)
     {
+        if (p.Spots.Length > 0)
+        {
+            Run(p, f);
+            return;
+        }
         float t = MathF.Min(_time - p.Burst, p.Popped ? 100f : -.0005f), ebb = p.Live || p.Popped ? 1f : Math.Clamp(1f - (_time - p.Seen) / .25f, 0f, 1f);
         if (p.Popped) t = MathF.Max(0f, t);
         float floorY = p.At.Y + 14f, open, heat, fade = ebb, soot;

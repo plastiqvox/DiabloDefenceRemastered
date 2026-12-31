@@ -49,7 +49,8 @@ public sealed class RealDataLoadTests
         // 숲길의 순례자는 경험치도 떨굼도 없다(레벨업이 없는 길 — docs/story.md 4절).
         var normal = r.Defs.Enemies.All.Where(e => e.Rank == DiabloDefenceRemastered.Core.Defs.DefRank.Normal && !e.Tags.Contains("pilgrim")).ToList();
         Assert.NotEmpty(normal);
-        foreach (var e in normal) Assert.Equal("dt_common", e.DropTable?.Def.Id);
+        // 무덤지기는 등급은 보통이어도 스무 초쯤 싸우는 강한 적이라 정예처럼 떨군다.
+        foreach (var e in normal) Assert.Equal(e.Id == "gravedigger" ? "dt_elite" : "dt_common", e.DropTable?.Def.Id);
         var common = r.Defs.DropTables.Get("dt_common").Entries.Single(x => x.Pickup.Def.Id == "gold");
         Assert.Equal(0.18f, common.Chance);   // 2026-11-21 조작 정체성 A — 일반 적이 약 절반이라 0.10 → 0.18
         Assert.Equal([3, 7], common.Value!);

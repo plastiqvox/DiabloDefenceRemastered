@@ -328,7 +328,7 @@ public sealed class DamageResolveSystem : ISimSystem
                 return;
             }
         }
-        if (r.KnockbackDist > 0f && dir != Vector2.Zero)
+        if (r.KnockbackDist > 0f && dir != Vector2.Zero && hero.HaulTime <= 0f)
         {
             var dist = r.KnockbackDist * (1f + MathF.Max(KnockbackTakenFloor, hero.Stats[StatKey.KnockbackTakenPct])) * (held ? HeldKnockback : 1f);
             if (dist > 0f)

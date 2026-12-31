@@ -40,8 +40,12 @@
     { "id": "fx_grave_skull", "procedural": "grave_skull", "blend": "alpha",
       "light": { "fx": "embers", "color": [255, 102, 24], "radius_mul": 1.7, "duration": 0.48, "intensity": 0.9 },
       "shake": { "px": 1, "duration": 0.09 } },
+    // 등불이 깨진 무덤지기의 삽날이 땅에 옮긴 불. 달아오른 금이 한 박자 뒤에 터진다.
+    { "id": "fx_grave_fissure", "procedural": "burning_dead_burst", "blend": "alpha",
+      "light": { "fx": "embers", "color": [255, 118, 34], "radius_mul": 1.8, "duration": 0.42, "intensity": 0.8 },
+      "shake": { "px": 1, "duration": 0.08 } },
     { "id": "fx_grave_earth", "procedural": "grave_earth", "blend": "alpha",
-      "light": { "fx": "dust", "color": [202, 152, 96], "radius_mul": 1.35, "duration": 0.22 },
+      "light": { "color": [202, 152, 96], "radius_mul": 1.8, "duration": 0.14, "intensity": 0.2 },
       "shake": { "px": 1, "duration": 0.09 } },
     // 모르덴의 맨주먹과 도약은 같은 돌가루를 튀기되 무덤지기의 삽과 다른 소리를 낸다.
     { "id": "fx_morden_slam", "procedural": "grave_earth", "blend": "alpha",

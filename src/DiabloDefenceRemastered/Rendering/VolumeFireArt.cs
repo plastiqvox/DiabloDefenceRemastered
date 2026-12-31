@@ -103,6 +103,12 @@ public sealed class VolumeFireArt : IDisposable
             v, shot.Age, shot.Lift, Gravity: shot.Gravity));
     }
 
+    /// <summary>무덤지기의 삽날이나 거기 얹은 해골에 붙은 불. <paramref name="at"/> 은 불의 밑동(화면), <paramref name="alarm"/> 은 치기 직전에 치솟는 몫이다.</summary>
+    internal void AddShovel(Vector2 at, float footY, float size, float power, float alarm, float seed)
+    {
+        if (power > .04f) _flames.Add(new Flame(at, new Vector2(1f + .25f * alarm, 1.05f + .55f * alarm) * size, 1f, MathF.Min(1f, power), seed, footY, footY, FlameKind.Torch));
+    }
+
     public void AddHydraBolt(WorldFrame frame, Projectile p, float interpolation, CarriedLightDef light)
     {
         var age = Math.Max(0f, p.Age + interpolation * World.Dt);

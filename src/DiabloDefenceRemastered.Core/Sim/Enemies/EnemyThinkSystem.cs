@@ -51,6 +51,7 @@ public sealed class EnemyThinkSystem : ISimSystem
                     e.Crawl = e.Crawl.Delayed();
                     e.WakeTick++;
                 }
+                else if (e.FrozenTime > 0f && Gravedigger.Is(e)) Gravedigger.Freeze(e);
                 continue;
             }
             Think(world, e, _pack);
@@ -377,6 +378,7 @@ public sealed class EnemyThinkSystem : ISimSystem
         // 문지기 기사는 옆으로 돌 때도 상대를 보고, 무거운 몸을 천천히 돌린다.
         if (!e.Action.Active && e.Def.Id == GateKnight.Id) face = GateKnight.Watch(e, w.Hero.Pos);
         else if (!e.Action.Active && e.Def.Id == "skeleton_king" && ArkenKing.Is(e)) face = ArkenKing.Watch(e, w.Hero.Pos);
+        else if (!e.Action.Active && Gravedigger.Is(e) && e.Life == LifeState.Active) face = Gravedigger.Watch(e, w.Hero.Pos);
         e.Facing = MathX.NormalizeOr(face, e.Facing);
         if (e.Def.Id == "rotfeast") e.Turn.Follow(e.Facing, snap: w.Tick <= e.WakeTick, striding: e.Action.Active ? MordenBody.Running(e) : moving);
 
@@ -443,6 +445,7 @@ public sealed class EnemyThinkSystem : ISimSystem
             v.GlowAlpha = MathX.Lerp(v.GlowAlpha * (1f - Art.IgnitionPose.Char(v.Ignition)), 0.82f, heat);
             v.ForceShown = true;
         }
+        if (Gravedigger.Is(e)) v.Shown = Gravedigger.Shown(e, w.Tick);
         if (e.ChargeWarn)
         {
             v.FlashColor = new Rgb(255, 40, 40);

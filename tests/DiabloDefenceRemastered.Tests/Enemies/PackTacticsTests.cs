@@ -293,22 +293,19 @@ public sealed class PackTacticsTests
     }
 
     [Fact]
-    public void Digger_covers_the_exit_and_the_second_throw_waits()
+    public void Ghoul_does_not_leap_into_the_shovel_combo()
     {
         var t = Wp4Defs.World(Wp4Data.Defs);
-        Spawn(t, "skeleton_guard", -65);
-        var first = Spawn(t, "gravedigger", -200);
-        var second = Spawn(t, "gravedigger", 200);
-        t.World.Command = new PlayerCommand(Vector2.UnitY);
+        var digger = Spawn(t, "gravedigger", -56);
         t.Step(2);
-        Assert.Equal(Gravedigger.Dig, first.Action.Stage);
-        Assert.False(second.Action.Active);
-        Assert.True(first.Action.Point.Y > t.Hero.Pos.Y + 25f);
-        t.Step(36);
-        var target = first.Action.Point;
-        t.PlaceHero(t.Hero.Pos - new Vector2(0, 90));
-        t.Step(20);
-        Assert.True(second.Action.Active);
-        Assert.Equal(target, Assert.Single(Wp4Defs.Spawner(t).Telegraphs).Pos);
+        Assert.Equal(Gravedigger.Sweep, digger.Action.Stage);
+        var ghoul = Spawn(t, "ghoul", 160);
+        for (int i = 0; i < 100; i++)
+        {
+            t.Step();
+            if (digger.Action.Active) Assert.False(ghoul.Action.Active);
+        }
+        Assert.True(BossKit.StepUntil(t, () => ghoul.Action.Active, 200));
+        Assert.False(digger.Action.Active && Gravedigger.Swings(digger.Action.Stage));
     }
 }

@@ -436,15 +436,15 @@
         "die": { "sprite": "flesh_die", "frame_time": 0.075 }
       }
     },
-    { "id": "set_gravedigger", "base_speed": 46, "base_radius": 18, "body_height": 82, "frame_time": 0.14,
+    { "id": "set_gravedigger", "base_speed": 46, "base_radius": 20, "body_height": 82, "frame_time": 0.14,
       "variants": [""],
       "clips": {
-        "idle": { "sprite": "gravedigger_idle", "frame_time": 0.22 },
-        "walk": { "sprite": "gravedigger_walk", "frame_time": 0.07 },
+        "idle": { "sprite": "gravedigger_idle", "frame_time": 0.267 },
+        "walk": { "sprite": "gravedigger_walk", "frame_time": 0.12 },
         "attack": { "sprite": "gravedigger_sweep" },
         "channel": { "sprite": "gravedigger_slam" },
         "special": { "sprite": "gravedigger_dig" },
-        "die": { "sprite": "gravedigger_die", "frame_time": 0.16 }
+        "die": { "sprite": "gravedigger_die", "frame_time": 0.275 }
       }
     },
     { "id": "set_mourning_bride", "base_speed": 54, "base_radius": 12, "body_height": 78, "frame_time": 0.14,

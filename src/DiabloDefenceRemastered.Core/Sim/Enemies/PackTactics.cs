@@ -6,7 +6,9 @@ namespace DiabloDefenceRemastered.Core.Sim.Enemies;
 // 주인공에게 향하는 공격의 준비와 예상 접촉을 분산한다. 방의 EnemyThinkSystem이 시간을 가진다.
 internal sealed class PackTactics
 {
-    private int _shot, _charge, _ignite, _dig, _spit;
+    private int _shot, _charge, _ignite, _spit;
+    // 무덤지기의 큰 동작이 막는 때: 구울의 덮치기, 해골의 자폭, 일반 적의 새 공격. 풀린 뒤에는 한 마리씩 다시 시작한다.
+    private int _noLeap, _noBlast, _quiet, _loosen, _turn;
     private int _contact = -1000;
     private EntityId _charger = EntityId.None;
     private Vector2 _chargeSide;
@@ -18,6 +20,39 @@ internal sealed class PackTactics
     {
         Walls.Prepare(world);
         _formation.Prepare(world);
+        foreach (var e in world.Enemies.Items)
+        {
+            if (!e.IsAlive || !Gravedigger.Acting(e, out var stage)) continue;
+            bool hauls = stage is Gravedigger.Hook or Gravedigger.Yank || stage == Gravedigger.Drop && !e.Action.Hit;
+            if (hauls || stage is Gravedigger.Sweep or Gravedigger.Return or Gravedigger.Slam or Gravedigger.Dig) _noLeap = world.Tick + 1;
+            if (hauls) _noBlast = world.Tick + 1;
+            // 걸린 순간부터 끌려온 뒤 0.5초까지. 놓치거나 헛던지면 그 틱에 풀린다.
+            if (stage == Gravedigger.Yank || stage == Gravedigger.Drop && e.Action.T < .5f)
+            {
+                _quiet = _turn = world.Tick + 1;
+                _loosen = world.Tick + 90;
+            }
+        }
+    }
+
+    /// <summary>지금 갈고리를 써도 되나. 이미 덮치는 구울이 있거나 끌어올 자리가 곧 터지면 미룬다.</summary>
+    internal static bool HookOpen(in EnemyCtx ctx, Vector2 landing)
+    {
+        var w = ctx.World;
+        float body = w.Hero.Radius + 16f;
+        foreach (var t in w.Telegraphs.Items)
+        {
+            if (t.Removed || t.Faction != Faction.Enemy || t.Blast.Radius <= 0f || t.TimeLeft > 2f) continue;
+            float d = t.Shape == TelegraphShape.Line ? MathF.Sqrt(MathX.DistanceSqToSegment(landing, t.Pos, t.End)) : Vector2.Distance(landing, t.Pos);
+            if (d < t.Blast.Radius + body) return false;
+        }
+        foreach (var e in w.Enemies.Items)
+        {
+            if (!e.IsAlive) continue;
+            if (e.Igniting && Vector2.Distance(e.Pos, landing) < 90f) return false;
+            if (e.Def.Id == "ghoul" && e.Action is { Active: true, Stage: < 2 } && e.Kit.Part(e.PhaseIdx, e.Action.PartIndex) is Charge) return false;
+        }
+        return true;
     }
 
     // 이미 시작한 예고는 바꾸지 않는다. 다음 구울의 대기 중에만 현재 거리로 다시 계산한다.
@@ -31,7 +66,10 @@ internal sealed class PackTactics
 
     public bool Wait(in EnemyCtx ctx, IAbilityPart ability)
     {
-        if (ctx.Decoy != null) return false;
+        if (ctx.Decoy != null || ability is Gravedigger) return false;
+        if (ctx.Self.Def.Rank == DefRank.Normal && (ctx.Tick < _quiet || (ctx.Tick < _loosen && ctx.Tick < _turn))) return true;
+        if (ability is Charge && ctx.Self.Def.Id == "ghoul" && ctx.Tick < _noLeap) return true;
+        if (ability is SelfDestruct && ctx.Tick < _noBlast) return true;
         if (ability is ShootProjectile && ctx.Self.Def.Id == "rot_larva" && HostSpraying(ctx)) return true;
         if (ability is Charge charge && ctx.Self.Def.Id == "ghoul")
             return ctx.Tick < _charge || (ctx.Tick < _contact && ContactTick(ctx, charge) < _contact + 18 &&
@@ -40,7 +78,6 @@ internal sealed class PackTactics
         {
             ("skeleton_archer" or "mourning_bride", ShootProjectile) => _shot,
             ("burning_dead", SelfDestruct) => _ignite,
-            ("gravedigger", Gravedigger) when ctx.DistToHero >= Gravedigger.ThrowMin => _dig,
             ("rot_larva", ShootProjectile) => _spit,
             _ => 0,
         };
@@ -60,6 +97,8 @@ internal sealed class PackTactics
     public void Started(in EnemyCtx ctx, IAbilityPart ability, ref ActionState action)
     {
         if (ctx.Decoy != null) return;
+        // 0.15~0.30초씩 벌린다.
+        if (ctx.Tick < _loosen && ctx.Self.Def.Rank == DefRank.Normal) _turn = ctx.Tick + 9 + (int)(StableHash.Of((uint)ctx.Tick, (uint)ctx.Self.Id.Slot) % 10);
         switch (ctx.Self.Def.Id, ability)
         {
             case ("skeleton_archer" or "mourning_bride", ShootProjectile):
@@ -96,9 +135,6 @@ internal sealed class PackTactics
                     _charge = ctx.Tick + 28;
                     _chargeSide = new Vector2(-action.Dir.Y, action.Dir.X);
                 }
-                break;
-            case ("gravedigger", Gravedigger) when action.Stage == Gravedigger.Dig:
-                _dig = ctx.Tick + 38;
                 break;
         }
     }
@@ -150,7 +186,7 @@ internal sealed class PackTactics
                 "zombie" => ally.Action.Active && !ZombieMaul.Feigning(ally),
                 "burning_dead" => ally.Igniting,
                 "ghoul" => ally.Action.Active && ally.Action.Stage < 2,
-                "gravedigger" => ally.Action.Active && ally.Action.Stage != Gravedigger.Dig,
+                Gravedigger.Id => ally.Action.Active && (Gravedigger.Swings(ally.Action.Stage) || ally.Action.Stage == Gravedigger.Dirt),
                 _ => false,
             };
             if (!pressing || new EnemyCtx(w, ally).Decoy != null || !w.Nav.ProjectileLineClear(ally.Pos, hero)) continue;

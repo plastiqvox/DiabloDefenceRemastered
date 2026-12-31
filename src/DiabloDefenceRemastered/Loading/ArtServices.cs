@@ -33,6 +33,7 @@ public sealed class ArtServices : IArtServices, IDisposable
         FontScale = fontScale;
         _morden = LazyMorden(null);
         _isella = LazyIsella(null);
+        _grave = LazyGrave(null);
         Cursor = CursorLoader.Load(device, Path.Combine(Store.AssetRoot, CursorLoader.FileName), app.Log);
     }
 
@@ -114,7 +115,7 @@ public sealed class ArtServices : IArtServices, IDisposable
     private static readonly string[] RendererFiles =
     [
         Rendering.InfernoArt.TextureFile,
-        Rendering.GraveArt.SkullFile,
+        Rendering.GraveArt.SkullFile, Rendering.GraveHookArt.File, Rendering.GraveDirtArt.File,
         Rendering.PoisonCloudArt.TextureFile,
         Rendering.OssuaryPose.ArkenSlam,
         Rendering.OssuaryPose.Troops, Rendering.OssuaryPose.Wounds, Rendering.OssuaryPose.Motion,
@@ -160,7 +161,7 @@ public sealed class ArtServices : IArtServices, IDisposable
             files.Add((rel, null));
             steps.Add(() => { _keep.Add(rel); Store.Load(rel); });
         }
-        bool morden = false, isella = false;
+        bool morden = false, isella = false, grave = false;
         if (mode != Mode.Menu)
         {
             bool Has(string id) => floor == 0 || stage!.Rooms.Any(r => r.Floor == floor && (r.Boss?.Id == id || r.Miniboss?.Id == id));
@@ -181,6 +182,7 @@ public sealed class ArtServices : IArtServices, IDisposable
             }
             morden = Has(Rendering.MordenFleshArt.Boss);
             isella = Has(Rendering.IsellaFleshArt.Boss);
+            grave = uses.Any(u => u.Sprite.File == GraveSheet);
             foreach (var rel in RendererFiles)
             {
                 if (rel == Rendering.OssuaryPose.ArkenSlam && !Has("skeleton_king")) continue;
@@ -202,7 +204,7 @@ public sealed class ArtServices : IArtServices, IDisposable
                 }
             });
         }
-        // 모르덴과 이셀라의 몸은 다른 그림을 푸는 동안 뒤에서 읽고 마지막에 올린다. 나오지 않는 층에서는 내린다.
+        // 모르덴과 이셀라, 무덤지기의 몸은 다른 그림을 푸는 동안 뒤에서 읽고 마지막에 올린다. 나오지 않는 층에서는 내린다.
         if (morden && !_morden.IsValueCreated)
         {
             var body = _morden = LazyMorden(Task.Run(() => Rendering.MordenFleshArt.Read(Store.AssetRoot)));
@@ -215,6 +217,12 @@ public sealed class ArtServices : IArtServices, IDisposable
             steps.Add(() => _ = body.Value);
         }
         else if (!isella) DropIsella();
+        if (grave && !_grave.IsValueCreated)
+        {
+            var body = _grave = LazyGrave(Task.Run(() => Rendering.GraveFleshArt.Read(Store.AssetRoot)));
+            steps.Add(() => _ = body.Value);
+        }
+        else if (!grave) DropGrave();
         if (Rendering.OssuaryVista.FileFor(floor) is { } vista) AddFile(vista);
         // 층 밖의 파일은 새 층을 풀기 전에 내린다. UI가 직접 읽어 보관한 그림과 공유 아틀라스는 보존한다.
         if (previous is not null)
@@ -402,6 +410,22 @@ public sealed class ArtServices : IArtServices, IDisposable
     /// <summary>이셀라의 3D 몸. 읽고 내리는 때는 <see cref="Morden"/> 과 같다.</summary>
     internal Rendering.IsellaFleshArt? Isella(bool wake) => wake || _isella.IsValueCreated ? _isella.Value : null;
 
+    // 3D 몸을 못 읽었을 때 쓰는 그림. 이 그림을 읽는 층이면 무덤지기가 나온다.
+    private const string GraveSheet = "own/monsters/gravedigger.png";
+    private Lazy<Rendering.GraveFleshArt?> _grave;
+
+    private Lazy<Rendering.GraveFleshArt?> LazyGrave(Task<Rendering.GraveFleshArt.Raw>? reading) =>
+        new(() => Rendering.GraveFleshArt.TryCreate(Store.Device, reading ?? Task.Run(() => Rendering.GraveFleshArt.Read(Store.AssetRoot)), _app.Log));
+
+    private void DropGrave()
+    {
+        if (_grave.IsValueCreated) _grave.Value?.Dispose();
+        _grave = LazyGrave(null);
+    }
+
+    /// <summary>무덤지기의 3D 몸. 읽고 내리는 때는 <see cref="Morden"/> 과 같다.</summary>
+    internal Rendering.GraveFleshArt? Grave(bool wake) => wake || _grave.IsValueCreated ? _grave.Value : null;
+
     // 다른 층의 보스를 콘솔에서 소환한 경우에도 전용 동작을 읽고 다음 층에서 함께 내린다.
     internal Texture2D? FloorSheet(string rel)
     {
@@ -477,6 +501,7 @@ public sealed class ArtServices : IArtServices, IDisposable
     {
         DropMorden();
         DropIsella();
+        DropGrave();
         _room?.Dispose();
         _carvings.Clear();
         foreach (var t in _roomTextures.Values) t?.Dispose();

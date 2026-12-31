@@ -57,7 +57,7 @@ public sealed class OssuaryCadenceTests
     [Theory]
     [InlineData(Gravedigger.Slam, 0, 0, 6)]
     [InlineData(Gravedigger.Slam, 2, 0, 6)]
-    [InlineData(Gravedigger.Dig, 0, 11, 18)]
+    [InlineData(Gravedigger.Skull, 0, 11, 18)]
     public void Shovel_impact_follows_the_hit_tick(byte stage, byte sub, int first, int hit)
     {
         var a = new ActionState { Stage = stage, Sub = sub };

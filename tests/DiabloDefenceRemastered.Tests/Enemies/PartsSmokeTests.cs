@@ -24,7 +24,8 @@ public sealed class PartsSmokeTests
         ["rally"] = () => B("rally", new CounterParams { Cooldown = 7 }),
         ["devour"] = () => B("devour", new DevourParams { Radius = 135f, Cooldown = 10f, Heal = 90f }),
         ["gravedigger"] = () => B("gravedigger", new GravediggerParams
-            { Impact = new EffectRef { Effect = Tel.Effect }, ThrowImpact = new EffectRef { Effect = Tel.Effect } }),
+            { Impact = new EffectRef { Effect = Tel.Effect }, ThrowImpact = new EffectRef { Effect = Tel.Effect },
+              Fissure = new EffectRef { Effect = Tel.Effect }, Raises = DefRef<EnemyDef>.To(Minion) }),
         ["chase_melee"] = () => B("chase_melee", new ChaseMeleeParams { Cooldown = 0.5f }),
         ["shoot_projectile"] = () => B("shoot_projectile", new ShootProjectileParams { Projectile = DefRef<ProjectileDef>.To(Arrow), Cooldown = 1f, Range = 400f }),
         ["kite"] = () => B("kite", new KiteParams { RangeBand = [100f, 200f] }),

@@ -167,6 +167,8 @@ public enum CueKind : byte
     StrikeSwing, StrikeBurst, StrikeMelt,
     /// <summary>검이 굳음 / 머리 위로 넘김 / 발 디딤 / 검기 분리 / 첫 타격. 발과 검기의 heavy는 세 번째 타다.</summary>
     StrikeReady, StrikeCarry, StrikeStep, StrikeWave, StrikeHit,
+    /// <summary>무덤지기. 흙을 끼얹음 / 갈고리를 던짐 / 갈고리가 몸에 박힘(방패에 걸리면 shield) / 배의 쇠고리가 풀림(떨어지면 drop) / 가슴 등불이 깨짐.</summary>
+    GraveDirt, GraveHook, GraveCatch, GraveBand, GraveLamp,
 }
 
 /// <summary>

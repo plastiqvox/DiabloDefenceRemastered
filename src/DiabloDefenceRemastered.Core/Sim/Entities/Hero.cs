@@ -192,6 +192,29 @@ public sealed partial class Hero
     /// <summary>빨려 들거나 떠밀리는 속도(px/초). 걷는 속도에 더하고, 한 틱을 쓰면 지운다(<c>arken_king</c> 의 들이켜기).</summary>
     public Vector2 Drift;
     public float KnockbackTime;
+    /// <summary>갈고리에 끌려가는 남은 시간(그동안 조작이 듣지 않음), 일반 적의 몸에 막히지 않는 남은 시간, 끌려가다 미리 누른 구르기.</summary>
+    public float HaulTime, FreeTime;
+    public bool HaulDash;
+
+    /// <summary>끌려가기 시작한다. 하던 구르기는 끊기고, 끝난 뒤에도 <paramref name="free"/>초 동안 무리에 걸리지 않는다.</summary>
+    public void Haul(Vector2 velocity, float time, float free)
+    {
+        KnockbackVel = velocity;
+        // 부동소수 나머지 때문에 한 틱 더 끌려가지 않게 반 틱을 뺀다.
+        KnockbackTime = time - World.Dt * .5f;
+        HaulTime = time;
+        FreeTime = time + free;
+        HaulDash = Sprinting = false;
+        DashTime = GrabTime = 0f;
+    }
+
+    /// <summary>끌던 쪽이 놓쳤다. 그 자리에서 바로 조작이 돌아온다.</summary>
+    public void Release()
+    {
+        if (HaulTime <= 0f) return;
+        HaulTime = KnockbackTime = 0f;
+        KnockbackVel = Vector2.Zero;
+    }
 
     // 쓰기 WP3 / 읽기 WP4(자동 조작)·WP6(HUD)
     public StatBlock Stats { get; } = new();
@@ -267,7 +290,8 @@ public sealed partial class Hero
         Intent = MoveIntent.Hold;
         MoveSpeed = 0f;
         KnockbackVel = Drift = Vector2.Zero;
-        KnockbackTime = 0f;
+        KnockbackTime = HaulTime = FreeTime = 0f;
+        HaulDash = false;
         Stats.Clear();
         for (var i = 0; i < WeaponSlots.SlotCount; i++) Weapons[i] = new WeaponSlot { MaxedAtTick = -1 };
         for (var i = 0; i < PassiveSlots.SlotCount; i++) Passives[i] = default;

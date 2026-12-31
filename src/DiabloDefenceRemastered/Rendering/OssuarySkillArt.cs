@@ -90,7 +90,7 @@ internal sealed class OssuarySkillArt : IDisposable
         }
 
         if (_wounds is { } patches && e.DamageStage > 0 &&
-            e.Def.Id is "zombie" or "ghoul" or "gravedigger" or "skeleton_captain" or "skeleton_guard" or "rotfeast" or "skeleton_king" &&
+            e.Def.Id is "zombie" or "ghoul" or "skeleton_captain" or "skeleton_guard" or "rotfeast" or "skeleton_king" &&
             !(e.Def.Id == "ghoul" && action.Active))
         {
             bool plate = e.Def.Id is "skeleton_captain" or "skeleton_guard" or "skeleton_king";

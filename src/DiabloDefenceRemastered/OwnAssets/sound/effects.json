@@ -824,8 +824,50 @@
       "channels": 1
     },
     {
+      "path": "own/sound/effects/grave_band1.wav",
+      "samples": 17640,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/effects/grave_band2.wav",
+      "samples": 17640,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/effects/grave_catch.wav",
+      "samples": 18522,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
       "path": "own/sound/effects/grave_chain.wav",
       "samples": 25826,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/effects/grave_death.wav",
+      "samples": 104958,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/effects/grave_delve1.wav",
+      "samples": 20727,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/effects/grave_delve2.wav",
+      "samples": 20727,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/effects/grave_delve3.wav",
+      "samples": 20727,
       "rate": 44100,
       "channels": 1
     },
@@ -836,8 +878,62 @@
       "channels": 1
     },
     {
+      "path": "own/sound/effects/grave_dirt.wav",
+      "samples": 23814,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/effects/grave_fissure.wav",
+      "samples": 40572,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
       "path": "own/sound/effects/grave_flight.wav",
       "samples": 32634,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/effects/grave_hook.wav",
+      "samples": 22050,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/effects/grave_hurt1.wav",
+      "samples": 11907,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/effects/grave_hurt2.wav",
+      "samples": 11907,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/effects/grave_hurt3.wav",
+      "samples": 11907,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/effects/grave_hurt4.wav",
+      "samples": 11907,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/effects/grave_lamp.wav",
+      "samples": 47628,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/effects/grave_loose.wav",
+      "samples": 11907,
       "rate": 44100,
       "channels": 1
     },

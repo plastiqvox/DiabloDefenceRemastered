@@ -249,6 +249,8 @@ public sealed class CollisionSystem(NavWorld nav, SpatialHash hash) : ISimSystem
         for (var k = 0; k < count; k++)
         {
             var e = enemies[_buf[k]];
+            // 갈고리에 끌려가는 동안과 그 직후에는 일반 적 사이를 지난다. 끌어온 무덤지기의 몸만 막는다.
+            if (hero.FreeTime > 0f && e.Def.Rank == DefRank.Normal && !Enemies.Parts.Gravedigger.Is(e)) continue;
             // 돌진 중에는 몸으로 서로 밀지 않는다. 피해는 DashBody가 이동 선분에서 한 번만 판정한다.
             if (e.Intent.Kind == MoveKind.Straight && e.Action.DashLength > 0f) continue;
             var delta = e.Pos - hero.Pos;

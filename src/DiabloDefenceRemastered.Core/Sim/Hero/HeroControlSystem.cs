@@ -31,6 +31,7 @@ public sealed class HeroControlSystem : ISimSystem
             return;
         }
 
+        Haul(world, hero);
         var regen = hero.Stats[StatKey.Regen];
         if (regen > 0f && hero.Hp < hero.MaxHp && !world.CombatOver) world.ApplyHealing(MathF.Min(hero.MaxHp, hero.Hp + regen * World.Dt));
         // v0.9.1 물약 칸(6.19): 마시기는 이 틱부터 회복 — 서서히 회복은 단계와 상관없이 판 틱마다(시간 효과 시계가 아님)
@@ -112,6 +113,25 @@ public sealed class HeroControlSystem : ISimSystem
             hero.Footwork = casting ? default : Art.HeroFootwork.Next(hero, ClipKind.Idle, hero.Facing, world.Tick);
             Animate(world, hero, casting ? hero.Anim.Clip : ClipKind.Idle, loop: !casting);
         }
+    }
+
+    /// <summary>갈고리에 끌려가는 동안 들어 두는 구르기 입력(초).</summary>
+    private const float HaulBuffer = .15f;
+
+    // 끌려가는 동안에는 물약 말고는 듣지 않는다. 끝나기 직전에 누른 구르기는 풀리는 틱에 나간다.
+    private static void Haul(World world, Hero hero)
+    {
+        const CommandButtons drinks = CommandButtons.Drink | CommandButtons.DrinkMana | CommandButtons.DrinkRejuv;
+        var command = world.Command;
+        if (hero.HaulTime > 0f)
+        {
+            if ((command.Buttons & CommandButtons.Blink) != 0 && hero.HaulTime <= HaulBuffer + 1e-4f) hero.HaulDash = true;
+            world.Command = command with { Move = Vector2.Zero, Buttons = command.Buttons & drinks };
+            return;
+        }
+        if (!hero.HaulDash) return;
+        hero.HaulDash = false;
+        world.Command = command with { Buttons = command.Buttons | CommandButtons.Blink };
     }
 
     private static bool IsCastClip(ClipKind clip) => clip is ClipKind.CastFire or ClipKind.CastLightning or ClipKind.CastMagic or ClipKind.Attack;

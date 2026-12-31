@@ -42,6 +42,8 @@ public struct EnemyVisual
 {
     public Rgb GlowColor; public float GlowAlpha; public Rgb FlashColor; public float FlashAlpha; public float AlphaMul; public Rgb FootRingColor; public float FootRingAlpha;
     public bool ForceShown;
+    /// <summary>안개 속에서도 적어도 이만큼은 보인다(0~1). 무덤지기가 문에서 나올 때와 해골을 던질 때 쓴다.</summary>
+    public float Shown;
     /// <summary>자폭 예고 진행률(0~1). 실제 행동 시계가 멈추면 점화 연출도 멈춘다.</summary>
     public float Ignition;
     /// <summary>받은 오라 표시(<c>BuffDef.Overlay</c>) — 버프 번호 + 1, 0 = 없음.</summary>

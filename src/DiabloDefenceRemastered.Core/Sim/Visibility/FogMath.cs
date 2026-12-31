@@ -37,7 +37,7 @@ public static class FogMath
 
     /// <summary>
     /// 적 알파: 1 = 정의 등급 중간 보스·보스, 주인공에 닿은 적(거리 ≤ 두 반경 + <c>e.TouchReach</c>), <c>e.Visual.ForceShown</c>(자폭 점화 중).
-    /// 그 밖은 <see cref="PosAlpha(VisibilityField, Vector2, int)"/>(발). 시뮬레이션·계측용(틱 시작 주인공 위치, 적의 지금 위치).
+    /// 그 밖은 <see cref="PosAlpha(VisibilityField, Vector2, int)"/>(발)와 <c>e.Visual.Shown</c> 가운데 큰 값. 시뮬레이션·계측용(틱 시작 주인공 위치, 적의 지금 위치).
     /// </summary>
     public static float EnemyAlpha(World w, Enemy e, int stageTick) => EnemyAlpha(w, e, stageTick, w.Visibility.HeroPos, e.Pos);
 
@@ -50,6 +50,6 @@ public static class FogMath
         if (e.Visual.ForceShown) return 1f;
         var touch = e.Radius + w.Hero.Radius + e.TouchReach;
         if (Vector2.DistanceSquared(drawPos, heroPos) <= touch * touch) return 1f;
-        return PosAlpha(f, drawPos, stageTick, heroPos);
+        return MathF.Max(e.Visual.Shown, PosAlpha(f, drawPos, stageTick, heroPos));
     }
 }

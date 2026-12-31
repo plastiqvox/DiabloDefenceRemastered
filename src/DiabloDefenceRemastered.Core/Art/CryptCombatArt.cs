@@ -40,6 +40,10 @@ public static class CryptCombatArt
 
             case "blackash":
                 return new(CryptSheet.Isella, IsellaBody.Frame(e, pattern, tick), e.Facing);
+
+            case Gravedigger.Id:
+                // 방향은 공격마다 한 번만 굳는다. 끌어오는 동안에는 상대를 따라 돈다.
+                return new(CryptSheet.Grave, GraveBody.Frame(e), a.Active ? a.Dir : e.Facing);
         }
 
         if (a.Active && e.Kit.Part(e.PhaseIdx, a.PartIndex) is ChaseMelee { Combo: true })

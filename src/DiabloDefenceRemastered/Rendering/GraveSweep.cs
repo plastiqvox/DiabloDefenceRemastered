@@ -69,34 +69,24 @@ internal sealed class GraveSweep : IDisposable
         }
     }
 
-    public void Add(GraphicsDevice device, WorldFrame frame, Enemy e, Vector2 origin, float alpha, float interpolation, ChaseMelee? melee = null)
+    public void Add(GraphicsDevice device, WorldFrame frame, Enemy e, Vector2 origin, float alpha, float interpolation, ChaseMelee melee)
     {
         ref readonly var a = ref e.Action;
-        bool grave = melee is null;
-        if ((grave && a.Stage == Gravedigger.Dig) || e.Stunned || alpha <= 0f) return;
-        float time = a.T + interpolation * World.Dt;
-        bool heavy = melee is { Params.GrabEvery: > 0 };
-        float since = melee is not null
-            ? e.Anim.Time + interpolation * World.Dt * e.Anim.Rate - new EnemyCtx(frame.World, e).EventTime(ClipKind.Attack, melee.Params.EventFrame ?? 0)
-            : time - Gravedigger.Windup(a);
-        bool slam = grave && a.Stage == Gravedigger.Slam;
-        bool returning = grave && a.Stage == Gravedigger.Return;
-        float duration = melee?.SweepDuration ?? .32f;
-        float phase = !grave ? Math.Clamp(.5f + since / duration, 0, 1)
-            : slam ? Math.Clamp((since + .17f) / .17f, 0, 1) : Gravedigger.SwingPhase(a.Stage, time - Gravedigger.Delay(a));
-        float fade = melee is not null ? Math.Clamp((duration * .5f + .08f - since) / .13f, 0f, 1f)
-                   : slam ? 1f - Math.Clamp(since / .105f, 0f, 1f)
-                          : 1f - Math.Clamp((since - .065f) / .113f, 0f, 1f);
+        if (e.Stunned || alpha <= 0f) return;
+        bool heavy = melee.Params.GrabEvery > 0;
+        float since = e.Anim.Time + interpolation * World.Dt * e.Anim.Rate - new EnemyCtx(frame.World, e).EventTime(ClipKind.Attack, melee.Params.EventFrame ?? 0);
+        float duration = melee.SweepDuration;
+        float phase = Math.Clamp(.5f + since / duration, 0, 1), fade = Math.Clamp((duration * .5f + .08f - since) / .13f, 0f, 1f);
         if (phase <= 0 || fade <= 0) return;
         float energy = alpha * fade * MathF.Min(phase * 3f, 1f);
-        float speed = slam ? phase : MathF.Sin(phase * MathF.PI);
-        var forward = !grave ? a.Dir : Vector2.Normalize(new Vector2(a.Dir.X, a.Dir.Y * 2f));
+        float speed = MathF.Sin(phase * MathF.PI);
+        var forward = a.Dir;
         var side = new Vector2(-forward.Y, forward.X);
         int dir = FacingMath.ToColumn(a.Dir, 8);
         // 두 해골의 남서 원화는 남동을 반전해 썼으므로 도끼도 반대쪽 손에서 출발한다.
-        bool mirror = melee is not null && !heavy ? dir is 1 or 5 or 6 : dir > 4;
-        if (mirror != (returning || heavy)) side = -side;
-        float halfArc = melee?.HalfArc ?? 1.49f;
+        bool mirror = !heavy ? dir is 1 or 5 or 6 : dir > 4;
+        if (mirror != heavy) side = -side;
+        float halfArc = melee.HalfArc;
         float contact = e.Radius + frame.World.Hero.Radius;
         const int segments = 26;
         Span<Vector2> path = stackalloc Vector2[segments + 1];
@@ -106,41 +96,29 @@ internal sealed class GraveSweep : IDisposable
         for (int i = 0; i <= segments; i++)
         {
             float u = (float)i / segments;
-            float t = phase - MathF.Min(phase, slam ? .75f : .65f) * (1 - u);
+            float t = phase - MathF.Min(phase, .65f) * (1 - u);
             float swing = (1 - 2 * t) * halfArc;
-            float reach = melee is not null ? contact + melee.Params.Reach + melee.Params.HitSlack * MathF.Sin(t * MathF.PI)
-                : slam ? 29f + 23f * t : 64f + 10f * MathF.Sin(t * MathF.PI);
-            var ray = slam ? forward : forward * MathF.Cos(swing) + side * MathF.Sin(swing);
-            var foot = origin + (grave ? new Vector2(ray.X, ray.Y * .5f) : ray) * reach;
+            float reach = contact + melee.Params.Reach + melee.Params.HitSlack * MathF.Sin(t * MathF.PI);
+            var foot = origin + (forward * MathF.Cos(swing) + side * MathF.Sin(swing)) * reach;
             if (!frame.World.Nav.ProjectileLineClear(e.Pos, foot))
             {
                 count = 0;
                 continue;
             }
-            float height = slam ? 89f * (1 - t * t) + 2 : 51f - 28f * t + 5f * MathF.Sin(MathF.PI * t);
-            if (returning) height = 23f + 28f * t + 5f * MathF.Sin(MathF.PI * t);
-            if (melee is not null) height = (heavy ? 48f - 35f * t : 52f - 28f * t) * e.Def.Scale;
+            float height = (heavy ? 48f - 35f * t : 52f - 28f * t) * e.Def.Scale;
             heights[count] = height;
             path[count] = foot - Vector2.UnitY * height;
             if (count > 0) widths[count - 1] = (.55f + .45f * u) * (1f + 1.7f * speed);
             count++;
-            if (melee is not null && i == segments)
+            if (i == segments)
                 frame.ShortLights.Add(new PointLight(foot, 52f, heavy ? new Rgb(205, 84, 49) : new Rgb(255, 184, 115),
                     energy * .63f, height));
-            else if (melee is null && (i == segments || i == segments - 7))
-                frame.ShortLights.Add(new PointLight(foot, slam ? 90f : 74f, new Rgb(255, 107, 42),
-                    energy * (i == segments ? 1.26f : .48f), height));
         }
         if (count < 2) return;
         _edge ??= Edge(device);
         // 벽에 가려져 짧아진 궤적이나 막 움직이기 시작한 날은 폭도 줄인다.
-        float scale = MathF.Min(1f, Vector2.Distance(path[0], path[count - 1]) / 45f);
-        var tint = Color.White;
-        if (melee is not null)
-        {
-            scale *= heavy ? .78f : .56f;
-            tint = heavy ? new Color(222, 126, 100) : new Color(255, 225, 198);
-        }
+        float scale = MathF.Min(1f, Vector2.Distance(path[0], path[count - 1]) / 45f) * (heavy ? .78f : .56f);
+        var tint = heavy ? new Color(222, 126, 100) : new Color(255, 225, 198);
         _ribbon.Add(path[..count], widths[..(count - 1)], _edge, energy, e.Id.Key,
             origin.Y, groundPlane: true, tint: tint, widthScale: scale, fadeEnds: false,
             pointLifts: heights[..count], stretchTexture: true);

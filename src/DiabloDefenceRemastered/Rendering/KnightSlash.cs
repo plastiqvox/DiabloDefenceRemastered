@@ -9,6 +9,7 @@ namespace DiabloDefenceRemastered.Rendering;
 
 /// <summary>
 /// 문지기 기사의 칼 궤적과 튀는 쇳가루(KnightSlash.fx). <see cref="KnightTrail"/> 이 지나온 자리를 넣고, <see cref="GraveSweep"/> 이 갖고 있다.
+/// 무덤지기의 삽이 남기는 흙 띠도 여기서 그린다(<see cref="GraveDirtArt"/>).
 /// 궤적은 지금까지 그린 화면을 베껴 두고 꺾어 읽는다. 화면 전체를 비트는 <see cref="Distortion"/> 은 지도가 성겨 두꺼운 유리의 또렷한 테를 내지 못한다.
 /// </summary>
 internal sealed class KnightSlash : IDisposable
@@ -40,9 +41,9 @@ internal sealed class KnightSlash : IDisposable
 
     private Effect? _fx;
     private RenderTarget2D? _scene;
-    private Pane[] _panes = new Pane[2048];
+    private Pane[] _panes = new Pane[2048], _soil = new Pane[512];
     private Point[] _points = new Point[2048];
-    private int _paned, _count;
+    private int _paned, _soiled, _count;
     private Vector2 _low, _high;
 
     public void Load(GraphicsDevice device, IAppLog log)
@@ -59,16 +60,18 @@ internal sealed class KnightSlash : IDisposable
 
     public void Clear()
     {
-        _paned = _count = 0;
+        _paned = _soiled = _count = 0;
         (_low, _high) = (new(float.MaxValue), new(float.MinValue));
     }
 
-    /// <summary>안쪽과 바깥쪽 선 사이를 채운다. <paramref name="along"/> 은 0 이 오래된 쪽, 1 이 지금 날이 있는 곳이고 <paramref name="powers"/> 는 자리마다의 세기, <paramref name="faces"/> 는 칼이 도는 면이 얼마나 이쪽을 보는가(0 이면 옆모습)다. 날 끝의 밝은 줄은 폭의 <paramref name="core"/> 자리에 놓인다.</summary>
-    public void Band(ReadOnlySpan<Vector2> inner, ReadOnlySpan<Vector2> outer, ReadOnlySpan<float> along, ReadOnlySpan<float> lifts, ReadOnlySpan<float> powers, ReadOnlySpan<float> faces, float power, float core, float seed)
+    /// <summary>안쪽과 바깥쪽 선 사이를 채운다. <paramref name="along"/> 은 0 이 오래된 쪽, 1 이 지금 날이 있는 곳이고 <paramref name="powers"/> 는 자리마다의 세기, <paramref name="faces"/> 는 칼이 도는 면이 얼마나 이쪽을 보는가(0 이면 옆모습)다. 날 끝의 밝은 줄은 폭의 <paramref name="core"/> 자리에 놓인다. <paramref name="earth"/> 면 유리가 아니라 삽에 밀린 흙이다.</summary>
+    public void Band(ReadOnlySpan<Vector2> inner, ReadOnlySpan<Vector2> outer, ReadOnlySpan<float> along, ReadOnlySpan<float> lifts, ReadOnlySpan<float> powers, ReadOnlySpan<float> faces, float power, float core, float seed, bool earth = false)
     {
         if (inner.Length < 2 || power <= .01f) return;
-        int needed = _paned + (inner.Length - 1) * 6;
-        if (needed > _panes.Length) Array.Resize(ref _panes, Math.Max(needed, _panes.Length * 2));
+        ref var panes = ref earth ? ref _soil : ref _panes;
+        ref int paned = ref earth ? ref _soiled : ref _paned;
+        int needed = paned + (inner.Length - 1) * 6;
+        if (needed > panes.Length) Array.Resize(ref panes, Math.Max(needed, panes.Length * 2));
         // 지나온 길이는 지금 날에서 거꾸로 재지 않고 오래된 쪽부터 재야 결이 제자리에 머문다.
         float way = 0f;
         var (a, b) = Row(0, inner, outer, along, lifts, powers, faces);
@@ -76,12 +79,12 @@ internal sealed class KnightSlash : IDisposable
         {
             way += Vector2.Distance(Vector2.Lerp(inner[i], outer[i], core), Vector2.Lerp(inner[i - 1], outer[i - 1], core)) / 46f;
             var (c, d) = Row(i, inner, outer, along, lifts, powers, faces);
-            _panes[_paned++] = a;
-            _panes[_paned++] = b;
-            _panes[_paned++] = c;
-            _panes[_paned++] = c;
-            _panes[_paned++] = b;
-            _panes[_paned++] = d;
+            panes[paned++] = a;
+            panes[paned++] = b;
+            panes[paned++] = c;
+            panes[paned++] = c;
+            panes[paned++] = b;
+            panes[paned++] = d;
             (a, b) = (c, d);
         }
 
@@ -124,27 +127,31 @@ internal sealed class KnightSlash : IDisposable
     /// <param name="iso">3D 방의 좌표. 있으면 방이 적은 깊이로 띠를 가린다.</param>
     public void Draw(SpriteBatch batch, Matrix world, RenderTarget2D scene, IsoMath? iso)
     {
-        if (_fx is null || _paned + _count == 0) return;
+        if (_fx is null || _paned + _soiled + _count == 0) return;
         var device = batch.GraphicsDevice;
-        if (_paned > 0) Copy(batch, world, scene);
+        if (_paned + _soiled > 0) Copy(batch, world, scene);
         _fx.Parameters["ToClip"].SetValue(world * Matrix.CreateOrthographicOffCenter(0, scene.Width, scene.Height, 0, 0, -1));
         device.DepthStencilState = iso is not null ? DepthStencilState.DepthRead : DepthStencilState.None;
         device.RasterizerState = RasterizerState.CullNone;
         _fx.Parameters["Iso"].SetValue(iso is { } room ? new XnaVector3(room.H + 16f, room.N, 1f) : default);
-        if (_paned > 0)
-        {
-            _fx.Parameters["ToUv"].SetValue(new XnaVector2(world.M11 / scene.Width, world.M22 / scene.Height));
-            _fx.Parameters["SceneTexture"].SetValue(_scene);
-            device.BlendState = BlendState.AlphaBlend;
-            _fx.CurrentTechnique = _fx.Techniques["Glass"];
-            _fx.CurrentTechnique.Passes[0].Apply();
-            device.DrawUserPrimitives(PrimitiveType.TriangleList, _panes, 0, _paned / 3, Pane.Declaration);
-        }
+        Bend("Earth", _soil, _soiled);
+        Bend("Glass", _panes, _paned);
         if (_count == 0) return;
         device.BlendState = BlendState.Additive;
         _fx.CurrentTechnique = _fx.Techniques["Fleck"];
         _fx.CurrentTechnique.Passes[0].Apply();
         device.DrawUserPrimitives(PrimitiveType.TriangleList, _points, 0, _count / 3, Point.Declaration);
+
+        void Bend(string technique, Pane[] panes, int count)
+        {
+            if (count == 0) return;
+            _fx.Parameters["ToUv"].SetValue(new XnaVector2(world.M11 / scene.Width, world.M22 / scene.Height));
+            _fx.Parameters["SceneTexture"].SetValue(_scene);
+            device.BlendState = BlendState.AlphaBlend;
+            _fx.CurrentTechnique = _fx.Techniques[technique];
+            _fx.CurrentTechnique.Passes[0].Apply();
+            device.DrawUserPrimitives(PrimitiveType.TriangleList, panes, 0, count / 3, Pane.Declaration);
+        }
     }
 
     private void Copy(SpriteBatch batch, Matrix world, RenderTarget2D scene)
