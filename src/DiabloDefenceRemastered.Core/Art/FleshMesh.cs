@@ -121,6 +121,20 @@ public sealed class FleshMesh
         }
     }
 
+    /// <summary>한 자세에서 점 하나의 자리(몸의 틀: 오른쪽, 앞, 위).</summary>
+    public Vector3 At(int frame, int point)
+    {
+        var body = Bodies[point * 3 < Bodies[1].Start ? 0 : 1];
+        int by = frame * body.Terms, at = point * 3 - body.Start;
+        var p = new Vector3(Mean[point * 3], Mean[point * 3 + 1], Mean[point * 3 + 2]) * .005f;
+        for (int k = 0; k < body.Terms; k++)
+        {
+            int i = (k < body.Wide ? k : k - body.Wide) * body.Count + at;
+            p += (k < body.Wide ? new Vector3(body.Coarse[i], body.Coarse[i + 1], body.Coarse[i + 2]) : new Vector3(body.Fine[i], body.Fine[i + 1], body.Fine[i + 2])) * body.Weights[by + k];
+        }
+        return p;
+    }
+
     internal static void Add(Span<float> to, ReadOnlySpan<sbyte> from, float by)
     {
         int i = 0;
@@ -160,19 +174,24 @@ public sealed class FleshMesh
     }
 }
 
-/// <summary>지금 보이는 자세 하나. 장이나 방향이 바뀔 때 <see cref="Solve"/> 가 몸을 풀고, 그림을 그릴 때마다 <see cref="Shake"/> 가 배의 밀림을 얹는다.</summary>
+/// <summary>지금 보이는 자세 하나. 장이나 방향이 바뀔 때 <see cref="Solve"/> 가 몸을 풀고, 그림을 그릴 때마다 <see cref="Shake"/> 가 살의 밀림을 얹는다.</summary>
 public sealed class FleshPose(FleshMesh mesh)
 {
     private const int Block = 6144;           // 한 줄기가 한 번에 푸는 수(셋의 배수)
+    private const float Bend = 1.35f, Catch = .8f, Under = 9f;   // 휜 살이 보는 쪽을 조금 더 기울이고, 그만큼 밝기를 바꾼다. 그늘이 지는 높이
+    private static readonly Vector3 Sun = new(-.374f, .366f, .852f);   // Flesh.fx 의 SunAt
     private readonly float[] _at = new float[mesh.Points * 3], _glow = new float[mesh.Points];
     private readonly Vector3[] _face = new Vector3[mesh.Facets.Length / 3], _out = new Vector3[mesh.Points], _along = new Vector3[mesh.Points];
-    private readonly Vector3[] _shape = new Vector3[mesh.Points], _place = new Vector3[mesh.Points], _normal = new Vector3[mesh.Points];
+    private readonly Vector3[] _shape = new Vector3[mesh.Points], _calm = new Vector3[mesh.Points], _place = new Vector3[mesh.Points], _normal = new Vector3[mesh.Points];
+    private readonly float[] _shine = new float[mesh.Points];
     private int _frame = -1, _direction;
 
     /// <summary>푸는 점의 자리(발에서 잰 월드 px: 화면 오른쪽, 위, 보는 이 쪽)와 같은 틀의 법선, 밝기(<see cref="FleshMesh.Bright"/> 가 1).</summary>
     public ReadOnlySpan<Vector3> Place => _place;
     public ReadOnlySpan<Vector3> Normal => _normal;
-    public ReadOnlySpan<float> Glow => _glow;
+    public ReadOnlySpan<float> Glow => _shine;
+    /// <summary>방향의 밀림을 얹기 전의 자리(몸의 틀).</summary>
+    internal ReadOnlySpan<float> Bare => _at;
 
     /// <summary>자세를 풀고 법선을 세우고 보는 방향의 밀림과 밝기를 얹는다. 장과 방향이 그대로면 아무것도 하지 않는다.</summary>
     /// <param name="frame">몇 번째 장(<see cref="MordenBody.Frame"/>).</param>
@@ -239,31 +258,39 @@ public sealed class FleshPose(FleshMesh mesh)
                 var place = at[v] + (o * push[0] + t * push[1] + c * push[2]) * .005f;
                 var normal = o * face[0] + t * face[1] + c * face[2];
                 _shape[v] = new Vector3(Vector3.Dot(place, right), Vector3.Dot(place, up), Vector3.Dot(place, near)) * FleshMesh.Size;
-                _normal[v] = Unit(new Vector3(Vector3.Dot(normal, right), Vector3.Dot(normal, up), Vector3.Dot(normal, near)));
+                _calm[v] = Unit(new Vector3(Vector3.Dot(normal, right), Vector3.Dot(normal, up), Vector3.Dot(normal, near)));
             }
         });
     }
 
-    /// <summary>푼 자세에 출렁이는 배(<see cref="BellyJelly.Warp"/>)의 밀림을 얹어 <see cref="Place"/> 를 채운다. 배에 붙은 점만 움직인다.</summary>
-    /// <param name="centre">시트 칸 안의 배 가운데(px). <paramref name="origin"/> 은 몸의 원점이 놓인 자리, <paramref name="density"/> 는 월드 px 하나에 든 시트 px.</param>
-    public void Shake(ReadOnlyMemory<Vector2> warp, Vector2 centre, float reach, Vector2 origin, float density)
+    /// <summary>푼 자세에 출렁이는 살(<see cref="FleshJelly.Shape"/>)의 밀림을 얹어 <see cref="Place"/>·<see cref="Normal"/>·<see cref="Glow"/> 를 채운다. 살이 휘면 거죽이 보는 쪽과 받는 빛도 함께 바뀐다.</summary>
+    /// <param name="alpha">두 틱 사이.</param>
+    public void Shake(FleshJelly jelly, float alpha)
     {
-        const int n = BellyJelly.Points, step = 8192;
+        const int step = 4096;
+        jelly.Shape(mesh, _frame, _direction, alpha, _out);
+        var map = jelly.Map;
         Parallel.For(0, (_place.Length + step - 1) / step, k =>
         {
-            var net = warp.Span;
+            var field = jelly.Field;
+            int holds = map.Holds;
             for (int v = k * step; v < Math.Min((k + 1) * step, _place.Length); v++)
             {
-                _place[v] = _shape[v];
-                float loose = Math.Min(1f, mesh.Belly[v] * (1.6f / 255f));
-                if (loose <= .01f) continue;
-                ref var p = ref _place[v];
-                float x = ((origin.X + p.X * density - centre.X) / reach + 1f) * .5f * (n - 1), y = ((origin.Y - p.Y * density - centre.Y) / reach + 1f) * .5f * (n - 1);
-                if (!(x >= 0f && y >= 0f && x < n - 1 && y < n - 1)) continue;
-                int i = (int)x, j = (int)y;
-                var push = Vector2.Lerp(Vector2.Lerp(net[j * n + i], net[j * n + i + 1], x - i), Vector2.Lerp(net[(j + 1) * n + i], net[(j + 1) * n + i + 1], x - i), y - j) * (loose / density);
-                p.X += push.X;
-                p.Y -= push.Y;
+                Vector3 by = default, x = default, y = default, z = default;
+                for (int h = v * holds; h < (v + 1) * holds; h++)
+                {
+                    float w = map.Weight[h];
+                    if (w == 0f) continue;
+                    int at = map.Hold[h] * 4;
+                    (by, x, y, z) = (by + field[at] * w, x + field[at + 1] * w, y + field[at + 2] * w, z + field[at + 3] * w);
+                }
+                var n = _calm[v];
+                _place[v] = _shape[v] + by * (FleshMesh.Size / 255f);
+                var lean = new Vector3(Vector3.Dot(n, x), Vector3.Dot(n, y), Vector3.Dot(n, z)) * (Bend / 255f);
+                var bent = Unit(n - lean / (1f + lean.Length() * 1.2f));   // 많이 접힌 살이 뒤집힌 것처럼 번들거리지 않게 한다
+                _normal[v] = bent;
+                float pressed = Math.Clamp(1f - _at[v * 3 + 2] / Under, 0f, 1f) * MathF.Min(1f, by.Length() / (255f * 1.5f));   // 바닥 가까이 처진 살은 제 그늘에 든다
+                _shine[v] = _glow[v] * Math.Clamp(1f + Vector3.Dot(bent - n, Sun) * Catch, .55f, 1.5f) * (1f - .65f * pressed);
             }
         });
     }

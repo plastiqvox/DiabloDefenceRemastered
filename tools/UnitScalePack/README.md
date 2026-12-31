@@ -58,19 +58,17 @@ dotnet run --project tools/SpriteSockets -c Release -- tools/SpriteSockets/skele
 
 그림은 `G:/Workspace/art-previews/DiabloDefenceRemastered/morden-moves-1225`의 `frames/<구간>/d<방향>_<장>.png`이고 등록을 마친 칸(504×432, 발 (252, 348), 논리 크기의 3배)이다. 방향은 0(정면)부터 왼쪽으로 돌아 7(오른쪽 앞)까지 여덟이고 반전하지 않는다. `seg.json`은 구간의 순서와 장 수다. 순서나 장 수를 바꾸면 `MordenBody`의 구간 표도 함께 고친다.
 
-동작은 `model`의 Blender 스크립트로 세운 뼈대에서 먼저 정하고, `scripts/track.mjs`가 주먹·입·배·발의 자리를 뽑아 `MordenBodyTable.cs`를 쓴다. 그림은 방향별 안내 그림을 뽑아 그린 다음 `paint`의 스크립트로 배경을 빼고 발 기준점과 색을 맞췄다. 동작의 시각을 바꾸면 표와 그림, 3D 몸, 배 지도를 함께 다시 만든다.
+동작은 `model`의 Blender 스크립트로 세운 뼈대에서 먼저 정하고, `scripts/track.mjs`가 주먹·입·배·발의 자리를 뽑아 `MordenBodyTable.cs`를 쓴다. 그림은 방향별 안내 그림을 뽑아 그린 다음 `paint`의 스크립트로 배경을 빼고 발 기준점과 색을 맞췄다. 동작의 시각을 바꾸면 표와 그림, 3D 몸, 살 지도를 함께 다시 만든다.
 
-## 모르덴의 배 (2026-12-27)
+## 모르덴의 살 (2026-12-31)
 
-배가 출렁일 때 어디가 얼마나 밀려도 되는지를 담은 `bosses/morden_belly.map`을 만든다. 그림이 아니라 보존한 동작 모형에서 뽑으므로 Blender는 필요 없다. numpy, scipy, numba, opencv-python-headless, scikit-image, brotli가 든 Python 3.12로 `G:/Workspace/art-previews/DiabloDefenceRemastered/morden-moves-1225/belly`에서 부른다.
+온몸의 살이 어디가 얼마나 무른지를 담은 `bosses/morden_fat.map`을 만든다. 완성된 `morden.flesh`와 모형의 뼈 무게(`body.npz`)만 읽으므로 몇 초면 끝난다. numpy, scipy, brotli가 든 Python 3.12로 부른다. 그림 경로를 덧붙이면 무른 정도를 색으로 보여 준다(붉을수록 무르다).
 
 ```sh
-python -X utf8 belly_map.py part idle walk run turn hammer sweep crush spit spray devour sink dive emerge leap paw rupture die
-python -X utf8 belly_map.py join G:/Workspace/DiabloDefenceRemastered/src/DiabloDefenceRemastered/OwnAssets/bosses/morden_belly.map
-python -X utf8 belly_map.py show 겹쳐볼그림.png
+python -X utf8 G:/Workspace/art-previews/DiabloDefenceRemastered/morden-moves-1225/mesh3d/fat.py src/DiabloDefenceRemastered/OwnAssets/bosses/morden.flesh src/DiabloDefenceRemastered/OwnAssets/bosses/morden_fat.map 살펴볼그림.png
 ```
 
-`part`는 동작마다 `part_<이름>.npz`를 남긴다. 이름을 나눠 여러 개를 동시에 돌려도 된다. `join`이 그것을 모으고 나면 지워도 된다. `seg.json`의 순서나 장 수, 동작의 시각을 바꾸면 이 파일도 다시 만든다. 장 수가 어긋나면 `BellyJellyTests`가 잡는다.
+부위마다 무른 정도, 초당 흔들림, 가장 멀리 밀리는 거리는 `fat.py`의 `SOFT` 표에 있다. 전체 세기는 게임의 `FleshJelly.Sway`로 바꾼다. `morden.flesh`의 점이 바뀌면 이 파일도 다시 만든다. 어긋나면 `FleshJellyTests`가 잡는다.
 
 ## 모르덴의 3D 몸 (2026-12-27)
 
@@ -80,7 +78,7 @@ python -X utf8 belly_map.py show 겹쳐볼그림.png
 dotnet run --project tools/UnitScalePack -c Release -- --morden-skins G:/Workspace/art-previews/DiabloDefenceRemastered/morden-moves-1225/mesh3d/out src/DiabloDefenceRemastered/OwnAssets/bosses/morden.skins
 ```
 
-그림마다 줄인 그림까지 만들어 BC3로 압축하고 채널당 오차를 적는다. 2 안팎이 정상이다. 동작의 장 수를 바꾸면 `.flesh`와 배 지도를 함께 다시 만든다. 어긋나면 `FleshMeshTests`와 `BellyJellyTests`가 잡는다.
+그림마다 줄인 그림까지 만들어 BC3로 압축하고 채널당 오차를 적는다. 2 안팎이 정상이다. 동작의 장 수를 바꾸면 `.flesh`를 다시 만들고 살 지도도 새로 굽는다. 어긋나면 `FleshMeshTests`와 `FleshJellyTests`가 잡는다.
 
 ## 이셀라 (2026-12-25)
 

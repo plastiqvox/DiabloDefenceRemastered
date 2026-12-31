@@ -3,22 +3,21 @@ using DiabloDefenceRemastered.Tests.Data;
 
 namespace DiabloDefenceRemastered.Tests.Art;
 
-/// <summary>모르덴의 3D 몸이 동작의 모든 장을 담고 있는지, 장이 바뀔 때만 자세를 풀고 배만 따로 흔들리는지.</summary>
+/// <summary>모르덴의 3D 몸이 동작의 모든 장을 담고 있는지, 장이 바뀔 때만 자세를 풀고 살만 따로 흔들리는지.</summary>
 public sealed class FleshMeshTests
 {
     private static byte[] Own(string file) => File.ReadAllBytes(Path.Combine(RealData.RepoRoot(), "src", "DiabloDefenceRemastered", "OwnAssets", file["own/".Length..]));
     private static readonly FleshMesh Mesh = FleshMesh.Read(new MemoryStream(Own(FleshMesh.File)));
-    private static readonly Vector2 Origin = new Vector2(84f, 112f) * CryptSheet.Morden.Density;
+    private static readonly FatMap Fat = FatMap.Read(Own(FatMap.File));
+    private static readonly Vector3[] Trace = FleshJelly.Trace(Mesh, Fat);
 
     // 원화의 대기 첫 장에서 잰 방향별 키(발 기준점 위로, 월드 px).
     private static readonly float[] Tall = [72.3f, 66.7f, 67.7f, 69.7f, 74.7f, 76.3f, 75f, 74.7f];
 
-    private static readonly Vector2[] Calm = new Vector2[BellyJelly.Points * BellyJelly.Points];
-
-    private static Vector3[] Show(FleshPose pose, int frame, int direction, Vector2[]? warp = null)
+    private static Vector3[] Show(FleshPose pose, int frame, int direction, FleshJelly? jelly = null)
     {
         pose.Solve(frame, direction);
-        pose.Shake(warp ?? Calm, new Vector2(252f, 230f), 100f, Origin, CryptSheet.Morden.Density);
+        pose.Shake(jelly ?? new FleshJelly(Mesh, Fat, Trace), 1f);
         return pose.Place.ToArray();
     }
 
@@ -67,28 +66,44 @@ public sealed class FleshMeshTests
         static float Far(Vector3[] a, Vector3[] b) => a.Zip(b, Vector3.Distance).Max();
     }
 
-    /// <summary>배의 밀림은 배에만 실리고, 몇 번을 얹어도 쌓이지 않는다.</summary>
+    /// <summary>살의 밀림은 무른 데에만 실리고, 몇 번을 얹어도 쌓이지 않는다. 휜 살은 보는 쪽과 받는 빛도 바뀐다.</summary>
     [Fact]
-    public void Shaking_moves_only_the_belly_and_never_piles_up()
+    public void Shaking_moves_only_the_flesh_and_never_piles_up()
     {
         var pose = new FleshPose(Mesh);
         var still = Show(pose, 0, 0);
-        var warp = Enumerable.Repeat(new Vector2(9f, 6f), BellyJelly.Points * BellyJelly.Points).ToArray();
-        var once = Show(pose, 0, 0, warp);
-        for (int i = 0; i < 5; i++) Show(pose, 0, 0, warp);
+        var (normal, glow) = (pose.Normal.ToArray(), pose.Glow.ToArray());
+        var jelly = new FleshJelly(Mesh, Fat, Trace);
+        jelly.Advance(0, 0, 0, Vector2.Zero, 0f, still: false);
+        jelly.Jolt(new Vector2(6f, 0f));
+        for (int i = 1; i < 6; i++) jelly.Advance(i, 0, 0, Vector2.Zero, 0f, still: false);
+        var once = Show(pose, 0, 0, jelly);
+        Assert.NotEqual(normal, pose.Normal.ToArray());
+        Assert.NotEqual(glow, pose.Glow.ToArray());
+        for (int i = 0; i < 5; i++) Show(pose, 0, 0, jelly);
         Assert.Equal(once, pose.Place.ToArray());
         int moved = 0;
         for (int i = 0; i < still.Length; i++)
         {
-            var by = once[i] - still[i];
-            if (by == Vector3.Zero) continue;
-            moved++;
-            Assert.InRange(by.X, 0f, 3.001f);     // 원화의 9px 은 월드 3px 이다
-            Assert.InRange(by.Y, -2.001f, 0f);
-            Assert.InRange(Vector2.Distance(new Vector2(still[i].X, still[i].Y), new Vector2(0f, 35.3f)), 0f, 48f);     // 배 격자(가운데에서 100px)의 안쪽
+            float far = Vector3.Distance(once[i], still[i]), give = 0f;
+            for (int k = i * Fat.Holds; k < (i + 1) * Fat.Holds; k++) give += Fat.Flesh[Fat.Hold[k]].Give * Fat.Weight[k] / 255f;
+            if (far > .2f) moved++;
+            Assert.InRange(far, 0f, give < .02f ? .4f : 7f);
         }
-        Assert.InRange(moved, Mesh.Points / 50, Mesh.Points / 2);
+        Assert.InRange(moved, Mesh.Points / 10, Mesh.Points * 9 / 10);
         Assert.Equal(still, Show(pose, 0, 0));
+    }
+
+    /// <summary>점 하나만 따로 풀어도 온몸을 푼 것과 같은 자리다.</summary>
+    [Fact]
+    public void One_point_can_be_solved_alone()
+    {
+        var pose = new FleshPose(Mesh);
+        foreach (int frame in (int[])[0, 130, 300, 460])
+        {
+            pose.Solve(frame, 0);
+            for (int p = 0; p < Mesh.Points; p += 997) Assert.InRange(Vector3.Distance(new Vector3(pose.Bare.Slice(p * 3, 3)), Mesh.At(frame, p)), 0f, .01f);
+        }
     }
 
     [Fact]

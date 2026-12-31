@@ -10,7 +10,7 @@ using XnaVector4 = Microsoft.Xna.Framework.Vector4;
 namespace DiabloDefenceRemastered.Rendering;
 
 /// <summary>
-/// 모르덴의 실시간 3D 몸(2026-12-27). 스프라이트처럼 여덟 방향으로 끊고 <see cref="MordenBody"/> 의 장마다 자세 하나만 보인다(<see cref="FleshPose"/>). 배만 틱마다 출렁이고(<see cref="BellyJelly"/>) 살은 젖어 번들거린다.
+/// 모르덴의 실시간 3D 몸(2026-12-27). 스프라이트처럼 여덟 방향으로 끊고 <see cref="MordenBody"/> 의 장마다 자세 하나만 보인다(<see cref="FleshPose"/>). 온몸의 살은 틱마다 출렁이고(<see cref="FleshJelly"/>) 젖어 번들거린다.
 /// 화면의 화소와 1:1 인 판에 그려 유닛 그림으로 쓰므로 그림자·빛·테두리·가림은 다른 적과 같다. <see cref="Loading.ArtServices.Morden"/> 이 그가 나오는 층에서만 들고 있다.
 /// </summary>
 internal sealed class MordenFleshArt : IDisposable
@@ -18,13 +18,12 @@ internal sealed class MordenFleshArt : IDisposable
     public const string Boss = "rotfeast";
     private const int Width = 184, Height = 172, RootX = 92, RootY = 138;   // 판의 크기와 몸의 원점(월드 px)
     private const float Sunk = 4f;                                          // 발 자리는 몸의 원점보다 이만큼 아래다
-    private static readonly Vector2 Origin = new Vector2(84f, 112f) * CryptSheet.Morden.Density;   // 배 지도의 칸에서 몸의 원점(원화의 화소)
     private const int Fine = 2;                                             // 판의 화소 하나에 가로세로로 그리는 수
     private const float Rest = 4f;                                          // 시체의 살이 가라앉기를 기다리는 시간(초)
     private const float Around = 320f;                                      // 화면 밖 이만큼까지 그린다. 높이 뛰어도 발 자리는 바닥에 남는다
 
     /// <summary>파일에서 읽어 둔 것. 그래픽 장치 없이 작업 스레드에서 만든다.</summary>
-    public sealed record Raw(FleshMesh Mesh, FleshSkin[] Skins, BellyMap Belly, byte[] Shader);
+    public sealed record Raw(FleshMesh Mesh, FleshSkin[] Skins, FatMap Fat, Vector3[] Path, byte[] Shader);
 
     [StructLayout(LayoutKind.Sequential, Pack = 1)]
     private struct Moving : IVertexType
@@ -48,11 +47,11 @@ internal sealed class MordenFleshArt : IDisposable
         readonly VertexDeclaration IVertexType.VertexDeclaration => Declaration;
     }
 
-    private sealed class Life(uint key, FleshPose pose, BellyJelly jelly)
+    private sealed class Life(uint key, FleshPose pose, FleshJelly jelly)
     {
         public readonly uint Key = key;
         public readonly FleshPose Pose = pose;
-        public readonly BellyJelly Jelly = jelly;
+        public readonly FleshJelly Jelly = jelly;
         public RenderTarget2D? Plate, Relief;
         public float Per;                          // 칸의 월드 px 하나에 드는 판의 화소. 판의 화소는 화면의 화소와 1:1 이다
         public RectI Bounds;                       // 몸이 덮은 자리(판의 화소)
@@ -63,7 +62,8 @@ internal sealed class MordenFleshArt : IDisposable
 
     private readonly Effect _fx;
     private readonly FleshMesh _mesh;
-    private readonly BellyMap _map;
+    private readonly FatMap _map;
+    private readonly Vector3[] _path;
     private readonly Texture2D[] _skins = new Texture2D[FleshMesh.Directions];
     private readonly Texture2D _beard, _cloth, _noise;
     private readonly DynamicVertexBuffer _moving;
@@ -71,7 +71,6 @@ internal sealed class MordenFleshArt : IDisposable
     private readonly IndexBuffer _facets;
     private readonly Moving[] _build;
     private readonly RenderTargetBinding[] _targets = new RenderTargetBinding[2];
-    private readonly Vector2[] _warp = new Vector2[BellyJelly.Points * BellyJelly.Points];
     private readonly List<Life> _lives = [];
     private RenderTarget2D? _color, _data, _ink;
     private World? _world;
@@ -80,11 +79,11 @@ internal sealed class MordenFleshArt : IDisposable
     {
         string At(string rel) => Path.Combine(assets, rel);
         var skins = Task.Run(() => FleshSkin.Read(File.ReadAllBytes(At(FleshSkin.File))));
-        var belly = Task.Run(() => BellyMap.Read(File.ReadAllBytes(At(BellyMap.File))));
+        var fat = FatMap.Read(File.ReadAllBytes(At(FatMap.File)));
         using var file = File.OpenRead(At(FleshMesh.File));
         var mesh = FleshMesh.Read(file);
-        if (mesh.Poses != MordenBody.Frames || belly.Result.Frames != MordenBody.Frames) throw new InvalidDataException($"모르덴의 장 수가 다르다: 몸 {mesh.Poses}, 배 {belly.Result.Frames}");
-        return new Raw(mesh, skins.Result, belly.Result, File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, "Shaders", "Flesh.mgfxo")));
+        if (mesh.Poses != MordenBody.Frames) throw new InvalidDataException($"모르덴의 장 수가 다르다: {mesh.Poses}");
+        return new Raw(mesh, skins.Result, fat, FleshJelly.Trace(mesh, fat), File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, "Shaders", "Flesh.mgfxo")));
     }
 
     /// <summary>읽어 둔 것을 그래픽 메모리에 올린다. 못 읽었으면 null 이고, 그때는 적 정의의 기본 그림으로 그린다.</summary>
@@ -108,7 +107,7 @@ internal sealed class MordenFleshArt : IDisposable
 
     private MordenFleshArt(GraphicsDevice device, Raw raw)
     {
-        (_mesh, _map) = (raw.Mesh, raw.Belly);
+        (_mesh, _map, _path) = (raw.Mesh, raw.Fat, raw.Path);
         _fx = new Effect(device, raw.Shader);
         for (int d = 0; d < _skins.Length; d++) _skins[d] = Picture(device, raw.Skins[d]);
         _beard = Picture(device, raw.Skins[FleshMesh.Directions]);
@@ -216,9 +215,9 @@ internal sealed class MordenFleshArt : IDisposable
         {
             int column = FacingMath.ToColumn(facing, FleshMesh.Directions);
             var life = _lives.Find(l => l.Key == key);
-            if (life is null) _lives.Add(life = new Life(key, new FleshPose(_mesh), new BellyJelly(_map)));
+            if (life is null) _lives.Add(life = new Life(key, new FleshPose(_mesh), new FleshJelly(_mesh, _map, _path)));
             life.Seen = true;
-            life.Jelly.Advance(f.StageTick, frame, column, at, height, still);
+            life.Jelly.Advance(f.StageTick, frame, column, at / zoom, height / zoom, still);
             if (self is not null && self.FlinchTick > life.Struck)
             {
                 life.Struck = self.FlinchTick;
@@ -229,8 +228,7 @@ internal sealed class MordenFleshArt : IDisposable
             life.Drawn = true;
             if (done && life.Still && life.Per == zoom * scale) return;
             life.Pose.Solve(frame, column);
-            life.Jelly.Warp(column, frame, alpha, _warp);
-            life.Pose.Shake(_warp, _map.Centre(column, frame), _map.Radius(frame) * BellyJelly.Edge, Origin, CryptSheet.Morden.Density);
+            life.Pose.Shake(life.Jelly, alpha);
             life.Per = zoom * scale;
             Fill(life);
             Draw(device, batch, life, column, now);
