@@ -1866,7 +1866,7 @@ public interface IDataValidator { string Name { get; } void Validate(GameDefs de
   원거리 사격과 모르덴의 토하기·사방 분사·도약·돌진·독늪 솟구치기에 사용한다. 계약 `PatternDef.ClearSight`(WP1d).
 - 중간 보스도 `behaviors` 와 `patterns` 를 함께 가진다(정의 형이 이미 둘을 따로 가진다). 슬롯 = 정의 부품 + 패턴 합집합: 이셀라 11(`kite` + 두 페이즈의 패턴 10), 데스스핏 3, 슬러지 남작 3(패턴 2 + 죽음 훅) — 12 안.
   `kite` 의 "다가감"(`SeekHero`)은 정의 `movement` 대로 A* 를 탄다(4.4 `MoveIntent`), 물러남(`Away`)·멈춤(`Hold`)은 일반 궁수와 같다.
-- `rank: miniboss` 의 `damage` 는 쓰는 근접 부품이 없으면 0 이다(이셀라·데스스핏 — 몸이 닿아도 피해 없음, 기획 9.4). 정예 상자·금화·룬은 드롭 표 `dt_miniboss`(WP3)가 낸다.
+- `rank: miniboss` 의 `damage` 는 쓰는 근접 부품이 없으면 0 이다(이셀라·데스스핏 — 몸이 닿아도 피해 없음, 기획 9.4). `drop_behind`(px, 이셀라 64)가 있으면 드롭을 죽은 몸의 등 뒤로 비켜 놓는다. 쓰러진 몸과 유언하는 얼굴을 가리지 않게 하는 값이고, 등 뒤가 벽이면 비스듬한 쪽을 찾는다. 정예 상자·금화·룬은 드롭 표 `dt_miniboss`(WP3)가 낸다.
 - 해골 일으키기 두 번은 `hp_once` 패턴 둘이다(문턱 하나에 한 번씩). 불러낸 불타는 해골은 `summon` 의 등장 연출(`Emerging` 0.4s, 6.6)을 탄다.
   이셀라에도 `skeleton` 태그를 달지 않는다(위 해골왕과 같은 이유 — 대장 오라·호위 규칙의 대상이 아니다).
 
@@ -2665,7 +2665,7 @@ v0.7(사용자 결정 R, 기획 2.5·13.1): 스테이지 정의 하나가 **액�
 | `fire_clan` | `set_goatmace` · `red` + 발광 | `charge`, `spawn_group [5,7]` | — |
 | `corpse_spawn` | `set_zombie` · `grey`, ×0.65 | `chase_melee`(분열로만) | — |
 | `rotfeast` / `steelmace` | `set_rotfeast_remaster` ×1.6 + `MordenFleshArt` 3D 몸 / `set_goatmace` · `bhsm` ×1.4 + 붉은 발광 | 중간 보스 패턴(기획 v0.3 의 썩은 거인·타락한 기사 대장 그대로). 모르덴은 2026-12-25에 온몸 그림과 패턴을 새로 만들었다(아래 "모르덴의 몸") | — |
-| `blackash` | `set_blackash_remaster` ×1.5 + `IsellaFleshArt` 3D 몸 + 발광 | `kite` + 1페이즈 패턴 8, 2페이즈 7(기획 9.4). 2026-12-25에 온몸 그림과 패턴을 새로 만들었다(아래 "이셀라의 몸") | `CinderDrop`·`CinderSnipe`, `points.line`·`stagger` |
+| `blackash` | `set_blackash_remaster` ×1.5 + `IsellaFleshArt` 3D 몸 + 발광 | `kite` + 1페이즈 패턴 8, 2페이즈 7(기획 9.4). 2026-12-25에 패턴을, 2026-12-31에 몸을 새로 만들었다(아래 "이셀라의 몸") | `CinderDrop`·`CinderSnipe`, `points.line`·`stagger` |
 | `deathspit` (v0.5.3) | `set_acid` · `bfds` ×1.5 | `ground_hazard(trigger: cooldown)` + 패턴 `projectile_spread(pj_acid)` 둘(사방 / 부채 `clear_sight`) | — |
 | `baron_sludge` (v0.5.3) | `set_fat` · `bsm` ×1.5 | 패턴 `summon(mud_man)`·`melee_slam` + 예고, `split_on_death(mud_man)` | — |
 | `skeleton_king` / `butcher` | `set_sking` · `genrl` / `set_fatc` · `genrl` ×1.3 | 보스 패턴·페이즈(6.5) | — |
@@ -3275,15 +3275,19 @@ public sealed class ShopState
 - **거리 좁히기**(2026-12-26, 기획 9.4): `hurry`(`EnemyDef.Hurry` — `speed_mul`·`from`·`full`)는 추격하는 걸음을 `from` 부터 `full` 까지 서서히 빠르게 한다. 벽이 가로막으면 거리와 상관없이 가장 빠른 값이다.
   `pounce` 의 `chain` 은 이어 뛰는 횟수다. 박힌 주먹을 뽑는 순간 주인공이 `chain_from` 보다 멀면 다시 웅크려 뛰고, `follow_range` 안이면 자세를 다 되찾기 전에 끝내 주먹을 잇는다.
   `fist_blow` 의 `lunge` 는 겨누기를 멈춘 뒤 내딛는 거리다. `FistBlow.StartRange` 가 그만큼 먼 곳에서 시작하게 하고, `Footing` 이 판정과 그림에 같은 발자리를 준다.
-- **이셀라의 몸**(2026-12-25, 3D는 2026-12-28): 대기부터 죽음까지 1/15초 간격으로 349장이고, 게임은 `IsellaFleshArt`의 실시간 3D 몸을 그린다. 활은 늘 오른손, 뼈팔은 왼쪽이라 좌우 반전은 하지 않는다. `IsellaBody.Frame`이 행동 시계로 장을 고른다. 시각 0은 화살이 나가는 순간이고, 내려찍기는 베인 자리가 터지는 순간이다. 활·시위·촉·칼끝·눈의 자리는 동작 모형에서 뽑은 `IsellaBodyTable`에서 읽어 화살의 출발점과 이펙트(`EnemyMagic`·`CinderArt`)가 같은 표를 쓴다. 데이터의 예고·간격·회복 시간은 모두 1/15초의 배수로 맞췄다. 연사가 다섯 발보다 많으면 `Paced`가 가운데의 당김을 되풀이한다. 뛰어오른 높이는 그림에만 더하고 그림자·깊이·판정은 바닥에 남는다.
-  - 활을 놓으면 상체가 되밀리고(`IsellaBody.Kick`의 `Sway.Kick`), 연사에서는 시위를 당기는 왼쪽 어깨만 뒤로 간다(`Sway.Pull`). 몸을 다시 뽑지 않고 `IsellaMesh.Solve`가 점을 그만큼 옮긴다.
-  - `CinderArt`(`CinderCut.fx`)가 베인 자리와 폭발, 저격의 길, 꽂힌 화살, 활에 모이는 불, 광란 뒤의 잔상을 그린다. 난타의 칼이 긋는 순간은 `Wind`가 `KnightSlash.Band`로 `GraveSweep.Slash`에 보태고(`WindIn`·`WindOut`·`WindLife`), 셰이더의 `Cut`은 그 뒤에 달아오르는 금과 폭발만 그린다. 내려찍은 자국은 터지기 전 `Tighten`초 동안 `Tightest`까지 오므라들고(`Taut`) 불티가 빨려 들며(`Inhale`), 광란은 둘레의 불길을 감아 들인다(`Gather`). 셰이더를 못 읽으면 입자와 바닥 표시로 돌아간다. 검기와 고리는 `BladeWaveArt`·`ShockRingArt`에 `wave.ember`를 켜서 불빛으로 그린다.
+- **이셀라의 몸**(2026-12-25, 3D는 2026-12-28, 지금 몸은 2026-12-31): 대기부터 죽음까지 1/15초 간격으로 759장이고(1페이즈의 힘없는 동작과 2페이즈의 절도 있는 동작이 따로 있고, 1페이즈 쪽이 1.4배쯤 길다), 게임은 `IsellaFleshArt`의 실시간 3D 몸을 그린다. 활은 늘 오른손, 뼈팔은 왼쪽이라 좌우 반전은 하지 않는다. `IsellaBody.Frame`이 행동 시계로 장을 고른다. 시각 0은 화살이 나가는 순간이고, 내려찍기는 베인 자리가 터지는 순간이다. 활·시위·촉·칼끝·눈의 자리는 동작 모형에서 뽑은 `IsellaBodyTable`에서 읽어 화살의 출발점과 이펙트(`EnemyMagic`·`CinderArt`)가 같은 표를 쓴다. 데이터의 예고·간격·회복 시간은 모두 1/15초의 배수로 맞췄다. 연사 한 발의 길이는 1페이즈 4장, 2페이즈 3장이다(`VolleyBeat`). 연사가 다섯 발보다 많으면 `Paced`가 가운데의 당김을 되풀이한다. 뛰어오른 높이는 그림에만 더하고 그림자·깊이·판정은 바닥에 남는다.
+  - 활을 놓으면 상체가 되밀리고(`IsellaBody.Kick`의 `Sway.Kick`), 연사에서는 시위를 당기는 왼쪽 어깨만 뒤로 간다(`Sway.Pull`). 셰이더(`IsellaBones.fx`의 `Kick`)와 활의 빛, 화살이 떠나는 자리가 `IsellaBody.Recoil` 하나로 같이 밀린다.
+  - `CinderArt`(`CinderCut.fx`)가 베인 자리와 폭발, 저격의 길, 꽂힌 화살, 활에 모이는 불, 광란 뒤의 잔상을 그린다. 난타의 칼이 긋는 순간은 `Wind`가 `KnightSlash.Band`로 `GraveSweep.Slash`에 보태고(`WindIn`·`WindOut`·`WindLife`), 셰이더의 `Cut`은 그 뒤에 달아오르는 금과 폭발만 그린다. 내려찍은 자국은 터지기 전 `Tighten`초 동안 `Tightest`까지 오므라들고(`Taut`) 불티가 빨려 들며(`Inhale`), 광란은 둘레의 불길을 감아 들인다(`Gather`). 1페이즈에는 `Force`가 0.5라 불티·빛·연기의 속불·왜곡이 절반이고, 활은 빛나지 않고 `Ember`가 시위에 건 화살촉(`IsellaFleshArt.Heads`)의 불씨만 그린다. 불씨는 놓기 0.36초 전부터 달아오른다(`Left`). 쏘려는 순간 길이 막혀 그만두면(`IsellaBody.Faltered`) 준비를 세 장 되짚어 시위를 풀고 활을 늘어뜨리며 불씨도 꺼진다. 그림만의 일이라 그만두는 조건과 걸리는 시간은 그대로다. 셰이더는 `CutPS`의 `C.w`와 `BlastPS`의 `B.y`로 이 세기를 받는다. 셰이더를 못 읽으면 입자와 바닥 표시로 돌아간다. 검기와 고리는 `BladeWaveArt`·`ShockRingArt`에 `wave.ember`를 켜서 불빛으로 그린다.
   - 원화·동작 모형·프롬프트·최종 장은 `G:/Workspace/art-previews/DiabloDefenceRemastered/isella-moves-1225/`에 있다. 포장은 `tools/UnitScalePack/README.md`의 "이셀라의 3D 몸"을 본다.
-  - **3D 몸**(2026-12-28): 모르덴처럼 여덟 방향으로 끊고 장마다 자세 하나만 보인다. 2D 시트와 같은 장면을 나란히 견줘 확정하고 시트는 지웠다.
-    `own/bosses/isella.flesh`(`IsellaMesh`, 7MB)에 자세 349개가 점의 자리로 들어 있다. 몸통·다리·살이 있는 팔·활·화살통은 입체(9,983점)다. 망토·치마·머리채·얼굴·뼈팔은 대기 원화에서 오린 그림을 뼈대와 천 가닥에 묶은 격자(2,998점)다. 오린 그림은 방향마다 따로 있고, 장마다 어느 방향의 그림을 쓸지도 파일에 있다. 머리채가 크게 휘날리는 장에서는 따로 둔 띠로 바꿔 그린다.
-    그림은 `own/bosses/isella.skins`(`FleshSkin`)에 열일곱 장이고 그래픽 메모리 13.4MB다.
-    `IsellaPose.Solve`가 장이나 방향이 바뀔 때만 자세를 풀고, `Flesh.fx`의 `Paint`가 화면 화소와 1:1인 판에 두 곱으로 그린다. 원화의 명암을 그대로 쓰므로 빛을 새로 얹지 않고, 먹선과 그늘은 모르덴의 절반보다 옅다(`PaintInk`). 면의 방향을 넘기지 않아 방의 빛은 2D 유닛과 같은 방식으로 받는다. 시체도 같은 판을 쓴다. 연사는 시위를 놓을 때마다 허리 위를 뒤로 튕긴다. 얼마나 튕길지는 `IsellaBody.Kick`이 장 박자로 정하고, 몸과 오린 그림, 활의 빛과 화살이 떠나는 자리가 `IsellaBody.Recoil` 하나로 같이 밀린다.
-    읽고 내리는 때는 모르덴과 같다. 못 읽으면 `ISELLA mesh=off`를 남기고 `set_blackash_remaster`의 기본 그림으로 그린다.
+  - **3D 몸**(2026-12-31): 겉모습은 고개가 늘어진 완전한 언데드다. 오린 그림을 쓰던 2026-12-28의 몸(`IsellaMesh`, `isella.flesh`)은 지웠다.
+    `own/bosses/isella.rig`(`IsellaRig`, 3MB)에 점 15만 9천 개짜리 몸 하나와 장마다의 뼈 47개의 틀이 들어 있다. 점마다 여덟 방향에서 본 원화의 색이 있어, 부품이 몸에서 돌아간 만큼 옆 방향의 색을 섞는다(`IsellaBones.fx`의 `Share`). 그래서 방의 빛을 새로 얹지 않는다. 천과 머리카락의 그림 넷은 `own/bosses/isella.skins`에 있다.
+    몸은 여덟 방향으로 끊고 장마다 자세 하나만 보인다. 고개·턱·반가면·망토·치마·머리카락·사슬은 `IsellaRags`가 틱마다 풀어 이어서 움직이고, `IsellaWeave`가 그 점을 면으로 편다. 매단 자리와 부딪히는 몸은 한 장을 네 틱에 걸쳐 따라간다. 보이는 것만의 일이라 판정에는 쓰지 않는다.
+    화면 화소와 1:1인 판에 프레임마다 두 곱으로 그리고, 시체도 같은 판을 쓴다. 읽고 내리는 때는 모르덴과 같다. 못 읽으면 `ISELLA mesh=off`를 남기고 `set_blackash_remaster`의 기본 그림으로 그린다.
+  - **페이즈마다 다른 몸짓**(2026-12-31): 1페이즈는 줄에 매달린 듯 힘이 없고 쏘는 순간에만 힘이 든다. 2페이즈는 2026-12-25에 만든 절도 있는 동작이다. 구간의 장 수와 시각 0이 같아 쏘는 때와 판정은 달라지지 않는다. 어느 쪽인지는 `IsellaBody.Of(e)`가 고른다. 대기만 1페이즈 쪽이 두 배 길다.
+  - **2페이즈로 넘어감**(2026-12-31): 광란의 예고가 3.6초다(`IsellaBody.Rouse`). 방의 불이 꺼지고(`CinderArt.Hush`) 무릎이 꺾인다(`Kneel`). 가장 가까운 횃불에서 뜯긴 불줄기 하나가 활에 걸려(`CinderArt.Snare`) 활 쥔 팔부터 두 번 끌어 올리고(`Tugs`의 앞 둘), 줄을 놓으면(`LetGo`) 턱을 떨어뜨린 채 겨우 선다. 등이 다 펴져 멎고 세 장 뒤에 첫마디와 함께 고개를 단번에 들고(`Lifting`) 눈에 불이 켜진다(`Kindle`). 그동안은 다른 불을 비워 두고, 나머지 불길과 바닥의 불씨는 그 뒤에 옮겨붙는다(`Tugs`의 뒤 둘). 다 옮겨붙으면 터진다. 전환이 끝날 때까지 4.63초 동안 다치지 않는다. 그 뒤로는 죽을 때까지 고개를 들고 있다.
+  - **머리카락이 가리는 정도**: 얼굴 앞을 지나는 머리카락은 `IsellaRags.Part`가 난 쪽으로 민다. 늘어진 고개에서는 얼굴뼈가 조금 비치고(`Parted`), 든 고개에서는 얼굴이 드러난다(`Bared`). 위로 솟는 머리카락은 더 붙들어(`Sink`) 몸이 급히 일어서도 가볍게 뜨지 않는다.
+  - **말할 때의 턱**: `IsellaSpeech`가 녹음의 크기(`LevelEnvelope`)로 턱을 움직인다. 자막은 첫 줄의 `at`이 0보다 크면 그때 뜬다(`SoundPipeline`).
+  - **죽음**: 마지막으로 빈 시위를 당긴 다음 줄이 끊긴 인형처럼 무너진다(도구의 `fall.py`가 구운 장). 유언이 끝날 때까지 몸을 비추던 빛이 천천히 꺼지고(`IsellaFleshArt.Fading`), 불에 타 죽어도 다른 시체의 0.4배만 그을려 몸짓이 보인다.
   - 예전 이셀라의 `isella_bow` 원화, `boss_moves`의 도약 사격, `ossuary_motion`의 이셀라 6자세(26~31번째)는 게임이 더는 쓰지 않는다. `boss_moves.png`는 올리지도 않는다.
 - **도끼 해골의 3연타**(2026-12-25): `chase_melee`의 `combo`(`light`·`heavy` 피해 배율, `impact` 이펙트)가 있으면 한 번 휘두르는 대신 `AxeCombo`가 돈다. 이때 `cooldown`은 연타가 끝난 뒤 쉬는 시간이다. 몸은 `CryptSheet.BoneCombo`(`own/monsters/bone_combo.bc3`, 2페이지) 78장 × 5방향을 1/30초마다 넘기고 나머지 세 방향은 반전한다. 시각은 `BoneAxe` 하나이며 몸 그림, 내딛는 걸음, 소리, 날의 빛, 궤적, 충돌이 모두 여기서 나온다.
   - `BoneAxeTable`에는 1/60초마다 쥔 손과 날의 두 귀가 화면 어디에 있고 바닥에서 얼마나 들렸는지가 있다. `BoneAxe.Touches`는 두 틱 사이를 여섯으로 나눠 손에서 날 끝까지의 일곱 점을 바닥으로 내려 주인공의 원과 견준다. 세로는 눌린 바닥이라 1.4배로 편다. 막타는 찍은 뒤 끝점만 16px로 넓다.
@@ -3345,7 +3349,8 @@ public sealed class ShopState
 - 모르덴의 2페이즈 `dash.splash`(`{ "projectile", "count", "speed", "damage", "range": [최소, 최대] }`)는 `swamp`와 함께만 쓴다. `Dash.Stride`(84px)마다 디딘 발이 독 장판 안이면 `SwampStep` 신호를 내고 같은 자리에서 `EnemyShots.FireClear`로 양옆에 나눠 쏜다. 방향과 거리는 보스 ID·틱의 `StableHash`로 정해 월드 난수를 쓰지 않는다. 탄이 끝나면 `ProjectileLanded`(Subject = 투사체 정의)를 내며 `FxSystem.Splats`가 자국만 그린다. 비행 높이는 `RotAcidMotion.SpatterHeight`로 계산하고 판정은 지면 좌표를 쓴다. 뿌리는 탄막 `pj_rot_shot`도 같은 자국 신호를 내며 높이만 `ShotHeight`로 따로 계산한다. 두 작은 탄은 한꺼번에 많이 떠서 점광원 대신 `RotAcid.fx`의 `Glow`로 바닥 빛만 더한다.
 - `commit_on_warning`은 여러 파도에도 쓸 수 있다. 예고에서 고정한 방향으로 남은 파도까지 쏟고 시야를 다시 묻지 않는다.
 - 모르덴의 새 부품은 `FistBlow`·`Pounce`·`Submerge`·`Vomit`·`Linger`다. `FistBlow`는 틱마다 주먹과 팔뚝이 지나간 자리를 재서 닿은 몸만 때린다. `Vomit`은 토한 틱마다 겨눈 자리를 `Enemy.VomitAims`에 남기고 `VomitPath`로 줄기의 자리와 높이를 되짚으며, 판정과 그림이 같은 길을 읽는다. `Submerge`는 잠긴 동안 `LifeState.Emerging`이라 겨눌 수 없다. `Linger`는 동작이 나간 뒤 자세를 되찾는 시간이다.
-- 이셀라의 새 부품은 `CinderDrop`·`CinderSnipe`다. 둘 다 사라진 동안 `LifeState.Emerging`이고 `WakeTick`에 깨어나 자리를 옮긴다. `CinderDrop`은 떨어지기 시작하는 틱에 표적이 선 자리를 `ActionState.Point`에 고정하고, 칼질이 아니라 그 자리가 터지는 틱에 한 번만 피해를 준다. `chain`은 잇는 횟수, `pace`는 난타의 빠르기, `finish`는 마지막에 나가는 검기다. `CinderSnipe`는 같은 패턴에서 제 앞에 적힌 동작을 자리마다 되풀이하므로 화살과 길 폭발의 수치를 따로 두지 않는다. 옮길 자리는 표적의 옆과 뒤에서 사선이 트인 곳을 찾는다.
+- 이셀라의 새 부품은 `CinderDrop`·`CinderSnipe`다. 둘 다 사라진 동안 `LifeState.Emerging`이고 `WakeTick`에 깨어나 자리를 옮긴다. `CinderDrop`은 떨어지기 시작하는 틱에 표적이 선 자리를 `ActionState.Point`에 고정하고, 칼질이 아니라 그 자리가 터지는 틱에 한 번만 피해를 준다. `chain`은 잇는 횟수, `pace`는 난타의 빠르기(1보다 느리면 일어서는 것도 같이 느려진다), `finish`는 마지막에 나가는 검기다. `CinderSnipe`는 같은 패턴에서 제 앞에 적힌 동작을 자리마다 되풀이하므로 화살과 길 폭발의 수치를 따로 두지 않는다. 옮길 자리는 표적의 옆과 뒤에서 사선이 트인 곳을 찾는다.
+- `rest`(초, 적 정의와 페이즈 정의, 중간 보스만): 공격이 끝나면 `Enemy.RestUntil`까지 다음 공격을 고르지 않고 걷기만 한다. 체력 문턱의 한 번뿐인 공격은 쉬는 중에도 나온다. 페이즈가 물려받지 않으므로 이셀라의 2페이즈에는 쉼이 없다.
 - `telegraphed_blast`의 `points.line`은 겨눈 쪽으로 `radius` 간격마다 지점을 놓고 벽에서 끊는다. `stagger`는 지점마다 더 늦추는 시간이다.
 - `dash.leap`이 있으면 마지막 돌진은 표적보다 그만큼 앞에서 발을 박고(`follow_up_brace`) 뛰어올라 배로 떨어진다(`follow_up_time`). `spill`은 떨어진 자리에서 밀려 나가는 독물의 고리이고 `RotAcidMotion.Spilled`를 그림과 함께 쓴다.
 - 모르덴의 2페이즈 `dash.trail`은 실제 이동 거리가 장판 지름에 닿을 때마다 `GroundHazard`를 남긴다. 돌아올 때 같은 소유자·그룹의 장판이 한 틱 간격보다 오래 남았고 중심 간 거리가 반경의 1.5배보다 가까우면 생성을 건너뛴다. `tail`과 동시에 지정할 수 없다.
@@ -3832,7 +3837,7 @@ public readonly record struct CueEvent(int Tick, CueKind Kind, Vector2 Pos, IDef
   MonoGame 3.8.6 의 `SoundEffect(buffer, offset, …)` 는 OpenAL 에서 `offset` 을 무시한다. WAV 전체를 넘기면 머리글 44바이트가 소리로 나므로 표본만 담은 배열을 넘긴다. 이 때문에 효과음 295개 중 179개가 원본에 없던 '딱' 소리로 시작했다.
 - `WavTrim`과 `AudioTape`는 직접음에 EQ를 적용하지 않는다. 거리와 차폐에 따라 23·47·79ms의 짧은 반사를 섞고 파일 길이를 유지한다. 메뉴와 대사, 주인공의 제자리 시전에는 적용하지 않는다.
 - 보스 대사 중에는 주문(0.45)과 일반 몬스터 소리(0.50)를 낮춘다. 불타는 해골의 점화와 구울의 웅크림·도약(`Notice`)이 울리는 앞 0.3초에도 둘레를 조금 낮춘다. 보스 경보 중에는 일반 전투음을 줄인다. `SoundPipeline`이 선택한 배율을 재생 중인 단발음과 녹화에 함께 반영한다.
-- **말하는 순간의 보스 소리 `SpeechDuck`**(Core, 2026-12-28 재리뷰): 재생 중인 대사 파일의 지금 크기(`LevelEnvelope`)를 틱마다 읽어, 말이 나는 순간에만 보스 분류를 0.5배(예고음 0.7배), 주문을 0.75배 더 낮춘다. 0.03초에 낮추고 0.2초쯤에 되돌린다. 대사 구간 전체를 낮추지 않는 것은 대사가 싸움의 절반을 차지하기 때문이다. 이셀라의 조준 확정 때 대사를 0.63배로 줄이던 규칙은 대사를 가장 자주 묻던 자리라 없앴다. 마지막 길목이 닫히는 소리는 문지기 석상이 깨어나는 소리와 겹치므로 0.74배로 낸다(`SoundRouter.KnightShut`).
+- **말하는 순간의 보스 소리 `SpeechDuck`**(Core, 2026-12-28 재리뷰): 재생 중인 대사 파일의 지금 크기(`LevelEnvelope`)를 틱마다 읽어, 말이 나는 순간에만 보스 분류를 0.5배(예고음 0.7배), 주문을 0.75배 더 낮춘다. 0.03초에 낮추고 0.2초쯤에 되돌린다. 목소리가 작은 대사는 `sounds.json`의 `hush`(이셀라의 전환 대사 0.28)만큼 보스·주문·적의 소리를 더 낮춘다. 이런 대사는 말로 치는 크기의 문턱도 `hush`만큼 낮추고 되돌리기도 그만큼 늦춰, 힘없이 잦아드는 끝마디까지 들리게 한다. 예고음과 주인공의 소리는 그대로다. 대사 구간 전체를 낮추지 않는 것은 대사가 싸움의 절반을 차지하기 때문이다. 이셀라의 조준 확정 때 대사를 0.63배로 줄이던 규칙은 대사를 가장 자주 묻던 자리라 없앴다. 마지막 길목이 닫히는 소리는 문지기 석상이 깨어나는 소리와 겹치므로 0.74배로 낸다(`SoundRouter.KnightShut`).
 - 점화음은 적 핸들로 추적해 취소·사망·방 이동 시 중단한다. 투사체의 직접 충돌은 적중 이펙트, 벽 충돌은 `ProjectileLanded`, 저격 화살이 비껴가는 소리는 `LancePass`가 담당한다.
 - **합 조절 `MixBalance`**(Core, 2026-12-22 사용자 "출력초과를 방지하면서 사운드는 풍부하게"): 겹친 소리의 합이 출력 한계를 넘지 않게 한다. 두 단계다.
   1. 앱 틱마다, 그리고 새 소리를 튼 프레임마다 재생 중인 효과음·반복음·음악의 지금 크기를 모아 합을 어림한다. 크기는 파일마다 미리 구한 틱별 최댓값(`LevelEnvelope`)과 앱 틱으로 센 재생 위치로 안다. 다른 파일끼리는 제곱합, 같은 파일이 겹치면 그대로 더한다.
@@ -4051,7 +4056,7 @@ public interface IAutoplayDriver { AppTick Now { get; } bool Ready(IScene scene)
 
 ### 8.2 HUD (기획 12.1)
 
-- 보스 체력 막대를 그리는 동안에는 방 표시와 미니맵을 접고 맨 위에 보스 이름과 체력 막대를 배치한다. 이때 Tab으로 미니맵 설정이 바뀌지 않는다. 보스가 막대와 겹칠 때는 화면에 그린 몸의 경계와 막대 사이의 거리에 따라 금속 테와 채움을 옅게 한다. 미니맵·주문 칸·자막 바탕도 싸우는 몸과 겹치면 옅어진다. 방 이름과 메달 줄도 버티기·정리 단계에서 같은 규칙을 쓰되 글자는 덜 옅어진다(`CombatFade.Room`). 모두 `CombatFade`로 빨리 옅어졌다 늦게 돌아와 깜박이지 않는다. 정예 이름표의 높이는 `PlateMotion`이 적마다 이어 가고, 숲길 안내의 자리는 `RoadHintLayout`이 정한다. 셋은 그리는 것과 떼어 `UI/CombatLayout.cs`에 두어 화면 없이 시험한다.
+- 보스 체력 막대를 그리는 동안에는 방 표시와 미니맵을 접고 맨 위에 보스 이름과 체력 막대를 배치한다. 이때 Tab으로 미니맵 설정이 바뀌지 않는다. 보스가 막대와 겹칠 때는 화면에 그린 몸의 경계와 막대 사이의 거리에 따라 금속 테와 채움을 옅게 한다. 미니맵·주문 칸·자막 바탕도 싸우는 몸과 겹치면 옅어진다. 자막의 자리(아래, 가려지면 위)는 문장이 뜰 때 한 번 고르고 사라질 때까지 지킨다. 방 이름과 메달 줄도 버티기·정리 단계에서 같은 규칙을 쓰되 글자는 덜 옅어진다(`CombatFade.Room`). 모두 `CombatFade`로 빨리 옅어졌다 늦게 돌아와 깜박이지 않는다. 정예 이름표의 높이는 `PlateMotion`이 적마다 이어 가고, 숲길 안내의 자리는 `RoadHintLayout`이 정한다. 셋은 그리는 것과 떼어 `UI/CombatLayout.cs`에 두어 화면 없이 시험한다.
 - 제단이 있는 맵(`World.Road.Altar`, 제사장)에서는 `Hud.DrawCalm`이 장소 이름·미니맵·줄어든 기력만 그린다. 기력 막대는 `UiCanvas.Opacity`(그 뒤 그리는 모든 것에 곱하는 투명도, `Begin`마다 1)로 나타나고 사라진다.
 - 레벨업·상자 창이 맨 위에 있으면 `PlayScene`은 자막을 그리지 않고, 창이 배경을 어둡게 한 뒤 `PlayScene.DrawSubtitle`로 직접 그린다.
 

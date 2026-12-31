@@ -38,6 +38,34 @@ public sealed class IsellaCinderTests
         return e;
     }
 
+    /// <summary>1페이즈에는 공격 하나를 마치면 숨을 고르며 걷기만 한다. 광란부터는 쉬지 않는다.</summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void She_rests_between_attacks_only_before_the_frenzy(bool enraged)
+    {
+        var t = Arena();
+        var e = Wp4Defs.Spawn(t, "blackash", t.Hero.Pos + Vector2.UnitX * 200f, source: SpawnSource.Miniboss);
+        if (enraged)
+        {
+            e.Hp = e.MaxHp * .49f;
+            Assert.True(BossKit.StepUntil(t, () => e.PhaseIdx == 1 && BossWarningArt.Current(e, includeRecovery: true)?.Def.Id == "frenzy", 60));
+        }
+        var gaps = new List<int>();
+        int ended = -1;
+        for (int i = 0; i < 3600; i++)
+        {
+            bool was = e.Action.Active;
+            t.Step();
+            if (was && !e.Action.Active) ended = t.World.Tick;
+            else if (!was && e.Action.Active && ended >= 0) gaps.Add(t.World.Tick - ended);
+        }
+        Assert.InRange(gaps.Count, enraged ? 14 : 8, 60);
+        if (enraged) Assert.InRange(gaps.Min(), 0, 6);
+        else Assert.InRange(gaps.Min(), MathX.SecondsToTicks(e.Def.Rest, World.Dt) - 2, 80);
+        Assert.InRange(e.Def.Rest, .6f, 1.2f);
+    }
+
     [Theory]
     [InlineData(false, 1)]
     [InlineData(true, 3)]
@@ -120,9 +148,9 @@ public sealed class IsellaCinderTests
             var fall = Assert.Single(Drop(false, dir, distance, (_, _) => Vector2.Zero));
             Assert.InRange(Vector2.Distance(fall.From, fall.Center), 24f, 62f);
             Assert.Equal(fall.HeroAtStart, fall.Center);
-            Assert.InRange(fall.Hidden, .45f, .55f);
-            // 칼질이 이어지는 1.27초 동안에는 다치지 않고, 베인 자리가 터지는 바로 그 틱에만 맞는다.
-            Assert.InRange(fall.BurstAt, IsellaBody.Lead - .03f, IsellaBody.Lead + .03f);
+            Assert.InRange(fall.Hidden, .6f, .7f);
+            // 칼질이 이어지는 1.58초 동안에는 다치지 않고, 베인 자리가 터지는 바로 그 틱에만 맞는다.
+            Assert.InRange(fall.BurstAt, IsellaBody.Lead / .8f - .03f, IsellaBody.Lead / .8f + .03f);
             Assert.Equal(fall.BurstAt, fall.HitAt);
         });
     }
@@ -131,7 +159,7 @@ public sealed class IsellaCinderTests
     public void Running_or_rolling_out_during_the_slashes_escapes_the_burst(bool enraged)
     {
         // 내려서는 것을 보고 0.25초 만에 달리거나, 터지기 직전에 한 번 구른다.
-        float lead = enraged ? IsellaBody.Lead / 1.3f : IsellaBody.Lead;
+        float lead = IsellaBody.Lead / (enraged ? 1.3f : .8f);
         Assert.All(Directions, dir => Assert.All(Drop(enraged, dir, 220f, (t, away) => t >= .25f && t < lead ? away * Run : Vector2.Zero), f => Assert.Equal(-1f, f.HitAt)));
         Assert.All(Directions, dir => Assert.All(Drop(enraged, dir, 220f, (t, away) => t >= lead - .34f && t < lead - .04f ? away * Roll : Vector2.Zero), f => Assert.Equal(-1f, f.HitAt)));
     }
@@ -153,9 +181,9 @@ public sealed class IsellaCinderTests
         });
     }
 
-    /// <summary>다 터진 뒤 일어서는 동안은 다칠 수 있고 움직이지 않는다. 2페이즈에도 이 틈은 줄지 않는다.</summary>
+    /// <summary>다 터진 뒤 일어서는 동안은 다칠 수 있고 움직이지 않는다. 힘없는 1페이즈에는 더 더디게 일어서고, 칼질이 빨라지는 2페이즈에도 이 틈은 줄지 않는다.</summary>
     [Theory, InlineData(false), InlineData(true)]
-    public void Rising_leaves_the_same_opening_in_both_phases(bool enraged)
+    public void Rising_always_leaves_an_opening(bool enraged)
     {
         var t = Arena();
         var e = Begin(t, "ambush", enraged, Vector2.UnitX, 220f);
@@ -166,7 +194,8 @@ public sealed class IsellaCinderTests
         var at = e.Pos;
         int open = 0;
         for (; open < 120 && e.Action.Active; open++) t.Step();
-        Assert.InRange(open * World.Dt, IsellaBody.Rise - .04f, IsellaBody.Rise + .04f);
+        float rise = enraged ? IsellaBody.Rise : IsellaBody.Rise / .8f;
+        Assert.InRange(open * World.Dt, rise - .04f, rise + .04f);
         Assert.InRange(Vector2.Distance(at, e.Pos), 0f, 4f);   // 주인공과 겹치지 않게 밀리는 몇 px
     }
 

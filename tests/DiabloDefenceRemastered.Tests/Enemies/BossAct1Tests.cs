@@ -43,7 +43,7 @@ public sealed class BossAct1Tests
         foreach (var e in archers)
         {
             Assert.True(BossKit.StepUntil(t, () => BossWarningArt.Current(e)?.Def.Id == "frenzy" || e.PhaseIdx > 0 && !e.Action.Active && t.World.Tick > e.InvulnUntilTick, 120));
-            Assert.True(BossKit.StepUntil(t, () => !e.Action.Active, 200));
+            Assert.True(BossKit.StepUntil(t, () => !e.Action.Active, 420));
             Assert.Equal(1, e.PhaseIdx);
         }
     }
@@ -283,9 +283,11 @@ public sealed class BossAct1Tests
         var ash = Spawn(t, "blackash", t.Hero.Pos + new Vector2(180, 0), SpawnSource.Miniboss);
         var guard = Spawn(t, "burning_dead", t.Hero.Pos - new Vector2(0, 70), SpawnSource.Summon);
         guard.Summoner = ash.Id;
+        var post = guard.Pos;
         t.Step(2);
         Assert.Equal("fire_trap", BossWarningArt.Current(ash)?.Def.Id);
-        Assert.True(BossKit.StepUntil(t, () => Rec(t).Telegraphs.Any(m => m.Blast.Damage > 0)));
+        // 1페이즈 예고가 길어 졸개가 먼저 주인공에게 붙는다. 제자리에 세워 두고 방향만 본다.
+        Assert.True(BossKit.StepUntil(t, () => { guard.Pos = post; return Rec(t).Telegraphs.Any(m => m.Blast.Damage > 0); }));
         Assert.Contains(Rec(t).Telegraphs, m => m.Blast.Damage > 0 && Vector2.Distance(m.Pos, t.Hero.Pos + new Vector2(0, 98)) < 1f);
     }
 
@@ -1252,14 +1254,14 @@ public sealed class BossAct1Tests
             var t = World();
             var ash = Spawn(t, "blackash", t.Hero.Pos + new Vector2(250, 0), SpawnSource.Miniboss);
             bool Firing() => BossWarningArt.Current(ash)?.Def.Id == "volley" && ash.Action.Stage == 1;
-            for (int i = 0; i < 600 && !Firing(); i++) t.Step();
+            for (int i = 0; i < 1500 && !Firing(); i++) t.Step();
             Assert.True(Firing());
             var shots = Rec(t).Projectiles;
             var before = shots.Count;
             var start = ash.Pos;
             var waves = new List<int>();
             t.PlaceHero(start - Vector2.UnitX * 38f);
-            for (int i = 1; i <= 160 && Firing(); i++)
+            for (int i = 1; i <= 220 && Firing(); i++)
             {
                 if (pursue) t.PlaceHero(ash.Pos - Vector2.UnitX * 38f);
                 var n = shots.Count;
@@ -1283,7 +1285,7 @@ public sealed class BossAct1Tests
                 continue;
             }
             Assert.True(waves[0] > 12);
-            for (int i = 1; i < waves.Count; i++) Assert.Equal(12, waves[i] - waves[i - 1]);
+            for (int i = 1; i < waves.Count; i++) Assert.Equal(16, waves[i] - waves[i - 1]);
             Assert.All(shots.Skip(before), p => Assert.True(Vector2.Distance(p.Pos, t.Hero.Pos) >= 48f));
         }
     }
@@ -1353,7 +1355,7 @@ public sealed class BossAct1Tests
         var t = World();
         t.World.Presentation.Enabled = true;
         var ash = Spawn(t, "blackash", t.Hero.Pos + new Vector2(220, 0), SpawnSource.Miniboss);
-        for (int i = 0; i < 600 && BossWarningArt.Current(ash)?.Def.Id != "piercing_shot"; i++) t.Step();
+        for (int i = 0; i < 1500 && BossWarningArt.Current(ash)?.Def.Id != "piercing_shot"; i++) t.Step();
         var marks = new List<BossMark>();
         BossWarningArt.Collect(t.World, ash, marks);
         var line = Assert.Single(marks);
@@ -1362,14 +1364,14 @@ public sealed class BossAct1Tests
         Assert.True(Vector2.Distance(line.From, line.To) > 300f);
         var target = t.Hero.Pos + new Vector2(0, 64);
         t.PlaceHero(target);
-        t.Step(60);
+        t.Step(80);
         marks.Clear();
         BossWarningArt.Collect(t.World, ash, marks);
         var charged = Assert.Single(marks);
         var locked = Assert.Single(t.World.Presentation.Cues.AsSpan().ToArray(), c => c.Kind == CueKind.IsellaLock);
         var draw = Assert.Single(t.World.Presentation.Cues.AsSpan().ToArray(), c => c.Kind == CueKind.IsellaDraw);
         Assert.Equal(ash.Id, draw.Source);
-        Assert.InRange(locked.Tick - draw.Tick, 54, 56);
+        Assert.InRange(locked.Tick - draw.Tick, 74, 76);
         Assert.InRange(t.World.Tick - locked.Tick, 2, 7);
         Assert.InRange(charged.Progress, .85f, 1f);
         var aim = Vector2.Normalize(charged.To - charged.From);
@@ -1394,17 +1396,17 @@ public sealed class BossAct1Tests
     {
         var t = World();
         var ash = Spawn(t, "blackash", t.Hero.Pos + new Vector2(220, 0), SpawnSource.Miniboss);
-        for (int i = 0; i < 600 && BossWarningArt.Current(ash)?.Def.Id != "piercing_shot"; i++) t.Step();
+        for (int i = 0; i < 1500 && BossWarningArt.Current(ash)?.Def.Id != "piercing_shot"; i++) t.Step();
         Assert.Equal("piercing_shot", BossWarningArt.Current(ash)?.Def.Id);
         t.Hero.MoveSpeed = speed;
         t.World.Command = new PlayerCommand(Vector2.UnitY);
-        t.Step(58);
+        t.Step(78);
         var locked = ash.Action.Dir;
         var atLock = t.Hero.Pos;
         var marks = new List<BossMark>();
         BossWarningArt.Collect(t.World, ash, marks);
         var mark = Assert.Single(marks);
-        Assert.InRange(ash.Action.Point.Y - atLock.Y, 23f, 72f);
+        Assert.InRange(ash.Action.Point.Y - atLock.Y, 23f, 96f);
         var shots = Rec(t).Projectiles;
         int before = shots.Count;
         for (int i = 0; i < 20 && shots.Count == before; i++) t.Step();
@@ -1434,8 +1436,11 @@ public sealed class BossAct1Tests
         Assert.Equal("raise_75", BossWarningArt.Current(ash)?.Def.Id);
         Assert.True(BossKit.StepUntil(t, () => Summoned(t, ash) > 0, 60));
         Assert.Equal(4, Summoned(t, ash));
+        var early = Risen();
         Enrage(t, ash);
-        Assert.InRange(Summoned(t, ash), 5, 8);   // 먼저 나온 시체는 그사이 터졌을 수 있다
+        Assert.Equal(4, Risen().Except(early).Count());   // 먼저 나온 시체는 전환 동안 터졌을 수 있다
+
+        List<EntityId> Risen() => [.. t.World.Enemies.Items.ToArray().Where(e => e.Summoner == ash.Id).Select(e => e.Id)];
     }
 
     /// <summary>한 방에 절반 아래로 떨어져 첫 소환이 끊겨도 광란의 폭발이 시체를 깨운다.</summary>
@@ -1462,7 +1467,9 @@ public sealed class BossAct1Tests
         var ash = Spawn(t, "blackash", t.Hero.Pos + new Vector2(80, 0), SpawnSource.Miniboss);
         ash.Hp = ash.MaxHp * .49f;
         Assert.True(BossKit.StepUntil(t, () => BossWarningArt.Current(ash)?.Def.Id == "frenzy", 30));
-        Assert.True(BossKit.StepUntil(t, () => ash.Action.Stage > 0, 90));
+        int began = t.World.Tick;
+        Assert.True(BossKit.StepUntil(t, () => ash.Action.Stage > 0, 240));
+        Assert.InRange((t.World.Tick - began) * Core.Sim.World.Dt, IsellaBody.Rouse - .1f, IsellaBody.Rouse + .1f);   // 무너졌다 끌려 일어나는 연출이 끝나는 때
         Assert.True(ash.InvulnUntilTick > t.World.Tick);
         Assert.True(t.Hero.Hp < t.Hero.MaxHp);
         Assert.Single(Rec(t).Projectiles, p => p.Def.Id == "pj_ember_ring");
@@ -1508,20 +1515,20 @@ public sealed class BossAct1Tests
         var t = World();
         var ash = Spawn(t, "blackash", t.Hero.Pos + new Vector2(260f, 0f), SpawnSource.Miniboss);
         var rec = Rec(t);
-        // 옆 260px에서 관통 사격·불비 후 연사(3발 24° × 5번, 9), 그다음 부채(5발 ±30°, 10). 모두 시야 조건 표시
+        // 옆 260px에서 관통 사격·불비 사이에 연사(3발 24° × 5번, 9)와 부채(5발 ±30°, 10)가 나온다. 모두 시야 조건 표시
         var volleys = new List<List<EnemyProjectileSpawn>>();
         List<EnemyProjectileSpawn>? fan = null;
-        for (var i = 0; i < 900 && fan is null; i++)
+        for (var i = 0; i < 3000 && (fan is null || volleys.Count < 5); i++)
         {
             var before = rec.Projectiles.Count;
             t.Step();
             var added = rec.Projectiles.Skip(before).Where(p => p.Def.Id == "pj_ash_arrow").ToList();
             if (added.Count == 3) volleys.Add(added);
-            else if (added.Count == 5) fan = added;
+            else if (added.Count == 5) fan ??= added;
         }
         Assert.Equal(5, volleys.Count);
         Assert.All(volleys, v => Assert.InRange(Spread(v), 23.5f, 24.5f));
-        Assert.All(volleys, v => Assert.All(v, p => Assert.Equal((Boss(t, 9), 240f, true), (p.Damage, p.Speed, p.SightGated))));
+        Assert.All(volleys, v => Assert.All(v, p => Assert.Equal((Boss(t, 9), 205f, true), (p.Damage, p.Speed, p.SightGated))));
         Assert.NotNull(fan);
         Assert.All(fan!, p => Assert.True(p.SightGated));
         Assert.InRange(Spread(fan!), 59f, 61f);

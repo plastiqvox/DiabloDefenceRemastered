@@ -3,10 +3,11 @@ using DiabloDefenceRemastered.Core.Sim.Enemies.Parts;
 
 namespace DiabloDefenceRemastered.Core.Art;
 
-/// <summary>이셀라의 몸. 대기부터 죽음까지의 장을 시뮬레이션 시계로 고르고, 3D 몸(<see cref="IsellaMesh"/>)과 화살, 이펙트가 같은 장과 자리표를 쓴다.</summary>
+/// <summary>이셀라의 몸. 대기부터 죽음까지의 장을 시뮬레이션 시계로 고르고, 3D 몸(<see cref="IsellaRig"/>)과 화살, 이펙트가 같은 장과 자리표를 쓴다.</summary>
 /// <remarks>
 /// 자리는 몸 좌표(오른쪽, 앞, 위)이고 바라보는 쪽으로 돌려 쓴다. 활은 늘 오른손, 뼈팔은 왼쪽이라 좌우 반전 없이 여덟 방향을 모두 둔다.
 /// 시각 0 은 화살이 나가는 순간이다. 사라지기는 사라지는 순간, 내려찍기는 베인 자리가 한꺼번에 터지는 순간이 0 이다.
+/// 1페이즈에는 줄에 매달린 듯 힘없는 동작(<see cref="Limp"/>)을, 광란부터는 절도 있는 동작을 쓴다. 힘없는 쪽은 준비하고 추스르는 데 1.4배쯤 걸리고, 놓는 순간의 반동만 똑같이 날카롭다.
 /// </remarks>
 public static partial class IsellaBody
 {
@@ -14,13 +15,35 @@ public static partial class IsellaBody
 
     public static readonly MordenBody.Clip Idle = new(0, 24, 0f), Walk = new(24, 16, 0f), Back = new(40, 16, 0f), Fan = new(56, 22, -10 * F),
         Volley = new(78, 35, -8 * F), Snipe = new(113, 34, -17 * F), Leap = new(147, 20, -7 * F), Rain = new(167, 22, -10 * F), Ember = new(189, 22, -11 * F),
-        Raise = new(211, 24, -9 * F), Frenzy = new(235, 29, -13 * F), Die = new(264, 39, 0f), Gone = new(303, 12, -10 * F), Drop = new(315, 34, -19 * F);
-    public const int Frames = 349;
+        Raise = new(211, 24, -9 * F), Frenzy = new(235, 70, -Rouse), Die = new(305, 39, 0f), Gone = new(344, 12, -10 * F), Drop = new(356, 34, -19 * F);
+    /// <summary>1페이즈의 동작.</summary>
+    public static readonly Moves Limp = new(new(390, 48, 0f), new(438, 16, 0f), new(454, 16, 0f), new(470, 31, -14 * F), new(501, 48, -12 * F), new(549, 44, -22 * F), new(593, 22, -9 * F),
+        new(615, 31, -14 * F), new(646, 30, -15 * F), new(676, 33, -13 * F), new(709, 16, -14 * F), new(725, 34, -19 * F));
+    /// <summary>광란부터의 동작.</summary>
+    public static readonly Moves Firm = new(Idle, Walk, Back, Fan, Volley, Snipe, Leap, Rain, Ember, Raise, Gone, Drop);
+    public const int Frames = 759;
+
+    /// <summary>한 페이즈가 쓰는 동작 한 벌.</summary>
+    public sealed record Moves(MordenBody.Clip Idle, MordenBody.Clip Walk, MordenBody.Clip Back, MordenBody.Clip Fan, MordenBody.Clip Volley, MordenBody.Clip Snipe, MordenBody.Clip Leap,
+        MordenBody.Clip Rain, MordenBody.Clip Ember, MordenBody.Clip Raise, MordenBody.Clip Gone, MordenBody.Clip Drop);
+
+    public static Moves Of(Enemy e) => e.PhaseIdx == 0 ? Limp : Firm;
+
+    /// <summary>2페이즈로 넘어가는 시간(광란의 예고). 무너져 무릎을 꿇었다가 활에 걸린 첫 불줄기에 팔부터 끌려 일어나고, 고개를 들어 한마디 하는 동안 불이 옮겨붙어 터진다.</summary>
+    public const float Rouse = 54 * F;
+    /// <summary>전환이 시작된 뒤 무릎이 바닥에 닿는 때와, 고개를 들기 시작하는 때, 눈에 불이 켜지는 때.</summary>
+    public const float Kneel = 4 * F, Lifting = 1.60f, Kindle = 1.88f;
+    /// <summary>몸이 줄에 채이듯 들리는 때. 앞의 둘은 활에 걸린 첫 불줄기가 팔을 끌어 올리는 때이고, 뒤의 둘은 불이 활에 마저 옮겨붙는 때다. 그 사이, 등이 다 펴져 멎고 세 장 뒤에 고개만 든다. 등과 함께 올라오면 뒤에서는 활에 가려 고개를 드는 줄 모른다.</summary>
+    public static ReadOnlySpan<float> Tugs => [9f * F, 15f * F, 33f * F, 39f * F];
+    /// <summary>첫 불줄기가 활을 놓는 때.</summary>
+    public const float LetGo = 17.4f * F;
 
     /// <summary>뒤로 뛰어 화살을 놓기까지와, 발이 땅에 닿기까지.</summary>
     public const float LeapShot = 4 * F, LeapLand = 7.6f * F;
-    /// <summary>연사 한 발의 간격(초). 그림의 시위 박자다.</summary>
-    public const float VolleyBeat = 3 * F;
+    /// <summary>연사 한 발의 간격(장). 그림의 시위 박자다.</summary>
+    private const int Beat = 3, LimpBeat = 4;
+    /// <summary>연사 한 발의 간격(초).</summary>
+    public static float VolleyBeat(Enemy e) => (e.PhaseIdx == 0 ? LimpBeat : Beat) * F;
     private const int VolleyShots = 5;
 
     /// <summary>내려오기 시작해 베인 자리가 터지기까지, 발이 땅에 닿기까지, 다 일어서기까지.</summary>
@@ -31,68 +54,81 @@ public static partial class IsellaBody
     public static int Frame(Enemy e, PatternAbility? pattern, int tick)
     {
         ref readonly var a = ref e.Action;
+        var moves = Of(e);
         if (!a.Active || pattern is null)
         {
             var walking = e.Anim.Clip == ClipKind.Walk;
             var set = e.CurrentSprites;
-            if ((walking ? set.Clips.Walk : set.Clips.Idle) is not { } clip) return Idle.Start;
+            if ((walking ? set.Clips.Walk : set.Clips.Idle) is not { } clip) return moves.Idle.Start;
             float phase = e.Anim.Time / MathF.Max(.01f, clip.Sprite.Def.Frames * (clip.FrameTime ?? set.FrameTime));
-            if (!walking) return Idle.Loop(phase);
+            // 시계는 힘없는 대기의 길이로 돈다. 절도 있는 대기는 그 절반이라 두 번 되풀이한다.
+            if (!walking) return moves.Idle.Loop(phase * Limp.Idle.Count / moves.Idle.Count);
             // 겨눈 쪽과 반대로 걸으면 활을 든 채 뒷걸음질한다.
-            return (Vector2.Dot(e.Vel, e.Facing) < 0f ? Back : Walk).Loop(phase);
+            return (Vector2.Dot(e.Vel, e.Facing) < 0f ? moves.Back : moves.Walk).Loop(phase);
         }
         float warning = pattern.Def.Telegraph?.Time ?? 0f;
-        float windup = MathF.Min(a.T - warning, -.002f);
-        if (a.Stage == RetreatShot.EscapeStage) return Leap.At(a.T - LeapShot);
+        float spent = Faltered(a, warning), windup = spent < 0f ? MathF.Min(a.T - warning, -.002f) : Undone(spent);
+        if (a.Stage == RetreatShot.EscapeStage) return moves.Leap.At(a.T - LeapShot);
         switch (pattern.Actions)
         {
             case [RetreatShot]:
-                return Leap.At((a.Stage == 0 ? windup : a.T) - LeapShot);
+                return moves.Leap.At((a.Stage == 0 || spent >= 0f ? windup : a.T) - LeapShot);
             case [CinderDrop]:
-                return a.Stage == 0 ? Gone.At(windup) : a.Sub switch
+                return a.Stage == 0 || spent >= 0f ? moves.Gone.At(windup) : a.Sub switch
                 {
-                    CinderDrop.Rising or CinderDrop.Hidden => Gone.At(MathF.Max(0f, a.T)),
-                    CinderDrop.Crouching => Gone.At(MathF.Min(a.T - CinderDrop.Crouch, -.002f)),
-                    _ => Drop.At(a.T - Lead)
+                    CinderDrop.Rising or CinderDrop.Hidden => moves.Gone.At(MathF.Max(0f, a.T)),
+                    CinderDrop.Crouching => moves.Gone.At(MathF.Min(a.T - CinderDrop.Crouch, -.002f)),
+                    _ => moves.Drop.At(a.T - Lead)
                 };
             case [.., CinderSnipe relocate] when a.Stage == 1:
-                return Snipe.At(a.Sub switch
+                return moves.Snipe.At(a.Sub switch
                 {
                     CinderSnipe.Drawing => MathF.Min(a.T - relocate.Params.Draw, -.002f),
                     CinderSnipe.Loosed => a.T,
                     _ => CinderSnipe.Recoil
                 });
             case [Barrage { Params.KeepDistance: true }] when a.Stage < 2 && a.Point != Vector2.Zero:
-                return Back.Loop(tick * World.Dt / (12 * F));
+                return moves.Back.Loop(tick * World.Dt / (12 * F));
         }
-        // 쏠 순간에 가려 그만두면 겨눈 자세에서 멎는다.
-        float t = a.Stage == 0 || a.ActionIndex < 0 ? windup : (tick - a.BeginTick) * World.Dt;
+        // 쏠 순간에 가려 그만두면 시위를 되돌려 놓고 활을 늘어뜨린다.
+        float t = a.Stage == 0 || spent is >= 0f and < Slack ? windup : spent >= 0f ? spent + Last(pattern, e) : (tick - a.BeginTick) * World.Dt;
         return pattern.Def.Id switch
         {
-            "fire_fan" => Fan.At(t),
-            "volley" or "blazing_volley" => Volley.At(Paced(pattern, t)),
-            "piercing_shot" => Snipe.At(t),
-            "fire_rain" => Rain.At(t),
-            "fire_trap" => Ember.At(t),
+            "fire_fan" => moves.Fan.At(t),
+            "volley" or "blazing_volley" => moves.Volley.At(Paced(pattern, VolleyBeat(e), t)),
+            "piercing_shot" => moves.Snipe.At(t),
+            "fire_rain" => moves.Rain.At(t),
+            "fire_trap" => moves.Ember.At(t),
             "frenzy" => Frenzy.At(t),
-            _ => Raise.At(t)
+            _ => moves.Raise.At(t)
         };
     }
 
+    private const float Slack = 3 * F, Unbend = 1.4f;
+
+    /// <summary>쏠 순간에 가려 그만둔 뒤 흐른 시간(초). 그만둔 것이 아니면 음수.</summary>
+    public static float Faltered(in ActionState a, float warning) => a is { Active: true, Stage: 2, ActionIndex: < 0 } ? MathF.Max(0f, a.T - warning) : -1f;
+
+    // 그만둔 뒤에는 준비를 조금 빠르게 되짚는다.
+    private static float Undone(float spent) => -.002f - spent * Unbend;
+
+    // 활을 내리는 그림이 시작되는 때. 연사는 마지막 발 뒤에 내린다.
+    private static float Last(PatternAbility pattern, Enemy e) => pattern.Def.Id is "volley" or "blazing_volley" && pattern.Actions[0] is Barrage rapid ? (rapid.Params.Waves - 1) * VolleyBeat(e) : 0f;
+
     // 다섯 발보다 많이 쏘면 가운데의 당김을 되풀이하고, 마지막 발부터는 활을 내리는 그림으로 이어진다.
-    private static float Paced(PatternAbility pattern, float t)
+    private static float Paced(PatternAbility pattern, float beat, float t)
     {
         if (t <= 0f || pattern.Actions[0] is not Barrage { Params: { Waves: > VolleyShots } rapid }) return t;
         const int middle = 2;
-        float extra = (rapid.Waves - VolleyShots) * VolleyBeat, loop = middle * VolleyBeat;
+        float extra = (rapid.Waves - VolleyShots) * beat, loop = middle * beat;
         if (t < loop) return t;
-        return t < loop + extra ? loop + MathF.Max(0f, (t - loop + 1e-4f) % VolleyBeat - 1e-4f) : t - extra;
+        return t < loop + extra ? loop + MathF.Max(0f, (t - loop + 1e-4f) % beat - 1e-4f) : t - extra;
     }
 
-    // 연사 한 발의 세 장(놓은 순간, 돌아옴, 다시 당기며 숙임)과 마지막 발 뒤의 네 장.
-    private static readonly float[] Shot = [1f, .3f, -.3f], Final = [1.8f, 1.2f, .55f, .2f];
+    // 연사 한 발의 장(놓은 순간, 돌아옴, 다시 당기며 숙임)과 마지막 발 뒤의 네 장. 1페이즈는 한 장을 더 처져 있는다.
+    private static readonly float[] Shot = [1f, .3f, -.3f], LimpShot = [1f, .35f, -.35f, -.25f], Final = [1.8f, 1.2f, .55f, .2f];
     // 시위를 당기는 쪽 어깨가 뒤로 빠지는 만큼. 마지막 발 뒤에는 앞으로 돌아 나오며 활을 내리는 그림에 실린다.
-    private static readonly float[] Drawn = [1f, .55f, .8f], Turned = [1.25f, .7f, -.1f, -.75f, -1f, -.85f, -.6f, -.35f, -.15f];
+    private static readonly float[] Drawn = [1f, .55f, .8f], LimpDrawn = [1f, .5f, .45f, .8f], Turned = [1.25f, .7f, -.1f, -.75f, -1f, -.85f, -.6f, -.35f, -.15f];
 
     /// <summary>연사하는 몸이 그림에서 벗어난 정도.</summary>
     /// <param name="Kick">허리 위가 통째로 뒤로 튕긴 정도.</param>
@@ -107,7 +143,8 @@ public static partial class IsellaBody
     {
         ref readonly var a = ref e.Action;
         if (!a.Active || a.Stage == 0 || a.ActionIndex < 0 || pattern is not { Def.Id: "volley" or "blazing_volley", Actions: [Barrage rapid, ..] }) return default;
-        int frame = (int)MathF.Floor((tick - a.BeginTick) * World.Dt / F + 1e-3f), beat = (int)MathF.Round(VolleyBeat / F), last = rapid.Params.Waves - 1;
+        int frame = (int)MathF.Floor((tick - a.BeginTick) * World.Dt / F + 1e-3f), last = rapid.Params.Waves - 1;
+        var (beat, shot, drawn) = e.PhaseIdx == 0 ? (LimpBeat, LimpShot, LimpDrawn) : (Beat, Shot, Drawn);
         if (frame < 0) return default;
         const float first = 4.2f, most = 9.5f;
         if (frame >= last * beat)
@@ -116,7 +153,7 @@ public static partial class IsellaBody
             return new(after < Final.Length ? Final[after] : 0f, after < Turned.Length ? most * Turned[after] : 0f);
         }
         float worn = (float)(frame / beat) / last;
-        return new(Shot[frame % beat] + .5f * worn, MathX.Lerp(first, most, worn) * Drawn[frame % beat]);
+        return new(shot[frame % beat] + .5f * worn, MathX.Lerp(first, most, worn) * drawn[frame % beat]);
     }
 
     /// <summary>몸의 한 점이 반동으로 밀린 만큼(몸 좌표). 허리 아래는 그대로 서 있고, 어깨가 빠질 때 활을 쥔 쪽은 움직이지 않는다.</summary>
@@ -151,6 +188,7 @@ public static partial class IsellaBody
         return e.Def.Scale * (pattern.Actions switch
         {
             [RetreatShot] when a.Stage == 1 => LeapHeight(a.T),
+            [CinderDrop] when Faltered(a, warning) is >= 0f and var spent => GoneHeight(Undone(spent)),
             [CinderDrop] when a.Stage == 0 => GoneHeight(a.T - warning),
             [CinderDrop] when a.Stage == 1 => a.Sub switch
             {
@@ -173,7 +211,7 @@ public static partial class IsellaBody
         switch (pattern.Actions)
         {
             case [CinderDrop]:
-                t = a.Stage == 0 ? a.T - warning : a.Stage != 1 ? -1f : a.Sub switch
+                t = Faltered(a, warning) is >= 0f and var spent ? Undone(spent) : a.Stage == 0 ? a.T - warning : a.Stage != 1 ? -1f : a.Sub switch
                 {
                     CinderDrop.Rising => a.T, CinderDrop.Hidden => F, CinderDrop.Crouching => a.T - CinderDrop.Crouch, _ => -1f
                 };
@@ -225,10 +263,13 @@ public static partial class IsellaBody
 
     // ── 단검이 지나온 길 ──────────────────────────────────────
 
+    /// <summary>이 장이 든 내려찍기의 첫 장.</summary>
+    public static int Struck(int frame) => frame >= Limp.Idle.Start ? Limp.Drop.Start : Drop.Start;
+
     // 몸을 축으로 본 단검 끝: 앞이 0 인 각도, 축에서 떨어진 거리, 높이.
     private static Vector3 Turn(int frame)
     {
-        var p = At(Math.Max(Drop.Start, frame), Spot.Blade);
+        var p = At(Math.Max(Struck(frame), frame), Spot.Blade);
         return new Vector3(MathF.Atan2(p.X, p.Y), MathF.Sqrt(p.X * p.X + p.Y * p.Y), p.Z);
     }
 
@@ -238,7 +279,7 @@ public static partial class IsellaBody
     public static int SwingReach(int frame, int limit)
     {
         int back = 0;
-        while (back < limit && frame - back > Drop.Start && Swept(frame - back) * Swept(frame) > 0f) back++;
+        while (back < limit && frame - back > Struck(frame) && Swept(frame - back) * Swept(frame) > 0f) back++;
         return back;
     }
 

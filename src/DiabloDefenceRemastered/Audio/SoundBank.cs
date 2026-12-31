@@ -136,7 +136,7 @@ public sealed class SoundBank : ISoundSink, IDisposable
         {
             var instance = clip.Effect.CreateInstance();
             var voice = new Voice(instance, play.Volume, play.Category, play.Def.Alert, play.Fuse,
-                new LevelCursor(play.File, clip.Levels, play.Pitch, play.Pan, mono: clip.Mono), play.Def.Alert ? 0f : Yield(play.Category), play.Id, play.Def.Spoken);
+                new LevelCursor(play.File, clip.Levels, play.Pitch, play.Pan, mono: clip.Mono), play.Def.Alert ? 0f : Yield(play.Category), play.Id, play.Def.Spoken, play.Def.Hush);
             instance.Volume = Volume(voice) * _mix.Gain(voice.Yield);
             instance.Pan = Math.Clamp(play.Pan, -1f, 1f);
             instance.Pitch = PitchOctaves(play.Pitch);
@@ -312,10 +312,10 @@ public sealed class SoundBank : ISoundSink, IDisposable
             _voices[i] = default;
         }
         if (_paused) return;
-        var speech = 0f;
+        float speech = 0f, hush = 1f;
         foreach (var v in _voices)
-            if (v.Instance is not null && v.Category == SoundRouter.BossVoiceCategory) speech = MathF.Max(speech, v.Volume * v.Levels.Level * v.Fade);
-        _duck.Tick(speech, ticks);
+            if (v.Instance is not null && v.Category == SoundRouter.BossVoiceCategory && v.Volume * v.Levels.Level * v.Fade is var loud && loud > speech) (speech, hush) = (loud, v.Hush);
+        _duck.Tick(speech, ticks, hush);
         foreach (var l in _loops.Values)
         {
             l.Levels.Advance(ticks);
@@ -410,7 +410,7 @@ public sealed class SoundBank : ISoundSink, IDisposable
     private sealed record Clip(SoundEffect Effect, LevelEnvelope Levels, bool Mono);
 
     private readonly record struct Voice(SoundEffectInstance? Instance, float Volume, string Category, bool Alert, EntityId Fuse,
-        LevelCursor Levels, float Yield, int Id, bool Spoken, float Fade = 1f, bool Stopping = false);
+        LevelCursor Levels, float Yield, int Id, bool Spoken, float Hush, float Fade = 1f, bool Stopping = false);
 
     private sealed class Loop(SoundEffectInstance instance, float volume, LevelCursor levels, float yield)
     {

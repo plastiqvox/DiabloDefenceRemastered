@@ -169,7 +169,8 @@ internal sealed class BossTactics(int drinks)
         var speed = shot.Speed > 0f ? shot.Speed : shot.Projectile.Def.Speed ?? 0f;
         var travel = MathF.Max(0f, ctx.DistToHero - ctx.Self.Radius) / MathF.Max(1f, speed);
         var lead = hero.Vel * (.93f * (lockLead + travel));
-        const float limit = 72f;
+        // 이셀라의 1페이즈는 예고가 길어 그동안 더 멀어진다. 한 방향으로 달리기만 해서는 벗어나지 못하게 더 앞을 겨눈다.
+        float limit = ctx.Self is { PhaseIdx: 0, Def.Phases.Count: > 0 } ? 96f : 72f;
         if (lead.LengthSquared() > limit * limit) lead = Vector2.Normalize(lead) * limit;
         // 급선회할 때 예상 위치가 좌우로 순간 이동하지 않도록 보정량만 따라간다.
         offset = Vector2.Lerp(offset, lead, .24f);

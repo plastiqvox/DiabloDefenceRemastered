@@ -82,21 +82,17 @@ dotnet run --project tools/UnitScalePack -c Release -- --morden-skins G:/Workspa
 
 ## 이셀라 (2026-12-25)
 
-이셀라도 시트로 묶지 않는다. 처음에는 여덟 방향 그림을 한 시트(`isella_body`)로 묶어 썼지만 2026-12-28에 아래 "이셀라의 3D 몸"으로 바꾸고 시트와 포장 명령을 지웠다. 3D 몸의 겉면은 이 그림에서 옮긴 것이므로 그림은 원본으로 남긴다.
+이셀라도 시트로 묶지 않는다. 처음의 여덟 방향 그림(`isella-moves-1225`의 `frames`)과 그 그림에서 겉면을 옮긴 2026-12-28의 몸은 게임이 더는 쓰지 않지만, 동작 모형(`isella-moves-1225/model`)은 지금 몸도 그대로 쓴다.
 
-그림은 `G:/Workspace/art-previews/DiabloDefenceRemastered/isella-moves-1225`의 `frames/<구간>/d<방향>_<장>.png`이고 등록을 마친 칸(504×480, 발 (252, 384), 논리 크기의 3배)이다. 여덟 방향을 반전 없이 쓴다. `seg.json`은 구간의 순서와 장 수다. 순서나 장 수를 바꾸면 `IsellaBody`의 구간 표도 함께 고친다.
+## 이셀라의 3D 몸 (2026-12-31)
 
-동작은 `model`의 Blender 스크립트로 먼저 정하고, `scripts`의 자리 뽑기가 활·시위·촉·칼끝·눈의 자리를 `IsellaBodyTable.cs`로 쓴다. 그림은 방향별 안내 그림을 따라 그린 다음 `paint`의 스크립트로 배경을 빼고 발 기준점과 색을 맞췄다. 동작의 시각을 바꾸면 표와 3D 몸을 함께 다시 만든다.
-
-## 이셀라의 3D 몸 (2026-12-28)
-
-게임이 읽는 파일은 `bosses/isella.flesh`(자세)와 `bosses/isella.skins`(그림)이다. 도구와 원본은 `G:/Workspace/art-previews/DiabloDefenceRemastered/isella-moves-1225/mesh3d`에 있고, 굽는 순서는 그곳의 `README.md`를 본다. 거기서 `out`에 나온 PNG 열일곱 장(방향별 살결 여덟, 방향별 오린 그림 여덟, 함께 쓰는 그림 하나)은 이 명령으로 묶는다.
+게임이 읽는 파일은 `bosses/isella.rig`(몸, 뼈의 틀, 물리로 푸는 점)와 `bosses/isella.skins`(망토·치마·머리카락·쇠붙이의 그림)이다. 도구와 원본은 `G:/Workspace/art-previews/DiabloDefenceRemastered/isella-3d-1231`에 있고, 굽는 순서는 그곳의 `README.md`를 본다. `.rig`는 거기서 만든 `out/isella.rig`를 그대로 옮긴다. 그림 넷은 이 명령으로 묶는다.
 
 ```sh
-dotnet run --project tools/UnitScalePack -c Release -- --isella-skins G:/Workspace/art-previews/DiabloDefenceRemastered/isella-moves-1225/mesh3d/out src/DiabloDefenceRemastered/OwnAssets/bosses/isella.skins
+dotnet run --project tools/UnitScalePack -c Release -- --isella-skins G:/Workspace/art-previews/DiabloDefenceRemastered/isella-3d-1231/skins src/DiabloDefenceRemastered/OwnAssets/bosses/isella.skins
 ```
 
-압축과 오차 표시는 모르덴과 같다. 동작의 장 수를 바꾸면 `.flesh`도 다시 만든다. 어긋나면 `IsellaMeshTests`가 잡는다.
+압축과 오차 표시는 모르덴과 같다. 동작의 시각이나 장 수를 바꾸면 `IsellaBody`의 구간 표, `.rig`, `IsellaBodyTable.cs`(도구의 `spots.py`가 쓴다)를 함께 고친다. 어긋나면 `IsellaRigTests`와 `IsellaBodyTests`가 잡는다.
 
 ## 도끼 해골의 3연타 (2026-12-25)
 

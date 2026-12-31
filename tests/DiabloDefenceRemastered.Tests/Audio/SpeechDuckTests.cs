@@ -35,6 +35,39 @@ public class SpeechDuckTests
         Assert.Equal(1f, duck.Gain(SoundRouter.BossCategory, false));
     }
 
+    /// <summary>작은 목소리의 대사는 전투음을 3dB 더 비우되 예고음과 주인공의 소리는 건드리지 않고, 다음 대사에는 남지 않는다.</summary>
+    [Fact]
+    public void QuietLine_ClearsCombatFurther()
+    {
+        var (plain, quiet) = (After(.4f, 20), new SpeechDuck());
+        for (int i = 0; i < 20; i++) quiet.Tick(.4f, 1, .7f);
+        foreach (var fight in (string[])[SoundRouter.BossCategory, "weapon_hit", "weapon_fire", "monster", "monster_hit"])
+            Assert.Equal(.7f, quiet.Gain(fight, false) / plain.Gain(fight, false), .01f);
+        Assert.Equal(plain.Gain(SoundRouter.BossCategory, true), quiet.Gain(SoundRouter.BossCategory, true), .001f);
+        Assert.Equal(1f, quiet.Gain("hero", false));
+        for (int i = 0; i < 20; i++) quiet.Tick(.4f, 1);
+        Assert.Equal(1f, quiet.Gain("monster", false));
+    }
+
+    /// <summary>작은 목소리는 말끝이 흐려져도 전투음을 끝까지 비우고, 낱말 사이의 틈에서도 되돌아오지 않는다.</summary>
+    [Fact]
+    public void QuietLine_KeepsTheLastWordClear()
+    {
+        var (plain, quiet) = (new SpeechDuck(), new SpeechDuck());
+        for (int i = 0; i < 40; i++) (_, _) = (Step(plain, 1f), Step(quiet, .45f));
+        Assert.True(quiet.Amount > .95f && plain.Amount < .7f);
+        for (int i = 0; i < 8; i++) quiet.Tick(0f, 1, .45f);
+        Assert.True(quiet.Amount > .65f);
+        for (int i = 0; i < 150; i++) quiet.Tick(0f, 1);
+        Assert.Equal(1f, quiet.Gain(SoundRouter.BossCategory, false));
+
+        static float Step(SpeechDuck duck, float hush)
+        {
+            duck.Tick(.055f, 1, hush);
+            return duck.Amount;
+        }
+    }
+
     [Fact]
     public void Breath_DoesNotDip() => Assert.Equal(1f, After(.015f, 60).Gain(SoundRouter.BossCategory, false));
 }

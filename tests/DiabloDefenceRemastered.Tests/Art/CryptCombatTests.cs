@@ -71,8 +71,8 @@ public sealed class CryptCombatTests
             "piercing_shot" => [0],
             "volley" => [0, 1, 2, 3, 4],
             _ => new[] { 0, 1, 2, 2, 2, 3, 4 }
-        }, released.Select(i => pattern == "piercing_shot" ? i - IsellaBody.Snipe.At(0f)
-            : Array.FindIndex([0, 1, 2, 3, 4], k => IsellaBody.Volley.At(k * IsellaBody.VolleyBeat) == i)));
+        }, released.Select(i => pattern == "piercing_shot" ? i - IsellaBody.Of(e).Snipe.At(0f)
+            : Array.FindIndex([0, 1, 2, 3, 4], k => IsellaBody.Of(e).Volley.At(k * IsellaBody.VolleyBeat(e)) == i)));
     }
 
     [Fact]

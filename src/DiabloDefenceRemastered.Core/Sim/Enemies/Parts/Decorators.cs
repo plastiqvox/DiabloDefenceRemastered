@@ -305,6 +305,8 @@ public sealed class PatternAbility : IAbilityPart
             }
             default:
             {
+                // 쏠 순간에 가려 그만둔 이셀라는 시위를 풀고 활을 내린다. 그림만 이 시계를 본다(IsellaBody.Faltered).
+                if (action.ActionIndex < 0 && self.Def.Id == "blackash") action.T += ctx.Dt;
                 var step = ctx.AdvanceClip(Def.EventFrame ?? 0);
                 return (step & AnimStep.Finished) != 0 || self.Anim.Done ? ActionStatus.Done : ActionStatus.Running;
             }

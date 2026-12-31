@@ -202,6 +202,8 @@ public sealed class EnemyThinkSystem : ISimSystem
                 if (running.Tick(ctx, ref e.Parts[e.Action.PartIndex], ref e.Action) == ActionStatus.Done)
                 {
                     e.Action = ActionState.None;
+                    float rest = e.PhaseIdx == 0 ? e.Def.Rest : e.Def.Phases[e.PhaseIdx - 1].Rest;
+                    if (rest > 0f) e.RestUntil = world.Tick + MathX.SecondsToTicks(rest, World.Dt);
                     if (e.Life == LifeState.Stunned) e.Life = LifeState.Active;
                 }
             }

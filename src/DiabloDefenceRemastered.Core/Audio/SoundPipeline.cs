@@ -131,7 +131,7 @@ public sealed class SoundPipeline
     {
         if (!Muted) _follow.Update(world, now, _sink!);
         _router.Route(buffer, world, _mixer, skipBossVoices: true);
-        bool holdPhase = Speaking && _captions[_next - 1].PhaseAfter is { } end && _elapsed < end * SoundMixer.TicksPerSecond;
+        bool holdPhase = Speaking && _next > 0 && _captions[_next - 1].PhaseAfter is { } end && _elapsed < end * SoundMixer.TicksPerSecond;
         if (_dialogue.Select(buffer, world, holdPhase) is { } line) _mixer.Request(line);
         _creatures.Update(buffer, world, _router, _mixer);
         if (!ForestOpening) _heroSounds.Update(buffer, world, _router, _mixer);
@@ -238,9 +238,10 @@ public sealed class SoundPipeline
             if (p.Def.Captions.Count > 0)
             {
                 _captions = p.Def.Captions;
-                _next = 1;
+                // 숨을 고르고 말하는 대사는 말이 나올 때 자막을 띄운다
+                _next = _captions[0].At > 0f ? 0 : 1;
                 _elapsed = 0;
-                Subtitle = _captions[0].Text;
+                Subtitle = _next > 0 ? _captions[0].Text : null;
                 _subtitleTicks = p.EndTick - p.StartTick;
                 _dialogue.Started((int)_subtitleTicks);
             }

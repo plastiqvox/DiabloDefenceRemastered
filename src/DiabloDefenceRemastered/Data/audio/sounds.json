@@ -198,52 +198,15 @@
         {"at": 8.5, "text": "놈들한테 내가… 미안했다고…"},
         {"at": 10.5, "text": "정말… 미안했다고 전해 줘…"}
       ] },
-    { "id": "snd_blackash_arrival", "files": ["own/sound/blackash_arrival.wav"], "category": "boss_voice",
+    { "id": "snd_blackash_phase", "files": ["own/sound/blackash_phase.wav"], "category": "boss_voice", "hush": 0.28,
       "captions": [
-        {"at": 0, "text": "그 자리에 멈춰라, 이방인."},
-        {"at": 1.8, "text": "이 문을 지키라는 왕명을 받은 지도…"},
-        {"at": 4, "text": "제법 오랜 세월이 흘렀군."},
-        {"at": 6.4, "text": "살은 썩어 떨어지고,"},
-        {"at": 8.6, "text": "활시위는 수백 번이나 갈아 끼웠건만…"},
-        {"at": 11.8, "text": "폐하께서는 아직도… 교대할 자를 보내지 않으셨다."}
-      ] },
-    { "id": "snd_blackash_challenge", "files": ["own/sound/blackash_challenge.wav"], "category": "boss_voice",
-      "captions": [
-        {"at": 0, "text": "고개를 들어라. 네 얼굴을 기억해 두겠다."},
-        {"at": 3.4, "text": "등만 보고 쏘아 죽인 자들이…"},
-        {"at": 5.5, "text": "밤마다 내 꿈속에서는 얼굴을 돌려 나를 바라보거든."}
-      ] },
-    { "id": "snd_blackash_volley", "files": ["own/sound/blackash_volley.wav"], "category": "boss_voice",
-      "captions": [
-        {"at": 0, "text": "횃불을 높이 들어라!"},
-        {"at": 1.6, "text": "저들이 어둠을 틈타 빠져나가지 못하도록!"}
-      ] },
-    { "id": "snd_blackash_leap", "files": ["own/sound/blackash_leap.wav"], "category": "boss_voice",
-      "captions": [
-        {"at": 0, "text": "뛰어라! 더 멀리!"},
-        {"at": 2.3, "text": "그날의 누구도… 저 모퉁이를 넘지 못했다!"}
-      ] },
-    { "id": "snd_blackash_phase", "files": ["own/sound/blackash_phase.wav"], "category": "boss_voice",
-      "captions": [
-        {"at": 0, "text": "첫 화살을 놓았을 때는… 손이 몹시도 떨렸지."},
-        {"at": 4.5, "text": "두 번째는 조금 나았고…"},
-        {"at": 6.5, "text": "열 번째에는 아무렇지도 않았다."},
-        {"at": 10.1, "text": "……그게 가장 두려웠다."},
-        {"at": 12.6, "text": "살려 달라는 목소리 속에서도,"},
-        {"at": 14.9, "text": "내 조준은 점점 정확해졌으니까!"}
-      ] },
-    { "id": "snd_blackash_victory", "files": ["own/sound/blackash_victory.wav"], "category": "boss_voice",
-      "captions": [
-        {"at": 0, "text": "한 명이 더 쓰러졌습니다, 폐하."},
-        {"at": 3.9, "text": "이제는… 이 늙은 궁수에게도"},
-        {"at": 6, "text": "돌아가 쉴 곳을 허락해 주시겠습니까…"}
+        {"at": 1.6, "text": "첫 화살을 놓았을 때는…"},
+        {"at": 4.2, "text": "손이 몹시도 떨렸지."}
       ] },
     { "id": "snd_blackash_death", "files": ["own/sound/blackash_death.wav"], "category": "boss_voice",
       "captions": [
-        {"at": 0, "text": "이상하지 않은가…"},
-        {"at": 2.5, "text": "나는 평생… 이 성을 지키기 위해 활을 익혔는데…"},
-        {"at": 7.4, "text": "그날 밤… 내가 쏘아 죽인 자들 중에…"},
-        {"at": 10.8, "text": "적은… 단 한 명도 없었어…"}
+        {"at": 0, "text": "그날 밤… 내가 쏘아 죽인 자들 중에…"},
+        {"at": 4.7, "text": "적은… 단 한 명도 없었어…"}
       ] },
     { "id": "snd_arken_arrival", "files": ["own/sound/arken_arrival.wav"], "category": "boss_voice",
       "captions": [

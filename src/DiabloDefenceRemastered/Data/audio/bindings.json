@@ -154,15 +154,8 @@
       },
       "blackash": {
         "hit": "snd_blackash_hit",
-        "voice": "snd_blackash_arrival",
         "phase_voice": "snd_blackash_phase",
         "dialogue": {
-          "challenge": "snd_blackash_challenge",
-          "fire_rain": "snd_blackash_volley",
-          "volley": "snd_blackash_volley",
-          "blazing_volley": "snd_blackash_volley",
-          "backstep": "snd_blackash_leap",
-          "victory": "snd_blackash_victory",
           "death": "snd_blackash_death"
         }
       },

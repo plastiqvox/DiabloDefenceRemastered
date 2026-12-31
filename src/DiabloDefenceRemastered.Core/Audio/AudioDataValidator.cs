@@ -91,8 +91,8 @@ public sealed class AudioDataValidator : IDataValidator
             {
                 var line = s.Captions[j];
                 if (s.Files.Count != 1 || string.IsNullOrWhiteSpace(line.Text) ||
-                    (j == 0 ? line.At != 0 : line.At <= s.Captions[j - 1].At))
-                    ctx.Add(SoundsFile, $"{at}.captions[{j}]", "대사 파일 하나에 0초부터 시간순으로 자막을 지정한다");
+                    (j == 0 ? line.At is not >= 0f : line.At <= s.Captions[j - 1].At))
+                    ctx.Add(SoundsFile, $"{at}.captions[{j}]", "대사 파일 하나에 시간순으로 자막을 지정한다");
                 if (line.PhaseAfter is { } after && (!float.IsFinite(after) || after <= line.At))
                     ctx.Add(SoundsFile, $"{at}.captions[{j}].phase_after", "문장이 끝나는 시각은 자막이 시작된 뒤여야 한다");
             }
@@ -103,6 +103,7 @@ public sealed class AudioDataValidator : IDataValidator
             if (categories is not null && !categories.Contains(s.Category))
                 ctx.Add(SoundsFile, $"{at}.category", $"소리 '{s.Id}' 의 분류 '{s.Category}' 가 rules.audio.categories 에 없다");
             if (s.Volume < 0f) ctx.Add(SoundsFile, $"{at}.volume", $"소리 '{s.Id}' 음량 {s.Volume} < 0");
+            if (s.Hush is not (> 0f and <= 1f)) ctx.Add(SoundsFile, $"{at}.hush", $"소리 '{s.Id}' hush {s.Hush} 는 0 초과 1 이하여야 한다");
             if (s.MaxInstances is < 1) ctx.Add(SoundsFile, $"{at}.max_instances", $"소리 '{s.Id}' max_instances {s.MaxInstances} < 1");
             if (s.MinInterval is < 0f) ctx.Add(SoundsFile, $"{at}.min_interval", $"소리 '{s.Id}' min_interval < 0");
             if (s.Pitch is < 0.5f or > 2f) ctx.Add(SoundsFile, $"{at}.pitch", $"소리 '{s.Id}' pitch {s.Pitch} 는 0.5~2 여야 한다(재생은 ±1 옥타브)");

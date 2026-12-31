@@ -31,7 +31,7 @@ public sealed class PlayScene : IScene
     private readonly bool _continued;
     private readonly Hud _hud;
     private string? _subtitleLine;
-    private float? _raisedSubtitleY;
+    private float _subtitleY;
     private CombatFade _subtitleFade = new();
     private readonly ShopWindow _shop;
     private SceneStack? _stack;
@@ -426,7 +426,6 @@ public sealed class PlayScene : IScene
         if ((object?)_renderer?.Fx is IWorldBound fx) fx.Attach(world);
         _hud.Attach(world);
         _subtitleLine = null;
-        _raisedSubtitleY = null;
         _hud.Minimap.Attach(world);
         _flow.App.Audio?.Attach(world);
     }
@@ -739,21 +738,22 @@ public sealed class PlayScene : IScene
 
     private void DrawCombatSubtitle(UiCanvas c, string? line)
     {
-        if (line != _subtitleLine)
+        if (line is null)
         {
-            _subtitleLine = line;
-            _raisedSubtitleY = null;
-            _subtitleFade = new();
+            _subtitleLine = null;
+            return;
         }
-        if (line is null) return;
         var half = c.MeasureText(line, 20f) / 2 + new Vector2(12, 3);
         float Space(float y) => _hud.CombatClearance(new RectF(Theme.Width / 2 - half.X, y - half.Y, Theme.Width / 2 + half.X, y + half.Y));
-        // 대사 도중 한 번만 올린다. 그 자리까지 쫓아오면 글자 테두리를 남기고 바탕만 걷는다.
+        // 자리는 문장이 뜰 때 한 번 고르고 사라질 때까지 지킨다. 읽는 중에 옮기면 눈이 자막을 놓친다. 누가 그 자리로 들어오면 글자 테두리를 남기고 바탕만 걷는다.
         const float bottom = 429f;
-        var upper = _hud.TopHudBottom + half.Y + 10;
-        if (_raisedSubtitleY is null && Space(bottom) < .25f && Space(upper) == 1f) _raisedSubtitleY = upper;
-        var y = _raisedSubtitleY ?? bottom;
-        DrawSubtitle(c, line, y, _subtitleFade.Step(Space(y), World.Tick));
+        if (line != _subtitleLine)
+        {
+            var upper = _hud.TopHudBottom + half.Y + 10;
+            (_subtitleLine, _subtitleFade) = (line, new());
+            _subtitleY = Space(bottom) < .25f && Space(upper) == 1f ? upper : bottom;
+        }
+        DrawSubtitle(c, line, _subtitleY, _subtitleFade.Step(Space(_subtitleY), World.Tick));
     }
 
     public void Draw(RenderContext rc, float alpha)

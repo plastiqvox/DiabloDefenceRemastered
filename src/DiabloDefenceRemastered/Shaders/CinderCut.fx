@@ -60,7 +60,7 @@ float3 Ember(float t)
 }
 
 // ── 베인 자리 ─────────────────────────────────────────────
-// A = 처음(0)에서 끝(1), 칼끝이 지나간 선에서 잰 거리(안쪽이 +), 길이, 씨앗. B = 바닥 y, 칼이 지난 뒤 시간, 터진 뒤 시간(음수면 아직), 달아오른 정도. C = 선에 수직인 쪽, 진하기, 칼이 지나는 빠르기.
+// A = 처음(0)에서 끝(1), 칼끝이 지나간 선에서 잰 거리(안쪽이 +), 길이, 씨앗. B = 바닥 y, 칼이 지난 뒤 시간, 터진 뒤 시간(음수면 아직), 달아오른 정도. C = 선에 수직인 쪽, 진하기, 터지는 세기(1페이즈는 약해서 희게 타지 않고 가늘다).
 float4 CutPS(VSOut i) : COLOR0
 {
     float s = i.A.x, d = i.A.y, along = s * i.A.z, seed = i.A.w;
@@ -94,13 +94,13 @@ float4 CutPS(VSOut i) : COLOR0
         float open = 1.0 - exp(-burst * 34.0);
         float3 roll = Noise(float3(along * 0.0130, d * 0.0170 - sign(d) * burst * 0.55, seed * 2.0 + burst * 0.35));
         float3 shred = Noise(float3(along * 0.0350 + roll.r * 0.5, d * 0.0330 - sign(d) * burst * 1.2, seed * 6.0 + burst * 0.7));
-        float wide = (13.0 + 30.0 * saturate(0.5 + 1.5 * broad.b)) * taper * open * (1.0 + 0.55 * saturate(b));
+        float wide = (13.0 + 30.0 * saturate(0.5 + 1.5 * broad.b)) * taper * open * (1.0 + 0.55 * saturate(b)) * lerp(0.55, 1.0, i.C.w);
         float q = (abs(d - wander * (1.0 - open)) + (30.0 * roll.g + 17.0 * shred.g) * open * (0.35 + 0.65 * saturate(b * 2.0))) / max(wide, 0.5);
         float body = (1.0 - smoothstep(0.62, 1.0, q)) * (1.0 - smoothstep(0.42, 1.0, b + 0.55 * shred.r));
         float inner = (1.0 - smoothstep(0.0, 0.62, q * (1.0 + 2.6 * b))) * (1.0 - smoothstep(0.10, 0.62, b));
-        float heat = saturate(0.98 * inner + (0.60 - 0.62 * b) * saturate(0.70 + 1.5 * shred.b + 0.9 * roll.b));
+        float heat = saturate(0.98 * inner + (0.60 - 0.62 * b) * saturate(0.70 + 1.5 * shred.b + 0.9 * roll.b)) * lerp(0.44, 1.0, i.C.w);
         float rim = saturate(1.0 - abs(q - 0.72) * 5.0) * exp(-burst * 9.0);
-        float3 blaze = Ember(heat) * body + float3(1.5, 0.42, 0.05) * rim * body * 0.6;
+        float3 blaze = Ember(heat) * body + float3(1.5, 0.42, 0.05) * rim * body * 0.6 * i.C.w;
         float veil = saturate(body * (1.15 - 0.35 * b));
         color = color * (1.0 - veil) + blaze;
         alpha = max(alpha * (1.0 - veil), veil);
@@ -155,10 +155,11 @@ float4 TrailPS(VSOut i) : COLOR0
     float3 broad = Noise(float3(v * 0.16, along * 0.0060 - flow * 1.9, i.A.w * 7.0));
     float3 lick = Noise(float3(v * 0.42 + broad.r * 0.5, along * 0.0150 - flow * 3.4, i.A.w * 3.0 + flow * 0.3));
     float3 fine = Noise(float3(v * 1.05 + lick.g * 0.4, along * 0.0330 - flow * 5.0, i.A.w * 5.0));
-    float wide = (0.26 + 0.60 * smoothstep(0.0, 0.18, u)) * (1.0 - 0.62 * u);
+    // B.w 가 1 이면 앞이 뾰족하지 않고 불길의 혀처럼 풀어진 띠다. 날아오는 탄으로 보이지 않아야 하는 데 쓴다.
+    float wide = lerp((0.26 + 0.60 * smoothstep(0.0, 0.18, u)) * (1.0 - 0.62 * u), 0.62 + 0.30 * lick.g, i.B.w);
     float edge = (abs(v + 0.55 * broad.g * u) + (0.75 * lick.r + 0.45 * fine.r) * (0.25 + 0.75 * u)) / max(wide, 0.02);
-    float body = (1.0 - smoothstep(0.45, 1.0, edge)) * (1.0 - smoothstep(0.35, 1.0, u + 0.55 * lick.b)) * smoothstep(0.0, 0.04, u);
-    float heat = saturate((1.06 - 1.05 * u) * (1.0 - 0.52 * edge) + 0.75 * lick.g + 0.45 * fine.b);
+    float body = (1.0 - smoothstep(0.45, 1.0, edge)) * (1.0 - smoothstep(0.35, 1.0, u + 0.55 * lick.b)) * smoothstep(0.0, lerp(0.04, 0.30, i.B.w), u + 0.55 * i.B.w * fine.g);
+    float heat = saturate((1.06 - lerp(1.05, 0.50, i.B.w) * u) * (1.0 - 0.52 * edge) + 0.75 * lick.g + 0.45 * fine.b);
     float a = saturate(body * (1.05 - 0.35 * u));
     return float4(Ember(heat) * body * (0.55 + 0.6 * (1.0 - u)), a) * cover;
 }
@@ -260,12 +261,12 @@ float4 BlastPS(VSOut i) : COLOR0
     float holdout = saturate(0.50 + 1.35 * n2.g + 1.15 * n3.g + 0.32 * (0.6 - r));
     float alive = smoothstep(life * 1.24 - 0.24, life * 1.24 + 0.02, holdout);
     // 골은 희게 이글거리고 불거진 덩이는 먼저 식어 그을음이 된다.
-    float heat = saturate(1.00 - 1.25 * life - 0.40 * r * r + 1.45 * n2.b + 1.10 * n3.b);
-    float a = body * alive * (1.0 - smoothstep(0.80, 1.0, life));
+    float heat = saturate(1.00 - 1.25 * life - 0.40 * r * r + 1.45 * n2.b + 1.10 * n3.b - 0.30 * (1.0 - i.B.y));
+    float a = body * alive * (1.0 - smoothstep(0.80, 1.0, life)) * lerp(0.72, 1.0, i.B.y);      // B.y = 세기. 약하면 불보다 그을음이 많다
     float3 soot = float3(0.030, 0.020, 0.015) * saturate(0.6 + 2.0 * n3.r - 0.3 * q.y);
     float3 c = lerp(soot, Ember(heat), smoothstep(0.10, 0.34, heat));
     float dense = a * lerp(0.62, 1.0, smoothstep(0.10, 0.40, heat));
-    float flash = exp(-dot(p, p) * 7.0) * exp(-age * 26.0);
+    float flash = exp(-dot(p, p) * 7.0) * exp(-age * 26.0) * i.B.y;
     return float4(c * dense + float3(3.4, 2.3, 1.15) * 1.05 * flash, saturate(dense + 0.3 * flash));
 }
 

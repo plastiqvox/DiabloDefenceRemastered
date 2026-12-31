@@ -40,8 +40,25 @@ public sealed class DeathRewardsSystem : ISimSystem
                 else DropGem(world, k.Pos, xp);
             }
             var table = rank?.DropTable?.Def ?? def.DropTable?.Def;
-            if (table is not null) Roll(world, table, k.Pos);
+            if (table is not null) Roll(world, table, Beside(world, k, def));
         }
+    }
+
+    // 등 뒤에서 가까운 쪽부터 본다. 쓰러지는 몸은 옆과 앞으로 퍼진다
+    private static readonly float[] DropTurns = [0f, 45f, -45f, 90f, -90f];
+
+    /// <summary>드롭의 가운데 자리. <c>drop_behind</c> 가 있으면 몸의 등 뒤로 비키고, 벽에 막혀 비킬 데가 없으면 그 자리에 둔다.</summary>
+    private static Vector2 Beside(World world, in EnemyKilled k, EnemyDef def)
+    {
+        if (def.DropBehind <= 0f || world.Nav is not { } nav) return k.Pos;
+        var back = -MathX.NormalizeOr(k.Facing, Vector2.UnitY);
+        foreach (var turn in DropTurns)
+        {
+            var (sin, cos) = MathF.SinCos(turn * MathF.PI / 180f);
+            var at = k.Pos + new Vector2(back.X * cos - back.Y * sin, back.X * sin + back.Y * cos) * def.DropBehind;
+            if (nav.IsInsideMap(at) && nav.Clearance(at) >= DropScatter && nav.HasClearLine(k.Pos, at, 1f)) return at;
+        }
+        return k.Pos;
     }
 
     private static void DropGem(World world, Vector2 pos, int value)

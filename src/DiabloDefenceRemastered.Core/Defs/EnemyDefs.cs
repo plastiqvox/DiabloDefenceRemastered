@@ -49,6 +49,9 @@ public sealed record EnemyDef : IDef
     /// <summary>첫 페이즈의 정해진 순서(v0.9.4, 6.20 ③ — 계약). 페이즈마다 따로 적는다(<see cref="PhaseDef.Sequence"/>, 물려받지 않음).</summary>
     public SequenceDef? Sequence { get; init; }
 
+    /// <summary>중간 보스가 공격 하나를 마치고 다음 공격을 시작하기까지 쉬는 시간(초). 첫 페이즈에만 쓰고, 뒤의 페이즈는 <see cref="PhaseDef.Rest"/> 로 따로 적는다. 체력 문턱에서 나오는 공격은 기다리지 않는다.</summary>
+    public float Rest { get; init; }
+
     /// <summary>멀어진 주인공을 쫓을 때 재촉하는 걸음(보스). 없으면 늘 제 속도로 걷는다.</summary>
     public HurryDef? Hurry { get; init; }
 
@@ -62,6 +65,8 @@ public sealed record EnemyDef : IDef
     /// <summary>방패 파괴 후 사용할 그림. 없으면 기존의 영구 방어를 유지한다.</summary>
     public DefRef<SpriteSetDef>? BrokenGuardSprites { get; init; }
     public DefRef<DropTableDef>? DropTable { get; init; }
+    /// <summary>죽을 때 드롭을 등 뒤로 이만큼(px) 비켜 놓는다. 쓰러진 몸과 유언하는 얼굴을 가리지 않아야 하는 보스가 쓴다. 0이면 그 자리.</summary>
+    public float DropBehind { get; init; }
     public DefRank Rank { get; init; } = DefRank.Normal;
     /// <summary>확률 정예 무리의 종류 뽑기에 넣을지. miniboss·boss 는 늘 빠진다.</summary>
     public bool EliteEligible { get; init; } = true;
@@ -130,6 +135,8 @@ public sealed record PhaseDef
     public ShakeDef? Shake { get; init; }
     public GlowDef? Glow { get; init; }
     public float? Speed { get; init; }
+    /// <summary>이 페이즈에서 공격 사이에 쉬는 시간(초). <see cref="EnemyDef.Rest"/> 를 물려받지 않는다.</summary>
+    public float Rest { get; init; }
     /// <summary>이 페이즈에 들어설 때 대사를 한 번 더 낸다(신호 <c>BossPhase</c>, 도살자 2페이즈, 7.9).</summary>
     public bool Voice { get; init; }
     public JsonObject? Patch { get; init; }

@@ -282,8 +282,7 @@ public class RealAudioDataTests
     [Theory]
     [InlineData("rotfeast", CueKind.BossArrived, "own/sound/rotfeast_arrival.wav", "쉿… 조용히 해.")]
     [InlineData("rotfeast", CueKind.BossPhase, "own/sound/rotfeast_phase.wav", "배가 고파…")]
-    [InlineData("blackash", CueKind.BossArrived, "own/sound/blackash_arrival.wav", "그 자리에 멈춰라, 이방인.")]
-    [InlineData("blackash", CueKind.BossPhase, "own/sound/blackash_phase.wav", "첫 화살을 놓았을 때는… 손이 몹시도 떨렸지.")]
+    [InlineData("blackash", CueKind.BossPhase, "own/sound/blackash_phase.wav", "첫 화살을 놓았을 때는…")]
     [InlineData("skeleton_king", CueKind.BossArrived, "own/sound/arken_arrival.wav", "……낯선 발소리로군.")]
     [InlineData("skeleton_king", CueKind.BossPhase, "own/sound/arken_phase.wav", "그만! 이제 그만 두드리거라!")]
     public void Boss_CueUsesItsOwnVoiceAndSubtitle(string id, CueKind cue, string file, string subtitle)
@@ -651,7 +650,7 @@ public class RealAudioDataTests
         var index = BossIndex();
         Assert.Empty(index.Validate());
         var lines = AudioReach.Sounds(defs, null).Where(s => s.Captions.Count > 0).ToArray();
-        Assert.Equal(17, lines.Length);
+        Assert.Equal(12, lines.Length);
         Assert.Equal(index.Files.Select(f => f.Path), lines.Select(s => s.Files.Single()).Order(StringComparer.Ordinal));
         foreach (var line in lines)
         {
@@ -669,7 +668,7 @@ public class RealAudioDataTests
         var defs = RealAudioDefs();
         var pipeline = new SoundPipeline(defs, defs.Rules.Audio!, new SoundIndexDurations(BossIndex()), 1, true, null);
         var world = new TestWorldBuilder().WithPresentation().Build().World;
-        var boss = Sim.Wp4Data.Defs.Enemies.Get("blackash");
+        var boss = Sim.Wp4Data.Defs.Enemies.Get("rotfeast");
         var buffer = world.Presentation;
         long now = 0;
         void Send(CueKind kind, string? pattern = null)
@@ -685,21 +684,21 @@ public class RealAudioDataTests
         }
 
         Send(CueKind.BossArrived);
-        Assert.Equal("그 자리에 멈춰라, 이방인.", pipeline.Subtitle);
-        Advance(120);
-        Send(CueKind.EnemyAttack, "volley");
-        Assert.StartsWith("이 문을", pipeline.Subtitle);
+        Assert.Equal("쉿… 조용히 해.", pipeline.Subtitle);
+        Advance(200);
+        Send(CueKind.EnemyAttack, "devour");
+        Assert.StartsWith("저 문 너머", pipeline.Subtitle);
         Advance(20 * 60);
         Assert.Null(pipeline.Subtitle);
-        Send(CueKind.EnemyAttack, "volley");
-        Assert.Equal("횃불을 높이 들어라!", pipeline.Subtitle);
+        Send(CueKind.EnemyAttack, "devour");
+        Assert.Equal("조금만… 아주 조금만 나눠 줘.", pipeline.Subtitle);
         Send(CueKind.BossPhase);
-        Assert.StartsWith("첫 화살", pipeline.Subtitle);
+        Assert.StartsWith("배가 고파", pipeline.Subtitle);
         if (bossDied)
             buffer.Corpse(new CorpseSpawned(0, boss, boss.Sprites.Def, "", Vector2.Zero, Vector2.UnitY,
                 Rgb.White, 1, 1, Rgb.White, 0, DeathStyle.Anim));
         Send(CueKind.HeroDied);
-        Assert.StartsWith(bossDied ? "이상하지" : "한 명이", pipeline.Subtitle);
+        Assert.StartsWith(bossDied ? "열쇠는" : "따뜻해", pipeline.Subtitle);
         // 이 시험의 길이 색인에는 대사만 있어 공격·사망 효과음은 한 틱 뒤 끝난다.
         Advance(1);
         Assert.Equal(1, pipeline.Mixer.ActiveVoices(now));

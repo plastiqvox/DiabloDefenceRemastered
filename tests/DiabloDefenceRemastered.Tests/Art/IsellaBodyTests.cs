@@ -8,13 +8,15 @@ using Clip = DiabloDefenceRemastered.Core.Art.MordenBody.Clip;
 
 namespace DiabloDefenceRemastered.Tests.Art;
 
-/// <summary>이셀라의 몸(349장 × 여덟 방향)이 시뮬레이션 시계와 맞물려 빠짐없이 나오고, 활과 단검의 자리표가 그림과 맞는지.</summary>
+/// <summary>이셀라의 몸(1페이즈의 힘없는 동작 한 벌과 광란부터의 동작 한 벌, 여덟 방향)이 시뮬레이션 시계와 맞물려 빠짐없이 나오고, 활과 단검의 자리표가 그림과 맞는지.</summary>
 public sealed class IsellaBodyTests
 {
     private static readonly Clip[] Clips =
     [
         IsellaBody.Idle, IsellaBody.Walk, IsellaBody.Back, IsellaBody.Fan, IsellaBody.Volley, IsellaBody.Snipe, IsellaBody.Leap, IsellaBody.Rain,
         IsellaBody.Ember, IsellaBody.Raise, IsellaBody.Frenzy, IsellaBody.Die, IsellaBody.Gone, IsellaBody.Drop,
+        IsellaBody.Limp.Idle, IsellaBody.Limp.Walk, IsellaBody.Limp.Back, IsellaBody.Limp.Fan, IsellaBody.Limp.Volley, IsellaBody.Limp.Snipe, IsellaBody.Limp.Leap,
+        IsellaBody.Limp.Rain, IsellaBody.Limp.Ember, IsellaBody.Limp.Raise, IsellaBody.Limp.Gone, IsellaBody.Limp.Drop,
     ];
 
     private static bool In(Clip clip, int frame) => frame >= clip.Start && frame < clip.Start + clip.Count;
@@ -36,29 +38,36 @@ public sealed class IsellaBodyTests
         Wp4Defs.Spawn(t, "blackash", t.Hero.Pos + (side ?? Vector2.UnitX) * distance, source: SpawnSource.Miniboss);
 
     [Theory]
-    [InlineData(ClipKind.Idle, 0)]
-    [InlineData(ClipKind.Walk, 1)]
-    [InlineData(ClipKind.Walk, -1)]
-    public void Waiting_and_both_ways_of_walking_show_every_frame_in_order(ClipKind kind, int ahead)
+    [InlineData(ClipKind.Idle, 0, 0)]
+    [InlineData(ClipKind.Walk, 1, 0)]
+    [InlineData(ClipKind.Walk, -1, 0)]
+    [InlineData(ClipKind.Idle, 0, 1)]
+    [InlineData(ClipKind.Walk, 1, 1)]
+    [InlineData(ClipKind.Walk, -1, 1)]
+    public void Waiting_and_both_ways_of_walking_show_every_frame_in_order(ClipKind kind, int ahead, int phase)
     {
         var t = Wp4Defs.World(RealArtDefs.Defs);
         var archer = Archer(t);
         // 겨눈 채 물러나면 뒷걸음질 그림을 쓴다.
         archer.Vel = archer.Facing * (62f * ahead);
+        archer.PhaseIdx = phase;
+        var moves = IsellaBody.Of(archer);
         var set = archer.CurrentSprites;
         var clip = (kind == ClipKind.Walk ? set.Clips.Walk : set.Clips.Idle)!;
         float cycle = clip.Sprite.Def.Frames * (clip.FrameTime ?? set.FrameTime);
         archer.Anim.Play(kind, loop: true);
         var frames = new List<int>();
+        // 시계가 되감기는 동안 힘없는 대기는 한 번, 절반 길이인 절도 있는 대기는 두 번 돈다.
         for (float time = 0f; time < cycle; time += 1f / 240f)
         {
             archer.Anim.Time = time;
             int frame = IsellaBody.Frame(archer, null, t.World.Tick);
             if (frames.Count == 0 || frames[^1] != frame) frames.Add(frame);
         }
-        var body = kind == ClipKind.Idle ? IsellaBody.Idle : ahead > 0 ? IsellaBody.Walk : IsellaBody.Back;
-        Assert.Equal(Enumerable.Range(body.Start, body.Count), frames);
-        Assert.Equal(body.Count * IsellaBody.F * (kind == ClipKind.Idle ? cycle / (body.Count * IsellaBody.F) : 1f), cycle, 3);
+        var body = kind == ClipKind.Idle ? moves.Idle : ahead > 0 ? moves.Walk : moves.Back;
+        int rounds = kind == ClipKind.Idle && phase == 1 ? 2 : 1;
+        Assert.Equal(Enumerable.Repeat(Enumerable.Range(body.Start, body.Count), rounds).SelectMany(r => r), frames);
+        Assert.Equal(body.Count * rounds * IsellaBody.F, cycle, 3);
     }
 
     /// <summary>광란에 든 이셀라. 폭발이 끝난 직후라 바로 다음 공격을 고를 수 있다.</summary>
@@ -66,7 +75,7 @@ public sealed class IsellaBodyTests
     {
         archer.Hp = archer.MaxHp * .49f;
         Assert.True(BossKit.StepUntil(t, () => archer.PhaseIdx == 1 && BossWarningArt.Current(archer)?.Def.Id == "frenzy", 60));
-        Assert.True(BossKit.StepUntil(t, () => !archer.Action.Active, 240));
+        Assert.True(BossKit.StepUntil(t, () => !archer.Action.Active, 420));
     }
 
     private static List<int> Play(TestWorld t, Enemy archer)
@@ -104,11 +113,12 @@ public sealed class IsellaBodyTests
         }
         BossKit.Ready(t, archer, id);
         var frames = Play(t, archer);
+        var moves = IsellaBody.Of(archer);
         int again = 0;
         for (int i = 1; i < frames.Count; i++)
         {
             var (from, to) = (frames[i - 1], frames[i]);
-            if (In(IsellaBody.Gone, from) && In(IsellaBody.Drop, to) || In(IsellaBody.Drop, from) && In(IsellaBody.Gone, to)) again++;
+            if (In(moves.Gone, from) && In(moves.Drop, to) || In(moves.Drop, from) && In(moves.Gone, to)) again++;
             else if (enraged && id is "blazing_volley" or "piercing_shot" && to < from) again++;
             else Assert.InRange(to - from, 1, 2);
         }
@@ -161,7 +171,7 @@ public sealed class IsellaBodyTests
         for (int d = 0; d < 8; d++)
         {
             archer.Facing = FacingMath.FromColumn(d, 8);
-            foreach (var clip in new[] { IsellaBody.Fan, IsellaBody.Volley, IsellaBody.Snipe })
+            foreach (var clip in new[] { IsellaBody.Fan, IsellaBody.Volley, IsellaBody.Snipe, IsellaBody.Limp.Fan, IsellaBody.Limp.Volley, IsellaBody.Limp.Snipe })
             {
                 int full = clip.At(-.002f);
                 var arrow = IsellaBody.Offset(archer, full, IsellaBody.Spot.Tip) - IsellaBody.Offset(archer, full, IsellaBody.Spot.Nock);
@@ -179,7 +189,8 @@ public sealed class IsellaBodyTests
         for (int d = 0; d < 8; d++)
         {
             archer.Facing = FacingMath.FromColumn(d, 8);
-            for (int frame = IsellaBody.Drop.Start + 3; frame < IsellaBody.Drop.Start + IsellaBody.Drop.Count; frame++)
+            foreach (var drop in new[] { IsellaBody.Drop, IsellaBody.Limp.Drop })
+            for (int frame = drop.Start + 3; frame < drop.Start + drop.Count; frame++)
             {
                 Assert.InRange(Vector2.Distance(IsellaBody.Swing(archer, frame, 0f), IsellaBody.Offset(archer, frame, IsellaBody.Spot.Blade)), 0f, .5f);
                 Assert.InRange(Vector2.Distance(IsellaBody.Swing(archer, frame, 1f), IsellaBody.Offset(archer, frame - 1, IsellaBody.Spot.Blade)), 0f, .5f);

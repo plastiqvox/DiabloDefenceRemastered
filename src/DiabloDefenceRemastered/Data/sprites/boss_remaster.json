@@ -283,7 +283,7 @@
       "clips": {
         "idle": {
           "sprite": "blackash_remaster_idle",
-          "frame_time": 0.17777778
+          "frame_time": 0.35555556
         },
         "walk": {
           "sprite": "blackash_remaster_walk",

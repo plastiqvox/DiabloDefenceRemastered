@@ -104,6 +104,7 @@ internal sealed class EnemyMagic : IDisposable
         var grow = Math.Clamp((progress - .42f) / .5f, 0f, 1f);
         if (grow <= 0f) return;
         grow *= grow * (3f - 2f * grow);
+        if (archer.PhaseIdx == 0) grow *= .55f;      // 활에 불이 붙기 전에는 작은 불씨만 맺힌다
         // 그림 속 화살촉에 불이 모인다.
         var hand = Bow(archer, BossWarningArt.Current(archer), tick, IsellaBody.Spot.Tip) - dir * 4f * grow;
         _lances.Add(new Shot(foot, dir, 0f, .34f + .16f * grow, StableHash.ToUnit(StableHash.Of(archer.Id.Key)), 0f, new Rgb(255, 110, 40), 12f + 20f * grow, hand));

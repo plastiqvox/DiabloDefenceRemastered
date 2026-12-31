@@ -80,6 +80,9 @@ public sealed class EnemyDataValidator : IDataValidator
 
         if (def.FrontGuard is < 0 or > 1) Err("front_guard는 0~1이어야 한다");
         if (def.HeavyHit is <= 0 or > 1) Err("heavy_hit은 0보다 크고 1 이하여야 한다");
+        if (def.Rest is < 0f or > 5f || def.Phases.Any(phase => phase.Rest is < 0f or > 5f)) Err("rest는 0~5초여야 한다");
+        if ((def.Rest > 0f || def.Phases.Any(phase => phase.Rest > 0f)) && def.Rank != DefRank.Miniboss) Err("rest는 중간 보스만 쓴다(순서가 있는 보스는 순서의 쉼을 쓴다)");
+        if (def.DropBehind is < 0f or > 160f) Err("drop_behind는 0~160이어야 한다");
         if (def.Hurry is { } hurry && (hurry.SpeedMul < 1f || hurry.From < 0f || hurry.Full <= hurry.From))
             Err("hurry는 speed_mul이 1 이상, 0 ≤ from < full이어야 한다");
         // 13.5-14 크기

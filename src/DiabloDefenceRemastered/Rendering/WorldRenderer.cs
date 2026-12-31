@@ -500,7 +500,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         while (Fx.Scrapes.TryDequeue(out var scrape)) _meteors?.AddSpill(scrape.Path, scrape.Tick, StableHash.Of((uint)scrape.Tick), world.Arena, late: .05f);
         _meteors?.AddSlams(Fx.Effects, Fx.Knocks, (f.StageTick + _alphaInterp) * World.Dt, world.Arena, _shaderLight is not null && _arena is not null);
         _bladeWaves?.Update(f, _alphaInterp, _meteors);
-        _cinders?.Update(f, _alphaInterp, _graveSweep.Slash);
+        _cinders?.Update(f, _alphaInterp, _graveSweep.Slash, _isella, _torchSpots);
         if (_volumeFire is not null)
             foreach (var omen in _cinders?.Omens ?? []) _volumeFire.Quench(omen.At, omen.Radius, omen.Level);
         _ringTex = prim.Ring;
@@ -2010,6 +2010,8 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         {
             ref readonly var c = ref Fx.CorpseAt(i);
             var fogA = f.Fog ? FogMath.PosAlpha(w.Visibility, c.Pos, f.StageTick, f.HeroDraw) : 1f;
+            // 이셀라가 유언을 하며 무너지는 동안에는 주인공이 멀어져도 몸이 사라지지 않는다.
+            if (c.Enemy.Id == IsellaFleshArt.Boss) fogA = MathF.Max(fogA, Math.Clamp(LastWords - (f.StageTick - c.Tick) * World.Dt, 0f, 1f));
             if (fogA <= 0f) continue;
             var set = c.Sprites;
             if (c.Vanish)
@@ -2067,12 +2069,14 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
                           new RimLight.Affliction(pulse, 0f, 0f, seed, progress));
                 f.ShortLights.Add(new PointLight(c.Pos, 52f*c.Scale, new Rgb(94, 164, 255), pulse*a*0.65f, 20f));
             }
+            // 이셀라는 쓰러지는 몸짓과 유언이 보여야 하므로 덜 그을린다.
+            var scorch = c.Enemy.Id == IsellaFleshArt.Boss ? .4f : 1f;
             if (c.Mark == DeathMark.None)
             {
                 // 화상 전에 맞고 죽은 경우는 표면의 재만 떨어지고 시체는 남는다.
                 if (c.KillingElement == Element.Fire)
                 {
-                    tint = Lerp(tint, CharredTint, 0.48f * MathF.Min(1f, elapsed / CharTime));
+                    tint = Lerp(tint, CharredTint, 0.48f * scorch * MathF.Min(1f, elapsed / CharTime));
                     if (elapsed < 1.4f)
                     {
                         var height = set.BodyHeight * c.Scale;
@@ -2099,7 +2103,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
             {
                 // 타 죽음(2026-11-30 원소 죽음 연출): 쓰러지며 검게 그을고, 한동안 잔불·연기가 오른다(타는 적과 같은 장치 — 누운 몸이라 낮고 넓게)
                 var age = (f.StageTick - c.Tick + _alphaInterp) * World.Dt;
-                tint = Lerp(tint, CharredTint, MathF.Min(1f, age / CharTime));
+                tint = Lerp(tint, CharredTint, scorch * MathF.Min(1f, age / CharTime));
                 if (age < BurntSmokeTime && fogA >= 0.5f)
                     _burnFx?.Source(c.Pos, new Vector2(16f * c.Scale, (age < 0.6f ? 34f : 10f) * c.Scale));
                 // 재로 부서짐(2026-12-03 사용자 "적이 죽을 때 효과 — 불이면 재가 흩날리게"): 쓰러진 뒤 잠깐 두었다가 위에서부터 타 들어가며 사라지고 재가 흩날린다.
@@ -2151,7 +2155,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
                 _shaderLight?.AddGround(corpseTex, corpseSrc, dest, c.Pos.Y, relief, unit: true, flesh: relief is not null);
             f.Shapes.Add(new ShapeDraw(corpseTex, corpseSrc, dest, c.Pos, a * (1f - front.Z), false, false, FogShape: true));
             // 시체는 바닥과 같은 빛을 받는다. 숨진 순간 갑자기 어두워지지 않도록 적의 최소 밝기를 쓰러지는 동안 서서히 뺀다.
-            var dim = 1f - MathF.Min(1f, elapsed / CorpseDimTime);
+            var dim = c.Enemy.Id == IsellaFleshArt.Boss && _isella is not null ? _isella.Fading(elapsed) : 1f - MathF.Min(1f, elapsed / CorpseDimTime);
             if (c.Enemy.Id == "skeleton_king" && _arken?.Body is null) _tendril.Attach(f, Art, set, c.Variant, c.Facing, foot, c.Scale, corpseTex, src, tint, MathF.Min(dim, .99f));
             if (dim > 0f)
                 f.Shapes.Add(new ShapeDraw(corpseTex, corpseSrc, dest, c.Pos, a * (1f - front.Z) * dim, false, true, FogShape: false, Enemy: true));
@@ -2201,6 +2205,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
 
     /// <summary>재로 부서짐: 죽음 동작 뒤 기다림·사라지는 시간(초), 재 조각 수·떠 있는 시간(초).</summary>
     private const float AshHold = 0.35f, AshCrumble = 1.3f, AshLife = 1.6f;
+    private const float LastWords = 8.4f;   // 이셀라의 유언(7.4초)이 끝나고 1초에 걸쳐 시야 규칙으로 돌아간다
 
     /// <summary>그림 한 칸의 불투명(알파 ≥ 0.3) 상자 — 칸 안 비율(0..1). 처음 한 번만 질감에서 읽는다(시체 마지막 프레임 정도라 몇 개뿐).</summary>
     private readonly Dictionary<(Texture2D, RectI), (float L, float T, float R, float B)> _opaque = [];
@@ -3437,6 +3442,10 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         for (var i = 0; i < Fx.CorpseCount; i++)
         {
             ref readonly var c = ref Fx.CorpseAt(i);
+            // 이셀라는 무릎을 꿇고 마지막 화살을 당기다 쓰러져 말을 남긴다. 보스의 몸 빛도 그동안 서서히 꺼진다.
+            if (c.Enemy.Id == IsellaFleshArt.Boss && c.Mark != DeathMark.Shatter && _isella is not null && f.World.Defs.Rules.Ranks?.BossLight is { } last &&
+                _isella.Fading((f.StageTick - c.Tick + _alphaInterp) * World.Dt) is > 0f and var left)
+                f.ShortLights.Add(new PointLight(c.Pos, last.Radius, last.Color, last.Intensity * left, last.Height));
             if (PilgrimArt.Is(c.Enemy)) AddBodyFlame(c.Pos, c.Id.Slot, PilgrimArt.Glow(c.Enemy, (f.StageTick - c.Tick + _alphaInterp) * World.Dt), c.Enemy);
         }
         void AddBodyFlame(Vector2 foot, int seed, float glow, EnemyDef who)
@@ -3669,6 +3678,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         var h16 = iso.H + 16f;
         var time = (f.StageTick + _alphaInterp) * World.Dt;
         var shopDoor = f.World.Room?.Shop?.Place;
+        var hush = _cinders?.Hush ?? 1f;   // 이셀라가 2페이즈로 넘어가는 동안 방의 불이 잦아든다
         for (var i = 0; i < room.Torches.Count; i++)
         {
             var t = room.Torches[i];
@@ -3699,14 +3709,14 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
                     glow, (0.76f + 0.48f * heat) * flame, lift + height * 0.23f));
                 continue;
             }
-            var flameH = 34f * (0.78f + 0.28f * heat + 0.08f * r2);
+            var flameH = 34f * (0.78f + 0.28f * heat + 0.08f * r2) * (0.36f + 0.64f * MathF.Min(1.2f, hush));
             // 헝겊 끝에 1px 겹쳐 심지를 고정한다. 빛은 불길의 아래쪽 1/3을 따라간다.
             var wick = pos + Vector2.UnitY;
             _volumeFire?.AddWallTorch(wick, flameH, lean, r0, floor.Y, depthY);
             _torchFx?.Source(wick + new Vector2(lean * 3f, -flameH * 0.48f), scale: 0.5f);
             var center = floor + new Vector2(lean * 1.3f, 0f);
             var color = Lerp(new Rgb(255, 119, 43), new Rgb(255, 170, 83), heat);
-            f.ShortLights.Add(new PointLight(center, TorchLightRadius * (0.92f + heat * 0.14f), color, 0.64f + heat * 0.42f, lift + flameH * 0.2f));
+            f.ShortLights.Add(new PointLight(center, TorchLightRadius * (0.92f + heat * 0.14f), color, (0.64f + heat * 0.42f) * hush, lift + flameH * 0.2f));
         }
         var shrine = room.Sky?.Valley is not null;
         var forest = room.Sky?.Door;
@@ -3725,7 +3735,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
             var threshold = forest is not null && Vector2.DistanceSquared(forest.At, new Vector2(t.X, t.Y)) < 16f;
             AddCandle(f, floor, pos, depthY, RoomCandleScale * (room.Sky?.Candle ?? 1f) * (threshold ? 0.9f : 1f),
                 RoomCandleLightRadius * MathF.Sqrt(glow) * (shrine ? 1.22f : threshold ? 0.88f : 1f),
-                RoomCandleLightIntensity * glow, threshold ? 0.88f : 1f);
+                RoomCandleLightIntensity * glow * hush, threshold ? 0.88f : 1f);
         }
         if (room.Sky is null) return;
         void AddLamp(RoomSky.Lamp lamp, float share)

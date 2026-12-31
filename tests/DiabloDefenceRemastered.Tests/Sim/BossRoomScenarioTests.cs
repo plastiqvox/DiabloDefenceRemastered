@@ -70,7 +70,7 @@ public sealed class BossRoomScenarioTests(ITestOutputHelper output)
         var blast = Assert.Single(rain.Actions.Select(a => a.Instance).OfType<TelegraphedBlast>()).Params;
         Assert.True(blast.Points.Hero);
         Assert.Equal(3, blast.Points.Around);
-        Assert.Equal(0.8f, blast.Telegraph!.Time);
+        Assert.Equal(1f, blast.Telegraph!.Time);
         Assert.Equal(55f, blast.Radius);
         Assert.Equal(18f, blast.Damage);
         var effect = blast.Effect!.Effect.Def;

@@ -35,6 +35,8 @@ public sealed partial class Enemy
     public SpawnSource Source;
     /// <summary>광폭화가 걸리는 스테이지 틱(−1 = 없음).</summary>
     public int EnrageAt;
+    /// <summary>이 틱까지 다음 공격을 시작하지 않는다(<see cref="Defs.EnemyDef.Rest"/>).</summary>
+    public int RestUntil;
     /// <summary>다시 겁먹을 수 있는 틱(panic_on_ally_death).</summary>
     public int PanicRearmTick;
     /// <summary>이 틱까지 멈춰 있다(분열체 delay·등장 연출).</summary>
@@ -105,7 +107,7 @@ public sealed partial class Enemy
         Summoner = EntityId.None;
         Source = SpawnSource.Interval;
         EnrageAt = -1;
-        PanicRearmTick = 0;
+        PanicRearmTick = RestUntil = 0;
         WakeTick = 0;
         Egg = default;
         VomitAims = null;

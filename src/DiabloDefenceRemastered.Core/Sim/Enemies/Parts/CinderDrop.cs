@@ -17,7 +17,7 @@ public sealed record CinderDropParams
     public int Chain { get; init; } = 1;
     /// <summary>두 번째부터 사라져 있는 시간(초).</summary>
     public float ChainHide { get; init; } = .36f;
-    /// <summary>난타와 그 사이 동작의 빠르기. 마지막에 일어서는 동작은 늘 같은 빠르기라 반격할 틈이 줄지 않는다.</summary>
+    /// <summary>난타와 그 사이 동작의 빠르기. 마지막에 일어서는 동작은 빨라지지 않아 반격할 틈이 줄지 않고, 1보다 느리면 함께 느려진다.</summary>
     public float Pace { get; init; } = 1f;
     /// <summary>마지막에 베인 자리가 터지며 날아가는 검기. 겨눈 쪽을 가운데로 <see cref="FinishArc"/>도에 <see cref="FinishCount"/>갈래.</summary>
     public DefRef<ProjectileDef>? Finish { get; init; }
@@ -94,7 +94,7 @@ public sealed class CinderDrop(CinderDropParams p) : IEnemyAction, IDamageInfo
         var self = ctx.Self;
         float before = action.T;
         bool rising = action.Sub == Dropping && action.Hit && action.Count + 1 >= p.Chain;
-        action.T += ctx.Dt * (action.Sub is Dropping or Crouching && !rising ? p.Pace : 1f);
+        action.T += ctx.Dt * (action.Sub is Dropping or Crouching ? rising ? MathF.Min(1f, p.Pace) : p.Pace : 1f);
         self.Intent = MoveIntent.Hold;
         switch (action.Sub)
         {
@@ -121,7 +121,7 @@ public sealed class CinderDrop(CinderDropParams p) : IEnemyAction, IDamageInfo
         if (before < IsellaBody.Land && action.T >= IsellaBody.Land)
         {
             ctx.World.Presentation.Cue(new CueEvent(ctx.Tick, CueKind.IsellaLand, self.Pos, self.Def, self.Id));
-            ctx.World.Presentation.Shake(new ShakeEvent(ctx.Tick, 2.5f, .14f));
+            ctx.World.Presentation.Shake(new ShakeEvent(ctx.Tick, self.PhaseIdx == 0 ? 1.6f : 2.5f, .14f));
         }
         if (from < 0f && now >= -1e-4f && !action.Hit) Burst(ctx, ref action);
         if (action.Count + 1 < p.Chain && now >= Again)

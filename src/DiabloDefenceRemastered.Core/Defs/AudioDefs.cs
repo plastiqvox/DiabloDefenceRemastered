@@ -29,6 +29,8 @@ public sealed record SoundDef : IDef
     public bool Spoken => Subtitles is not null || Captions.Count > 0;
     /// <summary>분류 배율에 곱한다.</summary>
     public float Volume { get; init; } = 1f;
+    /// <summary>이 말이 나는 동안 겹치는 전투음에 더 곱할 배율(0 초과 1 이하). 목소리가 작아 싸움에 묻히는 대사에만 쓴다(<see cref="Audio.SpeechDuck"/>).</summary>
+    public float Hush { get; init; } = 1f;
     /// <summary>같은 소리 동시 재생 수(없으면 <c>rules.audio.same_sound</c>).</summary>
     public int? MaxInstances { get; init; }
     /// <summary>같은 소리 최소 간격(초, 없으면 <c>rules.audio.min_interval</c>).</summary>

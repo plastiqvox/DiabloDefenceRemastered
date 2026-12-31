@@ -26,44 +26,14 @@
       "channels": 1
     },
     {
-      "path": "own/sound/blackash_arrival.wav",
-      "samples": 714713,
-      "rate": 44100,
-      "channels": 1
-    },
-    {
-      "path": "own/sound/blackash_challenge.wav",
-      "samples": 370864,
-      "rate": 44100,
-      "channels": 1
-    },
-    {
       "path": "own/sound/blackash_death.wav",
-      "samples": 582188,
-      "rate": 44100,
-      "channels": 1
-    },
-    {
-      "path": "own/sound/blackash_leap.wav",
-      "samples": 249084,
+      "samples": 325689,
       "rate": 44100,
       "channels": 1
     },
     {
       "path": "own/sound/blackash_phase.wav",
-      "samples": 779185,
-      "rate": 44100,
-      "channels": 1
-    },
-    {
-      "path": "own/sound/blackash_victory.wav",
-      "samples": 399518,
-      "rate": 44100,
-      "channels": 1
-    },
-    {
-      "path": "own/sound/blackash_volley.wav",
-      "samples": 202521,
+      "samples": 294302,
       "rate": 44100,
       "channels": 1
     },
