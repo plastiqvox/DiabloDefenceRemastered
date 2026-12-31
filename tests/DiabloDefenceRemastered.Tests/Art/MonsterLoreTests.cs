@@ -25,7 +25,9 @@ public sealed class MonsterLoreTests
             Assert.Single(entry.Lines, string.IsNullOrWhiteSpace);
             Assert.NotEqual("", entry.Lines[0]);
             Assert.NotEqual("", entry.Lines[^1]);
-            Assert.False(string.IsNullOrWhiteSpace(entry.Tactic));
+            Assert.NotEmpty(entry.Tactics);
+            // 요령은 한 줄에 열일곱 자쯤, 석 줄까지다. 그 아래에는 저항이 놓인다.
+            Assert.All(entry.Tactics, tactic => Assert.InRange(tactic.Trim().Length, 1, 60));
         }
     }
 }

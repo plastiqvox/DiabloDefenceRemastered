@@ -1,7 +1,10 @@
 ﻿namespace DiabloDefenceRemastered.Core.Defs;
 
-/// <summary>도감의 한 쪽. 이름·저항은 전투 정의에서 읽는다. <c>Lines</c> 의 빈 줄은 문단 사이를 띄우는 자리다.</summary>
-public sealed record LoreEntry(string EnemyId, string[] Lines, string Tactic);
+/// <summary>
+/// 도감의 한 쪽. 이름·저항은 전투 정의에서 읽는다. <c>Lines</c> 의 빈 줄은 문단 사이를 띄우는 자리다.
+/// <c>Tactics</c> 가 둘 이상이면 페이즈마다 요령과 그림이 따로 있다. 두 번째 페이즈의 그림은 <c>이름_2.png</c> 다.
+/// </summary>
+public sealed record LoreEntry(string EnemyId, string[] Lines, params string[] Tactics);
 
 public sealed record LoreChapter(string Name, string Clue, LoreEntry[] Entries);
 
@@ -61,7 +64,8 @@ public static class MonsterLore
                 "멀어지면 연달아 뛰어 덮친다. 옆으로 비켜 등 뒤를 노리고, 독늪에 갇히지 말자."),
             new("blackash",
                 ["계단을 지키라는 왕명을 따른 궁수.", "화살 끝에 보인 것은 모두 등이었다.", "", "교대가 오지 않아 선 채로 죽었다.", "활째로 묻었더니 이튿날 무덤에서", "시위 당기는 소리가 났다."],
-                "불티로 흩어지면 머리 위를 조심하자. 저격은 길이 번뜩일 때 가로질러 피하자."),
+                "시위를 놓기 직전 화살촉이 달아오른다. 그때 옆으로 비키자. 불티로 흩어지면 머리 위를 조심하자.",
+                "고개를 들면 빨라지고 바짝 다가온다. 저격은 길이 번뜩일 때 가로지르고, 내려찍기는 세 번째까지 피하자."),
             new("skeleton_king",
                 ["빗장을 걸라 명하고, 훗날", "제 손으로 그 빗장을 푼 왕.", "", "죽은 뒤에야 백성 곁에 묻혔다.", "관 속에서 세 번 두드리는 소리가 났고", "그것은 왕의 갈비뼈 안이었다."],
                 "물러서면 몸을 날려 쫓는다. 왕홀을 높이 들면 크게 비켜서고, 촉수의 독을 피하자.")

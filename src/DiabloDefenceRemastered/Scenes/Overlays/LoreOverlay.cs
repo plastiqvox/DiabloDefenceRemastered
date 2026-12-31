@@ -15,9 +15,10 @@ public sealed class LoreOverlay(GameFlow flow) : IScene
     private static readonly IReadOnlyList<LoreChapter> Chapters = MonsterLore.Chapters;
     private static RectF Tab(int i) => new(65 + i * 166, 66, 229 + i * 166, 98);
     private static RectF Row(int i) => new(59, 128 + i * 25, 223, 153 + i * 25);
+    private static RectF PhaseTab(int i, int count) => new(643 + i * 168f / count, 361, 643 + (i + 1) * 168f / count, 384);
 
     private readonly int[] _pages = new int[Chapters.Count];
-    private int _chapter;
+    private int _chapter, _phase;
     private SceneStack? _stack;
     private TextureStore? _portraits;
     private Vector2? _mouse;
@@ -25,6 +26,7 @@ public sealed class LoreOverlay(GameFlow flow) : IScene
     private List<string>? _tactic;
     private LoreChapter Chapter => Chapters[_chapter];
     private int Page => _pages[_chapter];
+    private string PhaseHint => Chapter.Entries[Page].Tactics.Length > 1 ? "       [Tab] 페이즈" : "";
     private bool Hover(RectF box) => _mouse is { } p && box.Contains(p);
 
     public bool PausesBelow => true;
@@ -42,13 +44,13 @@ public sealed class LoreOverlay(GameFlow flow) : IScene
 
     public void Exit() => _portraits?.Dispose();
 
-    private static string Portrait(LoreEntry entry) => $"own/ui/lore/{entry.EnemyId}.png";
+    private static string Portrait(LoreEntry entry, int phase = 0) => $"own/ui/lore/{entry.EnemyId}{(phase > 0 ? $"_{phase + 1}" : "")}.png";
 
     private void Prefetch()
     {
         var entries = Chapter.Entries;
         if (_portraits is null || entries.Length == 0) return;
-        _portraits.Prefetch(Portrait(entries[Page]));
+        for (var i = 0; i < entries[Page].Tactics.Length; i++) _portraits.Prefetch(Portrait(entries[Page], i));
         _portraits.Prefetch(Portrait(entries[(Page + 1) % entries.Length]));
         _portraits.Prefetch(Portrait(entries[(Page + entries.Length - 1) % entries.Length]));
     }
@@ -64,8 +66,9 @@ public sealed class LoreOverlay(GameFlow flow) : IScene
             else _stack?.Pop();
             return;
         }
-        var before = (_chapter, Page);
+        var before = (_chapter, Page, _phase);
         var count = Chapter.Entries.Length;
+        var phases = count > 0 ? Chapter.Entries[Page].Tactics.Length : 1;
         if (count > 0 && (input.IsPressed(UiButtons.Confirm) || click && (_zoom || Hover(Plate))))
         {
             _zoom = !_zoom;
@@ -78,7 +81,11 @@ public sealed class LoreOverlay(GameFlow flow) : IScene
                 if (Hover(Tab(i))) _chapter = i;
             for (var i = 0; i < Chapter.Entries.Length; i++)
                 if (Hover(Row(i))) _pages[_chapter] = i;
+            if (phases > 1)
+                for (var i = 0; i < phases; i++)
+                    if (Hover(PhaseTab(i, phases))) _phase = i;
         }
+        else if (input.IsPressed(UiButtons.Minimap)) _phase = (_phase + 1) % phases;
         else if (!_zoom && (input.IsPressed(UiButtons.Left) || input.IsPressed(UiButtons.Right)))
         {
             var step = input.IsPressed(UiButtons.Left) ? -1 : 1;
@@ -89,8 +96,9 @@ public sealed class LoreOverlay(GameFlow flow) : IScene
             var step = input.IsPressed(UiButtons.Up) ? -1 : input.IsPressed(UiButtons.Down) ? 1 : 0;
             _pages[_chapter] = (Page + count + step) % count;
         }
-        if (before != (_chapter, Page))
+        if (before != (_chapter, Page, _phase))
         {
+            if ((before._chapter, before.Page) != (_chapter, Page)) _phase = 0;
             _tactic = null;
             Prefetch();
             flow.App.Audio?.PlayUi("menu_move");
@@ -106,7 +114,7 @@ public sealed class LoreOverlay(GameFlow flow) : IScene
         if (_zoom)
         {
             DrawPortrait(c, Chapter.Entries[Page], Gallery);
-            Ui.HintCentered(c, "[↑] [↓] 원화 넘기기       [Esc] 도감으로", 480, 505, 13, Theme.Text);
+            Ui.HintCentered(c, $"[↑] [↓] 원화 넘기기{PhaseHint}       [Esc] 도감으로", 480, 505, 13, Theme.Text);
         }
         else
         {
@@ -121,7 +129,7 @@ public sealed class LoreOverlay(GameFlow flow) : IScene
             }
             Ui.Rule(c, 59, 901, 480, Theme.Brass);
             Ui.HintCentered(c, Chapter.Entries.Length > 0
-                ? "[←] [→] 챕터       [↑] [↓] 몬스터       [Enter] 원화 확대"
+                ? $"[←] [→] 챕터       [↑] [↓] 몬스터{PhaseHint}       [Enter] 원화 확대"
                 : "[←] [→] 챕터", 480, 502, 13, Theme.Text);
         }
         c.End();
@@ -188,8 +196,18 @@ public sealed class LoreOverlay(GameFlow flow) : IScene
         }
         Ui.Rule(c, 555, 811, 348, Theme.Brass);
         c.Text("전투 요령", new(555, 365), 14, Theme.Brass);
+        for (var i = 0; i < entry.Tactics.Length && entry.Tactics.Length > 1; i++)
+        {
+            var tab = PhaseTab(i, entry.Tactics.Length);
+            if (i == _phase)
+            {
+                c.Fill(tab, Theme.DarkRed, .35f);
+                Ui.Rule(c, tab.X0, tab.X1, tab.Y1, Theme.Gold);
+            }
+            Ui.Centered(c, $"{i + 1}페이즈", tab.Center.X, 365, 13, i == _phase || Hover(tab) ? Theme.Focus : Theme.TextDim);
+        }
         y = 389;
-        foreach (var line in _tactic ??= Ui.Wrap(c, entry.Tactic, 14, 245))
+        foreach (var line in _tactic ??= Ui.Wrap(c, entry.Tactics[_phase], 14, 245))
         {
             c.Text(line, new(555, y), 14, Theme.Text);
             y += 20;
@@ -213,7 +231,7 @@ public sealed class LoreOverlay(GameFlow flow) : IScene
 
     private void DrawPortrait(UiCanvas c, LoreEntry entry, RectF box)
     {
-        if (_portraits?.Load(Portrait(entry)) is not { } image) return;
+        if ((_portraits?.Load(Portrait(entry, _phase)) ?? _portraits?.Load(Portrait(entry))) is not { } image) return;
         // 앞뒤 시안은 본문에서 정면만, 확대할 때는 원본 전체를 보여 준다.
         var width = !_zoom && entry.EnemyId is ("blackash" or "zombie") ? image.Width / 2 : image.Width;
         var height = image.Height;
