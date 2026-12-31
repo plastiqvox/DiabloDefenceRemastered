@@ -10,7 +10,7 @@ using XnaVector4 = Microsoft.Xna.Framework.Vector4;
 namespace DiabloDefenceRemastered.Rendering;
 
 /// <summary>
-/// 모르덴의 실시간 3D 몸(2026-12-27). 스프라이트처럼 여덟 방향으로 서고 <see cref="MordenBody"/> 의 장마다 자세 하나만 보인다(<see cref="FleshPose"/>). 돌 때만 사이 각도를 몇 장 거친다(<see cref="BodyTurn"/>). 온몸의 살은 틱마다 출렁이고(<see cref="FleshJelly"/>) 젖어 번들거린다.
+/// 모르덴의 실시간 3D 몸(2026-12-27). 스프라이트처럼 여덟 방향으로 서고 <see cref="MordenBody"/> 의 장마다 자세 하나만 보인다(<see cref="FleshPose"/>). 돌 때만 사이 각도를 몇 장 거친다(<see cref="BodyTurn"/>). 온몸의 살은 틱마다 출렁이고(<see cref="FleshJelly"/>) 젖어 번들거린다. 수염은 굵은 덩어리로 모여 따로 흔들린다(<see cref="FleshBeard"/>).
 /// 화면의 화소와 1:1 인 판에 그려 유닛 그림으로 쓰므로 그림자·빛·테두리·가림은 다른 적과 같다. <see cref="Loading.ArtServices.Morden"/> 이 그가 나오는 층에서만 들고 있다.
 /// </summary>
 internal sealed class MordenFleshArt : IDisposable
@@ -23,7 +23,7 @@ internal sealed class MordenFleshArt : IDisposable
     private const float Around = 320f;                                      // 화면 밖 이만큼까지 그린다. 높이 뛰어도 발 자리는 바닥에 남는다
 
     /// <summary>파일에서 읽어 둔 것. 그래픽 장치 없이 작업 스레드에서 만든다.</summary>
-    public sealed record Raw(FleshMesh Mesh, FleshSkin[] Skins, FatMap Fat, Vector3[] Path, byte[] Shader);
+    public sealed record Raw(FleshMesh Mesh, FleshSkin[] Skins, FatMap Fat, Vector3[] Path, Vector3[] Hairs, byte[] Shader);
 
     [StructLayout(LayoutKind.Sequential, Pack = 1)]
     private struct Moving : IVertexType
@@ -47,11 +47,12 @@ internal sealed class MordenFleshArt : IDisposable
         readonly VertexDeclaration IVertexType.VertexDeclaration => Declaration;
     }
 
-    private sealed class Life(uint key, FleshPose pose, FleshJelly jelly)
+    private sealed class Life(uint key, FleshPose pose, FleshJelly jelly, FleshBeard beard)
     {
         public readonly uint Key = key;
         public readonly FleshPose Pose = pose;
         public readonly FleshJelly Jelly = jelly;
+        public readonly FleshBeard Beard = beard;
         public RenderTarget2D? Plate, Relief;
         public float Per;                          // 칸의 월드 px 하나에 드는 판의 화소. 판의 화소는 화면의 화소와 1:1 이다
         public RectI Bounds;                       // 몸이 덮은 자리(판의 화소)
@@ -63,7 +64,7 @@ internal sealed class MordenFleshArt : IDisposable
     private readonly Effect _fx;
     private readonly FleshMesh _mesh;
     private readonly FatMap _map;
-    private readonly Vector3[] _path;
+    private readonly Vector3[] _path, _hairs;
     private readonly Texture2D[] _skins = new Texture2D[FleshMesh.Directions];
     private readonly Texture2D _beard, _cloth, _noise;
     private readonly DynamicVertexBuffer _moving;
@@ -87,7 +88,7 @@ internal sealed class MordenFleshArt : IDisposable
         using var file = File.OpenRead(At(FleshMesh.File));
         var mesh = FleshMesh.Read(file);
         if (mesh.Poses != MordenBody.Frames) throw new InvalidDataException($"모르덴의 장 수가 다르다: {mesh.Poses}");
-        return new Raw(mesh, skins.Result, fat, FleshJelly.Trace(mesh, fat), File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, "Shaders", "Flesh.mgfxo")));
+        return new Raw(mesh, skins.Result, fat, FleshJelly.Trace(mesh, fat), FleshBeard.Trace(mesh), File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, "Shaders", "Flesh.mgfxo")));
     }
 
     /// <summary>읽어 둔 것을 그래픽 메모리에 올린다. 못 읽었으면 null 이고, 그때는 적 정의의 기본 그림으로 그린다.</summary>
@@ -111,7 +112,7 @@ internal sealed class MordenFleshArt : IDisposable
 
     private MordenFleshArt(GraphicsDevice device, Raw raw)
     {
-        (_mesh, _map, _path) = (raw.Mesh, raw.Fat, raw.Path);
+        (_mesh, _map, _path, _hairs) = (raw.Mesh, raw.Fat, raw.Path, raw.Hairs);
         (_upper, _lower) = (_mesh.Closest(new(0f, 24.6f, 61.4f)), _mesh.Closest(new(0f, 23.8f, 60.3f)));
         _fx = new Effect(device, raw.Shader);
         for (int d = 0; d < _skins.Length; d++) _skins[d] = Picture(device, raw.Skins[d]);
@@ -126,7 +127,9 @@ internal sealed class MordenFleshArt : IDisposable
         for (int i = 0; i < still.Length; i++)
         {
             int p = _mesh.Source[i] * 3;
-            still[i] = new Still { UV = new(_mesh.Pictures[i * 2] / 16000f, _mesh.Pictures[i * 2 + 1] / 60000f), Rest = new(_mesh.Rest[p], _mesh.Rest[p + 1], _mesh.Rest[p + 2], _mesh.Parts[i]) };
+            var uv = new Vector2(_mesh.Pictures[i * 2] / 16000f, _mesh.Pictures[i * 2 + 1] / 60000f);
+            if (_mesh.Parts[i] == FleshBeard.Part) uv = FleshBeard.Picture(uv);
+            still[i] = new Still { UV = new(uv.X, uv.Y), Rest = new(_mesh.Rest[p], _mesh.Rest[p + 1], _mesh.Rest[p + 2], _mesh.Parts[i]) };
         }
         _still.SetData(still);
         _facets = new IndexBuffer(device, IndexElementSize.SixteenBits, _mesh.Facets.Length, BufferUsage.WriteOnly);
@@ -219,20 +222,25 @@ internal sealed class MordenFleshArt : IDisposable
         void Show(uint key, int frame, BodyStance stance, Vector2 at, float zoom, float height, bool still, bool done, Enemy? self = null)
         {
             var life = _lives.Find(l => l.Key == key);
-            if (life is null) _lives.Add(life = new Life(key, new FleshPose(_mesh), new FleshJelly(_mesh, _map, _path)));
+            if (life is null) _lives.Add(life = new Life(key, new FleshPose(_mesh), new FleshJelly(_mesh, _map, _path), new FleshBeard(_mesh, _hairs)));
             life.Seen = true;
             life.Jelly.Advance(f.StageTick, frame, stance.At, at / zoom, height / zoom, still);
+            life.Beard.Advance(f.StageTick, frame, stance, at / zoom, height / zoom, still);
             if (self is not null && self.FlinchTick > life.Struck)
             {
                 life.Struck = self.FlinchTick;
-                if (f.World.Tick - self.FlinchTick <= 2) life.Jelly.Jolt(self.FlinchPush / zoom);
+                if (f.World.Tick - self.FlinchTick <= 2)
+                {
+                    life.Jelly.Jolt(self.FlinchPush / zoom);
+                    life.Beard.Jolt(self.FlinchPush / zoom);
+                }
             }
             life.Lean = self is null ? default : CryptCombatArt.Lean(self, f.World.Tick - 1) * new Vector3(1f / zoom, 1f / zoom, 1f);
             if (!f.View.Inflate(Around).Contains(at)) return;
             life.Drawn = true;
             if (done && life.Still && life.Per == zoom * scale) return;
             life.Pose.Solve(frame, stance);
-            life.Pose.Shake(life.Jelly, alpha);
+            life.Pose.Shake(life.Jelly, alpha, life.Beard);
             life.Per = zoom * scale;
             Fill(life);
             if (self is null || !MordenBile.Fill(f.World, self, alpha, _bile)) Array.Clear(_bile);

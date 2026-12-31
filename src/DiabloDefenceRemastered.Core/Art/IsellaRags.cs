@@ -27,7 +27,7 @@ public sealed class IsellaRags
     private readonly (int From, int To)[] _groups;
     private readonly int[][] _blocks;                           // 무리마다 부딪히는 마디
     private readonly bool[] _onHead;                            // 고개에 붙은 마디
-    private readonly float[] _side;                             // 머리카락 점이 갈라지는 쪽. 가닥이 난 자리를 따른다
+    private readonly float[] _side, _thick;                     // 머리카락 점이 갈라지는 쪽(가닥이 난 자리를 따른다)과 덩어리의 굵기만큼 더 비키는 폭
     private readonly Vector3[] _start, _goal, _now;             // 따라가는 몸(몸 좌표): 매단 점, 마디의 두 끝
     private readonly Vector3[] _pin, _pinWas, _limb, _limbWas;  // 같은 것을 세상 틀에
     private readonly KnightBone[] _seen;                        // 보이는 장의 뼈(반동을 넣고 고개는 뺀 몸 좌표)
@@ -58,7 +58,8 @@ public sealed class IsellaRags
         (_pin, _pinWas) = (new Vector3[_pins.Length], new Vector3[_pins.Length]);
         (_limb, _limbWas) = (new Vector3[rig.Limbs.Length * 2], new Vector3[rig.Limbs.Length * 2]);
         _seen = new KnightBone[rig.Bones];
-        _side = new float[n];
+        (_side, _thick) = (new float[n], new float[n]);
+        foreach (var one in rig.Locks) Array.Fill(_thick, one.Width * .45f, (int)one.First, (int)one.Count);
         float root = 1f;
         for (int i = _groups[Hair].From; i < _groups[Hair].To; i++)
         {
@@ -201,9 +202,9 @@ public sealed class IsellaRags
         Vector3 One(in IsellaRig.Mark m, ReadOnlySpan<KnightBone> b) => Vector3.Lerp(_rig.Skin((int)m.A, b[(int)m.A]).At(m.At), _rig.Skin((int)m.B, b[(int)m.B]).At(m.At), m.Much);
     }
 
-    private static KnightBone Between(in KnightBone a, in KnightBone b, float u) => Made(Quaternion.Slerp(Of(a), Of(b), u), Vector3.Lerp(a.T, b.T, u));
-    private static Quaternion Of(in KnightBone b) => Quaternion.CreateFromRotationMatrix(new Matrix4x4(b.X.X, b.X.Y, b.X.Z, 0f, b.Y.X, b.Y.Y, b.Y.Z, 0f, b.Z.X, b.Z.Y, b.Z.Z, 0f, 0f, 0f, 0f, 1f));
-    private static KnightBone Made(Quaternion q, Vector3 at) => new(Vector3.Transform(Vector3.UnitX, q), Vector3.Transform(Vector3.UnitY, q), Vector3.Transform(Vector3.UnitZ, q), at);
+    internal static KnightBone Between(in KnightBone a, in KnightBone b, float u) => Made(Quaternion.Slerp(Of(a), Of(b), u), Vector3.Lerp(a.T, b.T, u));
+    internal static Quaternion Of(in KnightBone b) => Quaternion.CreateFromRotationMatrix(new Matrix4x4(b.X.X, b.X.Y, b.X.Z, 0f, b.Y.X, b.Y.Y, b.Y.Z, 0f, b.Z.X, b.Z.Y, b.Z.Z, 0f, 0f, 0f, 0f, 1f));
+    internal static KnightBone Made(Quaternion q, Vector3 at) => new(Vector3.Transform(Vector3.UnitX, q), Vector3.Transform(Vector3.UnitY, q), Vector3.Transform(Vector3.UnitZ, q), at);
 
     /// <summary>바로 선 축을 돌아간 각(라디안). 이만큼 옆 방향의 색을 쓴다.</summary>
     public static float Twist(in KnightBone b)
@@ -299,7 +300,7 @@ public sealed class IsellaRags
         }
     }
 
-    private static Quaternion Lean(Vector3 v)
+    internal static Quaternion Lean(Vector3 v)
     {
         float a = v.Length();
         return a < 1e-6f ? Quaternion.Identity : Quaternion.CreateFromAxisAngle(v / a, a);
@@ -385,13 +386,13 @@ public sealed class IsellaRags
             }
             for (int i = 0; i < _pins.Length; i++) _x[_pins[i]] = Vector3.Lerp(_pinWas[i], _pin[i], u);
             for (int i = 0; i < ends.Length; i++) ends[i] = Vector3.Lerp(_limbWas[i], _limb[i], u);
-            for (int round = 0; round < Rounds; round++) Tighten(h);
+            for (int round = 0; round < Rounds; round++) Tighten(_rig, _x, h);
             for (int g = 0; g < _groups.Length; g++)
                 for (int i = _groups[g].From; i < _groups[g].To; i++)
                 {
                     if (_rig.Pinned[i] != 0) continue;
-                    if (g == Hair) Part(ref _x[i], _side[i], part, skull, into);
-                    if (Clear(ref _x[i], g, ends)) _from[i] += (_x[i] - _from[i]) * .22f;          // 닿은 데서는 조금 끌린다
+                    if (g == Hair) Part(ref _x[i], _side[i], part + _thick[i], skull, into);
+                    if (Clear(_rig, ref _x[i], _blocks[g], ends)) _from[i] += (_x[i] - _from[i]) * .22f;          // 닿은 데서는 조금 끌린다
                     if (_x[i].Z < floor) (_x[i].Z, _from[i]) = (floor, Vector3.Lerp(_from[i], _x[i], .5f));
                     _v[i] = (_x[i] - _from[i]) / h;
                 }
@@ -408,32 +409,34 @@ public sealed class IsellaRags
     }
 
     // 점마다 무게가 같은 끈을 차례로 맞춘다(XPBD). 매단 점은 움직이지 않는다.
-    private void Tighten(float h)
+    internal static void Tighten(IsellaRig rig, Vector3[] x, float h)
     {
         float per = 1f / (h * h);
-        foreach (ref readonly var tie in _rig.Ties.AsSpan())
+        foreach (ref readonly var tie in rig.Ties.AsSpan())
         {
-            float a = _rig.Pinned[tie.A] != 0 ? 0f : 1f, b = _rig.Pinned[tie.B] != 0 ? 0f : 1f;
+            float a = rig.Pinned[tie.A] != 0 ? 0f : 1f, b = rig.Pinned[tie.B] != 0 ? 0f : 1f;
             if (a + b == 0f) continue;
-            var d = _x[tie.B] - _x[tie.A];
+            var d = x[tie.B] - x[tie.A];
             float length = d.Length();
             if (length < 1e-5f) continue;
             d *= (length - tie.Length) / (length * (a + b + tie.Soft * per));
-            _x[tie.A] += d * a;
-            _x[tie.B] -= d * b;
+            x[tie.A] += d * a;
+            x[tie.B] -= d * b;
         }
     }
 
-    private bool Clear(ref Vector3 p, int group, ReadOnlySpan<Vector3> ends, float gap = .3f)
+    /// <summary>몸에 파묻힌 점을 겉으로 밀어낸다.</summary>
+    /// <param name="ends">마디마다 두 끝의 지금 자리.</param>
+    internal static bool Clear(IsellaRig rig, ref Vector3 p, int[] limbs, ReadOnlySpan<Vector3> ends, float gap = .3f)
     {
         bool touched = false;
-        foreach (int k in _blocks[group])
+        foreach (int k in limbs)
         {
             var a = ends[k * 2];
             var ab = ends[k * 2 + 1] - a;
             var q = p - a;
             q -= ab * Math.Clamp(Vector3.Dot(q, ab) / MathF.Max(1e-4f, ab.LengthSquared()), 0f, 1f);
-            float r = _rig.Limbs[k].R + gap, d = q.LengthSquared();
+            float r = rig.Limbs[k].R + gap, d = q.LengthSquared();
             if (d >= r * r || d < 1e-6f) continue;
             p += q * (r / MathF.Sqrt(d) - 1f);
             touched = true;
@@ -493,11 +496,11 @@ public sealed class IsellaRags
                 }
                 var p = Vector3.Lerp(_was[i], _x[i], mix);
                 to[i] = Vector3.Lerp(p, (bone == IsellaRig.Hip ? hip : bone == IsellaRig.Chest ? chest : head).At(p), _rig.Follow[i]);
-                Clear(ref to[i], g, ends, .22f);
+                Clear(_rig, ref to[i], _blocks[g], ends, .22f);
             }
     }
 
-    private static KnightBone Undo(in KnightBone b)
+    internal static KnightBone Undo(in KnightBone b)
     {
         var turn = b.Transposed;
         return new(turn.X, turn.Y, turn.Z, -turn.Turn(b.T));

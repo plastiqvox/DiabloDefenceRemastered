@@ -1,4 +1,4 @@
-// 아르켄의 몸(ArkenKingArt.cs). 점마다 뼈 넷을 섞어 자세를 잡고, 그림에서 옮긴 색을 그대로 칠한다. 명암이 이미 그림에 있어 빛을 새로 얹지 않는다. 촉수와 종양의 젖은 빛만 따로 얹는다.
+// 아르켄의 몸(ArkenKingArt.cs). 점마다 뼈 넷을 섞어 자세를 잡고, 그림에서 옮긴 색을 그대로 칠한다. 명암이 이미 그림에 있어 빛을 새로 얹지 않는다. 촉수와 종양의 젖은 빛, 머리칼의 그늘과 물기만 따로 얹는다.
 //  부품이 몸에서 돌아간 만큼 옆 방향의 그림을 골라, 몸을 틀어도 그림의 빛이 화면에 붙어 있게 한다.
 #if OPENGL
     #define SV_POSITION POSITION
@@ -22,9 +22,9 @@ struct VSIn
 {
     float3 At : POSITION0; float4 Bone : BLENDINDICES0; float4 Much : BLENDWEIGHT0; float4 Skin : COLOR0;
     float4 P0 : COLOR1; float4 P1 : COLOR2; float4 P2 : COLOR3; float4 P3 : COLOR4; float4 P4 : COLOR5; float4 P5 : COLOR6; float4 P6 : COLOR7; float4 P7 : COLOR8;
-    float4 Wet : NORMAL0;     // 결과 젖은 정도. 색이 아니어서 0~255 로 들어온다
+    float4 Wet : NORMAL0;     // 결과 젖은 정도. 색이 아니어서 0~255 로 들어온다. 1~24 는 머리칼이고 뿌리에서 끝까지다(모형 도구 hair.py)
 };
-struct VSOut { float4 Position : SV_POSITION; float4 Paint : TEXCOORD0; float4 More : TEXCOORD1; float4 Wet : TEXCOORD2; float3 Rest : TEXCOORD3; };
+struct VSOut { float4 Position : SV_POSITION; float4 Paint : TEXCOORD0; float4 More : TEXCOORD1; float4 Wet : TEXCOORD2; float3 Rest : TEXCOORD3; float Hair : TEXCOORD4; };
 
 // 이 방향의 그림을 얼마나 쓰나. 두 방향 사이에서만 짧게 섞고, 그 방향에서 안 보이던 점의 색은 짝이 없을 때만 쓴다
 float4 Share(float4 paint, float k, float side)
@@ -50,7 +50,8 @@ VSOut BodyVS(VSIn i)
     o.More = float4(p.z, i.Skin.r, i.Skin.g * Look.y, i.Skin.b);
     float3 n = i.Wet.xyz / 127.5 - 1;
     n = Turn(k.x, n) * w.x + Turn(k.y, n) * w.y + Turn(k.z, n) * w.z + Turn(k.w, n) * w.w;
-    o.Wet = float4(n.x * Unit.y - n.y * Unit.z, n.x * Unit.z + n.y * Unit.y, n.z, i.Wet.w / 255 * Look.z);
+    o.Wet = float4(n.x * Unit.y - n.y * Unit.z, n.x * Unit.z + n.y * Unit.y, n.z, i.Wet.w < 24.5 ? 0 : i.Wet.w / 255 * Look.z);
+    o.Hair = i.Wet.w < 24.5 ? i.Wet.w : 0;
     o.Rest = i.At;
     return o;
 }
@@ -69,6 +70,10 @@ float4 BodyPS(VSOut i) : COLOR0
     wet += (1.05 * smoothstep(.955, .993, shine) + .55 * smoothstep(.965, .994, back)) * float3(1, .86, .86);
     wet += .70 * side * side * side * smoothstep(.15, .75, dot(n, float3(-.62, 0, .78))) * step(0, ripple.x + ripple.y + .3) * float3(1, .62, .62);      // 빛이 드는 쪽 가장자리에만, 물결마다 끊어서
     c += i.Wet.w * lerp(.25, 1, smoothstep(.02, .14, max(c.r, max(c.g, c.b)))) * wet * (1 - .35 * saturate(c));
+    // 머리칼: 관 밑의 뿌리는 어둡게 묻히고, 젖은 끝은 가닥의 등을 따라 가늘게 빛난다
+    float hair = step(.5, i.Hair), down = saturate((i.Hair - 1) / 23);
+    c *= lerp(1, lerp(.74, 1, smoothstep(0, .13, down)), hair);
+    c += hair * Look.z * (.35 + .65 * down) * (.85 * smoothstep(.90, .99, shine) * float3(1, .84, .62) + .40 * smoothstep(.93, .99, back) * float3(1, .72, .48)) * smoothstep(.10, .42, max(c.r, max(c.g, c.b)));
     // 문짝 뒤에서 촉수가 솟을 때만 왕관 장식 아래가 비친다. 거의 검은 픽셀은 구운 그림자로 여겨져 버려지므로 조금 밝혀 둔다(SpriteNoShadow.fx)
     float thin = 1 - Look.w * .62 * (1 - smoothstep(3.6, 7.8, i.More.x));
     c = lerp(max(c, .085), c, step(.999, thin));

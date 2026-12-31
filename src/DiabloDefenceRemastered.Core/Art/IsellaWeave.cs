@@ -3,7 +3,7 @@ using System.Runtime.InteropServices;
 namespace DiabloDefenceRemastered.Core.Art;
 
 /// <summary>
-/// 물리로 푼 점(<see cref="IsellaRags"/>)을 그릴 면으로 편다: 천은 두 방향으로 매끈하게 잇고, 머리카락은 보는 이를 향한 띠로, 사슬은 마디마다 고리와 뼈 장식을 세운다.
+/// 물리로 푼 점(<see cref="IsellaRags"/>)을 그릴 면으로 편다: 천은 두 방향으로 매끈하게 잇고, 머리카락은 젖어 엉킨 덩어리로, 사슬은 마디마다 고리와 뼈 장식을 세운다.
 /// 그림에 원화의 붓질이 이미 들어 있어 밝기만 얕게 준다.
 /// </summary>
 public sealed class IsellaWeave
@@ -20,23 +20,33 @@ public sealed class IsellaWeave
     private const int Smooth = 2;                      // 머리카락의 두 점 사이를 나누는 수
     private const float Lift = .8660254f;
     private static readonly Vector3 Sun = Vector3.Normalize(new(-.46f, .52f, .72f));   // 화면 오른쪽, 위, 보는 이 쪽. 원화의 해와 같다
+    private static readonly Vector3 Gleam = Vector3.Normalize(Sun + Vector3.UnitZ);    // 젖은 머리카락의 결을 따라 가늘게 맺히는 빛
     private const float StringWidth = .34f;
+    // 머리카락 한 덩어리는 굵은 심과 거기 엉겨 붙은 두 갈래다. 갈래마다 길이, 굵기, 심에서 떨어진 거리(셋 다 덩어리에 견준 몫), 둘레에서 붙은 자리.
+    // 납작한 띠는 옆에서 보면 띠끼리 벌어져 줄무늬가 되고, 쿼터뷰에서는 머리의 덩치가 보이지 않는다.
+    private const int Sides = 6;
+    internal static readonly (float Reach, float Thick, float Off, float Turn)[] Strings = [(1f, .50f, 0f, 0f), (.86f, .33f, .32f, .7f), (.70f, .30f, .36f, 3.5f)];
 
     private readonly IsellaRig _rig;
     private readonly int[] _firstOfSheet, _firstOfLock;
+    private readonly float _size;
+    private readonly bool _strung;                     // 시위가 있는지
     private readonly int _charms, _string;
     private readonly float[] _outward;                 // 천의 겉이 어느 쪽인지
     private readonly (int I, Vector4 W)[][] _rows, _columns;
     private readonly Vector3[] _wide, _fine;
+    private readonly (Vector3 At, Vector3 Way, Vector3 Side)[] _spine;      // 머리카락 한 덩어리의 심(화면 틀)
+    private readonly float[] _along;                   // 뿌리에서 심을 따라 잰 거리
 
     /// <summary>꼭짓점의 수, 면, 그림마다 쓰는 면 꼭짓점의 범위(<see cref="IsellaRig.Skins"/>).</summary>
     public int Points { get; }
     public ushort[] Facets { get; }
     public (int From, int Count)[] Parts { get; }
 
-    public IsellaWeave(IsellaRig rig)
+    /// <param name="size">몸의 한 단위가 월드 px 로 몇인지.</param>
+    public IsellaWeave(IsellaRig rig, float size = IsellaRig.Size)
     {
-        _rig = rig;
+        (_rig, _size, _strung) = (rig, size, rig.Marks.Length > 0);
         var facets = new List<ushort>();
         var parts = new (int, int)[IsellaRig.Skins];
         int at = 0;
@@ -64,8 +74,13 @@ public sealed class IsellaWeave
         {
             _firstOfLock[l] = at;
             int steps = ((int)rig.Locks[l].Count - 1) * Smooth;
-            for (int k = at; k < at + steps * 2; k += 2) facets.AddRange([(ushort)k, (ushort)(k + 1), (ushort)(k + 2), (ushort)(k + 1), (ushort)(k + 3), (ushort)(k + 2)]);
-            at += (steps + 1) * 2;
+            for (int s = 0; s < Strings.Length; s++, at += (steps + 1) * Sides)
+                for (int k = 0; k < steps; k++)
+                    for (int j = 0; j < Sides; j++)
+                    {
+                        int a = at + k * Sides + j, b = at + k * Sides + (j + 1) % Sides;
+                        facets.AddRange([(ushort)a, (ushort)b, (ushort)(a + Sides), (ushort)b, (ushort)(b + Sides), (ushort)(a + Sides)]);
+                    }
         }
         parts[IsellaRig.HairSkin] = (hair, facets.Count - hair);
         int metal = facets.Count;
@@ -73,12 +88,17 @@ public sealed class IsellaWeave
         foreach (int i in rig.CharmFacets) facets.Add((ushort)(at + i));
         at += rig.Charms.Length;
         _string = at;
-        for (int k = at; k < at + 4; k += 2) facets.AddRange([(ushort)k, (ushort)(k + 1), (ushort)(k + 2), (ushort)(k + 1), (ushort)(k + 3), (ushort)(k + 2)]);
-        at += 6;
+        if (_strung)
+        {
+            for (int k = at; k < at + 4; k += 2) facets.AddRange([(ushort)k, (ushort)(k + 1), (ushort)(k + 2), (ushort)(k + 1), (ushort)(k + 3), (ushort)(k + 2)]);
+            at += 6;
+        }
         parts[IsellaRig.MetalSkin] = (metal, facets.Count - metal);
         (Points, Facets, Parts) = (at, [.. facets], parts);
         _wide = new Vector3[rig.Sheets.Max(s => s.Rows * (s.FineColumns + 1))];
         _fine = new Vector3[rig.Sheets.Max(s => (s.FineRows + 1) * (s.FineColumns + 1))];
+        _spine = new (Vector3, Vector3, Vector3)[rig.Locks.Length == 0 ? 0 : rig.Locks.Max(l => ((int)l.Count - 1) * Smooth + 1)];
+        _along = new float[_spine.Length];
         _outward = new float[rig.Sheets.Length];
         for (int s = 0; s < rig.Sheets.Length; s++)
         {
@@ -116,16 +136,19 @@ public sealed class IsellaWeave
         {
             var one = _rig.Locks[l];
             int steps = ((int)one.Count - 1) * Smooth;
-            for (int k = 0; k <= steps; k++)
-                for (int side = 0; side < 2; side++)
-                {
-                    ref var corner = ref to[_firstOfLock[l] + k * 2 + side];
-                    corner.UV = new(side == 0 ? one.Left : one.Right, MathX.Lerp(one.Top, one.Bottom, (float)k / steps));
-                    corner.Part = 18;
-                }
+            for (int s = 0; s < Strings.Length; s++)
+                for (int k = 0; k <= steps; k++)
+                    for (int j = 0; j < Sides; j++)
+                    {
+                        ref var corner = ref to[_firstOfLock[l] + (s * (steps + 1) + k) * Sides + j];
+                        // 그림의 가닥을 앞뒤로 접어 두른다. 갈래마다 다른 데서 시작해 같은 결이 되풀이되어 보이지 않는다.
+                        float around = 1f - MathF.Abs(j * 2f / Sides - 1f), along = (s * .13f + (float)k / steps * Strings[s].Reach) / 1.26f;
+                        corner.UV = new(MathX.Lerp(one.Left, one.Right, around), MathX.Lerp(one.Top, one.Bottom, along));
+                        corner.Part = 18;
+                    }
         }
         for (int i = 0; i < _rig.Charms.Length; i++) (to[_charms + i].UV, to[_charms + i].Part) = (_rig.CharmPictures[i], 19);
-        for (int k = 0; k < 6; k++) (to[_string + k].UV, to[_string + k].Part, to[_string + k].Glow) = (new((2.3f + .4f * (k & 1)) / 4f, k / 2 * .45f + .05f), 20, 1f);
+        for (int k = 0; _strung && k < 6; k++) (to[_string + k].UV, to[_string + k].Part, to[_string + k].Glow) = (new((2.3f + .4f * (k & 1)) / 4f, k / 2 * .45f + .05f), 20, 1f);
     }
 
     /// <summary>푼 점을 화면의 자리와 밝기로 편다.</summary>
@@ -141,33 +164,13 @@ public sealed class IsellaWeave
                     int k = r * (sheet.FineColumns + 1) + c;
                     var n = Turn(Face(s, r, c) * _outward[s]);
                     ref var corner = ref to[_firstOfSheet[s] + k];
-                    corner.At = Turn(_fine[k]) * IsellaRig.Size;
+                    corner.At = Turn(_fine[k]) * _size;
                     // 뒤집혀 안감이 보이는 데는 어둡다.
                     float inside = Math.Clamp((n.Z + .18f) / .36f, 0f, 1f), lit = Vector3.Dot(n.Z < 0f ? -n : n, Sun);
                     corner.Glow = (.60f + .58f * MathF.Max(0f, lit)) * MathX.Lerp(.46f, 1f, inside);
                 }
         }
-        for (int l = 0; l < _rig.Locks.Length; l++)
-        {
-            var one = _rig.Locks[l];
-            int first = (int)one.First, count = (int)one.Count, steps = (count - 1) * Smooth;
-            var side = Vector2.UnitX;
-            for (int k = 0; k <= steps; k++)
-            {
-                int i = Math.Min(k / Smooth, count - 2);
-                float u = (float)k / Smooth - i;
-                Vector3 a = points[first + Math.Max(0, i - 1)], b = points[first + i], c = points[first + i + 1], d = points[first + Math.Min(count - 1, i + 2)];
-                var p = .5f * (2f * b + (c - a) * u + (2f * a - 5f * b + 4f * c - d) * (u * u) + (3f * b - a - 3f * c + d) * (u * u * u));
-                var way = Turn(Vector3.Normalize(.5f * (c - a + (4f * a - 10f * b + 8f * c - 2f * d) * u + (9f * b - 3f * a - 9f * c + 3f * d) * (u * u)) + new Vector3(0f, 0f, -1e-4f)));
-                var across = new Vector2(-way.Y, way.X);
-                if (across.LengthSquared() > .02f) side = Vector2.Normalize(across);
-                var at = Turn(p) * IsellaRig.Size;
-                float along = (float)k / steps, half = one.Width * .5f * (1f - .35f * along * along), shine = Vector3.Dot(way, Sun);
-                float glow = one.Shade * (.66f + .42f * (1f - shine * shine));
-                (to[_firstOfLock[l] + k * 2].At, to[_firstOfLock[l] + k * 2].Glow) = (at - new Vector3(side * half, .25f), glow * .9f);
-                (to[_firstOfLock[l] + k * 2 + 1].At, to[_firstOfLock[l] + k * 2 + 1].Glow) = (at + new Vector3(side * half, -.25f), glow);
-            }
-        }
+        for (int l = 0; l < _rig.Locks.Length; l++) Clump(l, points, to);
         foreach (var chain in _rig.Chains)
         {
             var frame = KnightBone.Identity;
@@ -176,10 +179,11 @@ public sealed class IsellaWeave
                 int link = _rig.CharmLinks[v];
                 if (link != last) frame = Link(points[link], points[(last = link) + 1]);
                 var n = Turn(frame.Turn(_rig.CharmFaces[v]));
-                (to[_charms + v].At, to[_charms + v].Glow) = (Turn(frame.At(_rig.Charms[v])) * IsellaRig.Size, .46f + .78f * MathF.Max(0f, Vector3.Dot(n, Sun)));
+                (to[_charms + v].At, to[_charms + v].Glow) = (Turn(frame.At(_rig.Charms[v])) * _size, .46f + .78f * MathF.Max(0f, Vector3.Dot(n, Sun)));
             }
         }
-        Vector3 top = Turn(cord.Top) * IsellaRig.Size, nock = Turn(cord.Nock) * IsellaRig.Size, low = Turn(cord.Low) * IsellaRig.Size;
+        if (!_strung) return;
+        Vector3 top = Turn(cord.Top) * _size, nock = Turn(cord.Nock) * _size, low = Turn(cord.Low) * _size;
         Cord(0, top, nock - top, to);
         Cord(1, nock, low - top, to);
         Cord(2, low, low - nock, to);
@@ -188,6 +192,55 @@ public sealed class IsellaWeave
         {
             var across = MathX.NormalizeOr(new(-way.Y, way.X), Vector2.UnitX) * (StringWidth * .5f);
             (corners[_string + k * 2].At, corners[_string + k * 2 + 1].At) = (at - new Vector3(across, 0f), at + new Vector3(across, 0f));
+        }
+    }
+
+    // 머리카락 한 덩어리. 푼 점을 매끈히 이어 심을 놓고, 세 갈래를 둘레에 감으며 끝으로 갈수록 가늘게 벌린다.
+    private void Clump(int l, ReadOnlySpan<Vector3> points, Span<Corner> to)
+    {
+        var one = _rig.Locks[l];
+        int first = (int)one.First, count = (int)one.Count, steps = (count - 1) * Smooth;
+        var side = Vector3.UnitX;
+        for (int k = 0; k <= steps; k++)
+        {
+            int i = Math.Min(k / Smooth, count - 2);
+            float u = (float)k / Smooth - i;
+            Vector3 a = points[first + Math.Max(0, i - 1)], b = points[first + i], c = points[first + i + 1], d = points[first + Math.Min(count - 1, i + 2)];
+            var p = .5f * (2f * b + (c - a) * u + (2f * a - 5f * b + 4f * c - d) * (u * u) + (3f * b - a - 3f * c + d) * (u * u * u));
+            var way = Vector3.Normalize(.5f * (c - a + (4f * a - 10f * b + 8f * c - 2f * d) * u + (9f * b - 3f * a - 9f * c + 3f * d) * (u * u)) + new Vector3(0f, 0f, -1e-4f));
+            // 뿌리는 두피를 따라 누우므로 옆이 정해진다. 그 뒤로는 앞 자리의 옆을 이어받아 꼬이지 않는다.
+            if (k == 0) side = Vector3.Cross(way, Vector3.UnitZ);
+            side -= way * Vector3.Dot(side, way);
+            side = side.LengthSquared() > 1e-6f ? Vector3.Normalize(side) : Vector3.Normalize(Vector3.Cross(way, new Vector3(.6f, .8f, 0f)));
+            _spine[k] = (Turn(p) * _size, Turn(way), Turn(side));
+            _along[k] = k == 0 ? 0f : _along[k - 1] + Vector3.Distance(_spine[k].At, _spine[k - 1].At);
+        }
+        float length = MathF.Max(_along[steps], 1e-3f), shaded = MathF.Min(.38f * length, 1.5f * one.Width * _size);      // 두피의 그늘은 긴 머리에서도 덩어리 굵기만큼만 내려온다
+        for (int s = 0; s < Strings.Length; s++)
+        {
+            var (reach, thick, off, turn) = Strings[s];
+            for (int k = 0; k <= steps; k++)
+            {
+                float own = (float)k / steps, along = own * reach, at = along * steps;
+                int i = Math.Min((int)at, steps - 1);
+                var (from, next) = (_spine[i], _spine[i + 1]);
+                Vector3 way = Vector3.Normalize(Vector3.Lerp(from.Way, next.Way, at - i)), x = Vector3.Normalize(Vector3.Lerp(from.Side, next.Side, at - i)), y = Vector3.Cross(way, x);
+                var (sin, cos) = MathF.SinCos(turn + along * 2.6f + l);
+                var away = x * cos + y * sin;
+                var middle = Vector3.Lerp(from.At, next.At, at - i) + away * (one.Width * _size * off * (.55f + .75f * own));
+                float half = one.Width * _size * thick * (.45f + .55f * MathF.Min(1f, own * 4f)) * MathF.Pow(1f - own * own, .7f) + .03f;
+                // 두피에 닿은 뿌리는 어둡게 묻히고, 젖은 결은 끝으로 갈수록 가늘게 번들거린다.
+                float down = MathX.Lerp(_along[i], _along[i + 1], at - i) / length, buried = MathX.Lerp(.66f, 1f, MathF.Min(1f, down * length / shaded)), slant = Vector3.Dot(way, Gleam), wet = MathF.Pow(MathF.Max(0f, 1f - slant * slant), 14f) * (.25f + .75f * down);
+                for (int j = 0; j < Sides; j++)
+                {
+                    var (up, over) = MathF.SinCos(j * MathF.Tau / Sides);
+                    var n = x * over + y * up;
+                    ref var corner = ref to[_firstOfLock[l] + (s * (steps + 1) + k) * Sides + j];
+                    corner.At = middle + n * half;
+                    float shine = MathF.Max(0f, Vector3.Dot(n, Gleam));
+                    corner.Glow = one.Shade * buried * (.52f + .56f * MathF.Max(0f, Vector3.Dot(n, Sun)) + .75f * wet * shine * shine * shine * shine);
+                }
+            }
         }
     }
 

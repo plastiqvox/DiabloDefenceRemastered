@@ -151,22 +151,24 @@ public sealed class IsellaRigTests
         var pose = new KnightBone[Rig.Bones];
         var threads = new Vector3[Rig.Threads.Length];
         // 턱을 떨어뜨리면 머리카락이 얼굴을 덮고, 고개를 들면 양옆으로 갈라진다.
-        int hanging = Over(0f), sagging = Over(-1f), lifted = Over(1f);
-        Assert.True(lifted < hanging && hanging < sagging, $"얼굴 앞의 머리카락: 든 {lifted} 늘어진 {hanging} 떨어뜨린 {sagging}");
-        int Over(float lift)
+        float hanging = Over(0f), sagging = Over(-1f), lifted = Over(1f);
+        Assert.True(lifted < hanging && hanging < sagging, $"얼굴 앞의 머리카락: 든 {lifted:0.0} 늘어진 {hanging:0.0} 떨어뜨린 {sagging:0.0}");
+        // 얼굴 가운데(반폭 2.8)를 덩어리가 덮은 폭의 합
+        float Over(float lift)
         {
             for (int i = 0; i < 120; i++) rags.Step(IsellaBody.Idle.Start, 0, default, default, 0f, lift);
             rags.Pose(1f, pose);
             rags.Hang(1f, pose, threads);
             var into = Rig.Skin(IsellaRig.Head, pose[IsellaRig.Head]);
-            int n = 0;
-            for (int i = 0; i < threads.Length; i++)
-            {
-                if (Rig.Groups[i] != IsellaRags.Hair || Rig.Pinned[i] != 0) continue;
-                var at = into.Transposed.Turn(threads[i] - into.T);
-                if (MathF.Abs(at.X) < 2.8f && at.Y > 3f && at.Z is > 81f and < 91f) n++;
-            }
-            return n;
+            float covered = 0f;
+            foreach (var one in Rig.Locks)
+                for (int i = (int)one.First; i < (int)(one.First + one.Count); i++)
+                {
+                    if (Rig.Pinned[i] != 0) continue;
+                    var at = into.Transposed.Turn(threads[i] - into.T);
+                    if (at.Y > 3f && at.Z is > 81f and < 91f) covered += MathF.Max(0f, 2.8f + one.Width * .5f - MathF.Abs(at.X));
+                }
+            return covered;
         }
         var foot = Vector2.Zero;
         for (int i = 0; i < 240; i++)

@@ -181,13 +181,19 @@ Both BodyPS(VSOut i)
     return Shaded(i, skin, i.Rest.w > 1.5 ? .55 : skin.a, 1.4, 1);   // 뿔은 살보다 매끈하게 젖는다
 }
 
-// 수염과 허리천: 그림의 투명한 데는 뚫린다. 뒤집힌 천은 어둡다
+// 허리천: 그림의 투명한 데는 뚫리고 뒤집힌 데는 어둡다
+// 수염(FleshBeard): 엉긴 덩어리라 뚫지 않고, 그림에서 가닥 사이가 빈 데를 어두운 골로 남긴다. 끝으로 갈수록 젖어 가늘게 번들거린다
 Both TrimPS(VSOut i)
 {
     float4 skin = Fleshed(i.UV);
-    clip(skin.a - .42);
-    if (i.Rest.w > 3.5 && i.Normal.z < 0) i.Shade *= .55;
-    return Shaded(i, skin, i.Rest.w > 3.5 ? .16 : .34, .8, 0);
+    if (i.Rest.w > 3.5)
+    {
+        clip(skin.a - .42);
+        if (i.Normal.z < 0) i.Shade *= .55;
+        return Shaded(i, skin, .16, .8, 0);
+    }
+    skin.rgb *= lerp(float3(.66, .56, .43), float3(1.10, 1.02, .85), smoothstep(.10, .60, skin.a));
+    return Shaded(i, skin, lerp(.30, .85, saturate(i.UV.y * 2.2)), 1.5, 0);
 }
 
 struct PaintIn { float3 At : POSITION0; float2 UV : TEXCOORD0; float2 Mark : TEXCOORD1; };   // Mark: 밝기, 부품 번호

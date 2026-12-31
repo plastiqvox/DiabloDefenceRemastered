@@ -305,7 +305,8 @@ public sealed class FleshPose(FleshMesh mesh)
 
     /// <summary>푼 자세에 출렁이는 살(<see cref="FleshJelly.Shape"/>)의 밀림을 얹어 <see cref="Place"/>·<see cref="Normal"/>·<see cref="Glow"/> 를 채운다. 살이 휘면 거죽이 보는 쪽과 받는 빛도 함께 바뀐다.</summary>
     /// <param name="alpha">두 틱 사이.</param>
-    public void Shake(FleshJelly jelly, float alpha)
+    /// <param name="beard">따로 푼 수염. 없으면 구운 가닥 그대로다.</param>
+    public void Shake(FleshJelly jelly, float alpha, FleshBeard? beard = null)
     {
         const int step = 4096;
         jelly.Shape(mesh, _frame, _stance.At, alpha, _out);
@@ -333,6 +334,7 @@ public sealed class FleshPose(FleshMesh mesh)
                 _shine[v] = _glow[v] * Math.Clamp(1f + Vector3.Dot(bent - n, Sun) * Catch, .55f, 1.5f) * (1f - .65f * pressed);
             }
         });
+        beard?.Shape(_place, _normal, _shine, alpha);
     }
 
     private static Vector3 Three(short[] from, int v) => new(from[v * 3], from[v * 3 + 1], from[v * 3 + 2]);
