@@ -6,8 +6,8 @@ namespace DiabloDefenceRemastered.Core.Art;
 /// <summary>모르덴이 공격을 준비하는 몸의 예고. 자세 번호와 자리는 <see cref="MordenBody"/> 가 맡는다.</summary>
 public static class RotfeastArt
 {
-    /// <summary>준비하는 공격. 돌진은 뒷발로 바닥을 긁고, 뿌리기는 담즙을 배로 끌어 올리고, 넓은 내려찍기는 치켜든 주먹에 담즙을 모은다.</summary>
-    public enum HeaveKind : byte { Rush, Spray, Crush }
+    /// <summary>준비하는 공격. 돌진은 뒷발로 바닥을 긁고, 뿌리기는 배 속에서 담즙이 끓고, 토하기는 그것이 목을 타고 오르고(<see cref="MordenBile"/>), 넓은 내려찍기는 치켜든 주먹에 담즙을 모은다.</summary>
+    public enum HeaveKind : byte { Rush, Spray, Crush, Retch }
 
     /// <summary>공격을 준비하는 몸.</summary>
     public readonly record struct Heave(HeaveKind Kind, float Time, float Duration, Vector2 Dir, uint Seed);
@@ -28,13 +28,14 @@ public static class RotfeastArt
         HeaveKind kind;
         if (dash is not null) kind = HeaveKind.Rush;
         else if (IsCrush(pattern)) kind = HeaveKind.Crush;
-        else if (pattern.Actions is [Barrage or Vomit, ..]) kind = HeaveKind.Spray;
+        else if (pattern.Actions is [Barrage, ..]) kind = HeaveKind.Spray;
+        else if (pattern.Actions is [Vomit, ..]) kind = HeaveKind.Retch;
         else return false;
         float duration;
         if (a.Stage == 0) duration = BossWarningArt.Duration(ctx, pattern);
         else if (dash is { Params.ChainPause: > 0f } && a is { Sub: 0, Count: > 0 }) duration = dash.Params.ChainPause;
         else return false;
-        heave = new(kind, MathF.Min(a.T, duration), duration, kind == HeaveKind.Spray ? e.Facing : a.Dir,
+        heave = new(kind, MathF.Min(a.T, duration), duration, kind is HeaveKind.Spray or HeaveKind.Retch ? e.Facing : a.Dir,
             StableHash.Of(e.Id.Key, (uint)a.BeginTick, (uint)a.Count));
         return true;
     }

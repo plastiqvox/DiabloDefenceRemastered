@@ -30,7 +30,7 @@ public sealed class FleshJellyTests
 
         public float[] Read(int frame, int direction, float alpha)
         {
-            Pose.Solve(frame, direction);
+            Pose.Solve(frame, new BodyStance(direction));
             Pose.Shake(Jelly, alpha);
             var far = new float[Map.Nodes];
             for (int i = 0; i < far.Length; i++) far[i] = Jelly.Field[i * 4].Length();
@@ -154,7 +154,7 @@ public sealed class FleshJellyTests
 
         float Widest()
         {
-            pose.Solve(frame, 1);
+            pose.Solve(frame, new BodyStance(1f));
             pose.Shake(jelly, 1f);
             float most = 0f;
             for (int i = 0; i < Map.Nodes; i++) most = MathF.Max(most, jelly.Field[i * 4].Length());

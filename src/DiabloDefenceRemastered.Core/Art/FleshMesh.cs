@@ -121,6 +121,19 @@ public sealed class FleshMesh
         }
     }
 
+    /// <summary>대기 자세에서 <paramref name="rest"/>(몸의 틀)에 가장 가까운 점.</summary>
+    public int Closest(Vector3 rest)
+    {
+        int best = 0;
+        float least = float.MaxValue;
+        for (int i = 0; i < Points; i++)
+        {
+            float far = Vector3.DistanceSquared(new Vector3(Rest[i * 3], Rest[i * 3 + 1], Rest[i * 3 + 2]) * .01f, rest);
+            if (far < least) (best, least) = (i, far);
+        }
+        return best;
+    }
+
     /// <summary>한 자세에서 점 하나의 자리(몸의 틀: 오른쪽, 앞, 위).</summary>
     public Vector3 At(int frame, int point)
     {
@@ -134,6 +147,17 @@ public sealed class FleshMesh
         }
         return p;
     }
+
+    /// <summary>방향의 자리 <paramref name="turn"/>(0~8, 45도가 1)에서 화면의 오른쪽과 위, 보는 이 쪽.</summary>
+    internal (Vector3 Right, Vector3 Up, Vector3 Near) View(float turn)
+    {
+        int at = (int)turn;
+        if (at == turn) return (Views[at % Directions * 3], Views[at % Directions * 3 + 1], Views[at % Directions * 3 + 2]);
+        var (s, c) = MathF.SinCos(turn * MathF.Tau / Directions);
+        return (Spin(Views[0], s, c), Spin(Views[1], s, c), Spin(Views[2], s, c));
+    }
+
+    internal static Vector3 Spin(Vector3 v, float s, float c) => new(v.X * c - v.Y * s, v.X * s + v.Y * c, v.Z);
 
     internal static void Add(Span<float> to, ReadOnlySpan<sbyte> from, float by)
     {
@@ -184,7 +208,8 @@ public sealed class FleshPose(FleshMesh mesh)
     private readonly Vector3[] _face = new Vector3[mesh.Facets.Length / 3], _out = new Vector3[mesh.Points], _along = new Vector3[mesh.Points];
     private readonly Vector3[] _shape = new Vector3[mesh.Points], _calm = new Vector3[mesh.Points], _place = new Vector3[mesh.Points], _normal = new Vector3[mesh.Points];
     private readonly float[] _shine = new float[mesh.Points];
-    private int _frame = -1, _direction;
+    private int _frame = -1;
+    private BodyStance _stance;
 
     /// <summary>푸는 점의 자리(발에서 잰 월드 px: 화면 오른쪽, 위, 보는 이 쪽)와 같은 틀의 법선, 밝기(<see cref="FleshMesh.Bright"/> 가 1).</summary>
     public ReadOnlySpan<Vector3> Place => _place;
@@ -195,11 +220,16 @@ public sealed class FleshPose(FleshMesh mesh)
 
     /// <summary>자세를 풀고 법선을 세우고 보는 방향의 밀림과 밝기를 얹는다. 장과 방향이 그대로면 아무것도 하지 않는다.</summary>
     /// <param name="frame">몇 번째 장(<see cref="MordenBody.Frame"/>).</param>
-    public void Solve(int frame, int direction)
+    /// <param name="stance">보이는 방향과 두 발. 여덟 방향의 사이에서는 이웃한 두 방향의 밀림과 밝기를 섞는다.</param>
+    public void Solve(int frame, BodyStance stance)
     {
-        if (frame == _frame && direction == _direction) return;
-        (_frame, _direction) = (frame, direction);
-        var side = mesh.Sides[direction];
+        if (frame == _frame && stance == _stance) return;
+        (_frame, _stance) = (frame, stance);
+        float turn = stance.At;
+        bool square = stance.Square;
+        int whole = (int)turn;
+        float mix = turn - whole;
+        FleshMesh.Side side = mesh.Sides[whole % FleshMesh.Directions], next = mesh.Sides[(whole + 1) % FleshMesh.Directions];
         for (int b = 0; b < mesh.Bodies.Length; b++)
         {
             var body = mesh.Bodies[b];
@@ -220,8 +250,12 @@ public sealed class FleshPose(FleshMesh mesh)
         {
             int from = n * step, count = Math.Min(step, _glow.Length - from);
             var to = _glow.AsSpan(from, count);
-            for (int i = 0; i < count; i++) to[i] = side.Mean[from + i] * (FleshMesh.Bright / 255f);
-            for (int k = 0; k < mesh.GlowTerms; k++) FleshMesh.Add(to, side.Glow.AsSpan(k * _glow.Length + from, count), side.Weights[frame * mesh.GlowTerms + k]);
+            for (int i = 0; i < count; i++) to[i] = (side.Mean[from + i] + (next.Mean[from + i] - side.Mean[from + i]) * mix) * (FleshMesh.Bright / 255f);
+            for (int k = 0; k < mesh.GlowTerms; k++)
+            {
+                FleshMesh.Add(to, side.Glow.AsSpan(k * _glow.Length + from, count), side.Weights[frame * mesh.GlowTerms + k] * (1f - mix));
+                if (mix > 0f) FleshMesh.Add(to, next.Glow.AsSpan(k * _glow.Length + from, count), next.Weights[frame * mesh.GlowTerms + k] * mix);
+            }
         });
         Parallel.For(0, (_face.Length + step - 1) / step, n =>
         {
@@ -245,7 +279,7 @@ public sealed class FleshPose(FleshMesh mesh)
                 _along[v] = Unit(edge - sum * Vector3.Dot(edge, sum));
             }
         });
-        Vector3 right = mesh.Views[direction * 3], up = mesh.Views[direction * 3 + 1], near = mesh.Views[direction * 3 + 2];
+        var (right, up, near) = mesh.View(turn);
         Parallel.For(0, blocks, n =>
         {
             var at = MemoryMarshal.Cast<float, Vector3>(_at);
@@ -253,10 +287,16 @@ public sealed class FleshPose(FleshMesh mesh)
             {
                 int p = mesh.Proxy[v];
                 Vector3 o = _out[p], t = _along[p], c = Vector3.Cross(o, t);
-                var push = side.Push.AsSpan(v * 3, 3);
-                var face = side.Face.AsSpan(v * 3, 3);
-                var place = at[v] + (o * push[0] + t * push[1] + c * push[2]) * .005f;
-                var normal = o * face[0] + t * face[1] + c * face[2];
+                Vector3 push = Three(side.Push, v), face = Three(side.Face, v);
+                if (mix > 0f) (push, face) = (Vector3.Lerp(push, Three(next.Push, v), mix), Vector3.Lerp(face, Three(next.Face, v), mix));
+                var place = at[v] + (o * push.X + t * push.Y + c * push.Z) * .005f;
+                var normal = o * face.X + t * face.Y + c * face.Z;
+                if (!square)
+                {
+                    var (s, k) = MathF.SinCos(-stance.Twist(place) * MathF.Tau / FleshMesh.Directions);
+                    place.Z += stance.Rise(place);
+                    (place, normal) = (FleshMesh.Spin(place, s, k), FleshMesh.Spin(normal, s, k));
+                }
                 _shape[v] = new Vector3(Vector3.Dot(place, right), Vector3.Dot(place, up), Vector3.Dot(place, near)) * FleshMesh.Size;
                 _calm[v] = Unit(new Vector3(Vector3.Dot(normal, right), Vector3.Dot(normal, up), Vector3.Dot(normal, near)));
             }
@@ -268,7 +308,7 @@ public sealed class FleshPose(FleshMesh mesh)
     public void Shake(FleshJelly jelly, float alpha)
     {
         const int step = 4096;
-        jelly.Shape(mesh, _frame, _direction, alpha, _out);
+        jelly.Shape(mesh, _frame, _stance.At, alpha, _out);
         var map = jelly.Map;
         Parallel.For(0, (_place.Length + step - 1) / step, k =>
         {
@@ -295,5 +335,7 @@ public sealed class FleshPose(FleshMesh mesh)
         });
     }
 
+    private static Vector3 Three(short[] from, int v) => new(from[v * 3], from[v * 3 + 1], from[v * 3 + 2]);
+    private static Vector3 Three(sbyte[] from, int v) => new(from[v * 3], from[v * 3 + 1], from[v * 3 + 2]);
     private static Vector3 Unit(Vector3 v) => v / (v.Length() + 1e-9f);
 }

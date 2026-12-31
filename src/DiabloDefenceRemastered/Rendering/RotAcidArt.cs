@@ -218,15 +218,16 @@ internal sealed class RotAcidArt(Effect effect, Texture3D noise) : IDisposable
         _poured = (path, nav, seed, t, clock);
         if (t is > 0f and < MordenBody.Pour)
         {
-            // 그림의 입은 1/15초마다 바뀐다. 줄기의 뿌리를 지금 보이는 입에 붙인다.
+            // 판정의 입은 턱 언저리의 한 점이고 그림의 입은 1/15초마다 바뀐다. 줄기의 뿌리를 지금 보이는 입술 사이에 붙인다.
             var root = path.Mouth(t, out float high);
             var under = foot + new Vector2(mouth.X, root.Y - path.Pos.Y);
             Pour(nav, path, seed, t, float.MaxValue, under - root, (under.Y - foot.Y - mouth.Y) / RotAcidMotion.Projection - high);
             frame.ShortLights.Add(new PointLight(under, 92f, HeaveLight, 0.62f, 40f));
         }
         else Pour(nav, path, seed, t, float.MaxValue, default, 0f);
-        if (t > MordenBody.Drop * 0.8f && t < Vomit.Whole)
-            frame.ShortLights.Add(new PointLight(path.Land(nav, t - MordenBody.Drop), 78f, PoolColor, 0.30f, 16f));
+        float first = path.Flight(0f);
+        if (t > first * 0.8f && t < path.End)
+            frame.ShortLights.Add(new PointLight(path.Land(nav, t - path.Flight(MathF.Max(0f, t - first))), 78f, PoolColor, 0.30f, 16f));
     }
 
     /// <summary>
@@ -236,9 +237,10 @@ internal sealed class RotAcidArt(Effect effect, Texture3D noise) : IDisposable
     private void Pour(INavWorld nav, in VomitPath path, uint seed, float t, float stop, Vector2 shift, float raise)
     {
         float Roll(int i, uint salt) => StableHash.ToUnit(StableHash.Of(seed, (uint)i, salt));
-        const float step = MordenBody.Drop / 60f, after = 0.34f, slowest = 1.16f;
+        const float step = 0.007f, after = 0.34f, slowest = 1.16f;
         const int grains = 6;
-        int first = Math.Max(0, (int)MathF.Ceiling((t - MordenBody.Drop * slowest - after) / step)), end = (int)MathF.Floor(MathF.Min(MathF.Min(t, stop), MordenBody.Pour) / step);
+        float lips = 1.7f * path.Scale;   // 벌린 입의 반폭
+        int first = Math.Max(0, (int)MathF.Ceiling((t - MordenBody.Late * slowest - after) / step)), end = (int)MathF.Floor(MathF.Min(MathF.Min(t, stop), MordenBody.Pour) / step);
         for (int n = first; n <= end; n++)
         {
             float born = n * step, air = t - born, w = Roll(n, 0x242u);
@@ -246,13 +248,14 @@ internal sealed class RotAcidArt(Effect effect, Texture3D noise) : IDisposable
             gush *= gush;
             float edge = Math.Clamp(MathF.Min(born, MordenBody.Pour - born) / 0.09f, 0.25f, 1f);
             var land = path.Land(nav, born);
+            float drop = path.Flight(born), thin = 0.55f / drop;   // 오래 나는 줄기는 그만큼 성기게 뿌려 같은 굵기로 보인다
             var start = path.Mouth(born, out float top);
             var way = land - start;
             var side = way.LengthSquared() > 1f ? Vector2.Normalize(new Vector2(-way.Y, way.X)) : Vector2.UnitX;
-            if (air > MordenBody.Drop && air < MordenBody.Drop + after)
+            if (air > drop && air < drop + after)
             {
                 // 떨어진 자리에서 되튀는 잔방울
-                float since = air - MordenBody.Drop;
+                float since = air - drop;
                 for (int j = 0; j < 2; j++)
                 {
                     float a = MathF.Tau * Roll(n * 2 + j, 0x243u), q = Roll(n * 2 + j, 0x244u);
@@ -269,27 +272,27 @@ internal sealed class RotAcidArt(Effect effect, Texture3D noise) : IDisposable
                 int id = n * grains + k;
                 float p = Roll(id, 0x245u), q = Roll(id, 0x246u), r = Roll(id, 0x247u), v = Roll(id, 0x248u);
                 bool mist = k == 0, string_ = k == 1;
-                float flight = MordenBody.Drop * (2f - slowest + 2f * (slowest - 1f) * v);
-                if (air >= flight) continue;
-                float u = air / flight, fan = p + q - 1f;
+                float flight = drop * (2f - slowest + 2f * (slowest - 1f) * v);
+                if (air >= flight || k > 1 && Roll(id, 0x249u) > thin) continue;
+                float u = air / flight, fan = p + q - 1f, open = MathF.Min(1f, 0.42f + 6f * u);   // 입술 사이에서는 가늘고 나오며 굵어진다
                 // 벌어지는 폭은 울컥일 때 넓다. 잔방울은 그 바깥까지 튄다.
                 float width = mist ? 30f : 11f + 9f * gush, reach = 1f + (mist ? 0.36f : 0.20f) * (r - 0.5f);
-                var at = start + way * (reach * u) + side * (fan * (3.4f + width * u)) + shift * (1f - u);
-                float z = VomitPath.Height(top + 5f * (q - 0.5f), air, flight) + raise * (1f - u);
+                var at = start + way * (reach * u) + side * (fan * (lips + width * u)) + shift * (1f - u);
+                float z = VomitPath.Height(top + 0.8f * lips * (q - 0.5f), air, flight) + raise * (1f - u);
                 if (z <= 0f) continue;
-                float rise = (0.5f * Gravity * flight * flight - top) / flight - Gravity * air - raise / flight;
+                float rise = VomitPath.Lift(top, flight) - VomitPath.Pull(top, flight) * air - raise / flight;
                 var run = (way * reach - shift + side * (fan * width)) / flight - new Vector2(0f, rise * RotAcidMotion.Projection);
                 // 굵은 것은 드물고 울컥일 때 몰린다. 엉긴 가닥은 가늘고 길다.
-                float size = (mist ? 0.75f + 1.0f * r * r : string_ ? 1.0f + 0.5f * r : 1.15f + (2.0f + 1.5f * gush) * r * r * r + 0.55f * gush) * edge * (1f - 0.18f * u);
+                float size = (mist ? 0.75f + 1.0f * r * r : string_ ? 1.0f + 0.5f * r : 1.15f + (2.0f + 1.5f * gush) * r * r * r + 0.55f * gush) * edge * open * (1f - 0.18f * u);
                 float drawn = run.Length() * (string_ ? 0.030f : mist ? 0.006f : 0.012f) * Math.Min(1f, 6f * u);
                 _film.Add(new Blob(at, z, new Vector2(1.5f * size + drawn, 1.45f * size), MathF.Atan2(run.Y, run.X), 0.25f + 0.75f * p, mist ? 0.85f : 0.56f + 0.20f * r, 0.12f + 0.45f * r * v, 0.10f));
             }
-            if (n % 5 == 2 && air < MordenBody.Drop)
+            if (n % 5 == 2 && air < drop)
             {
                 // 덜 삭은 덩어리. 입에서 나오며 풀려 나온다.
-                float u = air / MordenBody.Drop, v = Roll(n, 0x241u), lump = (2.3f + 2.6f * w * w) * edge * MathF.Min(1f, 0.35f + 4f * u);
-                var at = start + way * u + side * ((v - 0.5f) * (5f + 20f * u)) + shift * (1f - u);
-                _film.Add(new Blob(at, MathF.Max(0f, VomitPath.Height(top, air, MordenBody.Drop) + raise * (1f - u) + (w - 0.5f) * 7f), new Vector2(1.6f * lump, 1.35f * lump), 7f * v + 4f * air, v, 0.95f, 0.80f, 0.05f));
+                float u = air / drop, v = Roll(n, 0x241u), lump = (2.3f + 2.6f * w * w) * edge * MathF.Min(1f, 0.30f + 4f * u);
+                var at = start + way * u + side * ((v - 0.5f) * (lips + 24f * u)) + shift * (1f - u);
+                _film.Add(new Blob(at, MathF.Max(0f, VomitPath.Height(top, air, drop) + raise * (1f - u) + (w - 0.5f) * 7f * MathF.Min(1f, 5f * u)), new Vector2(1.6f * lump, 1.35f * lump), 7f * v + 4f * air, v, 0.95f, 0.80f, 0.05f));
             }
         }
     }
@@ -300,15 +303,15 @@ internal sealed class RotAcidArt(Effect effect, Texture3D noise) : IDisposable
         float Roll(int i, uint salt) => StableHash.ToUnit(StableHash.Of(key, (uint)i, salt));
         var u = Math.Clamp(time / duration, 0f, 1f);
         var top = (front - mouth.Y) / RotAcidMotion.Projection;
-        for (var i = 0; i < 4; i++)
+        for (var i = 0; i < 3; i++)
         {
             float v = Roll(i, 0x251u), w = Roll(i, 0x252u);
-            var length = (6f + 30f * u) * (0.4f + 0.8f * w);
+            var length = (5f + 24f * u) * (0.4f + 0.8f * w);
             for (var j = 0; j < 8; j++)
             {
                 var q = j / 7f;
-                var size = (j == 7 ? 1.8f + w : 1.35f - 0.5f * q) * MathF.Min(1f, 3f * u);
-                _film.Add(new Blob(foot + new Vector2(mouth.X + (v - 0.5f) * 9f + 2.2f * MathF.Sin(time * 10f + 3f * q + i * 2f) * q, front), MathF.Max(0f, top - length * q),
+                var size = (j == 7 ? 1.3f + 0.7f * w : 0.85f - 0.35f * q) * MathF.Min(1f, 3f * u);
+                _film.Add(new Blob(foot + new Vector2(mouth.X + (i - 1f) * 2.6f + (v - 0.5f) * 1.6f + 1.6f * MathF.Sin(time * 10f + 3f * q + i * 2f) * q, front), MathF.Max(0f, top - length * q),
                     new Vector2(1.5f * size + 0.10f * length, 1.5f * size), MathF.PI / 2f, 0.7f, 0.80f, 0.15f, 0.30f));
             }
         }
@@ -592,69 +595,52 @@ internal sealed class RotAcidArt(Effect effect, Texture3D noise) : IDisposable
 
     /// <summary>
     /// 모르덴이 공격을 준비하는 몸. 바닥에 길이나 방향을 긋지 않고 몸에서 끓어오르는 담즙으로 알린다.
-    /// 돌진은 등과 어깨의 종기가 부풀고 침을 흘리며 뒷발로 바닥을 긁어 담즙을 뒤로 차올린다(튀는 반대쪽이 달려올 방향). 뿌리기는 바닥의 담즙을 배로 빨아올려 부풀리다 새어 나온다.
-    /// 넓은 내려찍기는 배에서 팔을 타고 오른 담즙이 치켜든 주먹에 엉긴다.
+    /// 돌진은 등과 어깨의 종기가 부풀고 침을 흘리며 뒷발로 바닥을 긁어 담즙을 뒤로 차올린다(튀는 반대쪽이 달려올 방향). 뿌리기는 배 속에서 끓어오른 담즙(<see cref="MordenBile"/>)이 배 밑으로 새어 떨어지고, 토하기는 입에서 침이 늘어진다.
+    /// 넓은 내려찍기는 팔 속을 타고 오른 담즙이 치켜든 주먹에 엉긴다.
     /// 다치지 않는 그림이라 몸 둘레를 벗어나지 않는다. 모두 준비를 시작한 뒤의 시간으로 계산한다. 돌려주는 값은 진행률(0..1).
     /// </summary>
-    public float AddHeave(WorldFrame frame, Enemy e, in RotfeastArt.Heave h, Vector2 foot, int pose, float alpha, float interpolation)
+    /// <param name="mouth">발에서 잰 입. 등을 보이면 null.</param>
+    public float AddHeave(WorldFrame frame, Enemy e, in RotfeastArt.Heave h, Vector2 foot, Vector2? mouth, int pose, float alpha, float interpolation)
     {
         var time = MathF.Max(0f, h.Time - (1f - interpolation) * World.Dt);
         var u = Math.Clamp(time / h.Duration, 0f, 1f);
         _heaving = true;
         _left = (h with { Time = time }, default, 0f, alpha, (frame.StageTick + interpolation) * World.Dt);
-        if (h.Kind == RotfeastArt.HeaveKind.Rush) AddPawing(frame, e, h, foot, pose, time, u, alpha);
-        else if (h.Kind == RotfeastArt.HeaveKind.Crush) AddClench(frame, e, h, foot, pose, time, u, alpha);
-        else AddRetch(frame, h, foot, MordenBody.BellyOffset(e, pose), time, u, alpha);
+        if (h.Kind == RotfeastArt.HeaveKind.Rush) AddPawing(frame, e, h, foot, mouth, pose, time, u, alpha);
+        else if (h.Kind == RotfeastArt.HeaveKind.Crush) AddClench(frame, e, h, foot, time, u, alpha);
+        else if (h.Kind == RotfeastArt.HeaveKind.Spray) AddBoil(frame, h, foot, MordenBody.BellyOffset(e, pose), time, u, alpha);
+        else frame.ShortLights.Add(new PointLight(foot + new Vector2(h.Dir.X, h.Dir.Y * 0.72f) * 16f, 56f + 48f * u, HeaveLight, alpha * 0.70f * u * u, 62f));
         return u;
     }
 
-    /// <summary>뿌리기 전. 배 거죽을 뚫고 물집이 부풀고 밑으로 새어 떨어진다.</summary>
-    private void AddRetch(WorldFrame frame, in RotfeastArt.Heave h, Vector2 foot, Vector2 belly, float time, float u, float alpha)
+    /// <summary>뿌리기 전. 배가 끓어오르는 것은 살이 그리고, 여기서는 바닥에 비치는 빛과 밑으로 새어 떨어지는 점액만 더한다.</summary>
+    private void AddBoil(WorldFrame frame, in RotfeastArt.Heave h, Vector2 foot, Vector2 belly, float time, float u, float alpha)
     {
-        var seed = h.Seed;
-        float Roll(int i, uint salt) => StableHash.ToUnit(StableHash.Of(seed, (uint)i, salt));
-        // 등을 보이면 배와 거기로 모이는 줄기는 몸 뒤로 넘어간다.
-        var turned = h.Dir.Y < -0.35f;
-        var front = turned ? -9f : 3f;
+        // 등을 보이면 배는 몸 뒤로 넘어간다.
+        var front = h.Dir.Y < -0.35f ? -9f : 3f;
         var height = (front - belly.Y) / RotAcidMotion.Projection;
         var core = foot + new Vector2(belly.X, front);
         frame.ShortLights.Add(new PointLight(foot + new Vector2(h.Dir.X, h.Dir.Y * 0.72f) * 12f, 62f + 74f * u, HeaveLight, alpha * (0.12f + 0.95f * u * u), 44f));
-
-        // 물집은 제각각 부풀었다 꺼지며 끝으로 갈수록 붙어 한 덩어리로 번들거린다.
-        const int boils = 20;
-        for (var i = 0; i < boils; i++)
-        {
-            float v = Roll(i, 0x81u), w = Roll(i, 0x82u);
-            var start = 0.08f + 0.62f * i / boils;
-            if (u < start) continue;
-            var a = i * 2.4f + v;
-            var spread = MathF.Sqrt((i + 0.5f) / boils);
-            var swell = MathF.Min(1f, (u - start) / 0.22f) * (0.72f + 0.28f * MathF.Sin(time * (11f + 9f * w) + v * MathF.Tau));
-            var size = (2.6f + 3.6f * w * w) * swell * (0.75f + 0.45f * u);
-            var at = new Vector2(MathF.Cos(a) * 15f, MathF.Sin(a) * 13f) * spread;
-            _film.Add(new Blob(core + new Vector2(at.X, 0f), height - at.Y / RotAcidMotion.Projection, new Vector2(1.7f * size, 1.55f * size), a, 0.6f + 0.4f * v,
-                0.62f, 0.35f, 0.20f + 0.50f * u * u));
-        }
-
         AddDrips(h, core, height, time, u, alpha);
-        AddDraw(h, foot, core, height, time);
         _left = _left with { At = core, Height = height };
     }
 
-    /// <summary>배 밑으로 새어 떨어지는 점액. 뒤로 갈수록 잦다.</summary>
+    /// <summary>배 밑과 양 옆구리로 새어 떨어지는 점액. 뒤로 갈수록 잦다.</summary>
     private void AddDrips(in RotfeastArt.Heave h, Vector2 core, float height, float time, float u, float alpha)
     {
         var seed = h.Seed;
         float Roll(int i, uint salt) => StableHash.ToUnit(StableHash.Of(seed, (uint)i, salt));
-        for (var i = 0; i < 22; i++)
+        for (var i = 0; i < 30; i++)
         {
             float v = Roll(i, 0x91u), w = Roll(i, 0x92u);
-            var born = h.Duration * MathF.Sqrt((i + 0.6f * v) / 22f);
+            var born = h.Duration * MathF.Pow((i + 0.6f * v) / 30f, 0.7f);
             var since = time - born;
             if (since < 0f) break;
-            var top = height - 9f - 5f * w;
+            // 가운데는 배 끝에서, 옆은 그보다 높은 옆구리 살에서 떨어진다.
+            var side = v - 0.5f;
+            var top = height - 9f - 5f * w + 26f * side * side;
             var fall = MathF.Sqrt(2f * MathF.Max(1f, top) / Gravity);
-            var at = core + new Vector2((v - 0.5f) * 30f, 3f * w);
+            var at = core + new Vector2(side * 52f, 3f * w - 5f * MathF.Abs(side));
             var size = 1.3f + 1.6f * w * w;
             if (since < fall)
                 _film.Add(new Blob(at, top - 0.5f * Gravity * since * since, new Vector2(1.5f * size * (1.2f + 5f * since), 1.4f * size), MathF.PI / 2f, v, 0.95f, 0.2f, 0.6f * u));
@@ -666,9 +652,9 @@ internal sealed class RotAcidArt(Effect effect, Texture3D noise) : IDisposable
     private static readonly Rgb HeaveLight = new(176, 201, 52);
 
     /// <summary>
-    /// 넓은 내려찍기 전. 맨주먹으로 치는 내려치기와 갈리는 표시라 드는 순간부터 다르다. 배에서 어깨를 넘어 오른 담즙이 주먹을 감싸 부풀고, 무거워진 만큼 줄줄 흘러내린다.
+    /// 넓은 내려찍기 전. 맨주먹으로 치는 내려치기와 갈리는 표시라 드는 순간부터 다르다. 팔 속을 타고 오른 담즙(<see cref="MordenBile"/>)이 주먹에서 배어 나와 부풀고, 무거워진 만큼 줄줄 흘러내린다.
     /// </summary>
-    private void AddClench(WorldFrame frame, Enemy e, in RotfeastArt.Heave h, Vector2 foot, int pose, float time, float u, float alpha)
+    private void AddClench(WorldFrame frame, Enemy e, in RotfeastArt.Heave h, Vector2 foot, float time, float u, float alpha)
     {
         var seed = h.Seed;
         float Roll(int i, uint salt) => StableHash.ToUnit(StableHash.Of(seed, (uint)i, salt));
@@ -685,7 +671,7 @@ internal sealed class RotAcidArt(Effect effect, Texture3D noise) : IDisposable
             for (var i = 0; i < lumps; i++)
             {
                 float v = Roll(i, 0x101u), w = Roll(i, 0x102u);
-                if (u < 0.30f * i / lumps) continue;
+                if (time < MordenBile.Reach + 0.20f * i / lumps) continue;
                 var a = i * 2.4f + 1.3f * v;
                 var spread = MathF.Sqrt((i + 0.5f) / lumps);
                 var throb = 0.86f + 0.14f * MathF.Sin(time * (12f + 9f * w) + v * MathF.Tau);
@@ -695,36 +681,6 @@ internal sealed class RotAcidArt(Effect effect, Texture3D noise) : IDisposable
                 var size = (dark ? 3.6f + 1.4f * w : 2.4f + 3.0f * w * w) * throb * (0.55f + 0.55f * full);
                 _film.Add(new Blob(core + new Vector2(at.X, 0f), height - at.Y / RotAcidMotion.Projection, new Vector2(1.65f * size, 1.5f * size), a, dark ? 0f : 0.75f + 0.25f * v,
                     dark ? 0.85f : 0.52f, 1f, dark ? 0f : 0.10f + 0.62f * u * u));
-            }
-
-            // 배에서 어깨를 넘어 주먹으로 모이는 줄기.
-            var belly = MordenBody.BellyOffset(e, pose);
-            // 얼굴을 덮지 않게 치켜든 팔과 어깨 쪽으로 돌아 오른다.
-            var shoulder = new Vector2(fist.X - h.Dir.X * 21f - 14f * (1f - MathF.Abs(h.Dir.X)), 0.5f * (fist.Y + belly.Y) - 4f);
-            var bend = 2f * shoulder - 0.5f * (belly + fist);
-            const int threads = 13, joints = 8;
-            const float travel = 0.24f;
-            for (var i = 0; i < threads; i++)
-            {
-                float v = Roll(i, 0x111u), w = Roll(i, 0x112u);
-                var since = time - (h.Duration * 0.80f - travel) * (i + 0.6f * v) / threads;
-                if (since < 0f || since > travel * 1.5f) continue;
-                Vector2 At(float s)
-                {
-                    var from = belly + new Vector2((v - 0.5f) * 26f, (w - 0.5f) * 16f);
-                    return from * ((1f - s) * (1f - s)) + (bend + new Vector2((w - 0.5f) * 30f, (v - 0.5f) * 16f)) * (2f * s * (1f - s)) + fist * (s * s);
-                }
-                for (var j = 0; j < joints; j++)
-                {
-                    var z = Roll(i * joints + j, 0x113u);
-                    var q = since / travel - (j + 0.6f * z) * 0.060f;
-                    if (q is < 0f or > 1f) continue;
-                    var at = At(q);
-                    var move = at - At(MathF.Max(0f, q - 0.05f));
-                    var size = (1.75f - 0.12f * j + 0.7f * z) * (0.8f + 0.3f * u);
-                    _film.Add(new Blob(foot + new Vector2(at.X, front), (front - at.Y) / RotAcidMotion.Projection, new Vector2(1.45f * size + 0.6f * move.Length(), 1.35f * size),
-                        MathF.Atan2(move.Y, move.X), 0.5f + 0.5f * z, 0.78f, 0.35f, 0.10f + 0.30f * q));
-                }
             }
 
             // 휘둘러 내리는 동안 주먹 뒤로 끌리는 자락.
@@ -747,7 +703,7 @@ internal sealed class RotAcidArt(Effect effect, Texture3D noise) : IDisposable
         for (var i = 0; i < drips; i++)
         {
             float v = Roll(i, 0x131u), w = Roll(i, 0x132u);
-            var born = h.Duration * (0.10f + 0.88f * MathF.Sqrt((i + 0.6f * v) / drips));
+            var born = MordenBile.Reach + (h.Duration - MordenBile.Reach) * MathF.Sqrt((i + 0.6f * v) / drips);
             var since = time - born;
             if (since < 0f) break;
             var from = MordenBody.Fist(e, born / h.Duration);
@@ -763,7 +719,7 @@ internal sealed class RotAcidArt(Effect effect, Texture3D noise) : IDisposable
     }
 
     /// <summary>돌진 전. 종기가 부풀고 침이 늘어지며 뒷발이 바닥을 긁는다.</summary>
-    private void AddPawing(WorldFrame frame, Enemy e, in RotfeastArt.Heave h, Vector2 foot, int pose, float time, float u, float alpha)
+    private void AddPawing(WorldFrame frame, Enemy e, in RotfeastArt.Heave h, Vector2 foot, Vector2? mouth, int pose, float time, float u, float alpha)
     {
         var seed = h.Seed;
         float Roll(int i, uint salt) => StableHash.ToUnit(StableHash.Of(seed, (uint)i, salt));
@@ -795,7 +751,7 @@ internal sealed class RotAcidArt(Effect effect, Texture3D noise) : IDisposable
         }
 
         // 벌린 입에서 늘어지는 침.
-        if (MordenBody.TryMouth(e, pose, out var mouth))
+        if (mouth is { } maw)
             for (var i = 0; i < 4; i++)
             {
                 float v = Roll(i, 0xD1u), w = Roll(i, 0xD2u);
@@ -805,7 +761,7 @@ internal sealed class RotAcidArt(Effect effect, Texture3D noise) : IDisposable
                     var q = j / 7f;
                     var sway = -h.Dir.X * 9f * q * q * u + 2.4f * MathF.Sin(time * 9f + 3f * q + i * 2f) * q;
                     var size = j == 7 ? 1.7f + w : 1.25f - 0.45f * q;
-                    _film.Add(new Blob(foot + new Vector2(mouth.X + (v - 0.5f) * 8f + sway, 4f), (4f - mouth.Y) / RotAcidMotion.Projection - length * q,
+                    _film.Add(new Blob(foot + new Vector2(maw.X + (v - 0.5f) * 5f + sway, 4f), (4f - maw.Y) / RotAcidMotion.Projection - length * q,
                         new Vector2(1.5f * size + 0.10f * length, 1.5f * size), MathF.PI / 2f, 0.7f, 0.80f, 0.15f, 0.45f));
                 }
             }
@@ -856,37 +812,6 @@ internal sealed class RotAcidArt(Effect effect, Texture3D noise) : IDisposable
                     _film.Add(new Blob(at, age * (up - 0.5f * Gravity * age), new Vector2(1.9f * size + 0.7f * gap * MathF.Exp(-7f * age), 1.55f * size),
                         MathF.Atan2(ground.Y - (up - Gravity * age) * RotAcidMotion.Projection, ground.X), z, 0.80f, 0.1f, 0.30f));
                 }
-            }
-        }
-    }
-
-    /// <summary>뿌리기 전 들숨. 발 둘레 바닥에서 담즙 줄기가 떨어져 나와 배로 빨려 들어간다. 안으로만 움직이므로 날아오는 탄과 헷갈리지 않는다.</summary>
-    private void AddDraw(in RotfeastArt.Heave h, Vector2 foot, Vector2 core, float height, float time)
-    {
-        const int threads = 16, joints = 9;
-        const float travel = 0.34f;
-        var seed = h.Seed;
-        float Roll(int i, uint salt) => StableHash.ToUnit(StableHash.Of(seed, (uint)i, salt));
-        for (var i = 0; i < threads; i++)
-        {
-            float v = Roll(i, 0xB1u), w = Roll(i, 0xB2u);
-            // 마지막 줄기도 쏘기 직전에는 배에 닿는다.
-            var born = (h.Duration - travel * 1.25f) * (i + 0.7f * v) / threads;
-            var since = time - born;
-            if (since < 0f || since > travel * 1.5f) continue;
-            var a = i * 2.4f + v;
-            var from = foot + new Vector2(MathF.Cos(a), 0.62f * MathF.Sin(a)) * (34f + 26f * w);
-            for (var j = 0; j < joints; j++)
-            {
-                var z = Roll(i * joints + j, 0xB3u);
-                var q = since / travel - (j + 0.6f * z) * 0.052f;
-                if (q is < 0f or > 1f) continue;
-                Vector2 At(float s) => Vector2.Lerp(from, core, s * s) + new Vector2(MathF.Sin(s * 3.1f) * 9f * (w - 0.5f), 0f);
-                float Up(float s) => height * MathF.Pow(s, 1.5f);
-                var s0 = MathF.Max(0f, q - 0.04f);
-                var move = At(q) - At(s0) - new Vector2(0f, (Up(q) - Up(s0)) * RotAcidMotion.Projection);
-                var size = (2.0f - 0.12f * j + 0.9f * z) * (1f - 0.35f * q);
-                _film.Add(new Blob(At(q), Up(q), new Vector2(1.5f * size + 1.1f * move.Length(), 1.45f * size), MathF.Atan2(move.Y, move.X), 0.5f + 0.5f * z, 0.85f, 0.25f, 0.5f * q));
             }
         }
     }
@@ -1039,7 +964,7 @@ internal sealed class RotAcidArt(Effect effect, Texture3D noise) : IDisposable
             if (h.Kind == RotfeastArt.HeaveKind.Rush) AddKicks(h, _left.At, since, _left.Alpha);
             else if (h.Kind == RotfeastArt.HeaveKind.Spray) AddDrips(h, _left.At, _left.Height, since, h.Time / h.Duration, _left.Alpha);
         }
-        if (!_pouring && _poured.Nav is { } nav && time - _poured.Clock is > 0f and < 0.8f)
+        if (!_pouring && _poured.Nav is { } nav && time - _poured.Clock is > 0f and < 1.6f)
             Pour(nav, _poured.Path, _poured.Seed, _poured.T + time - _poured.Clock, _poured.T, default, 0f);
         if (_pools.Count == 0 && _bogs.Count == 0 && _bursts.Count == 0 && _film.Count == 0 && _stains.Count == 0 && _drops.Count == 0) return;
         var p = effect.Parameters;

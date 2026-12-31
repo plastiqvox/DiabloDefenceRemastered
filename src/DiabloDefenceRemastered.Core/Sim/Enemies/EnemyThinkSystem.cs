@@ -1,3 +1,4 @@
+using DiabloDefenceRemastered.Core.Art;
 using DiabloDefenceRemastered.Core.Sim.Enemies.Parts;
 
 namespace DiabloDefenceRemastered.Core.Sim.Enemies;
@@ -375,6 +376,7 @@ public sealed class EnemyThinkSystem : ISimSystem
         if (!e.Action.Active && e.Def.Id == GateKnight.Id) face = GateKnight.Watch(e, w.Hero.Pos);
         else if (!e.Action.Active && e.Def.Id == "skeleton_king" && ArkenKing.Is(e)) face = ArkenKing.Watch(e, w.Hero.Pos);
         e.Facing = MathX.NormalizeOr(face, e.Facing);
+        if (e.Def.Id == "rotfeast") e.Turn.Follow(e.Facing, snap: w.Tick <= e.WakeTick, striding: e.Action.Active ? MordenBody.Running(e) : moving);
 
         // 행동 중이 아닐 때의 애니메이션(행동 클립은 부품이 진행)
         if (!e.Action.Active)

@@ -1589,12 +1589,20 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
             _skillArt.Draw(batch, f, e, marks, a, fogA, pose, bossPattern,
                 _room is null ? 0f : Math.Clamp(draw.Y / 4096f, 1e-5f, 1f));
         int film = _rotAcid?.Gathered ?? 0;
+        Vector2 maw = default, lip = default;
+        bool gaping = combat.Sheet == CryptSheet.Morden && MordenBody.TryMouth(e, pose, out maw);
+        if (gaping)
+        {
+            // 3D 몸을 그렸으면 표의 자리 대신 지금 보이는 입술을 쓴다.
+            if (_morden?.Mouth(e.Id.Key, def.Scale, out var middle, out var lower) == true) (maw, lip) = (anchor + middle - draw, anchor + lower - draw);
+            else lip = maw;
+        }
         if (_rotAcid is not null && RotfeastArt.TryHeave(new(w, e), out var heave))
         {
-            var u = _rotAcid.AddHeave(f, e, heave, draw, pose, a, _alphaInterp);
+            var u = _rotAcid.AddHeave(f, e, heave, draw, gaping ? lip : null, pose, a, _alphaInterp);
             _glows.Add(new GlowDraw(tex, src, dest, new Rgb(170, 200, 48), a * u * u * (0.26f + 0.08f * MathF.Sin(heave.Time * 38f))));
-            // 배와 주먹에 맺힌 담즙. 등을 보이면 몸 뒤로 넘어간다.
-            if (heave.Kind != RotfeastArt.HeaveKind.Rush && MordenBody.TryMouth(e, pose, out _)) _rotAcid.KeepInFront(film, floorY);
+            // 배 밑과 주먹에 맺힌 담즙. 등을 보이면 몸 뒤로 넘어간다.
+            if (heave.Kind != RotfeastArt.HeaveKind.Rush && gaping) _rotAcid.KeepInFront(film, floorY);
         }
         if (_rotAcid is not null && e.IsAlive && bossPattern is { Actions: [Submerge], Def.Telegraph: { } boil })
             _rotAcid.AddWade(e.Id.Key, draw, (f.StageTick + _alphaInterp) * World.Dt, e.Action switch
@@ -1609,11 +1617,10 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         if (_rotAcid is not null && e.IsAlive && bossPattern is { Actions: [Vomit vomit, ..], Def.Telegraph: { } gag })
         {
             float since = (w.Tick - e.Action.BeginTick + _alphaInterp - 1f) * World.Dt, clock = (f.StageTick + _alphaInterp) * World.Dt;
-            var shown = MordenBody.TryMouth(e, pose, out var mouth);
-            if (since < Vomit.Whole + 0.34f && vomit.Path(e, e.Action, w.Tick) is { } path)
-                _rotAcid.AddVomit(f, w.Nav, path with { Pos = draw }, StableHash.Of(e.Id.Key, (uint)e.Action.BeginTick), since, draw, mouth, clock);
-            else if (shown) _rotAcid.AddDrool(e.Id.Key, draw, mouth, 5f, e.Action.Stage == 0 ? e.Action.T : gag.Time, gag.Time);
-            if (shown) _rotAcid.KeepInFront(film, floorY);
+            if (vomit.Path(e, e.Action, w.Tick) is { } path && since < path.End + 0.34f)
+                _rotAcid.AddVomit(f, w.Nav, path with { Pos = draw }, StableHash.Of(e.Id.Key, (uint)e.Action.BeginTick), since, draw, maw, clock);
+            else if (gaping) _rotAcid.AddDrool(e.Id.Key, draw, lip, 5f, e.Action.Stage == 0 ? e.Action.T : gag.Time, gag.Time);
+            if (gaping) _rotAcid.KeepInFront(film, floorY);
         }
         // 흩어진 수의에 온전한 몸의 윤곽과 그림자가 남지 않게 한다.
         if (bride && OssuarySkillArt.Veil(e, w.Tick) > 0f) return;

@@ -9,6 +9,9 @@ public sealed partial class Enemy
 {
     public BodyBeat Beat;
 
+    /// <summary>그림이 보이는 방향. 모르덴만 쓴다. 겨눈 방향은 <see cref="Facing"/> 이다.</summary>
+    public Art.BodyTurn Turn;
+
     /// <summary>마지막으로 움찔한 틱과, 맞은 쪽으로 밀린 거리(그림의 px). 자리와 판정은 그대로다(<see cref="Art.CryptCombatArt.Flinch"/>).</summary>
     public int FlinchTick = -FlinchTicks;
     public Vector2 FlinchPush;

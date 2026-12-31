@@ -16,7 +16,7 @@ internal static class MinibossTactics
             if (p.Def.HpOnce is not null) return i;
             // 바닥의 독물과 탄막을 한꺼번에 피하게 하지 않는다. 앞의 것이 사라질 때쯤 뒤의 것이 나온다.
             if (p.Actions is [Barrage, ..] && Vomit.Drying(ctx, p.Def.Telegraph?.Time ?? 0f) ||
-                p.Actions is [Vomit, ..] && Barrage.Flying(ctx, (p.Def.Telegraph?.Time ?? 0f) + Art.MordenBody.Drop)) continue;
+                p.Actions is [Vomit, ..] && Barrage.Flying(ctx, (p.Def.Telegraph?.Time ?? 0f) + Art.MordenBody.Soon)) continue;
             // 벌레가 줄었으면 알부터 토한다. 배가 터지며 쏟아진 첫 무리 뒤에는 한 주기를 기다린다.
             if (p.Actions is [Vomit vomit, ..] && self.RuptureTick >= 0 && (ctx.Tick - self.RuptureTick) * World.Dt >= p.Def.Cooldown && vomit.Hungry(ctx)) return i;
             if (self.Tactics is not null && p.Actions is [Dash dash] && BossTactics.Blocked(ctx, dash)) continue;

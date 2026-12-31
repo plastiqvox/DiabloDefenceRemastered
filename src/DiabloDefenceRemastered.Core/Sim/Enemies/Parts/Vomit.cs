@@ -51,11 +51,23 @@ public readonly record struct VomitPath(Vector2 Pos, Vector2 Front, float Scale,
     /// <summary><paramref name="t"/> 초에 몸이 향한 쪽.</summary>
     public Vector2 Dir(float t) => MathX.NormalizeOr(Aim(t) - Pos, Front);
 
+    // 겨눈 자리까지의 바닥. 눌려 보이는 세로를 펴서 잰다.
+    private Vector2 Gap(float t)
+    {
+        var aim = Aim(t);
+        return new(aim.X - Pos.X, (aim.Y - Pos.Y) * MordenBody.Depth);
+    }
+
+    /// <summary><paramref name="t"/> 초에 입에서 나온 것이 바닥에 떨어지기까지 걸리는 시간.</summary>
+    public float Flight(float t) => MordenBody.Flight(Math.Clamp(Gap(t).Length(), Near, Far));
+
+    /// <summary>입에서 마지막으로 나온 것이 떨어지는 때.</summary>
+    public float End => MordenBody.Pour + Flight(MordenBody.Pour);
+
     /// <summary><paramref name="t"/> 초에 입에서 나온 것이 떨어지는 자리. 벽을 넘지 않는다.</summary>
     public Vector2 Land(INavWorld nav, float t)
     {
-        var aim = Aim(t);
-        var gap = new Vector2(aim.X - Pos.X, (aim.Y - Pos.Y) * MordenBody.Depth);
+        var gap = Gap(t);
         float length = gap.Length(), u = Math.Clamp(t / MordenBody.Pour, 0f, 1f);
         var front = length > 1f ? gap / length : Vector2.Normalize(new Vector2(Front.X, Front.Y * MordenBody.Depth));
         // 겨눈 자리 둘레로 비틀거리며 쏟는다. 울컥일 때마다 멀리 나갔다가 짧아져 고른 모양이 되지 않는다.
@@ -82,29 +94,35 @@ public readonly record struct VomitPath(Vector2 Pos, Vector2 Front, float Scale,
     public Vector2 At(INavWorld nav, float t, float air, out float height)
     {
         var mouth = Mouth(t, out float top);
-        height = Height(top, air, MordenBody.Drop);
-        return Vector2.Lerp(mouth, Land(nav, t), air / MordenBody.Drop);
+        float flight = Flight(t);
+        height = Height(top, air, flight);
+        return Vector2.Lerp(mouth, Land(nav, t), air / flight);
     }
 
     /// <summary><paramref name="top"/> 에서 나와 <paramref name="flight"/> 초 만에 바닥에 닿는 것의 높이.</summary>
-    public static float Height(float top, float air, float flight)
+    public static float Height(float top, float air, float flight) => top + air * (Lift(top, flight) - .5f * Pull(top, flight) * air);
+
+    /// <summary>입에서 나올 때 위로 솟는 빠르기.</summary>
+    public static float Lift(float top, float flight) => .5f * Pull(top, flight) * flight - top / flight;
+
+    /// <summary>떨어지는 세기. 오래 나는 것은 여리게 당겨 입에서 머리 위로 솟구치지 않게 한다.</summary>
+    public static float Pull(float top, float flight)
     {
-        float pull = .5f * RotAcidMotion.Gravity;
-        return top + air * ((pull * flight * flight - top) / flight - pull * air);
+        const float rise = 18f;
+        float s = (MathF.Sqrt(2f * rise) + MathF.Sqrt(2f * (top + rise))) / flight;
+        return MathF.Min(RotAcidMotion.Gravity, s * s);
     }
 }
 
 /// <summary>
 /// 토하기(2026-12-25 사용자 "독장판 깔 때 입에서 토하는 게 독장판이 깔리는 걸로", "2페이지는 알까지 같이 토해내고 거기서 벌레가 자라는 걸로").
 /// 입에서 이어진 줄기가 주인공에게 쏟아지고("토사물 주인공을 향하게") 떨어진 자리마다 장판이 고인다. 줄기는 그려진 자리에서 맞는다.
-/// 토하는 동안 몸을 돌려 주인공을 따라가지만 달리는 것보다 느리고, 나온 뒤 0.42초를 날아온다. 멈춰 있으면 맞고 달리거나 구르면 줄기가 뒤에 떨어진다.
+/// 토하는 동안 몸을 돌려 주인공을 따라가지만 달리는 것보다 느리고, 나온 뒤 거리에 따라 0.5~1.1초를 날아온다(2026-12-31 사용자 "도달하는 속도를 줄여줘"). 멈춰 있으면 맞고 달리거나 구르면 줄기가 뒤에 떨어진다.
 /// 탄막은 섞지 않는다("독장판이랑 독방울 탄막을 동시에 하진 말고"). 장판이 마르기 전에는 탄막 패턴도 시작하지 않는다(<see cref="Drying"/>).
 /// </summary>
 public sealed class Vomit(VomitParams p) : IEnemyAction, IDamageInfo
 {
-    /// <summary>입에서 마지막으로 나온 것이 떨어질 때까지.</summary>
-    public const float Whole = MordenBody.Pour + MordenBody.Drop;
-    private const float Walk = 80f, Ahead = .3f;   // 걷는 몫까지만, 줄기가 날아가는 동안(0.42초)보다 조금 덜 앞질러 겨눈다
+    private const float Walk = 80f;   // 앞질러 겨누는 것은 걷는 몫까지만이다
 
     public VomitParams Params => p;
     public float? BaseDamage => p.Damage;
@@ -143,13 +161,15 @@ public sealed class Vomit(VomitParams p) : IEnemyAction, IDamageInfo
     {
         if (ctx.Decoy is not null) return Vector2.Zero;
         var pace = ctx.World.Hero.Vel;
-        float speed = pace.Length();
-        return speed > Walk ? pace * (Walk * Ahead / speed) : pace * Ahead;
+        var gap = ctx.HeroPos - ctx.Self.Pos;
+        float speed = pace.Length(), ahead = MordenBody.Flight(new Vector2(gap.X, gap.Y * MordenBody.Depth).Length());
+        return speed > Walk ? pace * (Walk * ahead / speed) : pace * ahead;
     }
 
     public void Begin(in EnemyCtx ctx, ref ActionState action)
     {
         action.Hit = false;
+        action.Count = 0;   // 고인 장판의 수
         // 앞서 토한 줄기를 아직 그리고 있을 수 있어 새로 만든다.
         ctx.Self.VomitAims = new Vector2[MathX.SecondsToTicks(MordenBody.Pour, World.Dt) + 1];
         Array.Fill(ctx.Self.VomitAims, ctx.World.Nav.ProjectileLineClear(ctx.Self.Pos, ctx.HeroPos) ? ctx.HeroPos + Lead(ctx) : action.Point);
@@ -171,11 +191,11 @@ public sealed class Vomit(VomitParams p) : IEnemyAction, IDamageInfo
             action.Dir = ctx.Self.Facing = MathX.NormalizeOr(aim - ctx.Self.Pos, action.Dir);
         }
         if (Path(ctx.Self, action, ctx.Tick) is not { } path) return ActionStatus.Done;
-        int pools = p.Pool.Cap;
-        for (int i = 0; i < pools; i++)
+        for (int pools = p.Pool.Cap; action.Count < pools; action.Count++)
         {
-            float t = MordenBody.Pour * (i + .5f) / pools;
-            if (Crosses(before, now, t + MordenBody.Drop)) Puddle(ctx, path.Land(ctx.World.Nav, t), i);
+            float t = MordenBody.Pour * (action.Count + .5f) / pools;
+            if (now < t + path.Flight(t)) break;
+            Puddle(ctx, path.Land(ctx.World.Nav, t), action.Count);
         }
         if (p.Eggs is { } eggs)
             for (int i = 0; i < eggs.Count; i++)
@@ -188,20 +208,20 @@ public sealed class Vomit(VomitParams p) : IEnemyAction, IDamageInfo
             action.Hit = true;
             FistBlow.Hurt(ctx, ctx.FinalDamage(p.Damage), ctx.DirToHero, p.Knockback);
         }
-        return now >= Whole ? ActionStatus.Done : ActionStatus.Running;
+        return now >= path.End ? ActionStatus.Done : ActionStatus.Running;
     }
 
     private static bool Crosses(float before, float now, float at) => before < at && at <= now;
 
     private bool Touches(in EnemyCtx ctx, in VomitPath path, float now)
     {
-        const int steps = 12;
+        const int steps = 24;
         const float tall = 78f;   // 주인공 키(MordenBody 의 주먹 판정과 같다)
         float body = ctx.Decoy is { } decoy ? decoy.Radius * .5f : ctx.World.Hero.Radius;
         for (int k = 0; k <= steps; k++)
         {
-            float air = MordenBody.Drop * k / steps, t = now - air;
-            if (t < 0f || t > MordenBody.Pour) continue;
+            float air = MordenBody.Late * k / steps, t = now - air;
+            if (t < 0f || t > MordenBody.Pour || air > path.Flight(t)) continue;
             var at = path.At(ctx.World.Nav, t, air, out float height);
             if (height < tall && MordenBody.Within(at, p.Width, ctx.HeroPos, body)) return ctx.World.Nav.ProjectileLineClear(ctx.Self.Pos, ctx.HeroPos);
         }
@@ -227,7 +247,7 @@ public sealed class Vomit(VomitParams p) : IEnemyAction, IDamageInfo
         var e = EnemyFactory.Create(w, def, EnemyRank.Normal, [], pos, new SpawnContext(SpawnSource.Summon, self.Id), LifeState.Emerging);
         e.Summoner = self.Id;
         var mouth = path.Mouth(t, out float height);
-        int land = w.Tick + MathX.SecondsToTicks(MordenBody.Drop, World.Dt);
+        int land = w.Tick + MathX.SecondsToTicks(path.Flight(t), World.Dt);
         int hatch = land + MathX.SecondsToTicks(p.Rest + ctx.Rng.Range(0f, p.RestJitter), World.Dt);
         e.Egg = new EggClock(mouth, w.Tick, land, hatch, height);
         e.WakeTick = hatch + MathX.SecondsToTicks(p.Hatch, World.Dt);

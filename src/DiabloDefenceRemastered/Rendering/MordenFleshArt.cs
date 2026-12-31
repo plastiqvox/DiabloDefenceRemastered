@@ -10,7 +10,7 @@ using XnaVector4 = Microsoft.Xna.Framework.Vector4;
 namespace DiabloDefenceRemastered.Rendering;
 
 /// <summary>
-/// 모르덴의 실시간 3D 몸(2026-12-27). 스프라이트처럼 여덟 방향으로 끊고 <see cref="MordenBody"/> 의 장마다 자세 하나만 보인다(<see cref="FleshPose"/>). 온몸의 살은 틱마다 출렁이고(<see cref="FleshJelly"/>) 젖어 번들거린다.
+/// 모르덴의 실시간 3D 몸(2026-12-27). 스프라이트처럼 여덟 방향으로 서고 <see cref="MordenBody"/> 의 장마다 자세 하나만 보인다(<see cref="FleshPose"/>). 돌 때만 사이 각도를 몇 장 거친다(<see cref="BodyTurn"/>). 온몸의 살은 틱마다 출렁이고(<see cref="FleshJelly"/>) 젖어 번들거린다.
 /// 화면의 화소와 1:1 인 판에 그려 유닛 그림으로 쓰므로 그림자·빛·테두리·가림은 다른 적과 같다. <see cref="Loading.ArtServices.Morden"/> 이 그가 나오는 층에서만 들고 있다.
 /// </summary>
 internal sealed class MordenFleshArt : IDisposable
@@ -71,6 +71,10 @@ internal sealed class MordenFleshArt : IDisposable
     private readonly IndexBuffer _facets;
     private readonly Moving[] _build;
     private readonly RenderTargetBinding[] _targets = new RenderTargetBinding[2];
+    private readonly MordenBile.Lump[] _bile = new MordenBile.Lump[MordenBile.Count];
+    private readonly XnaVector4[] _lumps = new XnaVector4[MordenBile.Count];
+    private readonly Microsoft.Xna.Framework.Vector2[] _looks = new Microsoft.Xna.Framework.Vector2[MordenBile.Count];
+    private readonly int _upper, _lower;       // 윗입술과 아랫입술의 가운데 점
     private readonly List<Life> _lives = [];
     private RenderTarget2D? _color, _data, _ink;
     private World? _world;
@@ -108,6 +112,7 @@ internal sealed class MordenFleshArt : IDisposable
     private MordenFleshArt(GraphicsDevice device, Raw raw)
     {
         (_mesh, _map, _path) = (raw.Mesh, raw.Fat, raw.Path);
+        (_upper, _lower) = (_mesh.Closest(new(0f, 24.6f, 61.4f)), _mesh.Closest(new(0f, 23.8f, 60.3f)));
         _fx = new Effect(device, raw.Shader);
         for (int d = 0; d < _skins.Length; d++) _skins[d] = Picture(device, raw.Skins[d]);
         _beard = Picture(device, raw.Skins[FleshMesh.Directions]);
@@ -194,7 +199,7 @@ internal sealed class MordenFleshArt : IDisposable
         {
             if (e.Removed || e.Dead || e.Def.Id != Boss) continue;
             var pose = CryptCombatArt.Sample(e, e.Action.Active ? BossWarningArt.Current(e, includeRecovery: true) : null, f.World.Tick - 1);
-            if (pose.Sheet == CryptSheet.Morden) Show(e.Id.Key, pose.Index, pose.Direction, e.Pos, e.Def.Scale, MordenBody.Height(e), e.FrozenTime > 0f, done: false, e);
+            if (pose.Sheet == CryptSheet.Morden) Show(e.Id.Key, pose.Index, e.Turn.Stance, e.Pos, e.Def.Scale, MordenBody.Height(e), e.FrozenTime > 0f, done: false, e);
         }
         for (var i = 0; i < fx.CorpseCount; i++)
         {
@@ -202,7 +207,7 @@ internal sealed class MordenFleshArt : IDisposable
             float age = (f.StageTick - c.Tick + alpha) * World.Dt;
             if (c.Enemy.Id != Boss || c.Vanish || c.Mark == DeathMark.Shatter) continue;
             bool done = age > MordenBody.Die.Count * MordenBody.Die.Step + Rest;
-            Show(c.Id.Key, MordenBody.Die.At(age), c.Facing, c.Pos, c.Scale, 0f, still: done, done);
+            Show(c.Id.Key, MordenBody.Die.At(age), new(FacingMath.ToColumn(c.Facing, FleshMesh.Directions)), c.Pos, c.Scale, 0f, still: done, done);
         }
         for (int i = _lives.Count - 1; i >= 0; i--)
             if (!_lives[i].Seen)
@@ -211,13 +216,12 @@ internal sealed class MordenFleshArt : IDisposable
                 _lives.RemoveAt(i);
             }
 
-        void Show(uint key, int frame, Vector2 facing, Vector2 at, float zoom, float height, bool still, bool done, Enemy? self = null)
+        void Show(uint key, int frame, BodyStance stance, Vector2 at, float zoom, float height, bool still, bool done, Enemy? self = null)
         {
-            int column = FacingMath.ToColumn(facing, FleshMesh.Directions);
             var life = _lives.Find(l => l.Key == key);
             if (life is null) _lives.Add(life = new Life(key, new FleshPose(_mesh), new FleshJelly(_mesh, _map, _path)));
             life.Seen = true;
-            life.Jelly.Advance(f.StageTick, frame, column, at / zoom, height / zoom, still);
+            life.Jelly.Advance(f.StageTick, frame, stance.At, at / zoom, height / zoom, still);
             if (self is not null && self.FlinchTick > life.Struck)
             {
                 life.Struck = self.FlinchTick;
@@ -227,11 +231,12 @@ internal sealed class MordenFleshArt : IDisposable
             if (!f.View.Inflate(Around).Contains(at)) return;
             life.Drawn = true;
             if (done && life.Still && life.Per == zoom * scale) return;
-            life.Pose.Solve(frame, column);
+            life.Pose.Solve(frame, stance);
             life.Pose.Shake(life.Jelly, alpha);
             life.Per = zoom * scale;
             Fill(life);
-            Draw(device, batch, life, column, now);
+            if (self is null || !MordenBile.Fill(f.World, self, alpha, _bile)) Array.Clear(_bile);
+            Draw(device, batch, life, stance.At, now);
             life.Still = done;
         }
     }
@@ -261,7 +266,7 @@ internal sealed class MordenFleshArt : IDisposable
 
     private static (int W, int H) Size(float per) => ((int)MathF.Ceiling(Width * per), (int)MathF.Ceiling(Height * per));
 
-    private void Draw(GraphicsDevice device, SpriteBatch batch, Life life, int column, float clock)
+    private void Draw(GraphicsDevice device, SpriteBatch batch, Life life, float turn, float clock)
     {
         var (pw, ph) = Size(life.Per);
         if (life.Plate?.Width != pw || life.Plate.Height != ph)
@@ -297,15 +302,26 @@ internal sealed class MordenFleshArt : IDisposable
         _fx.Parameters["Lean"].SetValue(new XnaVector3(life.Lean.X, life.Lean.Y, life.Lean.Z));
         _fx.Parameters["Time"].SetValue(clock);
         _fx.Parameters["Noise"].SetValue(_noise);
+        for (int i = 0; i < _bile.Length; i++)
+        {
+            var lump = _bile[i];
+            (_lumps[i], _looks[i]) = (new XnaVector4(lump.At.X, lump.At.Y, lump.At.Z, lump.Height), new(lump.Radius, lump.Glow));
+        }
+        _fx.Parameters["Lumps"].SetValue(_lumps);
+        _fx.Parameters["Looks"].SetValue(_looks);
         var corners = _mesh.Corners;
         int flesh = corners[0] + corners[1];
         // 바닥에 눌린 발에서 발바닥이 비치지 않게 몸은 뒷면을 버린다. 뿔은 면이 도는 쪽이 몸과 달라 버리지 않는다
         device.RasterizerState = RasterizerState.CullClockwise;
-        Part("Body", _skins[column], 0, corners[0]);
+        // 여덟 방향의 살결은 같은 자리표를 쓴다. 도는 동안에는 이웃한 두 방향을 섞는다
+        int whole = (int)turn;
+        Texture2D skin = _skins[whole % FleshMesh.Directions], next = _skins[(whole + 1) % FleshMesh.Directions];
+        _fx.Parameters["Mix"].SetValue(turn - whole);
+        Part("Body", skin, next, 0, corners[0]);
         device.RasterizerState = RasterizerState.CullNone;
-        Part("Body", _skins[column], corners[0], corners[1]);
-        Part("Trim", _beard, flesh, corners[2]);
-        Part("Trim", _cloth, flesh + corners[2], corners[3]);
+        Part("Body", skin, next, corners[0], corners[1]);
+        Part("Trim", _beard, _beard, flesh, corners[2]);
+        Part("Trim", _cloth, _cloth, flesh + corners[2], corners[3]);
         device.SetVertexBuffer(null);
 
         _fx.Parameters["Texel"].SetValue(new XnaVector4(1f / w, 1f / h, life.Per / pw, life.Per / ph));
@@ -315,10 +331,11 @@ internal sealed class MordenFleshArt : IDisposable
         Pass(_color!, _ink!, "Ink", SamplerState.PointClamp);
         Pass(_ink!, life.Plate!, "Down", SamplerState.LinearClamp);
 
-        void Part(string technique, Texture2D skin, int from, int count)
+        void Part(string technique, Texture2D skin, Texture2D next, int from, int count)
         {
             _fx.CurrentTechnique = _fx.Techniques[technique];
             _fx.Parameters["Skin"].SetValue(skin);
+            _fx.Parameters["Next"].SetValue(next);
             _fx.CurrentTechnique.Passes[0].Apply();
             device.DrawIndexedPrimitives(PrimitiveType.TriangleList, 0, from, count / 3);
         }
@@ -342,6 +359,25 @@ internal sealed class MordenFleshArt : IDisposable
         src = life.Bounds;
         dest = new RectF(left + src.X0 * pixel, top + src.Y0 * pixel, left + src.X1 * pixel, top + src.Y1 * pixel);
         (tex, relief) = (plate, life.Relief);
+    }
+
+    /// <summary>지금 그려진 몸의 벌린 입 가운데와 아랫입술. <see cref="Apply"/> 의 발 자리에서 잰 월드 px 다. 그리지 않았으면 거짓이다.</summary>
+    public bool Mouth(uint key, float zoom, out Vector2 middle, out Vector2 lip)
+    {
+        (middle, lip) = (default, default);
+        if (_lives.Find(l => l.Key == key) is not { Drawn: true } life) return false;
+        var place = life.Pose.Place;
+        lip = On(place[_lower]);
+        middle = (lip + On(place[_upper])) * .5f;
+        return true;
+
+        // 맞아서 밀린 몫은 Flesh.fx 의 Leant 와 같다.
+        Vector2 On(Vector3 at)
+        {
+            float high = MathF.Max(at.Y, 0f), up = high / 100f;
+            var lean = new Vector2(life.Lean.X, life.Lean.Y) * (up * (.45f + .55f * MathF.Min(up, 1.2f)));
+            return new Vector2(at.X + lean.X, high * life.Lean.Z - at.Y - lean.Y - Sunk) * zoom;
+        }
     }
 
     private static void Drop(Life life)

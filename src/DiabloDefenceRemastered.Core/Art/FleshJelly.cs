@@ -25,15 +25,14 @@ public sealed class FleshJelly
     private readonly Vector3[] _path;         // 장마다 마디의 자리
     private readonly Vector3[] _now, _was, _speed, _force, _carry, _pull;
     private readonly (float Spring, float Damp)[] _stiff;
-    private readonly Vector3[] _right, _near; // 방향마다 화면의 오른쪽과 보는 이 쪽(바닥에서)
-    private readonly float[] _yaw;
     private readonly Vector3[] _slope;        // 마디의 이웃마다: 자리가 바뀔 때 밀림이 얼마나 달라지는지 재는 자
     private readonly Vector3[] _field;        // 마디마다 넷: 밀림, 화면의 오른쪽·위·보는 이 쪽으로 옮겨 갈 때의 밀림 변화
     private readonly Vector3 _middle;
     private readonly float _gut;
-    private int _tick = -1, _frame = -1, _from, _age, _span, _direction, _sloped = -1;
+    private readonly FleshMesh _mesh;
+    private int _tick = -1, _frame = -1, _from, _age, _span, _sloped = -1;
     private Vector2 _at;
-    private float _height, _turned;
+    private float _height, _turn, _turned;
 
     public FatMap Map => _map;
     public ReadOnlySpan<Vector3> Field => _field;
@@ -52,30 +51,22 @@ public sealed class FleshJelly
 
     public FleshJelly(FleshMesh mesh, FatMap map, Vector3[] path)
     {
-        (_map, _path) = (map, path);
+        (_mesh, _map, _path) = (mesh, map, path);
         int n = map.Nodes;
         (_now, _was, _speed, _force, _carry, _pull) = (new Vector3[n], new Vector3[n], new Vector3[n], new Vector3[n], new Vector3[n], new Vector3[n]);
         _stiff = [.. map.Flesh.Select(f => (f.Beat * MathF.Tau * f.Beat * MathF.Tau, Damp * f.Beat * MathF.Tau))];
         (_slope, _field) = (new Vector3[n * map.Ties], new Vector3[n * 4]);
         _gut = MathF.Max(1e-3f, map.Flesh.Sum(f => f.Gut));
         for (int i = 0; i < n; i++) _middle += path[i] / n;
-        (_right, _near, _yaw) = (new Vector3[FleshMesh.Directions], new Vector3[FleshMesh.Directions], new float[FleshMesh.Directions]);
-        for (int d = 0; d < FleshMesh.Directions; d++)
-        {
-            _right[d] = mesh.Views[d * 3];
-            var toward = mesh.Views[d * 3 + 2] with { Z = 0f };
-            _near[d] = Vector3.Normalize(toward);
-            _yaw[d] = -MathF.Atan2(toward.Y, toward.X);
-        }
     }
 
     /// <summary>스테이지 시계 <paramref name="tick"/> 까지 푼다.</summary>
     /// <param name="frame">지금 보이는 장(<see cref="MordenBody.Frame"/>).</param>
-    /// <param name="direction">그림의 여덟 방향.</param>
+    /// <param name="turn">몸이 보이는 방향의 자리(<see cref="BodyTurn.At"/>).</param>
     /// <param name="at">발 자리(월드 px).</param>
     /// <param name="height">뛰어오른 높이(월드 px).</param>
     /// <param name="still">얼어붙은 동안에는 살도 굳는다.</param>
-    public void Advance(int tick, int frame, int direction, Vector2 at, float height, bool still)
+    public void Advance(int tick, int frame, float turn, Vector2 at, float height, bool still)
     {
         int ticks = tick - _tick;
         if (_tick < 0 || ticks is < 0 or > 30)
@@ -84,16 +75,16 @@ public sealed class FleshJelly
             Array.Clear(_was);
             Array.Clear(_speed);
             Array.Clear(_carry);
-            (_tick, _frame, _from, _age, _span, _at, _height, _direction, _turned) = (tick, frame, frame, 0, 4, at, height, direction, 0f);
+            (_tick, _frame, _from, _age, _span, _at, _height, _turn, _turned) = (tick, frame, frame, 0, 4, at, height, turn, 0f);
             return;
         }
         if (ticks == 0) return;
         var moved = at - _at;
         if (moved.LengthSquared() > Leap * Leap * ticks * ticks) moved = Vector2.Zero;
-        var going = (_right[direction] * moved.X + _near[direction] * (moved.Y / Tilt) + new Vector3(0f, 0f, (height - _height) / Rise)) / (ticks * World.Dt);
-        // 45도씩 끊겨 도는 몸이라도 살은 그만큼을 고르게 돌아 뒤처진다.
-        _turned += MathF.IEEERemainder(_yaw[direction] - _yaw[_direction], MathF.Tau);
-        (_tick, _at, _height, _direction) = (tick, at, height, direction);
+        var going = (Floor(turn, moved) + new Vector3(0f, 0f, (height - _height) / Rise)) / (ticks * World.Dt);
+        // 끊겨 도는 몸이라도 살은 그만큼을 고르게 돌아 뒤처진다.
+        _turned -= MathF.IEEERemainder(turn - _turn, FleshMesh.Directions) * (MathF.Tau / FleshMesh.Directions);
+        (_tick, _at, _height, _turn) = (tick, at, height, turn);
         if (still)
         {
             _now.CopyTo(_was, 0);
@@ -114,9 +105,9 @@ public sealed class FleshJelly
         for (int t = 0; t < ticks; t++, _age++)
         {
             _now.CopyTo(_was, 0);
-            float turn = _turned * ease, pace = _age < _span ? 1f / (_span * World.Dt) : 0f;
-            _turned -= turn;
-            var spin = new Vector3(0f, 0f, turn / World.Dt);
+            float lag = _turned * ease, pace = _age < _span ? 1f / (_span * World.Dt) : 0f;
+            _turned -= lag;
+            var spin = new Vector3(0f, 0f, lag / World.Dt);
             for (int i = 0; i < n; i++)
             {
                 var p = now[i];
@@ -133,7 +124,7 @@ public sealed class FleshJelly
     /// <summary>맞아서 몸이 <paramref name="push"/>(월드 px) 밀렸다. 맞은 쪽 살이 움푹 들어갔다가 그 물결이 온몸으로 번진다.</summary>
     public void Jolt(Vector2 push)
     {
-        var to = _right[_direction] * push.X + _near[_direction] * (push.Y / Tilt);
+        var to = Floor(_turn, push);
         float far = to.Length();
         if (far < 1e-3f) return;
         to /= far;
@@ -145,6 +136,13 @@ public sealed class FleshJelly
             var flesh = _map.Flesh[i];
             _speed[i] += to * (far * flesh.Beat * MathF.Tau * flesh.Give * (3.15f * side * side - .135f));
         }
+    }
+
+    // 화면에서 바닥을 옮겨 간 거리를 몸의 틀로 옮긴다.
+    private Vector3 Floor(float turn, Vector2 moved)
+    {
+        var (right, _, near) = _mesh.View(turn);
+        return right * moved.X + Vector3.Normalize(near with { Z = 0f }) * (moved.Y / Tilt);
     }
 
     private void Solve(float dt)
@@ -167,7 +165,7 @@ public sealed class FleshJelly
 
     /// <summary>두 틱 사이 <paramref name="alpha"/> 에서 마디마다의 밀림과 기울기를 화면의 틀로 <see cref="Field"/> 에 적는다.</summary>
     /// <param name="out">지금 자세에서 몸의 점마다 거죽이 보는 쪽(몸의 틀).</param>
-    public void Shape(FleshMesh mesh, int frame, int direction, float alpha, ReadOnlySpan<Vector3> @out)
+    public void Shape(FleshMesh mesh, int frame, float turn, float alpha, ReadOnlySpan<Vector3> @out)
     {
         int n = _map.Nodes, ties = _map.Ties;
         var at = _path.AsSpan(frame * n, n);
@@ -185,7 +183,7 @@ public sealed class FleshJelly
             sag += _force[i].Z * _map.Flesh[i].Gut;
         }
         sag /= _gut;
-        Vector3 right = mesh.Views[direction * 3], up = mesh.Views[direction * 3 + 1], toward = mesh.Views[direction * 3 + 2];
+        var (right, up, toward) = mesh.View(turn);
         for (int i = 0; i < n; i++)
         {
             ref var u = ref _force[i];

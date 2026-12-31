@@ -119,20 +119,16 @@ internal sealed class OssuarySkillArt : IDisposable
         {
             var open = e.RuptureTick >= 0;
             var haste = tick < e.DevourHasteUntil;
-            // 뿌리는 동안에는 배가 계속 부푼 채로 빛난다.
-            var swell = action.Stage == 1 && boss?.Def.Id == "belly_spray" ? 1f
-                : action.Stage == 0 && boss?.Def.Id is "rupture" or "belly_spray" or "spit"
-                ? Math.Clamp(action.T / (boss.Def.Telegraph?.Time ?? 1f), 0f, 1f) : 0;
             var age = (tick - e.RuptureTick) * World.Dt;
-            var pulse = .5f + .5f * MathF.Sin(clock * (swell > 0 ? 14 : haste ? 11 : 5));
+            var pulse = .5f + .5f * MathF.Sin(clock * (haste ? 11 : 5));
             var pos = foot + MordenBody.BellyOffset(e, pose);
             // 독주머니는 몸 원화의 일부다. 뒤돌거나 땅에 엎드리면 빛을 가린다.
             if (MordenBody.BellyShown(e, pose))
             {
-                // 담즙이 도는 빛이다. 포식한 뒤 빨라지는 동안에는 더 세고 빠르게 맥동한다.
+                // 담즙이 도는 빛이다. 공격을 준비하며 끓어오르는 것은 살이 그린다(MordenBile). 포식한 뒤 빨라지는 동안에는 더 세고 빠르게 맥동한다.
                 var glow = haste ? new Color(208, 227, 53) : new Color(198, 186, 43);
                 float size = scale * (haste ? 23 : 18);
-                float power = .22f + pulse * (haste ? .40f : .22f) + swell * .36f;
+                float power = .22f + pulse * (haste ? .40f : .22f);
                 Stamp(_prim.Light, pos, size, size * .9f, 0, glow * (alpha * power));
             }
             if (open) Burst(pos, age, new Color(186, 165, 39), 56);

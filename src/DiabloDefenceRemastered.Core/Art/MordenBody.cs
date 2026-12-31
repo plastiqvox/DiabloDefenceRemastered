@@ -44,8 +44,12 @@ public static partial class MordenBody
     /// <summary>수면을 뚫고 몸을 날리기까지와, 날아가 두 주먹으로 내리찍기까지.</summary>
     public const float Surface = F, Breach = 9 * F;
 
-    /// <summary>주인공에게 토하는 시간과, 입에서 나온 것이 바닥에 떨어지기까지.</summary>
-    public const float Pour = 16 * F, Drop = .42f;
+    /// <summary>주인공에게 토하는 시간.</summary>
+    public const float Pour = 16 * F;
+    /// <summary>입에서 나온 것이 바닥에 떨어지기까지의 최소와 최대(초), 날아가는 빠르기(px/s).</summary>
+    public const float Soon = .5f, Late = 1.1f, Flow = 330f;
+    /// <summary>토사물이 <paramref name="far"/> px 를 날아가는 시간. 멀리서 온 것일수록 보고 피할 틈이 길다.</summary>
+    public static float Flight(float far) => Math.Clamp(far / Flow, Soon, Late);
 
     public static Clip Of(FistMotion motion) => motion switch { FistMotion.Hammer => Hammer, FistMotion.Sweep => Sweep, _ => Crush };
 
@@ -99,6 +103,9 @@ public static partial class MordenBody
             _ => Idle.Start
         };
     }
+
+    /// <summary>두 발로 달리는 중인지(<see cref="Run"/>).</summary>
+    public static bool Running(Enemy e) => e.Action is { Active: true, Stage: 1, Sub: 1 } a && e.Kit.Part(e.PhaseIdx, a.PartIndex) is PatternAbility { Actions: [.., Dash] };
 
     // 사방 분사의 파도 간격은 페이즈마다 다르다. 배가 꿀렁이는 박자를 실제 파도에 맞추고 뒤의 헐떡임은 제 속도로 둔다.
     private static float Paced(PatternAbility pattern, float t)
@@ -156,18 +163,26 @@ public static partial class MordenBody
         return new Vector2(at.X, at.Y * .5f - Rise) * scale;
     }
 
-    private static Vector2 Drawn(Enemy e, int frame, Spot spot)
+    // 몸이 보이는 방향에 맞춘 자리. 도는 동안에는 사이 각도와 비틀린 몸을 따라간다.
+    private static Vector2 Drawn(Enemy e, int frame, Spot spot) => Drawn(e, At(frame, spot));
+    private static Vector2 Drawn(Enemy e, Vector3 p)
     {
-        var p = At(frame, spot);
-        return Floor(p, e.Facing, e.Def.Scale, drawn: true) - new Vector2(0f, p.Z * Lift * e.Def.Scale + Height(e));
+        var stance = e.Turn.Stance;
+        float turn = (stance.At + stance.Twist(p)) * MathF.Tau / FleshMesh.Directions;
+        var front = new Vector2(-MathF.Sin(turn), MathF.Cos(turn));
+        var at = new Vector2(-front.Y, front.X) * p.X + front * p.Y;
+        return new Vector2(at.X, at.Y * .5f - Rise - (p.Z + stance.Rise(p)) * Lift) * e.Def.Scale - new Vector2(0f, Height(e));
     }
+
+    // 배와 입이 보이는 쪽인지. 등을 보이면 몸 뒤로 넘어간다.
+    private static bool Fronting(Enemy e) => e.Turn.At is < 2.5f or >= 5.5f;
 
     public static Vector2 BellyOffset(Enemy e, int frame) => Drawn(e, frame, Spot.Belly);
     public static Vector2 BackOffset(Enemy e, int frame) => Drawn(e, frame, Spot.Back);
     public static Vector2 HeelOffset(Enemy e, int frame) => Drawn(e, frame, Spot.Heel);
 
     /// <summary>뒤돌았거나 배를 깔고 엎드리면 배가 보이지 않는다.</summary>
-    public static bool BellyShown(Enemy e, int frame) => FacingMath.ToColumn(e.Facing, 8) is not (3 or 4 or 5) && At(frame, Spot.Belly).Z > 14f;
+    public static bool BellyShown(Enemy e, int frame) => Fronting(e) && At(frame, Spot.Belly).Z > 14f;
 
     /// <summary>토하기 시작한 지 <paramref name="t"/> 초의 입. 발에서 잰 바닥 자리와 거기서의 높이를 돌려준다.</summary>
     public static Vector2 Mouth(float t, float scale, Vector2 dir, bool drawn, out float height)
@@ -182,7 +197,7 @@ public static partial class MordenBody
     public static bool TryMouth(Enemy e, int frame, out Vector2 at)
     {
         at = Drawn(e, frame, Spot.Mouth);
-        return FacingMath.ToColumn(e.Facing, 8) is not (3 or 4 or 5);
+        return Fronting(e);
     }
 
     /// <summary>담즙 내려찍기를 준비하는 동안 <paramref name="progress"/>(0~1)에서의 오른주먹.</summary>
@@ -202,7 +217,7 @@ public static partial class MordenBody
 
     /// <summary>다음 주먹을 치켜드는 때. 이때부터 다음 타격으로 센다.</summary>
     public const float NextFist = 3 * F;
-    private const float SecondFist = 10 * F;
+    internal const float SecondFist = 10 * F;
 
     /// <summary>지금 몸을 칠 수 있는 주먹(0 = 없음, 1 = 오른쪽, 2 = 왼쪽).</summary>
     private static int Live(FistMotion motion, float t) => motion switch

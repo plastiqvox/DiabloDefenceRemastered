@@ -16,7 +16,7 @@ public sealed class FleshMeshTests
 
     private static Vector3[] Show(FleshPose pose, int frame, int direction, FleshJelly? jelly = null)
     {
-        pose.Solve(frame, direction);
+        pose.Solve(frame, new BodyStance(direction));
         pose.Shake(jelly ?? new FleshJelly(Mesh, Fat, Trace), 1f);
         return pose.Place.ToArray();
     }
@@ -66,6 +66,79 @@ public sealed class FleshMeshTests
         static float Far(Vector3[] a, Vector3[] b) => a.Zip(b, Vector3.Distance).Max();
     }
 
+    /// <summary>도는 동안의 몸은 이웃한 두 방향의 사이에 있고, 비틀리면 머리가 먼저 돌고 발이 뒤따른다.</summary>
+    [Fact]
+    public void Turning_passes_between_two_directions()
+    {
+        var pose = new FleshPose(Mesh);
+        Vector3[] from = Show(pose, 4, 7), to = Show(pose, 4, 0), half = Turned(7.5f, 0f), near = Turned(7.999f, 0f), bent = Turned(7.5f, .3f);
+        Assert.InRange(Far(near, to), 0f, .3f);
+        Assert.InRange(Far(half, from), 5f, Far(from, to) * .7f);
+        Assert.InRange(Far(half, to), 5f, Far(from, to) * .7f);
+        Assert.Equal(to, Show(pose, 4, 0));
+        for (int i = 0; i < half.Length; i += 53)
+        {
+            float high = Mesh.At(4, i).Z, fore = half[i].Z / FleshMesh.Size - high * .5f;   // 바닥에서 보는 이 쪽으로 나온 만큼
+            if (fore > 10f && (high is < 6f or > 62f)) Assert.True((bent[i].X - half[i].X) * (high > 30f ? -1f : 1f) > 0f, $"{i} {high} {half[i]} {bent[i]}");
+        }
+
+        Vector3[] Turned(float turn, float trail)
+        {
+            pose.Solve(4, new BodyStance(turn, trail, -trail, -trail));
+            pose.Shake(new FleshJelly(Mesh, Fat, Trace), 1f);
+            return pose.Place.ToArray();
+        }
+
+        static float Far(Vector3[] a, Vector3[] b) => a.Zip(b, Vector3.Distance).Max();
+    }
+
+    /// <summary>돌아서는 동안 디딘 발은 바닥의 그 자리에 있고, 옮기는 발만 바닥에서 떨어진다.</summary>
+    [Theory, InlineData(0, 1), InlineData(1, 7), InlineData(6, 3), InlineData(2, 6)]
+    public void The_planted_foot_stays_put_while_he_turns(int from, int to)
+    {
+        var pose = new FleshPose(Mesh);
+        int[][] soles = [Sole(-1f), Sole(1f)];
+        var turn = new BodyTurn();
+        turn.Follow(FacingMath.FromColumn(from, 8), snap: false);
+        var last = turn.Stance;
+        Vector2[] was = [Stands(0), Stands(1)];
+        int lifted = 0;
+        for (int i = 0; i < 40; i++)
+        {
+            turn.Follow(FacingMath.FromColumn(to, 8), snap: false);
+            var now = turn.Stance;
+            if (now == last) continue;
+            for (int k = 0; k < 2; k++)
+            {
+                var at = Stands(k);
+                bool up = (k == 0 ? now.LeftUp : now.RightUp) > 0f, before = (k == 0 ? last.LeftUp : last.RightUp) > 0f;
+                if (up) lifted++;
+                if (up) Assert.True(Low(k) > 2.5f, $"{k} {Low(k)}");
+                else if (!before) Assert.InRange(Vector2.Distance(at, was[k]), 0f, 2.6f);   // 방향마다 원화에 맞춘 밀림만큼은 다르다
+                was[k] = at;
+            }
+            last = now;
+        }
+        Assert.InRange(lifted, 2, 4);
+
+        int[] Sole(float side) => [.. Enumerable.Range(0, Mesh.Points).Where(i => Mesh.Rest[i * 3 + 2] < 300 && Mesh.Rest[i * 3] * side > 600)];
+        // 화면의 자리를 바닥으로 되돌린다: 바닥 세로는 절반으로 눌려 있다.
+        Vector2 Stands(int k)
+        {
+            var place = Shown();
+            Vector2 sum = default;
+            foreach (int i in soles[k]) sum += new Vector2(place[i].X, (place[i].Y - Mesh.At(4, i).Z * FleshMesh.Size * .866f) * 2f);
+            return sum / soles[k].Length;
+        }
+        float Low(int k) => soles[k].Min(i => Mesh.At(4, i).Z + turn.Stance.Rise(Mesh.At(4, i)));
+        Vector3[] Shown()
+        {
+            pose.Solve(4, turn.Stance);
+            pose.Shake(new FleshJelly(Mesh, Fat, Trace), 1f);
+            return pose.Place.ToArray();
+        }
+    }
+
     /// <summary>살의 밀림은 무른 데에만 실리고, 몇 번을 얹어도 쌓이지 않는다. 휜 살은 보는 쪽과 받는 빛도 바뀐다.</summary>
     [Fact]
     public void Shaking_moves_only_the_flesh_and_never_piles_up()
@@ -101,7 +174,7 @@ public sealed class FleshMeshTests
         var pose = new FleshPose(Mesh);
         foreach (int frame in (int[])[0, 130, 300, 460])
         {
-            pose.Solve(frame, 0);
+            pose.Solve(frame, new BodyStance(0f));
             for (int p = 0; p < Mesh.Points; p += 997) Assert.InRange(Vector3.Distance(new Vector3(pose.Bare.Slice(p * 3, 3)), Mesh.At(frame, p)), 0f, .01f);
         }
     }

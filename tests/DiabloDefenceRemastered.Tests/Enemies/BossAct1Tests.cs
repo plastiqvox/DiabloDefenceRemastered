@@ -916,7 +916,7 @@ public sealed class BossAct1Tests
     [Theory]
     [InlineData("belly_rush", 230, RotfeastArt.HeaveKind.Rush)]
     [InlineData("belly_spray", 120, RotfeastArt.HeaveKind.Spray)]
-    [InlineData("spit", 120, RotfeastArt.HeaveKind.Spray)]
+    [InlineData("spit", 120, RotfeastArt.HeaveKind.Retch)]
     [InlineData("crush", 40, RotfeastArt.HeaveKind.Crush)]
     public void Rotfeast_warns_with_its_body_until_the_blow(string pattern, int distance, RotfeastArt.HeaveKind kind)
     {

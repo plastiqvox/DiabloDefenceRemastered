@@ -79,6 +79,7 @@ public sealed partial class Enemy
         Array.Clear(NextHitBySlot);
         LastHurtTick = -1;
         Beat = default;
+        Turn = default;
         FlinchTick = -FlinchTicks;
         FlinchPush = default;
         FlinchHeavy = false;

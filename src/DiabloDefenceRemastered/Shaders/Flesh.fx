@@ -16,9 +16,14 @@ float4 Texel;     // 읽는 그림의 화소 하나(xy), 월드 px 하나의 크
 float Spread;     // Relief: 나올 화소 하나를 4×4 로 나눈 간격(읽는 그림의 화소)
 float3 Lean;      // 맞아서 밀린 몸: 머리 높이에서 밀린 거리(xy, 위가 +, 월드 px)와 눌린 몫. 발은 제자리다
 float Time;       // 물기가 흘러내리는 시계(초)
+float4 Lumps[20]; // 살 속에서 부푼 담즙(MordenBile): 대기 자세의 자리(xyz)와 살을 미는 높이
+float2 Looks[20]; // 그 반경과 비치는 세기
+float Mix;        // 도는 몸에 비치는 다음 방향의 살결(0..1). 서 있으면 0
 
 texture Skin;
 sampler2D SkinSampler = sampler_state { Texture = <Skin>; MinFilter = Linear; MagFilter = Linear; MipFilter = Linear; AddressU = Wrap; AddressV = Clamp; };
+texture Next;
+sampler2D NextSampler = sampler_state { Texture = <Next>; MinFilter = Linear; MagFilter = Linear; MipFilter = Linear; AddressU = Wrap; AddressV = Clamp; };
 texture Noise;
 sampler2D NoiseSampler = sampler_state { Texture = <Noise>; MinFilter = Linear; MagFilter = Linear; MipFilter = Linear; AddressU = Wrap; AddressV = Wrap; };
 texture Color;
@@ -52,6 +57,19 @@ struct VSOut
     float Shade : TEXCOORD4;
 };
 
+// 부푼 담즙이 살을 미는 높이(x)와 비치는 세기(y)
+float2 Bile(float3 rest)
+{
+    float2 sum = 0;
+    [unroll] for (int k = 0; k < 20; k++)
+    {
+        float3 d = rest - Lumps[k].xyz;
+        float far = dot(d, d) / max(Looks[k].x * Looks[k].x, .01);
+        sum += float2(Lumps[k].w * exp(-far * 1.6), Looks[k].y * exp(-far * .9));
+    }
+    return sum;
+}
+
 // 높이 오를수록 더 밀린다
 float2 Leant(float2 at)
 {
@@ -62,6 +80,7 @@ float2 Leant(float2 at)
 VSOut BodyVS(VSIn i)
 {
     VSOut o;
+    if (i.Rest.w < 1.5) i.At += (i.Normal.xyz * 2 - 1) * Bile(i.Rest.xyz * .01).x;
     float2 at = Leant(i.At.xy);
     float2 c = float2(Frame.x + at.x, Frame.y - at.y) / Frame.zw;
     o.Position = float4(c.x * 2 - 1, 1 - c.y * 2, .5 - i.At.z / 400, 1);
@@ -84,6 +103,9 @@ float Film(float3 rest)
     return saturate(a * .62 + b * .55);
 }
 
+float4 Fleshed(float2 uv, float2 x, float2 y) { return lerp(tex2Dgrad(SkinSampler, uv, x, y), tex2Dgrad(NextSampler, uv, x, y), Mix); }
+float4 Fleshed(float2 uv) { return lerp(tex2D(SkinSampler, uv), tex2D(NextSampler, uv), Mix); }
+
 Both Shaded(VSOut i, float4 skin, float wet, float bump, float raw)   // raw: 살의 몫. 허리천과 수염에는 핏기를 넣지 않는다
 {
     Both o;
@@ -91,17 +113,20 @@ Both Shaded(VSOut i, float4 skin, float wet, float bump, float raw)   // raw: �
     n = n.z < 0 ? -n : n;
     // 살결의 밝고 어두운 결을 얕은 요철로 읽는다. 화면에서 한 화소 옆의 결과 견주므로 그림의 방향과 상관없다
     float2 across = ddx(i.UV), down = ddy(i.UV);
+    // 두 방향의 살결을 섞으면 어긋난 결끼리 지워져 거죽이 무뎌진다. 이웃한 두 그림의 닮은 정도(약 .68)만큼 되살린다
+    float3 around = lerp(tex2Dlod(SkinSampler, float4(i.UV, 0, 4)), tex2Dlod(NextSampler, float4(i.UV, 0, 4)), Mix).rgb;
+    float crisp = lerp(1, rsqrt(1 - .64 * Mix * (1 - Mix)), raw);
+    skin.rgb = max(around + (skin.rgb - around) * crisp, 0);
     float own = dot(skin.rgb, Luma);
     // 살의 잔점까지 요철로 읽으면 젖은 반사가 화소마다 튄다. 살은 넓게 뭉친 결만 읽는다
     float2 wideX = across * lerp(1, 2.6, raw), wideY = down * lerp(1, 2.6, raw);
-    float2 rise = float2(dot(tex2Dgrad(SkinSampler, i.UV + across * 1.4, wideX, wideY).rgb, Luma), dot(tex2Dgrad(SkinSampler, i.UV + down * 1.4, wideX, wideY).rgb, Luma))
-        - lerp(own, dot(tex2Dgrad(SkinSampler, i.UV, wideX, wideY).rgb, Luma), raw);
+    float2 rise = (float2(dot(Fleshed(i.UV + across * 1.4, wideX, wideY).rgb, Luma), dot(Fleshed(i.UV + down * 1.4, wideX, wideY).rgb, Luma))
+        - lerp(own, dot(Fleshed(i.UV, wideX, wideY).rgb, Luma), raw)) * crisp;
     float2 span = float2(ddx(i.At.x), ddy(i.At.y));
     float2 lean = rise / (abs(span) > 1e-5 ? span * 1.4 : 1) * bump;
     lean *= min(1, lerp(1.1, .8, raw) / max(length(lean), 1e-4));
 
     // 둘레의 평균보다 어두운 자리가 주름과 헌데다. 방의 빛을 곱하면 결이 허옇게 날아가므로 여기서 미리 벌려 둔다
-    float3 around = tex2Dlod(SkinSampler, float4(i.UV, 0, 4)).rgb;
     float about = max(dot(around, Luma), .02);
     float deep = saturate(1 - own / about) * raw;
     // 바탕의 누런 기는 조금 빼고, 바탕과 다른 색(멍, 고름)은 더 벌린다
@@ -119,12 +144,22 @@ Both Shaded(VSOut i, float4 skin, float wet, float bump, float raw)   // raw: �
     c /= 1 + max(dot(c, Luma) - .32, 0) * .8 * raw;        // 해를 받는 팔과 이마도 방의 빛을 곱할 자리를 남긴다
     c = max(c, float3(.21, .050, .040) * saturate(deep * 2.6 - .25) * saturate(shade + .25));   // 접힌 살 속에 비치는 피
 
+    // 담즙에 밀린 살은 해를 받는 쪽이 밝고, 얇아진 거죽으로 속이 비친다. 살결의 어두운 결은 그대로 남아 핏줄처럼 읽힌다
+    float2 bile = raw * (i.Rest.w < 1.5 ? 1 : 0) * Bile(i.Rest.xyz);
+    float2 hump = float2(ddx(bile.x), ddy(bile.x)) / (abs(span) > 1e-5 ? span : 1);
+    hump *= rsqrt(1 + dot(hump, hump));
+    c *= clamp(1 - dot(hump, SunAt.xy) * .8, .55, 1.6);
+    float lit = saturate(bile.y);
+    float vein = saturate(own / about);
+    c = lerp(c, c * float3(.62, .74, .16), saturate(lit * 1.3)) + float3(.20, .235, .030) * lit * lit * vein * vein * (.45 + .55 * saturate(shade));
+    wet = max(wet, lit * .42);
+
     float film = wet > .01 ? Film(i.Rest.xyz) : 0;
     wet = lerp(wet, smoothstep(.34, .92, wet), raw);        // 배와 뿔은 흠뻑, 팔과 머리는 땀이 비칠 만큼만
     wet = saturate(wet + saturate(deep * 1.6 - .45) * .38 * raw) * (.45 + .85 * film);
     // 물기가 고인 두께의 기울기로 반사가 흐른 자국을 따라 끊긴다
     float2 run = float2(ddx(film), ddy(film)) / (abs(span) > 1e-5 ? span : 1) * Drip * raw;
-    float3 m = normalize(n - float3(lean + clamp(run, -.6, .6), 0));
+    float3 m = normalize(n - float3(lean * lerp(1, .5, raw) + clamp(run, -.6, .6) + hump * .45, 0));
     float open = saturate(shade * 1.25 - .38);              // 가려진 자리에는 빛이 맺히지 않는다
     float sun = saturate(dot(m, normalize(SunAt + float3(0, 0, 1)))), sky = saturate(dot(m, normalize(SkyAt + float3(0, 0, 1))));
     float edge = 1 - saturate(m.z);
@@ -132,6 +167,7 @@ Both Shaded(VSOut i, float4 skin, float wet, float bump, float raw)   // raw: �
     float cool = pow(sky, 46) * .75 + edge * edge * edge * .44 * saturate(m.y * .7 + .5);
     c *= 1 - lerp(.13, .24, raw) * wet;                     // 젖으면 짙어진다
     float3 shine = (float3(1, .95, .84) * glint + lerp(float3(.80, .88, 1), float3(.96, .92, .80), raw) * cool) * lerp(1, skin.rgb * 2.1, lerp(.4, .5, raw)) * wet * open * lerp(1, Gloss, raw);
+    shine /= 1 + max(dot(shine, Luma) - .16, 0) * 2.6 * raw;   // 부푼 배가 해를 정면으로 받아도 살결을 따라 흰 줄이 서지 않는다
     c += shine * saturate(1.05 - c);                        // 이미 밝은 살은 덜 번들거려 허옇게 뜨지 않는다
     o.Color = float4(saturate(c), 1);
     o.Data = float4(i.Rest.w * 2 + min(saturate(wet), lerp(1, .6, raw)) * .9, i.At.z, n.xy);   // 흠뻑 젖은 배도 방의 빛에는 살만큼만 번들거린다
@@ -140,7 +176,7 @@ Both Shaded(VSOut i, float4 skin, float wet, float bump, float raw)   // raw: �
 
 Both BodyPS(VSOut i)
 {
-    float4 skin = tex2D(SkinSampler, i.UV);
+    float4 skin = Fleshed(i.UV);
     i.Shade *= 1.05;
     return Shaded(i, skin, i.Rest.w > 1.5 ? .55 : skin.a, 1.4, 1);   // 뿔은 살보다 매끈하게 젖는다
 }
@@ -148,7 +184,7 @@ Both BodyPS(VSOut i)
 // 수염과 허리천: 그림의 투명한 데는 뚫린다. 뒤집힌 천은 어둡다
 Both TrimPS(VSOut i)
 {
-    float4 skin = tex2D(SkinSampler, i.UV);
+    float4 skin = Fleshed(i.UV);
     clip(skin.a - .42);
     if (i.Rest.w > 3.5 && i.Normal.z < 0) i.Shade *= .55;
     return Shaded(i, skin, i.Rest.w > 3.5 ? .16 : .34, .8, 0);
