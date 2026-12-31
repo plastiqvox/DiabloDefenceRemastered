@@ -18,8 +18,12 @@ public sealed class MonsterLoreTests
     {
         foreach (var entry in MonsterLore.Chapters.SelectMany(chapter => chapter.Entries))
         {
-            var path = Path.Combine(RealData.Dir, "..", "OwnAssets", "ui", "lore", entry.EnemyId + ".png");
-            Assert.True(File.Exists(path), path);
+            // 페이즈마다 그림이 하나씩 있다. 두 번째부터는 이름_2.png 다.
+            for (var i = 0; i < entry.Tactics.Length; i++)
+            {
+                var path = Path.Combine(RealData.Dir, "..", "OwnAssets", "ui", "lore", entry.EnemyId + (i > 0 ? $"_{i + 1}" : "") + ".png");
+                Assert.True(File.Exists(path), path);
+            }
             // 두 문단, 다섯 줄까지가 전투 요령 위 칸에 들어간다. 빈 줄은 문단 사이 하나뿐이다.
             Assert.InRange(entry.Lines.Count(line => line.Length > 0), 1, 5);
             Assert.Single(entry.Lines, string.IsNullOrWhiteSpace);
