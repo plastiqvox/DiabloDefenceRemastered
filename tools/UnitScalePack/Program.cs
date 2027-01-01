@@ -19,6 +19,10 @@ if (args is ["--morden-skins", var skinDir, var skinFile])
 if (args is ["--isella-skins", var bowDir, var bowFile])
     return MordenSkinPack.Build(bowDir, bowFile, "isella", [("cape", 1.1f), ("skirt", 1.1f), ("hair", 1.2f), ("metal", 1f)]);
 
+// 천과 머리카락의 덧칠 여덟 장(<폴더>/_0.png …)을 한 파일로 묶는다
+if (args is ["--weave-paint", var paintDir, var paintFile])
+    return MordenSkinPack.Build(paintDir, paintFile, "", [.. Enumerable.Range(0, DiabloDefenceRemastered.Core.Art.IsellaRig.Directions).Select(d => ($"{d}", 1f))]);
+
 if (args is ["--grave-skins", var graveSkins, var graveFile])
     return MordenSkinPack.Build(graveSkins, graveFile, "grave", [("apron", 1.1f), ("skirt", 1.1f), ("hair", 1.2f), ("metal", 1f)]);
 

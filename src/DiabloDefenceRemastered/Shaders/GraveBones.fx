@@ -44,7 +44,7 @@ VSOut BodyVS(VSIn i)
     float up = max(at.y, 0) / 100;
     at.xy = at.xy + Lean.xy * (up * (.45 + .55 * min(up, 1.2))) - float2(0, max(at.y, 0) * Lean.z);
     float2 c = float2(Frame.x + at.x, Frame.y - at.y) / Frame.zw;
-    o.Position = float4(c.x * 2 - 1, 1 - c.y * 2, .5 - at.z / 560, 1);
+    o.Position = float4(c.x * 2 - 1, 1 - c.y * 2, .5 - at.z / 400, 1);       // 천·머리카락(Flesh.fx)과 같은 깊이라야 뒤통수의 머리카락이 머리뼈에 가린다
     float side = Body.z + Bones[a + 3].x;
     float4 paint = Share(i.P0, 0, side) + Share(i.P1, 1, side) + Share(i.P2, 2, side) + Share(i.P3, 3, side) + Share(i.P4, 4, side) + Share(i.P5, 5, side) + Share(i.P6, 6, side) + Share(i.P7, 7, side);
     o.Paint = paint.rgb / max(paint.a, 1e-4);

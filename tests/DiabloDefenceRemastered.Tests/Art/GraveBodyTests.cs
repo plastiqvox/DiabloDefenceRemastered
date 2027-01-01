@@ -16,6 +16,7 @@ public sealed class GraveBodyTests
     [
         GraveBody.Idle, GraveBody.Walk, GraveBody.Sweep, GraveBody.Coiled, GraveBody.Return, GraveBody.Slam, GraveBody.Raised, GraveBody.Dirt, GraveBody.Skull,
         GraveBody.Hook, GraveBody.Yank, GraveBody.Drop, GraveBody.Miss, GraveBody.Dig, GraveBody.Stagger, GraveBody.Burst, GraveBody.Die,
+        GraveBody.SweepTread, GraveBody.ReturnTread, GraveBody.SlamTread,
     ];
     private static readonly byte[] Strikes = [Gravedigger.Sweep, Gravedigger.Return, Gravedigger.Slam, Gravedigger.Dirt, Gravedigger.Skull, Gravedigger.Hook, Gravedigger.Drop];
 

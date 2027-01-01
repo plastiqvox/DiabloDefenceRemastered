@@ -1,6 +1,6 @@
 // 모르덴의 실시간 3D 몸(MordenFleshArt.cs, 2026-12-27). 판 하나에 그려 스프라이트처럼 쓴다.
 //  Body·Trim: 원화에서 옮긴 살결에 자세마다의 밝기를 곱하고, 젖은 살의 반사를 얹는다. 둘째 타깃에는 부품 번호와 젖은 정도, 카메라 쪽 거리, 면이 보는 쪽(화면 오른쪽, 위)을 적는다.
-//  Paint: 이셀라의 몸(IsellaFleshArt.cs, 2026-12-28). 원화의 명암을 그대로 쓰므로 빛을 새로 얹지 않는다. 먹선도 겹친 자리의 옅은 그늘만 남긴다(PaintInk).
+//  Paint: 이셀라의 몸(IsellaFleshArt.cs, 2026-12-28). 무덤지기와 같이 쓴다. 천과 머리칼은 방향마다의 덧칠 그림을 쓴다. 먹선은 겹친 자리의 옅은 그늘만 남긴다(PaintInk).
 //  Ink: 앞의 것이 뒤에 드리우는 그늘과 먹선. Down: 두 곱으로 그린 것을 판 크기로 줄인다. Relief: 면이 보는 쪽과 젖은 정도(NormalWrite.fx 의 Body 가 읽는다).
 #if OPENGL
     #define SV_POSITION POSITION
@@ -196,8 +196,13 @@ Both TrimPS(VSOut i)
     return Shaded(i, skin, lerp(.30, .85, saturate(i.UV.y * 2.2)), 1.5, 0);
 }
 
-struct PaintIn { float3 At : POSITION0; float2 UV : TEXCOORD0; float2 Mark : TEXCOORD1; };   // Mark: 밝기, 부품 번호
-struct PaintOut { float4 Position : SV_POSITION; float2 UV : TEXCOORD0; float3 Mark : TEXCOORD1; };
+// 천과 머리칼의 덧칠. 게임의 자세 그대로 여덟 방향에서 그려 GPT 에게 덧칠받은 색이라 명암까지 들어 있다. 물리로 모양이 달라진 만큼만 밝기를 바꾼다.
+texture Painted;
+sampler2D PaintedSampler = sampler_state { Texture = <Painted>; MinFilter = Linear; MagFilter = Linear; MipFilter = Linear; AddressU = Clamp; AddressV = Clamp; };
+static const float Relight = .6;     // 밝기가 달라진 것을 얼마나 따를지
+
+struct PaintIn { float3 At : POSITION0; float2 UV : TEXCOORD0; float2 Mark : TEXCOORD1; float3 Own : TEXCOORD2; };   // Mark: 밝기, 부품 번호. Own: 덧칠의 자리, 덧칠받은 자세의 밝기
+struct PaintOut { float4 Position : SV_POSITION; float2 UV : TEXCOORD0; float3 Mark : TEXCOORD1; float3 Own : TEXCOORD2; };
 
 PaintOut PaintVS(PaintIn i)
 {
@@ -207,6 +212,7 @@ PaintOut PaintVS(PaintIn i)
     o.Position = float4(c.x * 2 - 1, 1 - c.y * 2, .5 - i.At.z / 400, 1);
     o.UV = i.UV;
     o.Mark = float3(i.Mark, i.At.z);
+    o.Own = i.Own;
     return o;
 }
 
@@ -215,7 +221,9 @@ Both PaintPS(PaintOut i)
     Both o;
     float4 skin = tex2D(SkinSampler, i.UV);
     clip(skin.a - .5);
-    o.Color = float4(saturate(skin.rgb * i.Mark.x), 1);
+    float3 lit = skin.rgb * i.Mark.x;
+    if (i.Mark.y < 18.5) lit = tex2D(PaintedSampler, i.Own.xy).rgb * lerp(1, clamp(i.Mark.x / max(i.Own.z, .05), .45, 1.5), Relight);   // 천 16·17 과 머리칼 18. 쇠붙이는 그림 그대로다
+    o.Color = float4(saturate(lit), 1);
     o.Data = float4(i.Mark.y * 2, i.Mark.z, 0, 0);
     return o;
 }

@@ -86,7 +86,7 @@ dotnet run --project tools/UnitScalePack -c Release -- --morden-skins G:/Workspa
 
 ## 이셀라의 3D 몸 (2026-12-31)
 
-게임이 읽는 파일은 `bosses/isella.rig`(몸, 뼈의 틀, 물리로 푸는 점)와 `bosses/isella.skins`(망토·치마·머리카락·쇠붙이의 그림)이다. 도구와 원본은 `G:/Workspace/art-previews/DiabloDefenceRemastered/isella-3d-1231`에 있고, 굽는 순서는 그곳의 `README.md`를 본다. `.rig`는 거기서 만든 `out/isella.rig`를 그대로 옮긴다. 그림 넷은 이 명령으로 묶는다.
+게임이 읽는 파일은 `bosses/isella.rig`(몸, 뼈의 틀, 물리로 푸는 점)와 `bosses/isella.skins`(망토·치마·머리카락·쇠붙이의 그림)이다. 도구와 원본은 `G:/Workspace/art-previews/DiabloDefenceRemastered/isella-3d-1231`에 있고, 굽는 순서는 그곳의 `README.md`를 본다. `.rig`는 거기서 만든 `out/isella.rig`에 아래 "이셀라와 무덤지기의 덧칠"의 색을 넣어 옮긴다. 그림 넷은 이 명령으로 묶는다.
 
 ```sh
 dotnet run --project tools/UnitScalePack -c Release -- --isella-skins G:/Workspace/art-previews/DiabloDefenceRemastered/isella-3d-1231/skins src/DiabloDefenceRemastered/OwnAssets/bosses/isella.skins
@@ -136,6 +136,10 @@ TABLE=<tab.json> blender -b --factory-startup -P $W/model/zom.py -- . flail 2 1
 ```sh
 dotnet run --project tools/UnitScalePack -c Release -- --grave-skins G:/Workspace/art-previews/DiabloDefenceRemastered/gravedigger-3d-1231/skins src/DiabloDefenceRemastered/OwnAssets/monsters/gravedigger.skins
 ```
+
+## 이셀라와 무덤지기의 덧칠
+
+방향마다의 천·머리카락 덧칠 여덟 장(`_0.png`~`_7.png`)은 `--weave-paint <폴더> <나올 파일>`로 `bosses/isella.paint`와 `monsters/gravedigger.paint`에 묶는다. 몸의 점 색은 `.rig` 안에 있다. `bind.py`가 만든 `.rig`에는 덧칠 전의 색이 들어 있으므로, 몸을 다시 구웠으면 아래 폴더의 `pack.sh`로 덧칠한 색을 넣은 파일을 만들어 옮긴다. 도구와 원본은 `G:/Workspace/art-previews/DiabloDefenceRemastered/paint-full-0101`에 있다.
 
 ## 무덤지기 (이전 2D 시트)
 

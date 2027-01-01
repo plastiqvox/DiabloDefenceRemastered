@@ -10,7 +10,7 @@ namespace DiabloDefenceRemastered.Core.Art;
 /// </summary>
 public sealed class IsellaRig
 {
-    public const string File = "own/bosses/isella.rig", SkinFile = "own/bosses/isella.skins";
+    public const string File = "own/bosses/isella.rig", SkinFile = "own/bosses/isella.skins", PaintFile = "own/bosses/isella.paint";
     public const int Directions = 8;
     /// <summary>몸의 한 단위가 월드 px 로 몇인지.</summary>
     public const float Size = .97f;

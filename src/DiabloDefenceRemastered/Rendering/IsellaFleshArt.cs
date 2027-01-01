@@ -22,8 +22,8 @@ internal sealed class IsellaFleshArt : IDisposable
     private const float Around = 320f;                                      // 화면 밖 이만큼까지 그린다. 높이 뛰어도 발 자리는 바닥에 남는다
     private const int Catch = 6;                                            // 한 프레임에 풀 틱의 끝. 멈췄다 돌아오면 그만큼만 따라잡는다
 
-    /// <summary>파일에서 읽어 둔 것. 그래픽 장치 없이 작업 스레드에서 만든다. 그림은 망토, 치마, 머리카락, 쇠붙이 순서다.</summary>
-    public sealed record Raw(IsellaRig Rig, IsellaWeave Weave, IsellaRags Settled, FleshSkin[] Skins, IsellaSpeech Phase, IsellaSpeech Death, byte[] Bones, byte[] Shader);
+    /// <summary>파일에서 읽어 둔 것. 그래픽 장치 없이 작업 스레드에서 만든다. 그림은 망토, 치마, 머리카락, 쇠붙이 순서다. 덧칠은 방향마다 천과 머리카락을 한 장에 펼친 것이고, Calm 은 그 덧칠을 받은 자세의 밝기다.</summary>
+    public sealed record Raw(IsellaRig Rig, IsellaWeave Weave, IsellaRags Settled, FleshSkin[] Skins, FleshSkin[] Paint, float[][] Calm, IsellaSpeech Phase, IsellaSpeech Death, byte[] Bones, byte[] Shader);
 
     // 몸의 점: 쉬는 자리, 뼈 둘과 몫과 종류, 여덟 방향의 색
     [StructLayout(LayoutKind.Sequential, Pack = 1)]
@@ -44,7 +44,8 @@ internal sealed class IsellaFleshArt : IDisposable
     private static readonly VertexDeclaration Woven = new(
         new VertexElement(0, VertexElementFormat.Vector3, VertexElementUsage.Position, 0),
         new VertexElement(12, VertexElementFormat.Vector2, VertexElementUsage.TextureCoordinate, 0),
-        new VertexElement(20, VertexElementFormat.Vector2, VertexElementUsage.TextureCoordinate, 1));
+        new VertexElement(20, VertexElementFormat.Vector2, VertexElementUsage.TextureCoordinate, 1),
+        new VertexElement(28, VertexElementFormat.Vector3, VertexElementUsage.TextureCoordinate, 2));
 
     private sealed class Life(uint key, IsellaRags rags)
     {
@@ -66,7 +67,8 @@ internal sealed class IsellaFleshArt : IDisposable
     private readonly IsellaWeave _weave;
     private readonly IsellaRags _settled;
     private readonly IsellaSpeech _phase, _death;
-    private readonly Texture2D[] _skins;
+    private readonly Texture2D[] _skins, _paint;
+    private readonly float[][] _calm;
     private readonly VertexBuffer _points;
     private readonly DynamicVertexBuffer _corners;
     private readonly IndexBuffer _facets, _folds;
@@ -85,11 +87,31 @@ internal sealed class IsellaFleshArt : IDisposable
         IsellaSpeech Speech(string file) => new((File.Exists(At(file)) ? LevelEnvelope.FromWav(File.ReadAllBytes(At(file))) : null) ?? new LevelEnvelope([]));
         static byte[] Shader(string name) => File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, "Shaders", name));
         var skins = Task.Run(() => FleshSkin.Read(File.ReadAllBytes(At(IsellaRig.SkinFile))));
+        var paint = Task.Run(() => FleshSkin.Read(File.ReadAllBytes(At(IsellaRig.PaintFile))));
         using var file = File.OpenRead(At(IsellaRig.File));
         var rig = IsellaRig.Read(file);
         if (rig.Poses != IsellaBody.Frames) throw new InvalidDataException($"이셀라의 장 수가 다르다: {rig.Poses}");
         if (skins.Result.Length != IsellaRig.Skins) throw new InvalidDataException($"이셀라의 그림 {skins.Result.Length}장");
-        return new Raw(rig, new IsellaWeave(rig), IsellaRags.Settled(rig), skins.Result, Speech(IsellaSpeech.Phase), Speech(IsellaSpeech.Death), Shader("IsellaBones.mgfxo"), Shader("Flesh.mgfxo"));
+        if (paint.Result.Length != IsellaRig.Directions) throw new InvalidDataException($"이셀라의 덧칠 {paint.Result.Length}장");
+        var (weave, settled) = (new IsellaWeave(rig), IsellaRags.Settled(rig));
+        return new Raw(rig, weave, settled, skins.Result, paint.Result, Calm(rig, weave, settled), Speech(IsellaSpeech.Phase), Speech(IsellaSpeech.Death), Shader("IsellaBones.mgfxo"), Shader("Flesh.mgfxo"));
+    }
+
+    // 방향마다, 가만히 서서 늘어진 천과 머리카락의 밝기. GPT 덧칠을 받은 자세다.
+    private static float[][] Calm(IsellaRig rig, IsellaWeave weave, IsellaRags settled)
+    {
+        var (pose, threads, build) = (new KnightBone[rig.Bones], new Vector3[rig.Threads.Length], new IsellaWeave.Corner[weave.Points]);
+        weave.Dress(build);
+        return [.. Enumerable.Range(0, IsellaRig.Directions).Select(d =>
+        {
+            var rags = new IsellaRags(rig);
+            rags.Take(settled, d);
+            for (int i = 0; i < 60; i++) rags.Step(IsellaBody.Idle.Start, d, default, default, 0f);
+            rags.Pose(1f, pose);
+            rags.Hang(1f, pose, threads);
+            weave.Fill(threads, rags.String(1f, pose), build);
+            return build.Select(c => c.Glow).ToArray();
+        })];
     }
 
     /// <summary>읽어 둔 것을 그래픽 메모리에 올린다. 못 읽었으면 null 이고, 그때는 적 정의의 기본 그림으로 그린다.</summary>
@@ -116,6 +138,7 @@ internal sealed class IsellaFleshArt : IDisposable
         (_rig, _weave, _settled, _phase, _death) = (raw.Rig, raw.Weave, raw.Settled, raw.Phase, raw.Death);
         (_bones, _fx) = (new Effect(device, raw.Bones), new Effect(device, raw.Shader));
         _skins = [.. raw.Skins.Select(s => MordenFleshArt.Picture(device, s))];
+        (_paint, _calm) = ([.. raw.Paint.Select(s => MordenFleshArt.Picture(device, s))], raw.Calm);
         (_pose, _threads, _palette) = (new KnightBone[_rig.Bones], new Vector3[_rig.Threads.Length], new XnaVector4[_rig.Bones * 4]);
         var points = new Point[_rig.Points];
         for (int i = 0; i < points.Length; i++)
@@ -214,6 +237,8 @@ internal sealed class IsellaFleshArt : IDisposable
         rags.Pose(mix, _pose);
         rags.Hang(mix, _pose, _threads);
         _weave.Fill(_threads, rags.String(mix, _pose), _build);
+        var calm = _calm[rags.Column];
+        for (int i = 0; i < _build.Length; i++) _build[i].Calm = calm[i];
         _corners.SetData(_build, 0, _build.Length, SetDataOptions.Discard);
         var turn = KnightBone.Yaw(rags.Column * -MathF.PI / 4f);
         var (low, high) = (new Vector2(float.MaxValue), new Vector2(float.MinValue));
@@ -284,6 +309,7 @@ internal sealed class IsellaFleshArt : IDisposable
         _fx.Parameters["Frame"].SetValue(frame);
         _fx.Parameters["Lean"].SetValue(lean);
         _fx.CurrentTechnique = _fx.Techniques["Paint"];
+        _fx.Parameters["Painted"].SetValue(_paint[rags.Column]);
         for (int skin = 0; skin < IsellaRig.Skins; skin++)
         {
             _fx.Parameters["Skin"].SetValue(_skins[skin]);
@@ -356,7 +382,7 @@ internal sealed class IsellaFleshArt : IDisposable
     public void Dispose()
     {
         Clear();
-        foreach (var skin in _skins) skin.Dispose();
+        foreach (var picture in _skins.Concat(_paint)) picture.Dispose();
         _color?.Dispose();
         _data?.Dispose();
         _ink?.Dispose();

@@ -11,12 +11,14 @@ namespace DiabloDefenceRemastered.Core.Art;
 public static class GraveBody
 {
     public const float F = 1f / 15f;
-    public const string File = "own/monsters/gravedigger.rig", SkinFile = "own/monsters/gravedigger.skins";
+    public const string File = "own/monsters/gravedigger.rig", SkinFile = "own/monsters/gravedigger.skins", PaintFile = "own/monsters/gravedigger.paint";
 
     public static readonly MordenBody.Clip Idle = new(0, 40, 0f), Walk = new(40, 18, 0f), Sweep = new(58, 15, -11 * F), Coiled = new(73, 6, 0f), Return = new(79, 8, -4 * F),
         Slam = new(87, 35, -11 * F), Raised = new(122, 7, 0f), Dirt = new(129, 26, -15 * F), Skull = new(155, 26, -13 * F), Hook = new(181, 24, -15 * F), Yank = new(205, 6, 0f),
         Drop = new(211, 13, -12 * F), Miss = new(224, 25, 0f), Dig = new(249, 38, 0f), Stagger = new(287, 28, 0f), Burst = new(315, 18, 0f), Die = new(333, 33, 0f);
-    public const int Frames = 366;
+    /// <summary>내디디며 치는 삼연타. 상체는 제자리에서 칠 때와 같고 두 발만 다르다. 나머지 장은 제자리의 것을 쓴다.</summary>
+    public static readonly MordenBody.Clip SweepTread = new(366, 8, -4 * F), ReturnTread = new(374, 8, -4 * F), SlamTread = new(382, 8, -4 * F);
+    public const int Frames = 390;
 
     /// <summary>따로 부르는 뼈.</summary>
     public const int Hip = 0, Chest = 2, Head = 4, Blade = 8, HandL = 11, Lantern = 32, Glass = 33, Load = 34, Bone = 35, Spike = 36, Band = 37, Bands = 3;
