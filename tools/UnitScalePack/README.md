@@ -141,6 +141,10 @@ dotnet run --project tools/UnitScalePack -c Release -- --grave-skins G:/Workspac
 
 방향마다의 천·머리카락 덧칠 여덟 장(`_0.png`~`_7.png`)은 `--weave-paint <폴더> <나올 파일>`로 `bosses/isella.paint`와 `monsters/gravedigger.paint`에 묶는다. 몸의 점 색은 `.rig` 안에 있다. `bind.py`가 만든 `.rig`에는 덧칠 전의 색이 들어 있으므로, 몸을 다시 구웠으면 아래 폴더의 `pack.sh`로 덧칠한 색을 넣은 파일을 만들어 옮긴다. 도구와 원본은 `G:/Workspace/art-previews/DiabloDefenceRemastered/paint-full-0101`에 있다.
 
+## 구울의 3D 몸 (2027-01-01)
+
+게임이 읽는 파일은 `monsters/ghoul.rig` 하나다. 몸과 뼈의 틀, 점마다의 덧칠 색이 모두 들어 있다. 도구와 원본은 `G:/Workspace/art-previews/DiabloDefenceRemastered/ghoul-3d-0101`에 있고, 굽는 순서는 그 폴더의 `README.md`에 있다.
+
 ## 무덤지기 (이전 2D 시트)
 
 지금은 3D 몸을 읽지 못했을 때만 쓴다.

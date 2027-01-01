@@ -3254,7 +3254,7 @@ public sealed class ShopState
 - `sequence.pursuit`(2026-12-26)는 걸어서 따라붙지 못한 근접 칸 앞에 끼우는 돌진이다. 추격한 시간이 원거리로 바꿀 때(0.85초, 전황에 따라 0.35초나 0.55초)의 절반에 이르면 칸마다 한 번 쓴다(`PartSlot.Pursued`). 끝나도 칸을 넘기지 않으므로 붙었으면 미뤄 둔 근접 공격을 바로 잇고, 그래도 닿지 않으면 곧 `ranged`로 바꾼다. 돌진할 길이 막혔으면 건너뛴다. 지금 대신 쓰는 공격은 `PartSlot.Stead`(`SequenceStead`)에 적어 예고·실행·중단이 같은 패턴을 읽는다.
 - `summon`에 `replenish`를 켜면 같은 소환자의 생존 수를 병종별로 뺀 뒤 `alive_cap` 안에서 보충한다. 소환은 즉시 끝나므로 여러 틱에 걸친 돌진·순간이동·탄막 앞에 둔다. 페이즈의 `clear_summons`는 자신이 부른 소환수만 `Collapse` 처리한다.
 - `DeathHooksSystem`은 피해로 사망한 보스의 직속 소환수를 개별 죽음 훅보다 먼저 정리한다. 피해 판정에서 결정한 `WeakPoint`를 숫자와 타격 연출에 함께 전달한다. 절단 위치는 보스가 이동해도 고정한다.
-- `OssuaryPose`는 행동 시간과 방향으로 궁수·구울의 전용 동작을 고른다. `tools/PackOssuaryActions.ps1`로 5방향 원화와 좌우 반전 3방향을 발 위치에 맞춰 묶는다. 원화·프롬프트·검수 자료는 `G:/Workspace/art-previews/DiabloDefenceRemastered/ossuary-actions-1797540102417/`에 보관한다. 전용 효과음은 `tools/make_ossuary_sounds.py`로 생성한다.
+- `OssuaryPose`는 행동 시간과 방향으로 궁수·구울의 전용 동작을 고른다. 구울은 3D 몸을 못 읽었을 때만 이 그림을 쓴다. `tools/PackOssuaryActions.ps1`로 5방향 원화와 좌우 반전 3방향을 발 위치에 맞춰 묶는다. 원화·프롬프트·검수 자료는 `G:/Workspace/art-previews/DiabloDefenceRemastered/ossuary-actions-1797540102417/`에 보관한다. 전용 효과음은 `tools/make_ossuary_sounds.py`로 생성한다.
 - `-TroopsOnly`는 이 폴더의 `knife.png`와 `roll.png`로 단검 4장과 벽 충돌 5장을 방향별로 묶는다. 2배 그림의 칸은 256×256, 기준점은 (128, 200)이다. 각 방향은 대기 자세의 발 위치를 따른다. 대장 집결은 검과 방패가 바뀌지 않도록 기존 공격 그림을 집결 시간에 맞춰 재생한다. 불타는 해골과 대장의 사망 첫 장은 `origin_by_dir`로 대기 자세에 맞춘다.
 - **모르덴의 몸**(2026-12-25, 3D는 2026-12-27): 대기·걷기·모든 공격·죽음이 1/15초 간격으로 489장이고, 게임은 `MordenFleshArt`의 실시간 3D 몸을 그린다. 뿔이 왼쪽 어깨에만 있어 좌우 반전은 하지 않는다. `MordenBody.Frame`이 행동 시계로 장을 고르고, 주먹·입·배·발의 자리는 동작 모형에서 뽑은 `MordenBodyTable`에서 읽는다. 판정(`FistBlow`·`Pounce`·`Submerge`·`Vomit`·`Dash`)과 이펙트(`RotAcidArt`)가 같은 표를 쓰므로 그림과 맞는 자리가 어긋나지 않는다. 판정은 실제로 겨눈 쪽(`drawn: false`), 이펙트는 그림의 여덟 방향(`drawn: true`)을 쓴다. 뛰어오른 높이는 그림에만 더하고 그림자·깊이·판정은 바닥에 남는다.
   - 원화·동작 모형·프롬프트·최종 장은 `G:/Workspace/art-previews/DiabloDefenceRemastered/morden-moves-1225/`에 있다. 포장은 `tools/UnitScalePack/README.md`의 "모르덴"을 본다.
@@ -3302,6 +3302,11 @@ public sealed class ShopState
   - 문에서 나온 뒤와 해골을 들어 던지는 동안에는 `Gravedigger.Shown`이 `EnemyVisual.Shown`(0~1)을 채우고 `FogMath.EnemyAlpha`가 안개 알파와 견줘 큰 쪽을 쓴다. 다른 공격의 조건(`EnemyCtx.SeenClearly`)과는 상관없다. 얼음에 갇힌 틱은 `EnemyThinkSystem`이 `Gravedigger.Freeze`로 적어 두고, 풀린 뒤 첫 진행이 행동 시계를 되돌려 예고를 0.25초 남긴다. 몸과 등불, 소리는 모두 그 시계를 읽으므로 함께 되돌아간다.
   - 날에 얹힌 해골은 던지는 해골과 같은 그림(`GraveArt.DrawSkull`)이고, 던지는 장에서 날이 비어 둘로 보이지 않는다.
   - 도구와 원본은 `G:/Workspace/art-previews/DiabloDefenceRemastered/gravedigger-3d-1231/`에 있다. 굽는 순서는 그 폴더의 README를 본다. 소리는 `sound/`에 있다.
+- **구울의 몸**(2027-01-01): 네 발로 돌진하는 일반 적을 실시간 3D 몸으로 그린다. 1/15초 간격으로 132장이고 `GhoulBody.Frame`이 행동 시계로 장을 고른다. 돌진의 시각은 `GhoulChargeArt`와 같다. 발소리와 포효, 눈빛이 그쪽의 장 번호를 읽으므로 손이 바닥을 치는 장이 같은 틱에 보여야 한다. 구간과 시각은 `GhoulBodyTests`가 확인한다. 공격 규칙과 판정은 2D일 때와 같다.
+  - `own/monsters/ghoul.rig`(`IsellaRig`, 0.5MB)에 점 1만 8천 개, 면 3만 5천 개와 장마다의 뼈 56개, 점마다 여덟 방향의 GPT 덧칠 색이 들어 있다. 못 읽으면 `ghoul_charge.png`를 비롯한 2D 시트로 그린다. 읽고 내리는 때는 이셀라와 같다.
+  - 한 방에 여럿이 나오므로 몸마다 판을 두지 않는다. `GhoulFleshArt`가 화면에 보이는 구울을 큰 판 하나에 모아 그리고 먹선과 줄이기를 한 번에 한다(`GhoulBones.fx`). 판에 다 못 담은 몸은 2D 시트로 그린다. 다 쓰러진 시체는 그림 한 장으로 굳혀 더는 풀지 않는다.
+  - 허리의 자락 아홉은 천 대신 뼈 둘짜리 끈이고 `GhoulRags`가 틱마다 푼다. 보이는 것만의 일이라 판정에는 쓰지 않는다.
+  - 죽는 동작은 뒤로 무너지는 것과 앞으로 엎어지는 것 둘이고 `GhoulBody.Fall`이 개체마다 하나를 고른다. 벽에 부딪혀 등으로 누운 산 몸은 덧칠의 배 쪽 그늘이 위를 보므로 가슴이 하늘을 보는 만큼 밝힌다.
 - **도끼 해골의 3연타**(2026-12-25): `chase_melee`의 `combo`(`light`·`heavy` 피해 배율, `impact` 이펙트)가 있으면 한 번 휘두르는 대신 `AxeCombo`가 돈다. 이때 `cooldown`은 연타가 끝난 뒤 쉬는 시간이다. 몸은 `CryptSheet.BoneCombo`(`own/monsters/bone_combo.bc3`, 2페이지) 78장 × 5방향을 1/30초마다 넘기고 나머지 세 방향은 반전한다. 시각은 `BoneAxe` 하나이며 몸 그림, 내딛는 걸음, 소리, 날의 빛, 궤적, 충돌이 모두 여기서 나온다.
   - `BoneAxeTable`에는 1/60초마다 쥔 손과 날의 두 귀가 화면 어디에 있고 바닥에서 얼마나 들렸는지가 있다. `BoneAxe.Touches`는 두 틱 사이를 여섯으로 나눠 손에서 날 끝까지의 일곱 점을 바닥으로 내려 주인공의 원과 견준다. 세로는 눌린 바닥이라 1.4배로 편다. 막타는 찍은 뒤 끝점만 16px로 넓다.
   - 막타는 `Leap`(45장)에 뛰어들 자리를 한 번 정하고(`LeapTo`) 그 뒤로는 겨눈 쪽도 바뀌지 않는다. 몸이 닿으면 앞으로 더 들어가지 않는다.
@@ -3322,7 +3327,7 @@ public sealed class ShopState
   - `PilgrimArt.Glow`는 손가락 촛불이 둘레를 비추는 세기다. 쓰러지면 그림 속 불꽃과 함께 꺼진다.
 - 예전 이셀라 도약 사격의 기본 원화는 4자세 × 8방향이다(지금은 쓰지 않는다). `tools/PackBossMoves.ps1`에 `G:/Workspace/art-previews/DiabloDefenceRemastered/boss-six-1797663855038/`를 `-Source`, `src/DiabloDefenceRemastered/OwnAssets/bosses/boss_moves.png`를 `-Output`으로 전달한다. 384px 칸의 발 기준점은 (192, 330)이다.
 - `tools/PackOssuaryMotion.ps1 -Source G:/Workspace/art-previews/DiabloDefenceRemastered/motion-six-1797676100109`로 중간 자세 47개를 8방향으로 묶어 `OwnAssets/monsters/ossuary_motion.png`에 저장한다. 2배 그림을 19열로 배치하며 칸 크기는 208×204, 발 기준점은 (104, 170)이다. `OssuaryMotion.First`부터 이 시트를 사용한다.
-- 기존 공격·기절 시간에 맞춰 구울 벽 충돌과 기상은 12장, 공중 도약은 5장, 해골 궁수 단검은 10장으로 재생한다. 불타는 해골은 사망 마지막 장과 이후 시체에 같은 방향별 위치 보정을 적용한다.
+- 기존 공격·기절 시간에 맞춰 구울(3D 몸을 못 읽었을 때의 2D) 벽 충돌과 기상은 12장, 공중 도약은 5장, 해골 궁수 단검은 10장으로 재생한다. 불타는 해골은 사망 마지막 장과 이후 시체에 같은 방향별 위치 보정을 적용한다.
 - `tools/PackOssuaryCadence.ps1 -Source G:/Workspace/art-previews/DiabloDefenceRemastered/motion-rate-1797677528209`는 원화와 `registration.json`의 칸·발 기준점·배율·색상으로 `OwnAssets/monsters/ossuary_heavy.png`와 `ossuary_stride.png`를 만든다. 무덤지기 내려찍기와 투척 각 11장, 모르덴 기상 9장을 첫 시트에 넣는다. 비탄의 신부 발사 9장과 좀비 붙잡기 7장은 두 번째 시트에 넣는다. 좀비 붙잡기는 `grab_every`를 쓰는 적이 없어져 게임에는 나오지 않는다(2026-12-25). 두 시트는 16열이며 정면부터 후면까지 다섯 방향을 그리고 대각선과 측면은 발 축을 기준으로 반전한다.
 - 신부·좀비의 이동은 기존 보행·부유 시트만 사용하고, 무덤지기는 기존 보행 5장과 그 사이를 계산한 5장(아래 `ossuary_idle`)을 쓴다. 서로 다른 원화를 매 프레임 교차하면 몸통과 발 접지가 흔들린다. 공격과 기상은 한 묶음의 자세를 순서대로 재생한다. `OssuaryCadence`는 내려찍기 7번째, 투척 8번째, 신부 발사 6번째, 좀비 붙잡기 4번째 자세를 실제 판정 시점에 맞춘다. 모르덴은 기상 9장 뒤에 대기로 돌아간다.
 - `OwnAssets/monsters/ossuary_idle`(2026-12-22, 2페이지, `tools/UnitScalePack --idle`)은 해골·방패 해골·좀비·무덤지기의 대기 각 10장과 무덤지기 걷기 10장이다. 새 원화가 아니라 기존 시트에서 계산한다. 대기는 첫 장을 발은 고정한 채 휘어 만들고, 걷기는 이웃한 두 장의 움직임을 따라 중간 자세를 만든다(`Tween`). 두 장을 맞춘 결과가 1% 넘게 어긋나면 팔다리가 겹쳐 보이므로 앞 장의 다리를 그대로 두고 몸통만 반 걸음 옮긴다(25짝 중 11짝). 공격·사망·다른 걷기는 기존 시트를 그대로 읽는다. 납골당의 그림 메모리는 약 29MB(3%) 늘었다.

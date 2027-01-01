@@ -65,6 +65,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
     private MordenFleshArt? _morden;   // 주인은 ArtServices 다
     private IsellaFleshArt? _isella;
     private GraveFleshArt? _grave;
+    private GhoulFleshArt? _ghoul;
     private LiveHero? _liveHero;
     private readonly EnemyMagic _enemyMagic = new();
     private readonly LanternAura _lanternAura = new();
@@ -516,6 +517,8 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         _isella?.Prepare(device, batch, f, Fx, _alphaInterp, s);
         _grave = Art.Grave(wake: GraveFleshArt.Present(world));
         _grave?.Prepare(device, batch, f, Fx, _alphaInterp, s);
+        _ghoul = Art.Ghoul(wake: GhoulFleshArt.Present(world));
+        _ghoul?.Prepare(device, batch, f, Fx, _alphaInterp, s);
         if (_liveHero is { } body && HeroFrame(world) is { } posed)
             body.Prepare(device, batch, posed.Sprite.Action, posed.Dir, posed.Frame, Vector2.Lerp(world.Hero.PrevPos, world.Hero.Pos, _alphaInterp), (f.StageTick + _alphaInterp) * World.Dt, s, posed.Hit, posed.HitShare, _emerge is null ? HeroBlade.Sample(world.Hero, _alphaInterp, (f.StageTick + _alphaInterp) * World.Dt) : null,
                 _emerge is null && _room?.Sky?.Valley is not null && _arena is not null ? (_arena.Iso, f.HeroLift) : null,
@@ -1490,11 +1493,12 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         if (combat.Sheet == CryptSheet.King && combat.Direction == e.Action.Dir && RoyalRush.TryHeading(w, e, bossPattern, out var heading, out _))
             combat = combat with { Direction = heading };
         var flinch = CryptCombatArt.Flinch(e, w.Tick - 1);
+        var crawls = _ghoul is not null && def.Id == GhoulBody.Id;
         // 비틀거린 기록은 다 지난 뒤에도 남아 있으므로, 새로 움찔하면 늘 그쪽을 먼저 그린다.
         if (flinch == default && combat.Sheet == null && e.Beat.Kind is BodyCue.Stagger or BodyCue.Thaw)
             lifted += CryptCombatArt.Recoil(e, w.Tick - 1);
-        // 실시간 3D 보스는 발을 두고 상체부터 밀린다. 몸을 그릴 때 이미 기울였다(CryptCombatArt.Lean, GateKnightBody.Jolt).
-        else if (combat.Sheet == CryptSheet.Morden && _morden is not null || combat.Sheet == CryptSheet.Isella && _isella is not null || combat.Sheet == CryptSheet.Grave && _grave is not null) { }
+        // 실시간 3D 몸은 발을 두고 상체부터 밀린다. 몸을 그릴 때 이미 기울였다(CryptCombatArt.Lean, GateKnightBody.Jolt).
+        else if (combat.Sheet == CryptSheet.Morden && _morden is not null || combat.Sheet == CryptSheet.Isella && _isella is not null || combat.Sheet == CryptSheet.Grave && _grave is not null || crawls) { }
         else if (def.Id == GateKnight.Id) lifted += flinch * .3f;
         else if (def.Rank != DefRank.Normal && flinch.Length() is > CryptCombatArt.FlatPush and var far) lifted += flinch * (CryptCombatArt.FlatPush / far);
         else lifted += flinch;
@@ -1524,6 +1528,11 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         }
         else if (combat.Sheet == CryptSheet.Grave && _grave?.Apply(e.Id.Key, anchor, def.Scale, ref tex, ref src, ref dest) == true)
             pose = -1;
+        else if (crawls && _ghoul!.Apply(e.Id.Key, anchor, def.Scale, ref tex, ref src, ref dest))
+        {
+            pose = -1;
+            marks += _ghoul.Chest(e.Id.Key, def.Scale) + new Vector2(0f, OssuarySkillArt.WoundHeight * def.Sprites.Def.BodyHeight * def.Scale);
+        }
         else if (combat.Sheet is { } layout && Art.Store.Meta(layout.MetaFile) is { } meta &&
             meta.Actions["combat"].Rect(FacingMath.ToColumn(combat.Direction, 8), combat.Index + 1) is var rect &&
             Art.FloorSheet(layout.Page(rect.Page)) is { } combatSheet)
@@ -1561,7 +1570,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
             reaches = _knight?.Apply(e, anchor, ref tex, ref src, ref dest, out relief, out soles) == true;
             _knight?.AddSparks(e, _graveSweep.Slash, a, _alphaInterp);
         }
-        if (flinch != default && def.Rank == DefRank.Normal && (combat.Sheet != CryptSheet.Grave || _grave is null))
+        if (flinch != default && def.Rank == DefRank.Normal && (combat.Sheet != CryptSheet.Grave || _grave is null) && !crawls)
         {
             // 몸을 쓰는 모든 층이 이 자리를 함께 읽으므로 테두리 빛과 그림자도 같이 움츠러든다.
             float crouch = CryptCombatArt.Crouch(flinch), wide = 1f + .5f * crouch;
@@ -1794,7 +1803,10 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
             for (var i = start; i < _glows.Count; i++) _glows[i] = _glows[i] with { Alpha = _glows[i].Alpha * MathF.Min(1f, e.CurseTime) * fogA };
         }
         if (charge.Alpha > 0f && _lightTex is { } light)
-            DrawGhoulEyes(light, dest, FacingMath.ToColumn(facing, 8), charge.Frame, def.Scale, charge.Tint, charge.Alpha * a);
+        {
+            if (_ghoul?.Look(e.Id.Key, def.Scale) is { } gaze) DrawGhoulGaze(light, anchor, gaze, def.Scale, charge.Tint, charge.Alpha * a);
+            else DrawGhoulEyes(light, dest, FacingMath.ToColumn(facing, 8), charge.Frame, def.Scale, charge.Tint, charge.Alpha * a);
+        }
         else if (e.Visual.FlashAlpha > 0f && e.Def.Id != "ghoul") _glows.Add(new GlowDraw(tex, src, dest, e.Visual.FlashColor, e.Visual.FlashAlpha * fogA));
         // 몸에 얹은 빛과 서리, 화상은 어깨에서 자란 3D 촉수에도 같은 세기로 얹는다.
         if (king)
@@ -2090,6 +2102,8 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
             if (c.Enemy.Id == MordenFleshArt.Boss) _morden?.Apply(c.Id.Key, foot, c.Scale, ref corpseTex, ref src, ref dest, ref relief);
             else if (c.Enemy.Id == IsellaFleshArt.Boss) _isella?.Apply(c.Id.Key, foot, c.Scale, ref corpseTex, ref src, ref dest);
             var dug = c.Enemy.Id == Gravedigger.Id && _grave?.Apply(c.Id.Key, foot, c.Scale, ref corpseTex, ref src, ref dest) == true;
+            var slumped = c.Enemy.Id == GhoulBody.Id && _ghoul?.Apply(c.Id.Key, foot, c.Scale, ref corpseTex, ref src, ref dest) == true;
+            if (slumped) fallTime = GhoulFleshArt.FallTime;
             if (c.Enemy.Id == "skeleton_king") _arken?.Apply(foot, ref corpseTex, ref src, ref dest, ref relief);
             var lie = (c.PoseTo - c.PoseFrom + 1) * ZombieBody.FrameTime;
             if (LieDown(c, CorpsePace.At(elapsed, lie, pace), ref corpseTex, ref src, ref dest)) fallTime = lie;
@@ -2171,7 +2185,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
                     var scale = c.Scale > 0f ? c.Scale : 1f;
                     var k = MathF.Min(1f, (age - crumble0) / AshCrumble);
                     // 누운 몸이 그림 칸 어디에 있는지는 그림마다 달라(발 기준점 위로 한참 올라간 것도 있음) 그 프레임의 불투명한 상자로 — 칸 빈 곳에서 시간을 버리거나 한순간에 사라지지 않게
-                    var body = larva ? LarvaArt.Body(dest) : dug ? dest : OpaqueBox(corpseTex, src, dest);
+                    var body = larva ? LarvaArt.Body(dest) : dug || slumped ? dest : OpaqueBox(corpseTex, src, dest);
                     DrawAsh(c, age, crumble0, body, scale, fogA, prim);
                     if (k >= 1f) continue;
                     if (noShadow is null) a *= 1f - k;
@@ -4348,6 +4362,31 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         {
             Pupil(eye, 1f);
             if (view == 1) Pupil(eye + Vector2.UnitX * ((dir > 4 ? 2 : -2) * scale), 0.65f);
+        }
+    }
+
+    // 3D 몸의 눈빛. 눈이 보이는 만큼 켜고, 얼굴이 저쪽을 보면 그 앞으로 새는 빛만 남긴다.
+    private void DrawGhoulGaze(Texture2D light, Vector2 foot, in GhoulFleshArt.Eyes eyes, float scale, Rgb tint, float alpha)
+    {
+        var src = new RectI(0, 0, light.Width, light.Height);
+        void Glow(Vector2 p, float w, float h, Rgb color, float strength)
+        {
+            (p, w, h) = (foot + p, w * scale, h * scale);
+            _additive.Add(new GlowDraw(light, src, new RectF(p.X - w, p.Y - h, p.X + w, p.Y + h), color, alpha * strength));
+        }
+
+        var (seen, middle) = (MathF.Max(eyes.RightSeen, eyes.LeftSeen), (eyes.Right + eyes.Left) * .5f);
+        if (seen < 1f) Glow(middle + eyes.Ahead * (3f * scale), 8, 6, tint, .72f * (1f - seen));
+        if (seen <= 0f) return;
+        Glow(middle, 8, 6, tint, .68f * seen);
+        Pupil(eyes.Right, eyes.RightSeen);
+        Pupil(eyes.Left, eyes.LeftSeen);
+
+        void Pupil(Vector2 p, float strength)
+        {
+            if (strength <= 0f) return;
+            Glow(p, 2.1f, 1.5f, tint, strength);
+            Glow(p, 1.1f, .8f, new Rgb(255, 105, 48), strength);
         }
     }
 

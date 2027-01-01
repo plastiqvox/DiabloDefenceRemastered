@@ -1,3 +1,4 @@
+using DiabloDefenceRemastered.Core.Sim.Enemies;
 using DiabloDefenceRemastered.Core.Sim.Enemies.Parts;
 
 namespace DiabloDefenceRemastered.Core.Art;
@@ -46,7 +47,7 @@ public static class GhoulChargeArt
         }
         return a.Stage switch
         {
-            1 => Pounce(a.T, MathF.Min(p.Time, a.Point.Length() / MathF.Max(1f, p.Speed))),
+            1 => Pounce(a.T, Landing(a, p)),
             2 when a.Sub == 1 => idle,
             2 => new Pose(Lower(1f - a.T / MathF.Max(World.Dt, p.Stun)),
                 BodyGlow: RestGlow + (RushGlow - RestGlow) * Math.Clamp(1f - a.T / 0.18f, 0f, 1f)),
@@ -54,18 +55,28 @@ public static class GhoulChargeArt
         };
     }
 
+    private const float Flight = 0.34f;
+
+    /// <summary>달리기 시작해서 주인공에게 닿으며 내려앉는 때(초).</summary>
+    public static float Landing(in ActionState a, ChargeParams p) => MathF.Min(p.Time, a.Point.Length() / MathF.Max(1f, p.Speed));
+
+    /// <summary>도약의 어디쯤인지: 차고 오르기 직전에는 0보다 작고, 나는 동안 0에서 1, 막 내려앉은 뒤에는 1 이상이다. 달리는 동안에는 null.</summary>
+    public static float? Leaping(float time, float landing)
+    {
+        // 이미 맞닿은 거리에서는 헛점프하지 않는다.
+        var duration = MathF.Min(landing, Flight);
+        var takeoff = landing - duration;
+        return duration >= 0.1f && time >= takeoff - 0.06f && time < landing + 0.08f ? (time - takeoff) / duration : null;
+    }
+
     private static Pose Pounce(float time, float landing)
     {
-        // 이미 맞닿은 거리에서는 헛점프하지 않는다. 도약 직전 뒷다리를 접고, 정점에서 두 팔을 뻗는다.
-        const float flight = 0.34f;
-        var duration = MathF.Min(landing, flight);
-        var takeoff = landing - duration;
-        if (duration >= 0.1f && time >= takeoff - 0.06f && time < landing + 0.08f)
+        // 도약 직전 뒷다리를 접고, 정점에서 두 팔을 뻗는다.
+        if (Leaping(time, landing) is { } u)
         {
-            if (time < takeoff) return new Pose(6, BodyGlow: RushGlow);
+            if (u < 0f) return new Pose(6, BodyGlow: RushGlow);
             if (time >= landing) return new Pose(3, BodyGlow: RushGlow);
-            var u = (time - takeoff) / duration;
-            var peak = 26f * (duration / flight);
+            var peak = 26f * (MathF.Min(landing, Flight) / Flight);
             var arc = 4f * u * (1f - u);
             // 두 발을 차고 무릎을 접은 뒤 기존 10·11번으로 팔을 뻗는다. 낙하 시각과 높이는 그대로 둔다.
             int step = u switch { < .15f => 1, < .31f => 2, < .45f => 3, < .78f => 4, _ => 5 };

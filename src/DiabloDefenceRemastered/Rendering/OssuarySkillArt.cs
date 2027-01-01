@@ -10,6 +10,9 @@ namespace DiabloDefenceRemastered.Rendering;
 // 상태를 따로 재생하지 않고 판정과 같은 행동 시계 및 발 깊이를 사용한다.
 internal sealed class OssuarySkillArt : IDisposable
 {
+    /// <summary>선 몸에서 상처가 놓이는 높이(키에 대한 몫).</summary>
+    internal const float WoundHeight = .60f;
+
     private Primitives _prim = null!;
     private Texture2D? _wounds;
     private RoyalEye? _eye;
@@ -98,7 +101,7 @@ internal sealed class OssuarySkillArt : IDisposable
             float size = height * (e.Def.Id == "rotfeast" ? .24f : .19f);
             var anchor = e.Def.Id == "rotfeast"
                 ? foot + (MordenBody.BellyShown(e, pose) ? MordenBody.BellyOffset(e, pose) + new Vector2(-4, -7) * scale : MordenBody.BackOffset(e, pose) + new Vector2(0, 6) * scale)
-                : foot + height * new Vector2(dir.X * .06f - dir.Y * .06f, plate ? -.69f : -.60f);
+                : foot + height * new Vector2(dir.X * .06f - dir.Y * .06f, plate ? -.69f : -WoundHeight);
             void Patch(int index, Vector2 at, float extent, float rotation, float opacity)
             {
                 batch.Draw(patches, at.ToXna(), new Rectangle(index * 128, plate ? 128 : 0, 128, 128),
