@@ -66,6 +66,10 @@ public sealed class Gravedigger(GravediggerParams p) : IAbilityPart, IPositionin
     public const float YankTime = .35f, YankTo = 80f, FreeTime = .8f, DropLock = .4f, DirtLock = .4f;
     public const float DigSites = 1.2f, DigRise = 1.6f, Unearth = .6f, LampBreaks = .4f;
     public const float FissureAfter = .6f, FissureLength = 120f, FissureHalf = 16f;
+    /// <summary>삼연타에서 발을 들어 내딛는 때부터 칠 때까지(초).</summary>
+    public const float StrideTime = 4f / 15f;
+    // 어디까지 내디딜지 정하는 때. 발을 드는 장(치기 네 장 전)보다 조금 이르다.
+    private const float StrideSet = .3f;
     private const float Follow = .26f, SeenAgain = .3f, HookFirst = 4f, TurnSpeed = 5f;
     /// <summary>얼음이 풀린 뒤 다음 타격까지 적어도 이만큼은 남긴다(초). 붉은 등불이 켜져 있는 동안 안에 든다.</summary>
     public const float ThawWarning = .25f;
@@ -92,6 +96,17 @@ public sealed class Gravedigger(GravediggerParams p) : IAbilityPart, IPositionin
     {
         Sweep => .18f, Return => .20f, Slam or Drop => 1.5f, Dirt => .7f, Skull => .8f, Miss => 1.6f, Dig => .9f, Stagger => 1.8f, Burst => .8f, _ => 0f,
     };
+
+    /// <summary>삼연타의 한 번마다 겨눈 쪽으로 내딛는 거리(바닥 px). 자세(<c>model/acts.py</c> 의 STRIDE)와 같다.</summary>
+    public static float Stride(byte stage) => stage switch { Sweep or Return => 26f, Slam => 38f, _ => 0f };
+
+    /// <summary>행동의 시각 <paramref name="t"/>까지 내디딘 거리(바닥 px). 제자리에서 치면 0 이다.</summary>
+    public static float Strode(in ActionState a, float t)
+    {
+        if (a.DashLength <= 0f || Stride(a.Stage) <= 0f) return 0f;
+        float u = Math.Clamp(1f + (t - Windup(a)) / StrideTime, 0f, 1f);
+        return a.DashLength * u * u * (3f - 2f * u);
+    }
 
     /// <summary>삽으로 베거나 내려찍는 차례인가.</summary>
     public static bool Swings(byte stage) => stage is Sweep or Return or Slam or Drop;
@@ -229,6 +244,7 @@ public sealed class Gravedigger(GravediggerParams p) : IAbilityPart, IPositionin
         a.Count = 0;
         if (stage is not (Yank or Drop or Miss)) a.Point = ctx.HeroPos;
         slot.Next = (byte)(stage + 1);
+        if (Stride(stage) > 0f) a.DashLength = -1f;      // 아직 정하지 않았다
         switch (stage)
         {
             case Dig:
@@ -265,6 +281,7 @@ public sealed class Gravedigger(GravediggerParams p) : IAbilityPart, IPositionin
             case Sweep or Return or Slam:
                 // 긴 준비 자세가 끝나고 삽이 가속할 때만 소리를 낸다.
                 if (Passed(windup - .11f)) Cue(ctx, CueKind.EnemyAttack);
+                Tread(ctx, ref a, was, now);
                 if (strikes) Strike(ctx, ref a, slot.Limp);
                 break;
             case Drop:
@@ -383,6 +400,27 @@ public sealed class Gravedigger(GravediggerParams p) : IAbilityPart, IPositionin
     }
 
     // ── 삽 ─────────────────────────────────────────────────
+
+    // 칠 때마다 겨눈 쪽으로 한 걸음 밀고 들어간다. 옆으로 빠진 상대를 좇아 꺾지는 않는다.
+    private static void Tread(in EnemyCtx ctx, ref ActionState a, float was, float now)
+    {
+        if (a.DashLength < 0f && now + 1e-5f >= Windup(a) - StrideSet) a.DashLength = Room(ctx, a);
+        // 다 디딘 다음 틱까지 빠르기를 직접 정한다. 몸이 관성으로 더 밀리면 디딘 발이 미끄러진다.
+        if (a.DashLength <= 0f || was > Windup(a) + ctx.Dt) return;
+        float step = (Strode(a, now) - Strode(a, was)) * OnFloor(a.Dir, 1f).Length();
+        if (Vector2.Dot(ctx.HeroPos - ctx.Self.Pos, a.Dir) > 0f && ctx.DistToHero - step <= ctx.Contact) step = 0f;
+        ctx.Self.Intent = MoveIntent.Straight(a.Dir, step / ctx.Dt / MathF.Max(1f, ctx.Self.MoveSpeed));
+    }
+
+    // 벽이나 주인공의 몸에 닿기 전까지 내디딜 수 있는 거리. 반걸음도 안 되면 제자리에서 친다.
+    private static float Room(in EnemyCtx ctx, in ActionState a)
+    {
+        float full = Stride(a.Stage), most = full;
+        var (self, to, floor) = (ctx.Self, ctx.HeroPos - ctx.Self.Pos, OnFloor(a.Dir, 1f));
+        float along = Vector2.Dot(to, a.Dir), touch = ctx.Contact * ctx.Contact - (to.LengthSquared() - along * along);
+        if (along > 0f && touch > 0f) most = MathF.Min(most, (along - MathF.Sqrt(touch)) / floor.Length());
+        return most >= full * .5f && ctx.World.Nav.HasClearLine(self.Pos, self.Pos + floor * most, self.Radius) ? most : 0f;
+    }
 
     private void Strike(in EnemyCtx ctx, ref ActionState a, bool burning)
     {
@@ -606,13 +644,17 @@ public sealed class Gravedigger(GravediggerParams p) : IAbilityPart, IPositionin
         time = MathF.Max(0f, Windup(a) - a.T);
         // 바닥 거리를 그 방향의 화면 거리로 줄인다.
         float squash = Ground(MathX.NormalizeOr(hero - e.Pos, a.Dir)).Length();
+        // 삼연타는 치기 전에 더 내디딘 자리에서 닿는다. 정하기 전에는 몸이 닿을 때까지 다 나온다고 본다.
+        float left = a.DashLength < 0f ? MathF.Min(Stride(stage), MathF.Max(0f, Vector2.Distance(hero, e.Pos) - e.Radius - heroRadius) * squash) : Strode(a, Windup(a)) - Strode(a, a.T);
+        var foot = e.Pos + OnFloor(a.Dir, left);
         switch (stage)
         {
             case Sweep or Return when Angle(a.Dir, hero - e.Pos) < SwingHalf + .5f:
+                from = to = foot;
                 reach = SwingReach / squash + heroRadius;
                 return true;
             case Slam or Drop:
-                from = to = Landing(e.Pos, a.Dir);
+                from = to = Landing(foot, a.Dir);
                 reach = SlamRadius / Ground(MathX.NormalizeOr(hero - from, a.Dir)).Length() + heroRadius;
                 return true;
             case Dirt when Ground(hero - e.Pos).Length() < DirtReach + 30f:

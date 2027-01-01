@@ -45,10 +45,10 @@ public static class GraveBody
         float t = a.T, late = Gravedigger.Delay(a), to = t - Gravedigger.Windup(a);
         return stage switch
         {
-            Gravedigger.Sweep => Sweep.At(to),
-            Gravedigger.Return => t < late ? Coiled.At(t) : Return.At(to),
-            Gravedigger.Slam when late > 0f => t < Held ? Slam.At(t - Gravedigger.Windup(Gravedigger.Slam)) : t < Held + late ? Raised.At(t - Held) : Slam.At(to),
-            Gravedigger.Slam => Slam.At(to),
+            Gravedigger.Sweep => Tread(a, to, SweepTread, Sweep),
+            Gravedigger.Return => t < late ? Coiled.At(t) : Tread(a, to, ReturnTread, Return),
+            Gravedigger.Slam when late > 0f => t < Held ? Slam.At(t - Gravedigger.Windup(Gravedigger.Slam)) : t < Held + late ? Raised.At(t - Held) : Tread(a, to, SlamTread, Slam),
+            Gravedigger.Slam => Tread(a, to, SlamTread, Slam),
             Gravedigger.Dirt => Dirt.At(to),
             Gravedigger.Skull => Skull.At(to),
             Gravedigger.Hook => Hook.At(to),
@@ -60,6 +60,9 @@ public static class GraveBody
             _ => Burst.At(t),
         };
     }
+
+    private static int Tread(in ActionState a, float to, MordenBody.Clip tread, MordenBody.Clip still) =>
+        (a.DashLength > 0f && to >= tread.From && to < tread.From + tread.Count * F ? tread : still).At(to);
 
     // ── 불 ───────────────────────────────────────────────────
 

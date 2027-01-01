@@ -25,7 +25,7 @@ public sealed class GravediggerTests
                 w.Hero.MaxHp = w.Hero.Hp = Life;
             })
             .WithSystem(SimPhase.EnemyThink, new EnemyThinkSystem())
-            .WithSystem(SimPhase.Locomotion, new BlinkKit.HeroMotion())
+            .WithSystem(SimPhase.Locomotion, new Motion())
             .WithSystem(SimPhase.Hazards, new HazardsSystem())
             .WithSystem(SimPhase.DamageResolve, new DamageResolveSystem());
         if (control) b.WithSystem(SimPhase.HeroControl, new HeroControlSystem());
@@ -35,6 +35,19 @@ public sealed class GravediggerTests
         var e = Wp4Defs.Spawn(t, Gravedigger.Id, t.Hero.Pos - new Vector2(dx, dy));
         e.Life = LifeState.Active;
         return (t, e);
+    }
+
+    /// <summary>주인공과, 곧게 내딛는 적만 옮긴다. 걷기는 규칙 밖이라 뺀다.</summary>
+    private sealed class Motion : ISimSystem
+    {
+        private readonly BlinkKit.HeroMotion _hero = new();
+
+        public void Tick(World world)
+        {
+            _hero.Tick(world);
+            foreach (var e in world.Enemies.Items)
+                if (e.Intent.Kind == MoveKind.Straight && e.Action.Active) e.Pos += e.Intent.Dir * (e.MoveSpeed * e.Intent.SpeedMul * World.Dt);
+        }
     }
 
     private static ref PartSlot Slot(Enemy e) => ref Gravedigger.Slot(e);
@@ -316,6 +329,7 @@ public sealed class GravediggerTests
         t.Step(30);
         Assert.Equal(Gravedigger.Sweep, e.Action.Stage);
         e.Action.Dir = Vector2.Normalize(new Vector2(dx, dy));
+        e.Action.DashLength = 0f;        // 내딛지 않고 닿는 거리만 잰다
         t.PlaceHero(e.Pos + new Vector2(dx, dy));
         t.Step(14);
         Assert.Equal(hit, t.Hero.Hp < Life);
@@ -329,6 +343,7 @@ public sealed class GravediggerTests
     {
         var (t, e) = Duel(60);
         t.Step(30);
+        e.Action.DashLength = 0f;
         var (sin, cos) = MathF.SinCos(degrees * MathF.PI / 180f);
         t.PlaceHero(e.Pos + new Vector2(cos, sin * .5f) * 60f);
         t.Step(14);
@@ -343,6 +358,7 @@ public sealed class GravediggerTests
             var (t, e) = Duel(50);
             StepUntil(t, () => e.Action.Stage == Gravedigger.Slam && e.Action.T > .5f);
             float hp = t.Hero.Hp;
+            e.Action.DashLength = 0f;
             t.PlaceHero(e.Pos + at);
             t.Step(20);
             Assert.True(e.Action.Hit);
@@ -362,10 +378,75 @@ public sealed class GravediggerTests
 
         (t, e) = Duel(55);
         t.Step(34);
+        e.Action.DashLength = 0f;
         t.PlaceHero(e.Pos + new Vector2(0, 40));
         StepUntil(t, () => e.Action.Stage == Gravedigger.Return);
         var g = Gravedigger.Ground(e.Action.Dir);
         Assert.Equal(90f * .26f, MathF.Atan2(g.Y, g.X) * 180f / MathF.PI, .5f);
+    }
+
+    /// <summary>칠 때마다 겨눈 쪽으로 한 걸음 밀고 들어간다. 세로로는 바닥이 눌려 있어 화면에서 절반만 간다.</summary>
+    [Theory]
+    [InlineData(1, 0, 1f)]
+    [InlineData(-1, 0, 1f)]
+    [InlineData(0, 1, .5f)]
+    public void Each_blow_treads_toward_the_hero(int x, int y, float squash)
+    {
+        var way = new Vector2(x, y);
+        var (t, e) = Duel(60 * x, 40 * y);
+        var from = e.Pos;
+        float gone = 0f;
+        foreach (byte stage in new[] { Gravedigger.Sweep, Gravedigger.Return, Gravedigger.Slam })
+        {
+            StepUntil(t, () => e.Action.Active && e.Action.Stage == stage);
+            t.PlaceHero(e.Pos + way * 200f);
+            Assert.InRange(Vector2.Distance(e.Pos, from + way * gone), 0f, .5f);
+            StepUntil(t, () => e.Action.Hit);
+            t.Step();
+            gone += Gravedigger.Stride(stage) * squash;
+            Assert.InRange(Vector2.Distance(e.Pos, from + way * gone), 0f, .5f);
+        }
+        t.Step(60);
+        Assert.InRange(Vector2.Distance(e.Pos, from + way * gone), 0f, .5f);
+    }
+
+    [Fact]
+    public void Treads_up_to_the_body_and_stands_when_there_is_no_room()
+    {
+        var (t, e) = Duel(56);
+        var from = e.Pos;
+        StepUntil(t, () => e.Action.Hit);
+        Assert.InRange(e.Pos.X - from.X, 19f, 22f);              // 몸이 닿는 34px 앞에서 멈춘다
+        var hero = t.Hero.Pos;
+        StepUntil(t, () => e.Action.Stage == Gravedigger.Slam && e.Action.Hit);
+        Assert.Equal(0f, e.Action.DashLength);
+        Assert.InRange(e.Pos.X - from.X, 19f, 22f);
+        Assert.InRange(Vector2.Distance(hero, t.Hero.Pos), 0f, .5f);         // 밀어내지 않는다
+
+        (t, e) = Duel(-85);
+        from = e.Pos;
+        t.Step(20);
+        t.World.Nav = new BodyWall(t.World.Nav, e.Pos.X - 30f);
+        StepUntil(t, () => e.Action.Hit);
+        Assert.Equal(0f, e.Action.DashLength);
+        Assert.Equal(from.X, e.Pos.X, 1f);
+    }
+
+    /// <summary>첫 베기에 뒤로 굴러 피해도 그대로 서 있으면 밀고 들어온 내려찍기가 닿는다. 옆으로 돌면 닿지 않는다.</summary>
+    [Theory]
+    [InlineData(128, 0, true)]
+    [InlineData(170, 0, false)]
+    [InlineData(0, 64, false)]
+    public void The_slam_reaches_the_one_who_only_rolled_back_once(int dx, int dy, bool hit)
+    {
+        var (t, e) = Duel(56);
+        t.Step(34);
+        t.PlaceHero(t.Hero.Pos + new Vector2(dx, dy));
+        StepUntil(t, () => e.Action.Stage == Gravedigger.Slam);
+        Assert.Equal(Life, t.Hero.Hp);
+        StepUntil(t, () => e.Action.Hit);
+        t.Step();
+        Assert.Equal(hit, t.Hero.Hp < Life);
     }
 
     [Fact]
@@ -786,5 +867,17 @@ public sealed class GravediggerTests
         Assert.Equal(swings == 0 ? 1 : 0, sounds.Count(id => id == "snd_grave_flight"));
         Assert.Equal(swings == 0, sounds.Contains("snd_grave_dig"));
         Assert.Single(buffer.Effects.AsSpan().ToArray(), fx => router.TryEffect(fx, out var s) && s.Def.Id == impact);
+    }
+
+    /// <summary>x 가 <paramref name="wallX"/>인 벽. 몸이 닿아도 막힌 것으로 본다.</summary>
+    private sealed class BodyWall(INavWorld inner, float wallX) : INavWorld
+    {
+        public float Clearance(Vector2 p) => inner.Clearance(p);
+        public bool HasClearLine(Vector2 a, Vector2 b, float radius) => MathF.Min(a.X, b.X) - radius > wallX || MathF.Max(a.X, b.X) + radius < wallX;
+        public bool ProjectileLineClear(Vector2 a, Vector2 b) => HasClearLine(a, b, 0f);
+        public bool IsInsideMap(Vector2 p) => inner.IsInsideMap(p);
+        public float PathLength(Vector2 from, Vector2 to, float radius, float maxLength) => inner.PathLength(from, to, radius, maxLength);
+        public float PathLengthToHero(Vector2 from, float radius, float maxLength) => inner.PathLengthToHero(from, radius, maxLength);
+        public bool TryPathStep(Vector2 from, Vector2 to, float radius, out Vector2 next) => inner.TryPathStep(from, to, radius, out next);
     }
 }

@@ -19,8 +19,8 @@ internal sealed class GraveDirtArt
     // 포물선을 그리는 흙덩이. 바닥에 닿으면 조금 구르다 Stay 초 뒤에 사라진다.
     private readonly record struct Clod(float Born, Vector2 Foot, Vector2 Go, float Lift, float Up, float Radius, float Spin, float Stay, uint Key);
 
-    // 밀려 나가며 퍼지는 먼지
-    private readonly record struct Puff(float Born, Vector2 Foot, Vector2 Go, float Lift, float Rise, float Size, float Grow, float Life, float Alpha);
+    // 밀려 나가며 퍼지는 먼지. Behind 는 몸보다 뒤쪽 땅에서 인 것으로, 유닛 층에서 그려 몸이 가린다.
+    private readonly record struct Puff(float Born, Vector2 Foot, Vector2 Go, float Lift, float Rise, float Size, float Grow, float Life, float Alpha, bool Behind);
 
     // 깨진 등불에서 튀는 것. 유리 조각이거나 불티다.
     private readonly record struct Shard(float Born, Vector2 Foot, Vector2 Go, float Lift, float Up, float Life, bool Glass, uint Key);
@@ -34,12 +34,12 @@ internal sealed class GraveDirtArt
         public bool Seen;
     }
 
-    /// <summary>유닛과 함께 앞뒤를 가려 그릴 덩이 하나.</summary>
+    /// <summary>유닛과 함께 앞뒤를 가려 그릴 덩이 하나. <see cref="Haze"/> 는 먼지이고, 그때 <paramref name="Turn"/> 은 살아온 몫이다.</summary>
     public readonly record struct Lump(Vector2 Foot, float Lift, float Radius, float Turn, float Alpha, int Kind);
 
     /// <summary>흙덩이 다섯, 돌 둘, 뼛조각 하나(<c>art-previews/…/gravedigger-3d-1231/model/clods.py</c>). 한 칸이 32화소고 덩이의 반지름은 12화소다.</summary>
     public const string File = "own/monsters/grave_clods.png";
-    private const int Cell = 32;
+    private const int Cell = 32, Haze = -1;
     private const float CellRadius = 12f;
 
     private const float Gravity = 620f, Fade = .22f, F = GraveBody.F;
@@ -207,10 +207,13 @@ internal sealed class GraveDirtArt
                 float d = Vector2.Dot(p - middle, across);
                 reach = new(MathF.Min(reach.X, d), MathF.Max(reach.Y, d));
             }
-            return (middle, lift, at[^1] - (at[0] + at[1]) * .5f);
+            // 내디디는 동안 날이 지나간 자리는 그만큼 뒤에 남는다.
+            return (middle + Left(clip.From + s * F), lift, at[^1] - (at[0] + at[1]) * .5f);
 
             GraveFleshArt.Spot Pose(int i, int c) => Place(clip.Start + Math.Clamp(i, 0, clip.Count - 1), Corners[c]);
         }
+
+        Vector2 Left(float to) => Gravedigger.Strode(a, strike + to) - Gravedigger.Strode(a, now) is var gone && gone != 0f ? Gravedigger.OnFloor(a.Dir, gone) : Vector2.Zero;
 
         // ── 흙덩이와 먼지 ────────────────────────────────────
 
@@ -360,7 +363,7 @@ internal sealed class GraveDirtArt
         }
 
         void Dust(Vector2 foot, Vector2 go, float lift, float rise, float size, float grow, float life, float power) =>
-            _puffs.Add(new(clock, foot, go, lift, rise, size, grow, life, power * alpha));
+            _puffs.Add(new(clock, foot, go, lift, rise, size, grow, life, power * alpha, foot.Y < origin.Y - 2f));
     }
 
     private static float Round(float a, float b, float c, float d, float q) => b + (c - a + (2f * a - 5f * b + 4f * c - d + (3f * (b - c) + d - a) * q) * q) * (.5f * q);
@@ -381,6 +384,8 @@ internal sealed class GraveDirtArt
             }
         }
         _mounds.Clear();
+        foreach (var p in _puffs)
+            if (p.Behind && Spread(p, clock) is { } haze) Lumps.Add(haze);
         for (int i = _clods.Count - 1; i >= 0; i--)
         {
             var c = _clods[i];
@@ -400,26 +405,38 @@ internal sealed class GraveDirtArt
     /// <summary>덩이 하나와 그 그림자. 유닛 층에서 부르므로 방의 빛과 앞뒤 순서를 그대로 받는다.</summary>
     public static void DrawLump(SpriteBatch batch, Primitives prim, Texture2D sheet, in Lump lump, bool room)
     {
-        float depth = room ? Math.Clamp((lump.Foot.Y + 1f) / 4096f, 1e-5f, 1f) : 0f, high = Math.Clamp(lump.Lift / 40f, 0f, 1f), wide = lump.Radius * (2.9f + 1.6f * high);
+        float depth = room ? Math.Clamp((lump.Foot.Y + 1f) / 4096f, 1e-5f, 1f) : 0f;
+        if (lump.Kind == Haze)
+        {
+            DrawHaze(batch, prim, lump, depth);
+            return;
+        }
+        float high = Math.Clamp(lump.Lift / 40f, 0f, 1f), wide = lump.Radius * (2.9f + 1.6f * high);
         batch.Draw(prim.Light, lump.Foot.ToXna(), null, Color.Black * (.62f * lump.Alpha * (1f - .7f * high)), 0f, new XnaVector2(prim.Light.Width, prim.Light.Height) * .5f, new XnaVector2(wide / prim.Light.Width, wide * .5f / prim.Light.Height), SpriteEffects.None, depth);
         batch.Draw(sheet, (lump.Foot - new Vector2(0f, lump.Lift + lump.Radius * .35f)).ToXna(), new Microsoft.Xna.Framework.Rectangle(lump.Kind * Cell, 0, Cell, Cell), Color.White * lump.Alpha, lump.Turn, new XnaVector2(Cell * .5f), lump.Radius / CellRadius, SpriteEffects.None, depth);
     }
 
-    /// <summary>먼지와 깨진 등불의 조각. 알파로 섞는 층에서 부른다.</summary>
+    // 지금 퍼진 먼지. 다 흩어졌으면 null 이다.
+    private static Lump? Spread(in Puff p, float clock)
+    {
+        float t = (clock - p.Born) / p.Life;
+        if (t is >= 1f or < -.5f) return null;
+        float push = 1f - MathF.Pow(1f - MathF.Max(0f, t), 2.4f);
+        return new(p.Foot + p.Go * (p.Life * .42f * push), p.Lift + p.Rise * push, p.Size + p.Grow * push, t, p.Alpha * MathF.Min(1f, t * 9f + .3f) * MathF.Pow(1f - t, 1.3f), Haze);
+    }
+
+    private static void DrawHaze(SpriteBatch batch, Primitives prim, in Lump haze, float depth) =>
+        batch.Draw(prim.Light, (haze.Foot - new Vector2(0f, haze.Lift)).ToXna(), null, Color.Lerp(new Color(134, 106, 77), new Color(84, 70, 56), haze.Turn) * haze.Alpha, 0f,
+            new XnaVector2(prim.Light.Width, prim.Light.Height) * .5f, new XnaVector2(haze.Radius / prim.Light.Width, haze.Radius * .66f / prim.Light.Height), SpriteEffects.None, depth);
+
+    /// <summary>몸 앞의 먼지와 깨진 등불의 조각. 알파로 섞는 층에서 부른다.</summary>
     public void Draw(SpriteBatch batch, Primitives prim, float clock)
     {
         for (int i = _puffs.Count - 1; i >= 0; i--)
         {
             var p = _puffs[i];
-            float t = (clock - p.Born) / p.Life;
-            if (t is >= 1f or < -.5f)
-            {
-                _puffs.RemoveAt(i);
-                continue;
-            }
-            float push = 1f - MathF.Pow(1f - MathF.Max(0f, t), 2.4f), size = p.Size + p.Grow * push;
-            var center = p.Foot + p.Go * (p.Life * .42f * push) - new Vector2(0f, p.Lift + p.Rise * push);
-            BatchX.Centered(batch, prim.Light, center, new Vector2(size, size * .66f), Color.Lerp(new Color(134, 106, 77), new Color(84, 70, 56), t) * (p.Alpha * MathF.Min(1f, t * 9f + .3f) * MathF.Pow(1f - t, 1.3f)));
+            if (Spread(p, clock) is not { } haze) _puffs.RemoveAt(i);
+            else if (!p.Behind) DrawHaze(batch, prim, haze, 0f);
         }
         for (int i = _shards.Count - 1; i >= 0; i--)
         {

@@ -95,6 +95,41 @@ public sealed class GraveBodyTests
         }
     }
 
+    /// <summary>내디디며 치는 장은 상체와 삽이 제자리의 것과 같고, 디딘 발은 몸이 나간 만큼 뒤로 물러나 땅에 서 있다.</summary>
+    [Theory]
+    [InlineData(Gravedigger.Sweep, 0)]
+    [InlineData(Gravedigger.Return, 1)]
+    [InlineData(Gravedigger.Slam, 0)]
+    [InlineData(Gravedigger.Slam, 2)]
+    public void The_planted_foot_stays_while_the_body_treads(byte stage, byte sub)
+    {
+        const int footL = 31;
+        var e = Digger();
+        var (still, tread) = stage switch
+        {
+            Gravedigger.Sweep => (GraveBody.Sweep, GraveBody.SweepTread), Gravedigger.Return => (GraveBody.Return, GraveBody.ReturnTread), _ => (GraveBody.Slam, GraveBody.SlamTread),
+        };
+        float blow = Gravedigger.Windup(Act(stage, 0f, sub)), planted = 0f;
+        for (int k = -4; k < 5; k++)
+        {
+            float t = blow + (k + .5f) * GraveBody.F;
+            e.Action = Act(stage, t, sub) with { DashLength = 0f };
+            int here = GraveBody.Frame(e);
+            e.Action.DashLength = Gravedigger.Stride(stage);
+            int there = GraveBody.Frame(e);
+            Assert.Equal(still.At((k + .5f) * GraveBody.F), here);
+            Assert.Equal(k < 4 ? tread.At((k + .5f) * GraveBody.F) : here, there);
+            foreach (int bone in new[] { GraveBody.Hip, GraveBody.Chest, GraveBody.Head, GraveBody.Blade, GraveBody.HandL })
+                Assert.InRange(Vector3.Distance(Rig.Frame(here)[bone].T, Rig.Frame(there)[bone].T), 0f, .02f);
+            Assert.Equal(Rig.Moments[here], Rig.Moments[there]);
+            // 왼발은 치기 한 장 전부터 땅에 서 있다. 발의 자리는 몸이 나간 거리를 더해 잰다.
+            if (k < -1) continue;
+            float foot = Rig.Frame(there)[footL].T.Y + Gravedigger.Strode(e.Action, t);
+            if (k == -1) planted = foot;
+            Assert.InRange(foot, planted - 1f, planted + 1f);
+        }
+    }
+
     /// <summary>등불은 모든 공격에서 똑같이 치기 .40초 전에 죽고 .30초 전에 확 살아난다. 늦춘 타격에서는 함께 늦는다.</summary>
     [Fact]
     public void The_lantern_warns_the_same_way_before_every_blow()
