@@ -115,13 +115,11 @@ public class HeroMeshTests
     }
 
     [Fact]
-    public void Pose_AllocatesNothing()
+    public void Pose_AllocatesNothing() => Allocations.AssertNone(() =>
     {
         var mesh = HeroMesh.Read(File());
         mesh.Pose(1, 4, default, default, 0f);
         _ = mesh.Find("response");
-        long before = GC.GetAllocatedBytesForCurrentThread();
-        for (int i = 0; i < 64; i++) { mesh.Pose(i % 3, i % 8, default, default, i); _ = mesh.Find("response"); }
-        Assert.Equal(0, GC.GetAllocatedBytesForCurrentThread() - before);
-    }
+        return () => { for (int i = 0; i < 64; i++) { mesh.Pose(i % 3, i % 8, default, default, i); _ = mesh.Find("response"); } };
+    });
 }

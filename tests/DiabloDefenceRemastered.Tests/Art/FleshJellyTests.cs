@@ -163,14 +163,12 @@ public sealed class FleshJellyTests
     }
 
     [Fact]
-    public void Shaking_allocates_nothing()
+    public void Shaking_allocates_nothing() => Allocations.AssertNone(() =>
     {
         var jelly = new FleshJelly(Mesh, Map, Path_);
         for (int i = 0; i < 20; i++) Run(i);
-        long before = GC.GetAllocatedBytesForCurrentThread();
-        for (int i = 20; i < 220; i++) Run(i);
-        Assert.Equal(0, GC.GetAllocatedBytesForCurrentThread() - before);
+        return () => { for (int i = 20; i < 220; i++) Run(i); };
 
         void Run(int i) => jelly.Advance(i, MordenBody.Walk.Start + i / 4 % MordenBody.Walk.Count, 1, new Vector2(i, 0f), 0f, still: false);
-    }
+    });
 }

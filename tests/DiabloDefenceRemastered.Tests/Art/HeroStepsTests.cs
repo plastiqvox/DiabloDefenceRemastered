@@ -954,7 +954,7 @@ public class HeroStepsTests
     }
 
     [Fact]
-    public void Show_AllocatesNothing()
+    public void Show_AllocatesNothing() => Allocations.AssertNone(() =>
     {
         var mesh = Mesh();
         HeroMesh.Motion[] order = [.. new[] { "idle", "walk", "cast", "run", "channel", "cast", "walk", "idle" }.Select(n => mesh.Find(n)!)];
@@ -975,8 +975,6 @@ public class HeroStepsTests
             mesh.Pose(shot.Cell, i % 8, default, default, i, live: true, over: shot.Over);
         }
         for (int i = 0; i < 288; i++) Play(i);
-        long before = GC.GetAllocatedBytesForCurrentThread();
-        for (int i = 0; i < 288; i++) Play(i);
-        Assert.Equal(0, GC.GetAllocatedBytesForCurrentThread() - before);
-    }
+        return () => { for (int i = 0; i < 288; i++) Play(i); };
+    });
 }

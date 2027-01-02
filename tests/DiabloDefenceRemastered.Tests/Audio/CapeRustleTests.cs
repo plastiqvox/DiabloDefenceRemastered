@@ -95,12 +95,10 @@ public sealed class CapeRustleTests
     }
 
     [Fact]
-    public void Advance_AllocatesNothing()
+    public void Advance_AllocatesNothing() => Allocations.AssertNone(() =>
     {
         var cape = new CapeRustle();
         for (int i = 0; i < 50; i++) cape.Advance(i * 37 % 240, i / 7, true, true);
-        long before = GC.GetAllocatedBytesForCurrentThread();
-        for (int i = 0; i < 1000; i++) cape.Advance(i * 37 % 240, i / 7, true, i % 200 < 100);
-        Assert.Equal(before, GC.GetAllocatedBytesForCurrentThread());
-    }
+        return () => { for (int i = 0; i < 1000; i++) cape.Advance(i * 37 % 240, i / 7, true, i % 200 < 100); };
+    });
 }

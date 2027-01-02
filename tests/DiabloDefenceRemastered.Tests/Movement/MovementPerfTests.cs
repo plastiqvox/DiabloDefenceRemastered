@@ -45,48 +45,54 @@ public class MovementPerfTests
     public void Flow500_3600Ticks_NavLocoCollision()
     {
         TestCategories.RequireEnabled(TestCategories.Perf);
-        var t = CathedralNavWorld();
-        var nav = (NavWorld)t.World.Nav;
-        var rng = new Random(1);
-        var box = t.World.MapSize;
-        while (t.World.Enemies.Count < 500)
+        TestWorld t = null!;
+        PhaseClock profiler = null!;
+        var alloc = Allocations.Measure(() =>
         {
-            var p = new Vector2((float)rng.NextDouble() * box.X, (float)rng.NextDouble() * box.Y);
-            if (nav.ExactClearance(p) < 16f || Vector2.Distance(p, t.Hero.Pos) < 200f) continue;
-            t.AddEnemy(p).Intent = MoveIntent.SeekHero();
-        }
-        var checker = new Core.Sim.Movement.Invariants.InvariantChecker(t.World, nav) { Enabled = true };
-        var profiler = new PhaseClock();
-        // 주인공은 가운데 둘레를 천천히 돈다(필드 갱신이 있는 틱을 넣고, 무리가 한 점에 굳지 않게). 의도는 WP3 대신 시험이 쓴다
-        var hero = t.Hero;
-        var center = hero.Pos;
-        hero.MoveSpeed = 60f;
-        void Steer(int tick)
-        {
-            var target = center + MathX.FromAngle(tick * World.Dt * 0.25f) * new Vector2(160f, 80f);
-            hero.Intent = MoveIntent.SeekPoint(target);
-        }
-        for (var i = 0; i < 600; i++)
-        {
-            Steer(i);
-            t.Step();
-        }
-        t.Simulation.Profiler = profiler;
-        var before = GC.GetAllocatedBytesForCurrentThread();
-        for (var i = 0; i < 3600; i++)
-        {
-            Steer(600 + i);
-            t.Step();
-            if (i % 60 == 0) checker.Sample();
-        }
-        var alloc = GC.GetAllocatedBytesForCurrentThread() - before;
+            t = CathedralNavWorld();
+            var nav = (NavWorld)t.World.Nav;
+            var rng = new Random(1);
+            var box = t.World.MapSize;
+            while (t.World.Enemies.Count < 500)
+            {
+                var p = new Vector2((float)rng.NextDouble() * box.X, (float)rng.NextDouble() * box.Y);
+                if (nav.ExactClearance(p) < 16f || Vector2.Distance(p, t.Hero.Pos) < 200f) continue;
+                t.AddEnemy(p).Intent = MoveIntent.SeekHero();
+            }
+            var checker = new Core.Sim.Movement.Invariants.InvariantChecker(t.World, nav) { Enabled = true };
+            profiler = new PhaseClock();
+            // 주인공은 가운데 둘레를 천천히 돈다(필드 갱신이 있는 틱을 넣고, 무리가 한 점에 굳지 않게). 의도는 WP3 대신 시험이 쓴다
+            var hero = t.Hero;
+            var center = hero.Pos;
+            hero.MoveSpeed = 60f;
+            void Steer(int tick)
+            {
+                var target = center + MathX.FromAngle(tick * World.Dt * 0.25f) * new Vector2(160f, 80f);
+                hero.Intent = MoveIntent.SeekPoint(target);
+            }
+            for (var i = 0; i < 600; i++)
+            {
+                Steer(i);
+                t.Step();
+            }
+            t.Simulation.Profiler = profiler;
+            return () =>
+            {
+                for (var i = 0; i < 3600; i++)
+                {
+                    Steer(600 + i);
+                    t.Step();
+                    if (i % 60 == 0) checker.Sample();
+                }
+            };
+        });
         t.Simulation.Profiler = null;
         var nlc = profiler.MeanMs(SimPhase.Navigation) + profiler.MeanMs(SimPhase.Locomotion) + profiler.MeanMs(SimPhase.Collision);
         _out.WriteLine($"Navigation {profiler.MeanMs(SimPhase.Navigation):0.000}ms Locomotion {profiler.MeanMs(SimPhase.Locomotion):0.000}ms " +
-                       $"Collision {profiler.MeanMs(SimPhase.Collision):0.000}ms SpatialRebuild {profiler.MeanMs(SimPhase.SpatialRebuild):0.000}ms 합 {nlc:0.000}ms 할당 {alloc}B");
+                       $"Collision {profiler.MeanMs(SimPhase.Collision):0.000}ms SpatialRebuild {profiler.MeanMs(SimPhase.SpatialRebuild):0.000}ms 합 {nlc:0.000}ms 할당 {string.Join(", ", alloc)}B");
         _out.WriteLine(t.World.Invariants.Format(t.World.Fairness));
         Assert.True(nlc <= 1.0f * Slack, $"Navigation+Locomotion+Collision 평균 {nlc:0.000}ms > {1.0f * Slack}");
-        Assert.Equal(0, alloc);
+        Assert.Contains(0L, alloc);
         // 500 은 절대 상한(360)을 일부러 넘는 측정 규모라 over_cap 은 보지 않는다
         var r = t.World.Invariants;
         Assert.True(r.Nan == 0 && r.OutOfMap == 0 && r.InObstacleLongest <= 1 && r.StuckMax <= r.StuckMaxAlive * 0.02f, r.Format(t.World.Fairness));

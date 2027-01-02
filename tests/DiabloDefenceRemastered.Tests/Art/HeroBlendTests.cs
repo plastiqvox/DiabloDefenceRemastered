@@ -362,14 +362,12 @@ public class HeroBlendTests
     }
 
     [Fact]
-    public void Follow_AllocatesNothing()
+    public void Follow_AllocatesNothing() => Allocations.AssertNone(() =>
     {
         var mesh = Mesh();
         int hit = mesh.Find("response")!.First + HeroResponse.Recoil;
         void Play(int i) { if (i % 16 == 0) mesh.Hold(); mesh.Follow(i % 40, i % 16 / 15f, hit, .7f); mesh.Pose(i % 40, i % 8, default, default, i, live: true); }
         for (int i = 0; i < 32; i++) Play(i);
-        long before = GC.GetAllocatedBytesForCurrentThread();
-        for (int i = 0; i < 32; i++) Play(i);
-        Assert.Equal(0, GC.GetAllocatedBytesForCurrentThread() - before);
-    }
+        return () => { for (int i = 0; i < 32; i++) Play(i); };
+    });
 }

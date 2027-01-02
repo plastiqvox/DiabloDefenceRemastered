@@ -331,14 +331,26 @@ public class CapeClothTests
     public void SameMotion_SameCloth_NoGarbage()
     {
         var (a, b) = (Body(), Body(new Vector3(0f, 1.5f, .8f)));
-        var (one, two) = (Hung(a), Hung(a));
-        one.Step(a, b, new Vector3(20f, -40f, 0f));
-        two.Step(a, b, new Vector3(20f, -40f, 0f));
-        long before = GC.GetAllocatedBytesForCurrentThread();
-        for (int i = 0; i < 60; i++) one.Step(i % 2 == 0 ? b : a, i % 2 == 0 ? a : b, new Vector3(20f, -40f, 0f), wrap: 1f, aloft: 1f);
-        Assert.Equal(0, GC.GetAllocatedBytesForCurrentThread() - before);
-        for (int i = 0; i < 60; i++) two.Step(i % 2 == 0 ? b : a, i % 2 == 0 ? a : b, new Vector3(20f, -40f, 0f), wrap: 1f, aloft: 1f);
+        CapeCloth one = null!;
+        Allocations.AssertNone(() =>
+        {
+            one = Started();
+            return () => Play(one);
+        });
+        var two = Started();
+        Play(two);
         Assert.Equal(one.Points.ToArray(), two.Points.ToArray());
+
+        CapeCloth Started()
+        {
+            var cloth = Hung(a);
+            cloth.Step(a, b, new Vector3(20f, -40f, 0f));
+            return cloth;
+        }
+        void Play(CapeCloth cloth)
+        {
+            for (int i = 0; i < 60; i++) cloth.Step(i % 2 == 0 ? b : a, i % 2 == 0 ? a : b, new Vector3(20f, -40f, 0f), wrap: 1f, aloft: 1f);
+        }
     }
 
     [Fact]

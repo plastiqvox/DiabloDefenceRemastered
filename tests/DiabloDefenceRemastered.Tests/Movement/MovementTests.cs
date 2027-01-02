@@ -242,7 +242,7 @@ public class MovementTests
     }
 
     [Fact]
-    public void SteadyState_NoAllocations()
+    public void SteadyState_NoAllocations() => Allocations.AssertNone(() =>
     {
         var t = World();
         var rng = new Random(4);
@@ -255,10 +255,8 @@ public class MovementTests
             e.Intent = MoveIntent.SeekHero();
         }
         t.Step(120);
-        var before = GC.GetAllocatedBytesForCurrentThread();
-        t.Step(300);
-        Assert.Equal(0, GC.GetAllocatedBytesForCurrentThread() - before);
-    }
+        return () => t.Step(300);
+    });
 
     [Fact]
     public void Locomotion_Deterministic()
