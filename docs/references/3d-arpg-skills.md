@@ -45,7 +45,7 @@
 
 ## 외부 개발 스킬은 언제 쓸까
 
-> 아래는 전환 방향을 정하기 전의 조사다. 2027-01-02에 방향을 정한 뒤 다시 고른 목록은 개인 지침 저장소 `agent-config-home`의 `third-party-skills.md`에 있다. 거기서는 `rpg`와 `game-ui-ux`를 뺐고 `death-carry`, `rest-site`, `encounter-design`을 더했다.
+> 아래는 전환 방향을 정하기 전의 조사다. 2027-01-02에 방향을 정한 뒤 다시 고른 목록은 [external-skills.md](external-skills.md)에 있다. 거기서는 `rpg`와 `game-ui-ux`를 뺐고 `death-carry`, `rest-site`, `encounter-design`을 더했다.
 
 [open-game-skills](https://github.com/jammyfu/open-game-skills)와 [awesome-gamedev-agent-skills](https://github.com/gamedev-skills/awesome-gamedev-agent-skills)의 원문을 읽고 구간별로 골랐다. **첫 구간에선 `attack-tell`과 `level-design`부터 참고한다.** 원문에 나오는 피해량·프레임 수·적 수는 Reborn의 기본값으로 채택하지 않는다.
 

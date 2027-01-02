@@ -5,6 +5,7 @@
 | 하려는 일 | 먼저 볼 자료 | 함께 확인할 것 |
 |---|---|---|
 | 3D 쿼터뷰 전환·야외 탐색·외부 개발 스킬 | [세 참고작과 숲길·성문 시험안](3d-arpg-skills.md) | [숲길 동선](../story.md)과 [문지기 기사 비교](boss-benchmark.md#gate-knight-compare). 전투 중에는 칼끝이, 높은 길에서는 돌아갈 샛길이 보이는가? |
+| 외부 개발 스킬 고르기 | [문제별로 볼 원문과 확인할 것](external-skills.md) | 저장소의 [전용 스킬](../../skills/)에 이미 있는 절차인지 먼저 본다. |
 | 방·야외 배경, 바닥 재질, 조명 | [계단·시장·폐허와 숲의 바람](aaa-graphics.md#environment) | [구조 문서](../architecture.md)의 방 메시·조명·시야. 전투 구역과 출구가 멀리서 구분되는가? |
 | 주인공·장비·몬스터의 외형 | [등각 크기와 재질 비교](aaa-graphics.md#characters) | [지팡이 주인공 그림 규격](../hero-staff-sprite-spec.md), 현재 3D 모델과 대체 스프라이트. 방향이 바뀌어도 손과 무기가 구분되는가? |
 | 보스의 준비 자세·연타·빈틈 | [보스별 사례와 문지기 기사 비교](boss-benchmark.md) · [공격 자세 비교](aaa-graphics.md#poses) | [기사 동작 도구](../../tools/GateKnight/README.md). 공격이 시작되기 전에 피할 방향을 읽을 수 있는가? |
