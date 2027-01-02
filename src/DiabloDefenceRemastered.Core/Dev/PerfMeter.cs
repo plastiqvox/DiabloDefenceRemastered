@@ -22,8 +22,11 @@ public sealed class PerfMeter(int cores)
     private int _frames, _gpuFrames;
     private double _gpuSum;
     private double? _cpuSeconds;
+    private readonly float[] _stageSum = new float[DrawStages.Count];
 
     public IReadOnlyList<string> Lines { get; private set; } = ["FPS --"];
+    /// <summary>지난 반 초 동안 한 장에서 단계마다 쓴 GPU 시간(ms, <see cref="DrawStage"/> 차례). 아직 모르면 비어 있다.</summary>
+    public IReadOnlyList<float> Stages { get; private set; } = [];
     public PerfRoom Room { get; private set; } = new();
     /// <summary>상세 기록이 필요한 이번 프레임의 길이(ms). 반 초 평균이 정상이어도 한 장이 오래 걸리면 남긴다.</summary>
     public double? HitchToLogMs { get; private set; }
@@ -39,8 +42,9 @@ public sealed class PerfMeter(int cores)
     }
 
     /// <summary>프레임 하나. 첫 프레임은 재기 시작하는 자리다. <paramref name="counts"/> 가 거짓이면(창이 떠 멈춘 동안) 방 기록에는 넣지 않는다.</summary>
+    /// <param name="stages"><paramref name="gpuMs"/> 를 단계로 나눈 것(<see cref="DrawStage"/> 차례). 모르면 비운다.</param>
     /// <returns>방 평균보다 크게 느려진 반 초였으면 참.</returns>
-    public bool Frame(long now, float? gpuMs, Func<MachineLoad> read, bool counts = true)
+    public bool Frame(long now, float? gpuMs, Func<MachineLoad> read, bool counts = true, ReadOnlySpan<float> stages = default)
     {
         HitchToLogMs = null;
         var gap = _last is { } last ? Stopwatch.GetElapsedTime(last, now).TotalSeconds : 0;
@@ -51,11 +55,14 @@ public sealed class PerfMeter(int cores)
         if (_start is not { } start || gap > Away || resumed)
         {
             (_start, _frames, _gpuFrames, _gpuSum, _cpuSeconds) = (now, 0, 0, 0, read().CpuSeconds);
+            Array.Clear(_stageSum);
             return false;
         }
         _frames++;
         if (gpuMs is { } g) { _gpuFrames++; _gpuSum += g; }
+        for (var i = 0; i < stages.Length; i++) _stageSum[i] += stages[i];
         if (counts && Room.Add(gap * 1000)) HitchToLogMs = gap * 1000;
+        if (counts) Room.Add(stages);
         var seconds = Stopwatch.GetElapsedTime(start, now).TotalSeconds;
         if (seconds < Window) return false;
 
@@ -69,8 +76,10 @@ public sealed class PerfMeter(int cores)
             $"GPU {Or(Busy(gpu, fps), "0'%'")} · {Or(gpu, "0.0'ms'")}",
             $"VRAM {Vram(load)}"
         ];
+        Stages = gpu is null ? [] : [.. _stageSum.Select(ms => ms / _gpuFrames)];
         var dip = counts && Room.Window(seconds, fps, cpu, gpu, load);
         (_start, _frames, _gpuFrames, _gpuSum, _cpuSeconds) = (now, 0, 0, 0, load.CpuSeconds);
+        Array.Clear(_stageSum);
         return dip;
     }
 
@@ -94,6 +103,8 @@ public sealed class PerfRoom
     private double _warm, _cpuSum, _gpuSum, _cpuTime, _gpuTime, _quietUntil;
     private double _nextHitchLog;
     private MachineLoad _load;
+    private readonly double[] _stageSum = new double[DrawStages.Count];
+    private int _stageFrames;
 
     public int Frames { get; private set; }
     public double Seconds { get; private set; }
@@ -119,6 +130,16 @@ public sealed class PerfRoom
         _nextHitchLog = Seconds + 1;
         return true;
     }
+
+    internal void Add(ReadOnlySpan<float> stages)
+    {
+        if (Frames == 0 || stages.IsEmpty) return;   // 들어선 직후
+        _stageFrames++;
+        for (var i = 0; i < stages.Length; i++) _stageSum[i] += stages[i];
+    }
+
+    /// <summary>한 장에서 단계마다 쓴 GPU 시간의 방 평균을 오래 걸린 차례로(<see cref="DrawStages.Format"/>). 잰 것이 없으면 null.</summary>
+    public string? Stages => _stageFrames == 0 ? null : DrawStages.Format([.. _stageSum.Select(ms => (float)(ms / _stageFrames))]);
 
     internal bool Window(double seconds, double fps, double? cpu, float? gpu, MachineLoad load)
     {

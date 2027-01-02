@@ -60,6 +60,20 @@ class ReadPerfTests(unittest.TestCase):
         self.assertEqual(2.3, report["rooms"][0]["hitches_per_min"])
         self.assertEqual(0, code)
 
+    def test_every_part_of_the_frame_is_accounted_for(self):
+        report, _ = self.read(HITCH.replace("prev_present_ms=0.0 ", "prev_present_ms=0.0 prev_rest_ms=1.3 between_ms=12.9 ") + " gpu_top=방:1.16,법선:1.06 cpu_top=효과:54.70")
+        sample = report["slowest_samples"][0]
+        self.assertEqual((0.1, 30.2, "방:1.16,법선:1.06"), (sample["other_ms"], sample["gpu_ms"], sample["gpu_top"]))
+
+    def test_gpu_stages_belong_to_the_room_before_them(self):
+        stages = "PERF_GPU act=1 room=4 map=cathedral_room_a 방=1.29 법선=1.13 FXAA=0.09"
+        report, _ = self.read(stages, ROOM, stages)
+        self.assertEqual({"방": 1.29, "법선": 1.13, "FXAA": 0.09}, report["rooms"][0]["gpu_stages"])
+        self.assertEqual([1], report["skipped_lines"])
+        done = self.run_tool([ROOM, stages], [ROOM, stages.replace("1.29", "0.80").replace(" FXAA=0.09", "")], options=("--compare",))
+        found = json.loads(done.stdout)["rooms"]["matched"][0]["gpu_stages"]
+        self.assertEqual((-0.49, 0, -0.09), tuple(found[key]["change"] for key in ("방", "법선", "FXAA")))
+
     def test_missing_values_stay_null(self):
         report, _ = self.read("PERF_DIP act=1 room=1 map=x at=5.0 fps=30 avg=50 cpu= gpu_ms= enemies=3",
                               "PERF_HITCH act=1 room=1 map=x at=1.0 frame_ms=40.0 gpu_ms=-",

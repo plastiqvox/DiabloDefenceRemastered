@@ -9,14 +9,14 @@ public class PerfMeterTests
     private long _now;
     private double _cpu;
 
-    private bool Draw(PerfMeter meter, double ms, int frames = 1, float? gpu = null, double cores = 0, bool counts = true)
+    private bool Draw(PerfMeter meter, double ms, int frames = 1, float? gpu = null, double cores = 0, bool counts = true, float[]? stages = null)
     {
         var dip = false;
         for (var i = 0; i < frames; i++)
         {
             _now += (long)(ms * Stopwatch.Frequency / 1000);
             _cpu += ms / 1000 * cores;
-            dip |= meter.Frame(_now, gpu, () => gpu is null ? Idle : new(_cpu, 6144, 12288), counts);
+            dip |= meter.Frame(_now, gpu, () => gpu is null ? Idle : new(_cpu, 6144, 12288), counts, stages);
         }
         return dip;
     }
@@ -105,6 +105,47 @@ public class PerfMeterTests
         Draw(meter, 10, 51, gpu: 90);              // 방을 올리는 동안
         Draw(meter, 10, 200, gpu: 6);
         Assert.Contains("gpu_ms=6.0 gpu=60 ", meter.Room.ToString());
+    }
+
+    private static float[] Stages(params (DrawStage Stage, float Ms)[] parts)
+    {
+        var ms = new float[DrawStages.Count];
+        foreach (var (stage, value) in parts) ms[(int)stage] = value;
+        return ms;
+    }
+
+    [Fact]
+    public void Stages_AverageTheFramesThatWereRead_AndLeaveOutEntryAndPauses()
+    {
+        var meter = new PerfMeter(16);
+        Assert.Empty(meter.Stages);
+        Draw(meter, 10, 51, gpu: 90, stages: Stages((DrawStage.Room, 90)));       // 방을 올리는 동안
+        Assert.Null(meter.Room.Stages);
+        Draw(meter, 10, 50, gpu: 6, stages: Stages((DrawStage.Room, 2), (DrawStage.Lights, 4)));
+        Draw(meter, 10, 50);                                                      // 아직 돌아오지 않은 장
+        Draw(meter, 10, 50, gpu: 9, counts: false, stages: Stages((DrawStage.Hud, 9)));
+        Assert.Equal("빛=4.00 방=2.00", meter.Room.Stages);
+        Draw(meter, 10, 101, gpu: 3, stages: Stages((DrawStage.Ao, 3)));
+        Assert.Equal(3, meter.Stages[(int)DrawStage.Ao], 3);
+        Assert.Equal(0, meter.Stages[(int)DrawStage.Hud], 3);
+    }
+
+    [Fact]
+    public void StageNames_CoverEveryStage_AndReadAsOneWord()
+    {
+        Assert.Equal(Enum.GetValues<DrawStage>().Length, DrawStages.Count);
+        var names = Enum.GetValues<DrawStage>().Select(DrawStages.Name).ToList();
+        Assert.Equal(names.Count, names.Distinct().Count());
+        Assert.All(names, name => Assert.DoesNotContain(name, c => char.IsWhiteSpace(c) || c is '=' or ':' or ','));
+    }
+
+    [Fact]
+    public void StageFormat_ListsTheSlowestFirst()
+    {
+        var ms = Stages((DrawStage.Hud, .2f), (DrawStage.Fog, 1.25f), (DrawStage.Ao, .05f), (DrawStage.Lights, 3));
+        Assert.Equal("빛=3.00 안개=1.25 HUD=0.20 주변광가림=0.05", DrawStages.Format(ms));
+        Assert.Equal("빛:3.00,안개:1.25", DrawStages.Format(ms, 2, .1f, ":", ","));
+        Assert.Equal("-", DrawStages.Format(Stages()));
     }
 
     [Fact]

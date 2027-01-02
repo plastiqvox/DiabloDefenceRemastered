@@ -39,7 +39,8 @@ def header(line):
 
 def other_ms(row):
     parts = [row.get(key) for key in ("frame_ms", "update_ms", "draw_ms", "prev_present_ms")]
-    return None if None in parts else round(parts[0] - sum(parts[1:]), 1)
+    # 뒤의 두 칸은 2027-01-02 에 더해져 그 전 로그에는 없다.
+    return None if None in parts else round(parts[0] - sum(parts[1:]) - (row.get("prev_rest_ms") or 0) - (row.get("between_ms") or 0), 1)
 
 
 def summarize(path, top):
@@ -61,7 +62,7 @@ def summarize(path, top):
                 if isinstance(row.get("load_ms"), int):
                     loads.append({"line": line_number, "kind": kind, "name": row.get(LOADS[kind]), "load_ms": row["load_ms"]})
                 continue
-            if kind not in ("PERF_ROOM", "PERF_CROSS", "PERF_HITCH", "PERF_DIP", "EXIT"):
+            if kind not in ("PERF_ROOM", "PERF_CROSS", "PERF_GPU", "PERF_HITCH", "PERF_DIP", "EXIT"):
                 continue
             row = fields_of(fields)
             row["line"] = line_number
@@ -71,6 +72,13 @@ def summarize(path, top):
             if kind == "PERF_CROSS":
                 if isinstance(row.get("worst_ms"), (int, float)):
                     crossings.append(row)
+                else:
+                    skipped.append(line_number)
+                continue
+            if kind == "PERF_GPU":
+                # 바로 앞 PERF_ROOM 의 GPU 시간을 그리기 단계로 나눈 줄이다.
+                if rooms and all(rooms[-1].get(key) == row.get(key) for key in PLACE):
+                    rooms[-1]["gpu_stages"] = {key: ms for key, ms in row.items() if key not in (*PLACE, "line")}
                 else:
                     skipped.append(line_number)
                 continue
@@ -136,6 +144,10 @@ def paired(before, after, metrics):
         for metric in metrics:
             a, b = old[key].get(metric), new[key].get(metric)
             row[metric] = {"before": a, "after": b, "change": None if a is None or b is None else round(b - a, 1)}
+        a, b = old[key].get("gpu_stages"), new[key].get("gpu_stages")
+        if a and b:
+            # 0.005ms 가 안 되는 단계는 로그에 없다.
+            row["gpu_stages"] = {stage: {"before": a.get(stage, 0), "after": b.get(stage, 0), "change": round(b.get(stage, 0) - a.get(stage, 0), 2)} for stage in {**a, **b}}
         rows.append(row)
     return {"matched": rows, "only_before": [name(key) for key in old if key not in new], "only_after": [name(key) for key in new if key not in old]}
 

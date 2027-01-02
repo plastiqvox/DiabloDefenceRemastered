@@ -160,15 +160,22 @@ public sealed class ConsoleOverlay(GameFlow flow, PlayScene play) : IScene
 
     /// <summary>
     /// 그림 쪽 명령이면 처리해 결과 문구, 아니면 null(콘솔 창·<c>--cheat</c> 가 같이 씀): <c>portal [open|close] [red]</c> — 시험 포탈,
-    /// <c>perf [on|off]</c>(<c>fps</c> 도 같음) — 성능 표시, <c>fog [on|off]</c> — 바닥 안개 전환, <c>view [ao|light|normal|ground|height|marks|off]</c> — 디버그 화면, <c>reload room</c> — 방 메시 다시 읽기.
+    /// <c>perf [on|off|gpu]</c>(<c>fps</c> 도 같음) — 성능 표시(<c>gpu</c> 는 그리기 단계별 시간), <c>fog [on|off]</c> — 바닥 안개 전환, <c>view [ao|light|normal|ground|height|marks|off]</c> — 디버그 화면, <c>reload room</c> — 방 메시 다시 읽기.
     /// </summary>
     public static string? RunPortal(PlayScene play, string line)
     {
         var words = line.Trim().ToLowerInvariant().Split(' ', StringSplitOptions.RemoveEmptyEntries);
         if (words is ["perf" or "fps", ..])
         {
-            if (words is not ([_] or [_, "on" or "off"])) return "perf [on|off] — FPS·CPU·GPU·VRAM 표시";
+            if (words is not ([_] or [_, "on" or "off" or "gpu"])) return "perf [on|off|gpu] — FPS·CPU·GPU·VRAM 표시, gpu 는 그리기 단계별 GPU 시간";
+            if (words is [_, "gpu"])
+            {
+                play.ShowStages = !play.ShowStages;
+                play.ShowPerf |= play.ShowStages;
+                return play.ShowStages ? "단계별 GPU 시간 켬" : "단계별 GPU 시간 끔";
+            }
             play.ShowPerf = words.Length == 1 ? !play.ShowPerf : words[1] == "on";
+            play.ShowStages &= play.ShowPerf;
             return play.ShowPerf ? "성능 표시 켬" : "성능 표시 끔";
         }
         if (words is ["fog", ..])

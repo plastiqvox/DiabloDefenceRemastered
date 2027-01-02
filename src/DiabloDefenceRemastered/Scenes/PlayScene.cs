@@ -613,6 +613,8 @@ public sealed class PlayScene : IScene
 
     /// <summary>콘솔 <c>perf</c> 로 켠 성능 표시. 재는 일은 늘 한다.</summary>
     internal bool ShowPerf { get; set; }
+    /// <summary>콘솔 <c>perf gpu</c> 로 켠 단계별 GPU 시간 표.</summary>
+    internal bool ShowStages { get; set; }
     private readonly Core.Dev.PerfMeter _perf = new(Environment.ProcessorCount);
     private string? _perfRoom;
     private double _playSaveMs;
@@ -686,14 +688,40 @@ public sealed class PlayScene : IScene
         }
     }
 
-    /// <summary>지난 방의 성능 <c>PERF_ROOM act=&lt;n&gt; room=&lt;n&gt; map=&lt;id&gt; …</c>(<see cref="Core.Dev.PerfRoom.ToString"/>). 제대로 그리지 않은 방은 건너뛴다.</summary>
+    /// <summary>지난 방의 성능 <c>PERF_ROOM act=&lt;n&gt; room=&lt;n&gt; map=&lt;id&gt; …</c>(<see cref="Core.Dev.PerfRoom.ToString"/>)와 단계별 GPU 시간 <c>PERF_GPU …</c>(<see cref="Core.Dev.PerfRoom.Stages"/>). 제대로 그리지 않은 방은 건너뛴다.</summary>
     public void LogPerf()
     {
         if (_flow.App.Render?.Crossing.Finish() is { } crossed) _flow.Log.Info(crossed);
         _flow.App.Render?.Gpu?.FlushLogs();
-        if (_perfRoom is { } name && _perf.NextRoom() is { Seconds: >= 1 } room) _flow.Log.Info($"PERF_ROOM {name} {room}");
+        if (_perfRoom is { } name && _perf.NextRoom() is { Seconds: >= 1 } room)
+        {
+            _flow.Log.Info($"PERF_ROOM {name} {room}");
+            if (room.Stages is { } stages) _flow.Log.Info($"PERF_GPU {name} {stages}");
+        }
         _perfRoom = null;
     }
+
+    /// <summary>단계별 GPU 시간 표. 오래 걸린 것부터 보이고 나머지는 한 줄로 더한다.</summary>
+    private void DrawStageTable(UiCanvas c)
+    {
+        const float left = 8, width = 128, line = 12, size = 11;
+        var ms = _perf.Stages.ToArray();
+        var slowest = Core.Dev.DrawStages.Slowest(ms, StageRows);
+        var rows = slowest.Select(i => (Name: Core.Dev.DrawStages.Name((Core.Dev.DrawStage)i), Ms: ms[i])).ToList();
+        if (ms.Length == 0) rows.Add(("GPU 시간을 알 수 없음", 0));
+        else rows.Add(("나머지", ms.Sum() - rows.Sum(r => r.Ms)));
+        var top = 148f;
+        c.Fill(new RectF(left, top - 4, left + width, top + rows.Count * line + 4), Theme.Black, 0.7f);
+        foreach (var (name, value) in rows)
+        {
+            var text = value.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture);
+            c.Text(name, new Vector2(left + 6, top), size, Theme.Text);
+            if (ms.Length > 0) c.Text(text, new Vector2(left + width - 6 - c.MeasureText(text, size).X, top), size, Theme.Focus);
+            top += line;
+        }
+    }
+
+    private const int StageRows = 16;
 
     /// <summary>느린 한 장은 PERF_HITCH, 방 평균보다 크게 느려진 반 초는 PERF_DIP으로 따로 남긴다.</summary>
     private void MeasurePerf(RenderContext rc)
@@ -702,18 +730,19 @@ public sealed class PlayScene : IScene
         var prev = _lastFrame;
         _lastFrame = (GC.GetAllocatedBytesForCurrentThread(), GC.CollectionCount(0), GC.CollectionCount(1), GC.CollectionCount(2), GC.GetTotalPauseDuration());
         var loads = (_flow.App.Art as Loading.ArtServices)?.Store.TakeLoads() ?? default;
-        var slow = _perf.Frame(now, rc.Gpu?.FrameMs, _readLoad ??= Load, counts: _stack?.Top == this && !rc.Capturing);
+        var slow = _perf.Frame(now, rc.Gpu?.FrameMs, _readLoad ??= Load, counts: _stack?.Top == this && !rc.Capturing, stages: rc.Gpu is { } probe ? probe.StageMs : default);
         if (_perf.HitchToLogMs is { } ms)
         {
             var stats = _renderer?.LastStats ?? default;
             var line = string.Create(System.Globalization.CultureInfo.InvariantCulture,
-                $"PERF_HITCH {_perfRoom} at={_perf.Room.Seconds:0.000} frame_ms={ms:0.0} update_ms={rc.UpdateMs:0.0} draw_ms={Stopwatch.GetElapsedTime(rc.DrawStart, now).TotalMilliseconds:0.0} prev_present_ms={rc.PreviousPresentMs:0.0} " +
+                $"PERF_HITCH {_perfRoom} at={_perf.Room.Seconds:0.000} frame_ms={ms:0.0} update_ms={rc.UpdateMs:0.0} draw_ms={Stopwatch.GetElapsedTime(rc.DrawStart, now).TotalMilliseconds:0.0} prev_present_ms={rc.PreviousPresentMs:0.0} prev_rest_ms={rc.PreviousRestMs:0.0} between_ms={rc.BetweenMs:0.0} " +
                 $"alloc_b={_lastFrame.Bytes - prev.Bytes} gc={_lastFrame.Gen0 - prev.Gen0}/{_lastFrame.Gen1 - prev.Gen1}/{_lastFrame.Gen2 - prev.Gen2} pause_ms={(_lastFrame.Pause - prev.Pause).TotalMilliseconds:0.0} " +
                 $"texture_ms={loads.Total.TotalMilliseconds:0.0} slowest_texture={loads.File ?? "-"} slowest_ms={loads.Longest.TotalMilliseconds:0.0} play_save_ms={_playSaveMs:0.0} " +
                 $"enemies={World.Enemies.Count} shots={World.Projectiles.Count} lights={stats.Lights} draws={stats.DrawCalls}");
             if (rc.Gpu is { } gpu) gpu.LogWithFrameTime(line);
             else _flow.Log.Info($"{line} gpu_ms=-");
         }
+        rc.Measured = now;
         _playSaveMs = 0;
         if (!slow) return;
         var (room, drawn) = (_perf.Room, _renderer?.LastStats ?? default);
@@ -882,6 +911,7 @@ public sealed class PlayScene : IScene
             c.Fill(new RectF(688, 4, 896, 50), Theme.Black, 0.7f);
             for (var i = 0; i < _perf.Lines.Count; i++) Ui.Centered(c, _perf.Lines[i], 792, 6 + i * 14, 13f, Theme.Focus);
         }
+        if (ShowStages) DrawStageTable(c);
         c.End();
     }
 }

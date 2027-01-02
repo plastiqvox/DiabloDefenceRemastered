@@ -20,7 +20,8 @@ public readonly record struct CheatResult(string Message, int? WarpTo = null, Re
 /// <item><c>shop</c> — 같은 액트의 일반 방을 정리한 뒤 상인 앞으로</item>
 /// <item><c>god</c> — 무적 켜고 끄기(다음 방에도 이어짐)</item>
 /// <item><c>fog [on|off]</c> — 바닥 안개를 전환하거나 지정한 상태로 설정(콘솔 창에서 처리)</item>
-/// <item><c>perf [on|off]</c> — FPS·CPU·GPU·VRAM 표시를 켜거나 끔(콘솔 창에서 처리). 전에 쓰던 <c>fps</c> 도 받는다</item>
+/// <item><c>perf [on|off]</c> — FPS·CPU·GPU·VRAM 표시를 켜거나 끔(콘솔 창에서 처리). 전에 쓰던 <c>fps</c> 도 받는다.
+/// <c>perf gpu</c> — 그리기 단계별 GPU 시간 표를 켜거나 끔(<see cref="DrawStage"/>)</item>
 /// <item><c>rooms</c> — 이 액트 방 목록(번호·종류·맵)</item>
 /// <item><c>sight</c> — 시야(주인공 빛) 반경 보기, <c>sight N</c>·<c>sight +N</c>·<c>sight -N</c> — 정하기·늘리기·줄이기(px, <see cref="SightMin"/>~<see cref="SightMax"/>),
 /// <c>sight reset</c> — 정의 값으로(2026-11-28 사용자 "캐릭터 시야를 콘솔로 조절"). 조명 바꾸기 이벤트보다 우선하고 다음 방에도 이어짐</item>
@@ -55,7 +56,7 @@ public static class CheatCommands
         switch (parts[0])
         {
             case "help":
-                return new CheatResult("clear · next · room N · boss · shop · rooms · god · sight [N|+N|-N|reset] · weapon [대상 N|+N|max] · learn 주문·패시브 [레벨] [버릴 칸] · spawn 적 [수] [at X Y] · drop 획득물 [수] · tp X Y|lamp [N] · kill [fire|ice|hit] [N] · burn [초] · freeze [초] · hold · mana · pause · step [N] · slow [X|off] · fog [on|off] · perf [on|off] · view [ao|light|normal|ground|height|marks|off] · reload room · heal · gold N · lvup N · shards N · portal [open|close] [red]");
+                return new CheatResult("clear · next · room N · boss · shop · rooms · god · sight [N|+N|-N|reset] · weapon [대상 N|+N|max] · learn 주문·패시브 [레벨] [버릴 칸] · spawn 적 [수] [at X Y] · drop 획득물 [수] · tp X Y|lamp [N] · kill [fire|ice|hit] [N] · burn [초] · freeze [초] · hold · mana · pause · step [N] · slow [X|off] · fog [on|off] · perf [on|off|gpu] · view [ao|light|normal|ground|height|marks|off] · reload room · heal · gold N · lvup N · shards N · portal [open|close] [red]");
             case "sight":
                 return Sight(session, parts.Length > 1 ? parts[1] : null);
             case "clear":
@@ -230,7 +231,8 @@ public static class CheatCommands
     private static string[] Args(string cmd, RunSession? session) => cmd switch
     {
         "sight" => ["reset"],
-        "fog" or "perf" => ["off", "on"],
+        "fog" => ["off", "on"],
+        "perf" => ["gpu", "off", "on"],
         "portal" => ["close", "open", "red"],
         "kill" => ["fire", "hit", "ice"],
         "slow" => ["off"],

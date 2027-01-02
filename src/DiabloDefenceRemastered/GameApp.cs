@@ -121,6 +121,11 @@ public sealed class GameApp : Game
     {
         if (_loop is null) return;
         var start = Stopwatch.GetTimestamp();
+        if (_render is { Presented: > 0 } shown)
+        {
+            shown.BetweenMs = Stopwatch.GetElapsedTime(shown.Presented, start).TotalMilliseconds;
+            shown.Presented = 0;
+        }
         var fullscreenHit = false;
         Action<InputFrame>? read = _app.Options.Autoplay
             ? null   // 자동 조작은 장치를 읽지 않는다(InputMap 머리말)
@@ -174,7 +179,10 @@ public sealed class GameApp : Game
     {
         var start = Stopwatch.GetTimestamp();
         base.EndDraw();
-        if (_render is not null) _render.PreviousPresentMs = Stopwatch.GetElapsedTime(start).TotalMilliseconds;
+        if (_render is null) return;
+        _render.PreviousRestMs = _render.Measured > 0 ? Stopwatch.GetElapsedTime(_render.Measured, start).TotalMilliseconds : 0;
+        _render.PreviousPresentMs = Stopwatch.GetElapsedTime(start).TotalMilliseconds;
+        (_render.Measured, _render.Presented) = (0, Stopwatch.GetTimestamp());
     }
 
     /// <summary>전체 화면·해상도·수직 동기화·프레임 제한 적용(설정 창·F11). 창 모드에서 크기가 바뀌면 모니터 가운데로 옮긴다.</summary>

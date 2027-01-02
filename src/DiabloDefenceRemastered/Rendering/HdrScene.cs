@@ -1,3 +1,4 @@
+using DiabloDefenceRemastered.Core.Dev;
 using Microsoft.Xna.Framework.Graphics;
 using Microsoft.Xna.Framework.Graphics.PackedVector;
 using Color = Microsoft.Xna.Framework.Color;
@@ -21,6 +22,8 @@ public sealed class HdrScene : IDisposable
     private RenderTarget2D? _copy;
     /// <summary>화면 사본. 표시 색 변환도 여기에 쓴다.</summary>
     public SceneCopy Copy { get; }
+    /// <summary>단계별 시간을 재는 곳(<c>WorldRenderer</c> 가 프레임마다 준다).</summary>
+    public GpuProbe? Gpu { get; set; }
     /// <summary>톤매핑 노출(ACES 앞 배율) — <see cref="ToneMap"/>·<see cref="ToDisplay"/>·<see cref="FromDisplay"/> 가 같은 값을 써야 왕복이 맞는다.</summary>
     public const float Exposure = 0.65f;
     private readonly RenderTarget2D?[] _down = new RenderTarget2D?[4], _up = new RenderTarget2D?[4];
@@ -47,7 +50,9 @@ public sealed class HdrScene : IDisposable
         Ensure(batch.GraphicsDevice, world.Width, world.Height);
         _scene.CurrentTechnique = _scene.Techniques["Decode"];
         Pass(batch, world, _copy!, _scene);
+        Gpu?.Mark(DrawStage.Decode);
         Pass(batch, _copy!, world, null);
+        Gpu?.Mark(DrawStage.CopyBack);
     }
 
     public Effect LightEffect(RenderTarget2D world)
@@ -144,7 +149,9 @@ public sealed class HdrScene : IDisposable
         _scene.CurrentTechnique = _scene.Techniques[technique];
         _scene.Parameters["Exposure"]?.SetValue(Exposure);
         Pass(batch, world, _copy!, _scene);
+        Gpu?.Mark(technique == "FromDisplay" ? DrawStage.Linear : DrawStage.Display);
         Pass(batch, _copy!, world, null);
+        Gpu?.Mark(DrawStage.CopyBack);
     }
 
     /// <summary>표시 색으로 바꾼 그림을 돌려준다. <paramref name="world"/> 에는 되쓰지 않으므로 다음 단계가 바로 읽는다.</summary>

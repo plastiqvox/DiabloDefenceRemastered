@@ -129,10 +129,11 @@ public class CheatCommandsTests
         Assert.Equal("fog o", CheatCommands.Complete("fog ", out var fog));
         Assert.Equal(["off", "on"], fog);
         Assert.Equal("fog off", CheatCommands.Complete("FOG of", out _));
-        Assert.Contains("perf [on|off]", CheatCommands.Run(Session(), "help").Message);
+        Assert.Contains("perf [on|off|gpu]", CheatCommands.Run(Session(), "help").Message);
         Assert.Equal("perf ", CheatCommands.Complete("pe", out _));
-        Assert.Equal("perf o", CheatCommands.Complete("perf ", out var perf));
-        Assert.Equal(["off", "on"], perf);
+        Assert.Equal("perf gpu", CheatCommands.Complete("perf g", out _));
+        Assert.Equal("perf ", CheatCommands.Complete("perf ", out var perf));
+        Assert.Equal(["gpu", "off", "on"], perf);
         Assert.Equal("perf on", CheatCommands.Complete("PERF on", out _));
         Assert.Equal("room", CheatCommands.Complete("ro", out var c2));          // room · rooms
         Assert.Equal(["room", "rooms"], c2);

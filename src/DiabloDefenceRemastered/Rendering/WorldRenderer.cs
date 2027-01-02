@@ -1,6 +1,7 @@
 using System.Globalization;
 using DiabloDefenceRemastered.Core.Art;
 using DiabloDefenceRemastered.Core.Assets;
+using DiabloDefenceRemastered.Core.Dev;
 using DiabloDefenceRemastered.Core.Sim.Enemies.Parts;
 using DiabloDefenceRemastered.Loading;
 using DiabloDefenceRemastered.UI;
@@ -421,10 +422,17 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
             _app.Log.Info($"RENDER present={present.X}x{present.Y} world={ArtScale.WorldTarget(s).X}x{ArtScale.WorldTarget(s).Y} asset_scale={art.ArtScale} render_scale={s}");
         EnsureTargets(device, g.Primitives, s, world);
         var metricsBefore = device.Metrics.DrawCount;
+        var gpu = rc.Gpu;
+        if (_hdr is not null) _hdr.Gpu = gpu;
+        if (_light is not null) _light.Gpu = gpu;
         _alphaInterp = Math.Clamp(alpha, 0f, 1f);
         float filmTime = Film?.Time(_alphaInterp) ?? 0f;
         float gameLight = Film is null ? 1f : Film.AtGate ? 0f : AwakeningFilm.Handover(filmTime);
-        if (gameLight <= 0f && DrawFilm(g, filmTime, s)) return;
+        if (gameLight <= 0f && DrawFilm(g, filmTime, s))
+        {
+            gpu?.Mark(DrawStage.Film);
+            return;
+        }
 
         var f = _frame;
         // ── 카메라(7.2): 보간된 주인공, 생성 띠와 같은 함수, 타깃 픽셀로 내림, 흔들림은 정수 px ──
@@ -528,6 +536,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         if (_volumeFire is not null)
             foreach (var omen in _cinders?.Omens ?? []) _volumeFire.Quench(omen.At, omen.Radius, omen.Level);
         _ringTex = prim.Ring;
+        gpu?.Mark(DrawStage.Setup);
         _larva?.Prepare(device, batch, f, Fx, _alphaInterp, s);
         _knight?.Prepare(device, f, Fx, _alphaInterp, s);
         // 다른 층에서 콘솔로 불렀거나 미리보기에서 처음 나타난 왕.
@@ -540,18 +549,21 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         _morden?.Prepare(device, batch, f, Fx, _alphaInterp, s);
         _isella = Art.Isella(wake: IsellaFleshArt.Present(world));
         _isella?.Prepare(device, batch, f, Fx, _alphaInterp, s);
+        gpu?.Mark(DrawStage.Bosses);
         _grave = Art.Grave(wake: GraveFleshArt.Present(world));
         _grave?.Prepare(device, batch, f, Fx, _alphaInterp, s);
         _ghoul = Art.Ghoul(wake: GhoulFleshArt.Present(world));
         _ghoul?.Prepare(device, batch, f, Fx, _alphaInterp, s);
         _captain = Art.Captain(wake: CaptainFleshArt.Present(world));
         _captain?.Prepare(device, batch, f, Fx, _alphaInterp, s);
+        gpu?.Mark(DrawStage.Foes);
         if (_liveHero is { } body && HeroFrame(world) is { } posed)
             body.Prepare(device, batch, posed.Sprite.Action, posed.Dir, posed.Frame, Vector2.Lerp(world.Hero.PrevPos, world.Hero.Pos, _alphaInterp), (f.StageTick + _alphaInterp) * World.Dt, s, posed.Hit, posed.HitShare, _emerge is null ? HeroBlade.Sample(world.Hero, _alphaInterp, (f.StageTick + _alphaInterp) * World.Dt) : null,
                 _emerge is null && _room?.Sky?.Valley is not null && _arena is not null ? (_arena.Iso, f.HeroLift) : null,
                 _emerge is null && world.Hero.Anim.Clip is ClipKind.Walk or ClipKind.Run && _heroSet!.Clips.Get(world.Hero.Anim.Clip)?.FrameTime is null or > 0f
                     ? ((world.Hero.Anim.Time - (1f - _alphaInterp) * World.Dt * world.Hero.Anim.Rate) / (_heroSet!.Clips.Get(world.Hero.Anim.Clip)?.FrameTime ?? _heroSet.FrameTime), world.Hero.Facing, _heroSet.BaseSpeed) : null, posed.Cast, world.Hero.SpellCast);
         if (_liveHero is { Shown: true } armed) _frostBlade?.Follow(f, armed, ArtScale.RoundToTarget(f.HeroDraw - new Vector2(0f, f.HeroLift), _scale), _alphaInterp);
+        gpu?.Mark(DrawStage.Hero);
 
         // ── 0~5층 ───────────────────────────────────────────────
         device.SetRenderTarget(_worldRT);
@@ -583,6 +595,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         if (_room is not null) _roomRenderer!.SetRoyalHall(_room, hall);
         if (_room is not null && _arena is not null)
             _roomRenderer!.Draw(device, _room, RoomMeshRenderer.Pass.Color, toTarget * Matrix.CreateOrthographicOffCenter(0, _worldRT!.Width, _worldRT.Height, 0, 0, -1), _arena.Iso, cam.Y, hall?.SealRed ?? 0f);
+        gpu?.Mark(DrawStage.Room);
         if (_arken is null) _tendril.AddKing(f, hall, _alphaInterp);
         if (_arena is not null)
         {
@@ -695,12 +708,15 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         // 천장이 없는 바깥에서는 아무리 울려도 먼지가 떨어지지 않는다.
         _debris.Update(tick, Outdoors ? 0f : Fx.ShakePx(tick), Outdoors ? 0f : _frameImpact, _frameImpactPos, f.View, _debrisFloor ??= p => _arena?.Iso.IsInsideMap(p) ?? true);
         _debris.Draw(batch, toTarget, prim.Light, prim.Diamond, (f.StageTick + _alphaInterp) * World.Dt);
+        gpu?.Mark(DrawStage.Sprites);
 
         // ── 셰이더 빛: 벽·유닛이 서 있는 바닥 y 버퍼(위에서 모은 그림을 같은 차례로) ───
         if (_shaderLight is not null && _arena is not null)
         {
             _shaderLight.DrawGround(batch, new Int2(_worldRT!.Width, _worldRT.Height), toTarget, cam);
+            gpu?.Mark(DrawStage.Ground);
             _shaderLight.DrawNormals(batch, new Int2(_worldRT.Width, _worldRT.Height), toTarget);   // 법선 버퍼(2026-11-22 3D 배경 A)
+            gpu?.Mark(DrawStage.Normals);
             if (_room is not null && Fx.Surface.Walls.Count > 0 && _blood is not null &&
                 _shaderLight.GroundRT is { } ground && _shaderLight.NormalRT is { } normals)
             {
@@ -713,6 +729,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         _tendril.DrawBody(device);
         _staff.DrawColor(device);
 
+        gpu?.Mark(DrawStage.Sprites);
         _hdr?.DecodeAlbedo(batch, _worldRT!);
 
         // ── 6층 빛·안개 ─────────────────────────────────────────
@@ -725,6 +742,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         if (_groundGlow is not null)
             _groundGlow.Surface = _shaderLight?.GroundRT is { } glowGround
                 ? new GroundGlowRenderer.GlowSurface(glowGround, _shaderLight.NormalRT, cam, world.ViewSize, vista?.Edge ?? default) : null;
+        gpu?.Mark(DrawStage.Setup);
         _light!.Build(batch, f, _arena, _app.Options.Reveal, _worldRT!, _shafts);
         device.SetRenderTarget(_worldRT);
         batch.Begin(SpriteSortMode.Deferred, FogBlend.Multiply, SamplerState.LinearClamp, effect: _hdr?.LightEffect(_worldRT!));
@@ -744,6 +762,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
             batch.Draw(stamps, new Rectangle(0, 0, _worldRT.Width, _worldRT.Height), new Color(StampEmissive, StampEmissive, StampEmissive, 1f));
             batch.End();
         }
+        gpu?.Mark(DrawStage.ApplyLight);
 
         if (_room is not null && Outdoors && _arena is not null) DrawOutdoorLight(batch, prim.Pixel, _room, _arena.Iso, f, toTarget);
 
@@ -776,6 +795,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         // 바닥 안개(기본 끔, 콘솔 fog on) — 빛 곱한 뒤·빛줄기 앞, 색은 빛 지도라 횃불 둘레만 물듦
         if (_groundFogEnabled && _groundFog is not null && _shaderLight?.GroundRT is { } fogGround)
             _groundFog.Draw(batch, _worldRT!, _light.LightRT, cam, world.ViewSize, fogGround, prim.Pixel, (f.StageTick + _alphaInterp) * World.Dt, Fx.Surface);
+        gpu?.Mark(DrawStage.Water);
 
         // 빛줄기·떠다니는 먼지(2026-11-29 — 3D 방만, 발광·블룸 앞이라 함께 번짐)
         if (_shafts is not null && _room?.Heights is { } heightMap && _shaderLight?.GroundRT is { } groundRt && _arena is not null)
@@ -786,6 +806,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
             _arken?.Shine.Draw(batch, toTarget, new Int2(_worldRT!.Width, _worldRT.Height), cam, world.ViewSize, groundRt, prim.Pixel, shaftTime);
             _shafts.DrawMotes(batch, toTarget, new Int2(_worldRT!.Width, _worldRT.Height), lights, cam, world.ViewSize, groundRt, shaftTime, ShaderLight.FlatLightHeight, Fx.Reactions);
         }
+        gpu?.Mark(DrawStage.Shafts);
         // ── 표시 색 구간(2026-12-02, HdrScene.ToDisplay): 여기부터 7층 끝까지는 HDR 전처럼 표시 색 기준으로 그린다(선형 월드에 그대로 그리면 옅고 뿌옇고 블룸을 잃었다) ───
         if (_hdr is not null && _arena is not null && _room?.Sky?.Valley is { } valley && _shaderLight is { NormalRT: { } valleyNormals, GroundRT: { } valleyGround })
             _hdr.ToValleyDisplay(batch, _worldRT!, valleyNormals, valleyGround, world.ViewSize, valley, cam, _arena.Iso, (f.StageTick + _alphaInterp) * World.Dt);
@@ -851,11 +872,13 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
             _mist.Update(f.World, Fx.Effects, f.StageTick);
             _mist.Draw(batch, toTarget, (f.StageTick + _alphaInterp) * World.Dt);
         }
+        gpu?.Mark(DrawStage.Effects);
         // 림라이트(2026-11-29 — 주인공·적의 빛 쪽 가장자리, 빛 지도 곱한 뒤라 어둠에 묻히지 않고 블룸과 함께 번짐)
         if (_rim is not null && _shaderLight?.GroundRT is { } rimGround)
             _rim.Draw(batch, toTarget, new Int2(_worldRT!.Width, _worldRT.Height), _light.PickedLights, cam, world.ViewSize, rimGround,
                       ShaderLight.FlatLightHeight, (f.StageTick + _alphaInterp) * World.Dt, !Art.Outdoors(world.Map),
                       _room?.Sky?.Valley is null ? 0f : f.HeroLift);
+        gpu?.Mark(DrawStage.Rim);
 
         // ── 6층 뒤: 벽 뒤 유닛 윤곽선(빛에 어두워지지 않게 곱한 뒤, 발광 앞) ─────
         // 3D 방이면 방 메시 깊이로 가림 판정(2026-11-27) — 셰이더가 없으면 벽 칸 상자 깊이
@@ -872,6 +895,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
                     _staff.DrawMask(device, blend, stencil);
                 });
         }
+        gpu?.Mark(DrawStage.Outline);
 
         // ── 7층 발광(알파 → 가산) ────────────────────────────────
         DrawLayer7(batch, f, prim, toTarget);
@@ -911,27 +935,34 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         }
         Fx.Impacts.Draw(batch, prim, f, _alphaInterp, toTarget, _room is not null ? DepthRead : null, noShadow);
         // ── 표시 색 구간 끝 — 선형으로 되돌린 뒤 HDR 발광(파이어볼 3D 화염)을 그린다 ───
+        gpu?.Mark(DrawStage.Glow);
         _hdr?.FromDisplay(batch, _worldRT!);
         _fireball?.Draw(batch, toTarget, new Int2(_worldRT!.Width, _worldRT.Height), _room is not null ? _arena?.Iso : null, _room is not null ? DepthRead : null,
             _worldRT, _shaderLight?.GroundRT, f.Camera, world.ViewSize);
+        gpu?.Mark(DrawStage.Fireball);
         _cinders?.Draw(batch.GraphicsDevice, toTarget, new Int2(_worldRT!.Width, _worldRT.Height), _shaderLight?.GroundRT, f.Camera, world.ViewSize);
+        gpu?.Mark(DrawStage.Glow);
 
         // ── 7층 뒤 블룸(2026-11-14 사용자 요청 — 밝은 것만 번짐, 디버그 겹침·화면 효과는 번지지 않게 그 앞) ───
         var gfx = _app.Save.Settings;   // 그래픽 설정(2026-11-29) — 빛 번짐 끔·약하게·보통, 가장자리 흐림 켬/끔
         if (gfx.Bloom > 0) _hdr?.Bloom(batch, _worldRT!, gfx.Bloom == 1 ? 0.5f : 1f);
+        gpu?.Mark(DrawStage.Bloom);
 
         // ── 블룸 뒤 열 왜곡·충격파(2026-11-29 — 빛 번짐까지 함께 일렁이게, 틸트 시프트 앞) ───
         _distortion?.Apply(batch, _worldRT!, toTarget, world.ViewSize, System.Runtime.InteropServices.CollectionsMarshal.AsSpan(f.HeatLights), Fx.Surface.Waves, ShaderLight.FlatLightHeight,
                            (f.StageTick + _alphaInterp) * World.Dt, prim.Pixel, toMap => _bladeWaves?.DrawBend(batch.GraphicsDevice, toMap, _shaderLight?.GroundRT, f.Camera, world.ViewSize, (f.StageTick + _alphaInterp) * World.Dt) == true | _graveSweep.DrawBend(batch.GraphicsDevice, toMap)
                                | _cinders?.DrawBend(batch.GraphicsDevice, toMap, _shaderLight?.GroundRT, f.Camera, world.ViewSize) == true);
+        gpu?.Mark(DrawStage.Distortion);
 
         // 톤매핑부터 계단 줄이기까지는 앞 단계의 그림을 바로 읽고, 켜져 있는 마지막 단계가 월드에 쓴다.
         var smooth = gfx.Fxaa ? _fxaa : null;
         var shown = _hdr?.ToneMap(batch, _worldRT!, _fireball is { HasVisibleCore: true }) ?? _worldRT!;
+        gpu?.Mark(DrawStage.Tone);
 
         // 블룸 뒤, HUD 앞에 배경만 흐린다. 현재 프레임의 유닛과 투사체는 초점에 남긴다.
         if (gfx.TiltShift && _tilt is not null)
             shown = _tilt.Apply(batch, shown, smooth is null && shown != _worldRT ? _worldRT : null, f, _alphaInterp, s, prim.Light);
+        gpu?.Mark(DrawStage.Tilt);
         // 계단 줄이기(FXAA, 2026-11-29 — 월드 그림 마지막, UI 앞): 3D 방 테두리·패럴랙스 틈 가장자리의 계단
         if (smooth is not null) smooth.Apply(batch, shown, _worldRT!);
         else if (shown != _worldRT)
@@ -941,6 +972,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
             batch.Draw(shown, new Rectangle(0, 0, _worldRT!.Width, _worldRT.Height), Color.White);
             batch.End();
         }
+        gpu?.Mark(DrawStage.Fxaa);
 
         if (Film is not null && gameLight < 1f)
         {
@@ -968,6 +1000,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
 
         // ── PresentRT 로: 정수 배율 점 확대 → 레터박스 선형 ──────────
         Present(g, s, world.Stage?.Lighting.Grade ?? GradeDef.Default);
+        gpu?.Mark(DrawStage.Present);
 
         // ── 9층 월드 UI(PresentRT 해상도) ──────────────────────────
         DrawWorldUi(rc, f, art);

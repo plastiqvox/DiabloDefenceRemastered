@@ -1,4 +1,5 @@
 using DiabloDefenceRemastered.Core.Art;
+using DiabloDefenceRemastered.Core.Dev;
 using Microsoft.Xna.Framework.Graphics;
 using Color = Microsoft.Xna.Framework.Color;
 using Matrix = Microsoft.Xna.Framework.Matrix;
@@ -151,6 +152,8 @@ public sealed class LightRenderer : IDisposable
     public FogRenderer Fog { get; }
     /// <summary>이번 프레임에 그린 빛 수(로그·측정).</summary>
     public int LightCount { get; private set; }
+    /// <summary>단계별 시간을 재는 곳(<c>WorldRenderer</c> 가 프레임마다 준다).</summary>
+    public GpuProbe? Gpu { get; set; }
     /// <summary>이번 프레임에 고른 빛(셰이더 빛일 때만 채움 — 빛줄기·먼지 <see cref="LightShafts"/>).</summary>
     public ReadOnlySpan<PointLight> PickedLights => _shader is not null ? _pickedLights.AsSpan(0, LightCount) : [];
 
@@ -226,16 +229,21 @@ public sealed class LightRenderer : IDisposable
             _shader.AddLights(batch, _pickedLights.AsSpan(0, LightCount), LightSize, toLight, f.Camera, w.ViewSize, arena.Iso, _prim.Pixel);
             if (_specRT is not null) _device.SetRenderTarget(LightRT);
             Specular = _specRT;
+            Gpu?.Mark(DrawStage.Lights);
             if (outdoors && _shader.GroundRT is { } land && _shader.NormalRT is { } normals)
                 Moon!.Light(batch, _prim.Pixel, LightRT, _specRT, _shader.Room!, arena.Iso, f.Camera, w.ViewSize, land, normals, f.StageTick * World.Dt);
             else if (shafts is not null && _shader.Room?.Heights is { } heights && _shader.GroundRT is { } ground)
                 shafts.DrawSkylight(batch, toLight, LightSize, f.Camera, w.ViewSize, arena.Iso, heights, _shader.Room.HeightCells, ground, _prim.Pixel);
+            Gpu?.Mark(DrawStage.Sky);
             // 직접광에 비친 표면색을 한 번만 되비춘다. 그림자·주변광 가림·시야 처리는 합친 빛에 적용한다.
             _shader.BounceLight(batch, LightRT, albedo, f.Camera, w.ViewSize, arena.Iso);
+            Gpu?.Mark(DrawStage.Bounce);
             // 유닛 그림자: 빛 반대쪽 바닥의 빛을 깎는다(벽·유닛 픽셀은 바닥 y 버퍼로 뺌)
             _shader.DrawShadows(f.Shapes, _pickedLights.AsSpan(0, LightCount), LightSize, toLight, f.Camera, w.ViewSize);
+            Gpu?.Mark(DrawStage.UnitShadows);
             // 주변광 가림(설정 — 3D 방만): 바탕·빛·유닛 그림자에 곱함. 주문 빛 그림·바닥 예고 빛은 이 뒤라 가리지 않는다
             _shader.AmbientOcclusion(batch, LightSize, toLight, f.Camera, w.ViewSize, arena.Iso, _prim.Pixel, f.HeroDraw);
+            Gpu?.Mark(DrawStage.Ao);
             if (DebugAo)
             {
                 AoDebug ??= Target(_device, LightSize);
@@ -256,6 +264,8 @@ public sealed class LightRenderer : IDisposable
             }
             batch.End();
         }
+
+        if (_shader is null || arena is null) Gpu?.Mark(DrawStage.Lights);
 
         // ②c 그림 모양 빛(2026-11-17): 주문 그림을 1/4 RT 에 빛 색으로 더해 찍고 → 빛 지도에 늘려 더함(선형 — 모양은 그대로, 가장자리 번짐).
         // 점 빛 상한(64)과 따로 — 그림 수만큼 그리기 한 번씩이라 가볍다
@@ -293,6 +303,7 @@ public sealed class LightRenderer : IDisposable
                 DrawGround(batch, g, Lit(g.Color, g.Intensity), Lit(g.Color, g.Intensity * (GroundProgressBoost - 1f)), Lit(g.Color, g.Intensity * 0.6f));
             batch.End();
         }
+        Gpu?.Mark(DrawStage.SpellLight);
 
         // ③ 안개 합치기
         _paintFog = f.Fog && !reveal && arena is not null && w.Defs.Rules.Sight?.PaintFog != false;
@@ -308,10 +319,12 @@ public sealed class LightRenderer : IDisposable
             batch.Draw(MemRT, full, new Color(m.X, m.Y, m.Z, 1f));
             batch.End();
         }
+        Gpu?.Mark(DrawStage.Fog);
 
         // ④ 유닛 최소 밝기. 적은 어두운 곳에서도 명암이 남도록 더 낮은 값을 쓴다.
         if (lighting.UnitMinLight > 0f) MinLight(batch, f, toLight, lighting.UnitMinLight, enemy: false);
         if (lighting.EnemyMinLight > 0f) MinLight(batch, f, toLight, lighting.EnemyMinLight, enemy: true);
+        Gpu?.Mark(DrawStage.MinLight);
     }
 
     /// <summary>예고 진행 부분이 전체보다 더 밝은 배율.</summary>
