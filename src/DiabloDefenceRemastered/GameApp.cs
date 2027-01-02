@@ -54,13 +54,14 @@ public sealed class GameApp : Game
     {
         var log = _app.Log;
         log.Info(string.Create(CultureInfo.InvariantCulture,
-            $"GRAPHICS profile={GraphicsDevice.GraphicsProfile} backbuffer={GraphicsDevice.PresentationParameters.BackBufferWidth}x{GraphicsDevice.PresentationParameters.BackBufferHeight} vsync={(_graphics.SynchronizeWithVerticalRetrace ? 1 : 0)}"));
+            $"GRAPHICS profile={GraphicsDevice.GraphicsProfile} backbuffer={GraphicsDevice.PresentationParameters.BackBufferWidth}x{GraphicsDevice.PresentationParameters.BackBufferHeight} vsync={(_graphics.SynchronizeWithVerticalRetrace ? 1 : 0)} gpu=\"{GraphicsDevice.Adapter.Description}\""));
         UploadWait.Skip(log);
 
         _app.Art = Try(() => RenderServices.CreateArt(GraphicsDevice, _app), "RenderServices.CreateArt");
         // 타이틀(TITLE·LOGO)은 액트 미리 읽기 전에 그린다 — 시작은 판 밖 그림만(2026-11-23, 로딩 화면), 첫 판이 시작되면 그 액트 목록으로 바꾼다
         var startJob = _screen == StartScreen.Normal && _app.Art is Loading.ArtServices art ? art.BeginMenuPreload() : null;
         _render = Try(() => RenderServices.CreateContext(GraphicsDevice, _app), "RenderServices.CreateContext") ?? new ShellRenderContext(GraphicsDevice);
+        _render.Gpu = new GpuProbe(log);
         if (_app.Options.Window is { } w) _render.PresentSize = w;
         _app.Render = _render;
         _app.Audio = AudioServices.Create(_app);
@@ -153,7 +154,9 @@ public sealed class GameApp : Game
             if (pp.BackBufferWidth > 0 && pp.BackBufferHeight > 0) _render.PresentSize = new Point(pp.BackBufferWidth, pp.BackBufferHeight);
         }
         _perf?.BeginDraw();
+        _render.Gpu?.Begin();
         _stack.Draw(_render, capturing ? 1f : _loop.Accumulator.Alpha);
+        _render.Gpu?.End();
         _perf?.EndDraw(_loop.Now.Value, _loop.Accumulator.DroppedTicks, (int)GraphicsDevice.Metrics.DrawCount);
         _runner?.AfterDraw(GraphicsDevice);
         base.Draw(gameTime);
@@ -192,6 +195,7 @@ public sealed class GameApp : Game
     {
         if (disposing)
         {
+            foreach (var play in _stack.Scenes.OfType<PlayScene>()) play.LogPerf();   // 판 도중에 꺼도 마지막 방을 남긴다
             _app.Audio?.Dispose();   // 종료 AUDIO 줄(계약 IAudioServices : IDisposable — v0.9 WP1g, wp4/WP8 단계 2 이음새)
             _runner?.Dispose();
             _perf?.Dispose();

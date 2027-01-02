@@ -154,6 +154,7 @@ public sealed class PlayScene : IScene
 
     public void Exit()
     {
+        LogPerf();
         _flow.SettingsChanged -= OnSettings;
         if (_film is not null) _flow.App.Audio?.SetForestOpening(false);
         _flow.App.Audio?.StopWorldAudio();
@@ -436,6 +437,7 @@ public sealed class PlayScene : IScene
     /// </summary>
     private void AttachWorld()
     {
+        LogPerf();
         var look = Core.Sim.Items.HeroLook.Key(World.Hero.Equipment, World.Defs);   // 겉모습은 지금 벌만 — 바뀌면 WorldRenderer 가 그때 읽음
         var job = (_flow.App.Art as Loading.ArtServices)?.BeginPreload(World.Stage, World.HeroClass, look, World.Map, World.Room?.Plan);
         LoadingScene.Run(_flow, _stack, job, () =>
@@ -444,6 +446,8 @@ public sealed class PlayScene : IScene
             if (_film is not null) _flow.App.Audio?.SetForestOpening(true);
             StartActAudio();
             _lastPhase = World.Room?.Phase ?? RoomPhase.Enter;
+            _perf.NextRoom();
+            _perfRoom = World.Room?.Plan is { } plan ? $"act={plan.Act} room={plan.Number} map={plan.MapId}" : $"stage={World.Stage?.Id}";
         });
     }
 
@@ -595,8 +599,10 @@ public sealed class PlayScene : IScene
     /// <summary>치트 콘솔에서 실행한 명령(오래된 것부터 — ↑/↓ 로 다시 불러옴, 2026-11-28). 열고 닫아도 남음.</summary>
     public List<string> ConsoleHistory { get; } = [];
 
-    /// <summary>콘솔에서 켠 동안만 측정한다. 방을 옮겨도 유지한다.</summary>
-    internal Core.Dev.FpsCounter? Fps { get; set; }
+    /// <summary>콘솔 <c>perf</c> 로 켠 성능 표시. 재는 일은 늘 한다.</summary>
+    internal bool ShowPerf { get; set; }
+    private readonly Core.Dev.PerfMeter _perf = new(Environment.ProcessorCount);
+    private string? _perfRoom;
 
     /// <summary>치트 방 이동(콘솔 <c>next</c>·<c>room</c>·<c>boss</c>·<c>shop</c>): <see cref="Advance"/> 와 같은 붙이기를 어두워짐 없이 바로.</summary>
     public void CheatWarp(int index, RewardDef? shopReward = null)
@@ -662,6 +668,30 @@ public sealed class PlayScene : IScene
             _goldBase = stats.Gold;
             _blinksBase = stats.Blinks;
             _damageBase = stats.DamageTaken;
+        }
+    }
+
+    /// <summary>지난 방의 성능 <c>PERF_ROOM act=&lt;n&gt; room=&lt;n&gt; map=&lt;id&gt; …</c>(<see cref="Core.Dev.PerfRoom.ToString"/>). 제대로 그리지 않은 방은 건너뛴다.</summary>
+    public void LogPerf()
+    {
+        if (_perfRoom is { } name && _perf.NextRoom() is { Seconds: >= 1 } room) _flow.Log.Info($"PERF_ROOM {name} {room}");
+        _perfRoom = null;
+    }
+
+    /// <summary>성능을 재고, 방 평균보다 크게 느려졌으면 그때 화면에 무엇이 많았는지 <c>PERF_DIP</c> 한 줄을 남긴다.</summary>
+    private void MeasurePerf(RenderContext rc)
+    {
+        var slow = _perf.Frame(System.Diagnostics.Stopwatch.GetTimestamp(), rc.Gpu?.FrameMs, Load, counts: _stack?.Top == this && !rc.Capturing);
+        if (!slow) return;
+        var (room, drawn) = (_perf.Room, _renderer?.LastStats ?? default);
+        _flow.Log.Info(string.Create(System.Globalization.CultureInfo.InvariantCulture,
+            $"PERF_DIP {_perfRoom} at={room.Seconds:0.0} fps={room.LastFps:0} avg={room.Fps:0} cpu={room.LastCpu:0} gpu_ms={room.LastGpuMs:0.0} " +
+            $"enemies={World.Enemies.Count} shots={World.Projectiles.Count} lights={drawn.Lights} draws={drawn.DrawCalls}"));
+
+        Core.Dev.MachineLoad Load()
+        {
+            var memory = rc.Gpu?.Memory;
+            return new(Environment.CpuUsage.TotalTime.TotalSeconds, memory?.Used, memory?.Total);
         }
     }
 
@@ -812,11 +842,12 @@ public sealed class PlayScene : IScene
             c.Fill(Ui.Screen, Theme.Black, Math.Clamp(dark, 0f, 1f));
         }
         else if (_dawn > 0) c.Fill(Ui.Screen, Theme.Black, _dawn / (float)DawnTicks);
-        if (Fps is { } fps)
+        MeasurePerf(rc);
+        if (ShowPerf)
         {
-            var label = fps.Sample(System.Diagnostics.Stopwatch.GetTimestamp());
-            c.Fill(new RectF(764, 7, 840, 30), Theme.Black, 0.7f);
-            Ui.Centered(c, label, 802, 10, Theme.BodyText, Theme.Focus);
+            // 보스 체력바와 미니맵·처치 수 사이의 빈자리
+            c.Fill(new RectF(688, 4, 896, 50), Theme.Black, 0.7f);
+            for (var i = 0; i < _perf.Lines.Count; i++) Ui.Centered(c, _perf.Lines[i], 792, 6 + i * 14, 13f, Theme.Focus);
         }
         c.End();
     }
