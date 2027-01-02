@@ -106,6 +106,7 @@ internal sealed class CaptainWake
         }
     }
 
+    private const int Scrapes = 7, Torn = 6;         // 끌어 쓸기에서 종이 바닥을 긁는 횟수와 한 번에 뜯겨 나가는 바닥돌
     private const float F = CaptainBody.F, Kept = .7f, Flared = .13f;
     private const float Clear = .78f;          // 유리 띠가 뒤 풍경을 덜 꺾는 정도. 가까이서 여러 번 이어 베므로 띠 속의 주인공이 여럿으로 갈라지지 않게 한다
     private static readonly Rgb Scorched = new(226, 150, 96);
@@ -190,19 +191,24 @@ internal sealed class CaptainWake
                 {
                     var (at, go) = Point(CaptainBody.Vault, .5f);
                     Crush(at, go, 1.35f);
+                    Shatter(a.Point, go, 30, Captain.SpringRadius, .25f);
                     Lip(at);
                     track.Struck = at;
                 }
                 // 막힌 종의 울림이 바닥을 타고 번진다. 피해는 없다.
                 for (int i = 0; i < Ripples; i++)
-                    if (Passed(strike + .05f + i * .05f) && track.Struck != default) Ripple(track.Struck, MathX.Lerp(50f, 110f, i / (Ripples - 1f)), (uint)i);
+                    if (Passed(strike + .05f + i * .05f) && track.Struck != default) Ripple(track.Struck, Captain.SpringRadius + 60f * i / (Ripples - 1f), (uint)i);
                 break;
             case Captain.Sweep:
-                for (int i = 0; i < 6; i++)
-                    if (Passed(strike + (i * .5f - .7f) * F)) Scrape(i * .5f - .7f);
-                if (Passed(strike + Captain.SweepBite) && Point(CaptainBody.Drag, 2.6f) is var bite) Crush(bite.Foot, bite.Go, 1f);
-                if (Passed(strike + Captain.LashAfter)) Whip();
-                if (Passed(strike + Captain.LashAfter + .02f)) Lip(Under(CaptainBody.Drag.At(6f * F), origin));
+                for (int i = 0; i < Scrapes; i++)
+                    if (Passed(strike + Scraped(i) * F)) Scrape(i);
+                if (Passed(strike + Captain.SweepBite) && Point(CaptainBody.Drag, 2.6f) is var bite)
+                {
+                    Crush(bite.Foot, bite.Go, 1f);
+                    Shatter(bite.Foot, bite.Go, 16, 52f, .8f);
+                    Lip(bite.Foot);
+                }
+                if (Passed(strike + Captain.RubbleAfter)) Patter();
                 break;
             case Captain.Wall:
                 if (Passed(0f)) Kick(origin + Gravedigger.OnFloor(a.Dir, 24f), 6, 46f);              // 몸이 먼저 부딪히고 종은 두 장 뒤에 벽을 친다
@@ -385,8 +391,9 @@ internal sealed class CaptainWake
         }
 
         // 망치가 돌바닥을 긁고 지나간다: 종의 입술을 따라 쇳가루가 흩어지고 흙먼지가 낮게 끌린다
-        void Scrape(float beat)
+        void Scrape(int nth)
         {
+            float beat = Scraped(nth);
             var (at, go) = Point(CaptainBody.Drag, beat);
             if (!Open(at)) return;
             uint salt = (uint)(beat * 10f + 20f);
@@ -396,6 +403,26 @@ internal sealed class CaptainWake
                 Spark(at + way * (4f * i), way * (150f + 190f * Unit(i, 90 + salt)), 3f, 30f + 100f * Unit(i, 92 + salt), .12f + .18f * Unit(i, 94 + salt), i + salt * 8u);
                 dirt.Dust(clock, at - go * (5f * i), go * (50f + 50f * Unit(i, 130 + salt)) + way * 12f, 2f, 8f, 14f, 26f, .34f + .1f * Unit(i, 170 + salt), .4f * alpha, at.Y < origin.Y - 2f);
             }
+            // 뜯긴 바닥돌이 바깥으로 떠올랐다가 둘째 타의 시각에 그 범위로 한꺼번에 떨어진다.
+            for (uint i = 0; i < Torn; i++)
+            {
+                var (land, size) = Fallen(nth, i);
+                float fly = Captain.RubbleAfter - beat * F + .05f * (Unit(i, 634 + salt) - .5f);
+                var from = at + MathX.FromAngle(6.28f * (i + Unit(i, 638 + salt)) / Torn) * new Vector2(1f, .5f) * (5f + 15f * Unit(i, 642 + salt));
+                if (Open(land)) dirt.Break(clock, from, land, GraveDirtArt.Heavy * .5f * fly, size, .6f + .5f * Unit(i, 630 + salt), StableHash.Of(seed, i, salt));
+            }
+        }
+
+        static float Scraped(int nth) => nth * .5f - 1.2f;
+
+        // 뜯긴 바닥돌이 떨어질 자리와 크기. 튀길 때와 떨어질 때 같은 값을 쓴다
+        (Vector2 Land, float Size) Fallen(int nth, uint i)
+        {
+            float K(uint salt) => StableHash.ToUnit(StableHash.Of(seed, (uint)nth * Torn + i, salt));
+            var off = MathX.NormalizeOr(Gravedigger.Ground(Point(CaptainBody.Drag, Scraped(nth)).Foot - origin), Vector2.UnitY);
+            var (sin, cos) = MathF.SinCos(.9f * (K(610) - .5f));
+            float far = float.Lerp(Captain.RubbleNear, Captain.RubbleFar, (i + K(614)) / Torn), big = K(622) * K(626);
+            return (origin + new Vector2(off.X * cos - off.Y * sin, (off.X * sin + off.Y * cos) / FacingMath.IsoYScale) * far, (3.6f + 9f * big) * zoom);
         }
 
         // 망치가 내려앉은 자리: 가던 쪽으로 돌조각이 튀고, 흙먼지가 바닥에 낮게 둥글게 밀려 나간다
@@ -418,6 +445,22 @@ internal sealed class CaptainWake
                 dirt.Dust(clock, at + sweep * (6f + 14f * far), sweep * ((70f + 150f * far) * size), 2f, 4f + 9f * Unit(i, 216), 12f + 6f * far, 24f + 14f * far, .34f + .26f * Unit(i, 217), .4f * alpha, at.Y < origin.Y - 2f);
             }
             Flash(at, 90f, GraveSweep.SteelLight, .55f * size, 10f);
+        }
+
+        // 종이 깨뜨린 바닥돌이 솟구쳐 사방으로 떨어진다. reach 는 대부분이 떨어지는 반경(바닥 px)으로 판정에 맞추고, lean 은 가던 쪽으로 쏠리는 몫이다.
+        void Shatter(Vector2 at, Vector2 go, uint count, float reach, float lean)
+        {
+            if (!Open(at)) return;
+            for (uint i = 0; i < count; i++)
+            {
+                float k = Unit(i, 600), big = Unit(i, 601) * Unit(i, 602);
+                var way = MathX.FromAngle((i + .7f * Unit(i, 603)) * 6.283f / count) * new Vector2(1f, .5f);
+                way = MathX.NormalizeOr(way + go * lean * .8f, way) * (way + go * lean * .8f).Length();
+                // 큰 돌은 가까이 낮게, 잔돌은 멀리 높게 튄다.
+                var (from, land) = (at + way * 9f, at + way * (reach * (.45f + .75f * k) * (1f - .25f * big)));
+                if (!Open(land)) land = Vector2.Lerp(from, land, .3f);
+                dirt.Break(clock, from, land, 210f + 250f * Unit(i, 604) * (1f - .45f * big), (2.8f + 8.2f * big) * zoom, .9f + .8f * Unit(i, 605), StableHash.Of(seed, i, (uint)(clock * 60f)));
+            }
         }
 
         // 울림이 지나가는 자리: 바닥의 잔돌이 들썩이고 먼지가 낮게 밀린다. 드문드문 비워 고리로 이어져 보이지 않게 한다
@@ -493,6 +536,7 @@ internal sealed class CaptainWake
                     break;
                 case CaptainBody.Toil.Pound:
                     Crush(at, MathX.NormalizeOr(at - old, a.Dir), .85f);
+                    Shatter(at, MathX.NormalizeOr(at - old, a.Dir), 7, 40f, .8f);
                     if (!drawing) Lip(at);
                     break;
                 case CaptainBody.Toil.Ram:
@@ -580,18 +624,21 @@ internal sealed class CaptainWake
             Flash(foot, 110f, Scorched, .8f, bar.Lift);
         }
 
-        // 늦은 가죽이 앞 바닥을 내려친 자리: 가죽이 훑는 쪽으로 흙이 밀려 나간다
-        void Whip()
+        // 떠올랐던 바닥돌이 앞 바닥에 쏟아지는 순간: 떨어진 자리마다 흙먼지가 낮게 터지고 부스러기가 튄다
+        void Patter()
         {
-            for (uint i = 0; i < 16; i++)
-            {
-                float turn = (-22f + 66f * (i + Unit(i, 30)) / 16f) * MathF.PI / 180f, reach = Captain.LashNear + (Captain.LashFar - Captain.LashNear) * (.35f + .65f * Unit(i, 31));
-                Vector2 way = Fan(turn), along = Fan(turn + .9f) - way * .25f, at = origin + way * reach;
-                if (!Open(at)) continue;
-                dirt.Dust(clock, at, along * (70f + 90f * Unit(i, 32)), 2f, 12f + 16f * Unit(i, 33), 17f, 30f, .36f + .16f * Unit(i, 34), .56f * alpha, at.Y < origin.Y - 2f);
-                if (i % 2 == 0) dirt.Drop(clock, at, along * (70f + 90f * Unit(i, 35)), 2f, 90f + 100f * Unit(i, 36), (1.5f + 2.2f * Unit(i, 37)) * zoom, .5f, seed + 90u + i);
-            }
-            Flash(origin + Gravedigger.OnFloor(a.Dir, 140f), 92f, Scorched, .6f, 12f);
+            for (int nth = 0; nth < Scrapes; nth++)
+                for (uint i = 0; i < Torn; i++)
+                {
+                    var (at, size) = Fallen(nth, i);
+                    if (!Open(at)) continue;
+                    uint salt = 700u + (uint)nth * 16u;
+                    var way = MathX.NormalizeOr(at - origin, a.Dir);
+                    float heft = size / (12f * zoom);
+                    dirt.Dust(clock, at, way * (30f + 50f * Unit(i, salt)), 1f, 9f + 12f * Unit(i, salt + 1u), 11f + 10f * heft, 24f + 18f * heft, .34f + .2f * Unit(i, salt + 2u), (.5f + .3f * heft) * alpha, at.Y < origin.Y - 2f);
+                    for (uint chip = 0; chip < 2; chip++)
+                        dirt.Drop(clock, at, way * (20f + 50f * Unit(chip, salt + 3u + i)) + MathX.FromAngle(6.28f * Unit(chip, salt + 9u + i)) * new Vector2(34f, 17f), 1f, 70f + 90f * Unit(chip, salt + 15u + i), (1f + 1.5f * Unit(chip, salt + 21u + i)) * zoom, .4f, StableHash.Of(seed, i * 2u + chip, salt));
+                }
         }
 
         // 못 하나가 입에서 뜯겨 나오는 순간: 쇳가루가 튀고 입가가 짧게 환해진다

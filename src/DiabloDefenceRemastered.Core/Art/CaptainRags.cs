@@ -19,6 +19,7 @@ public sealed class CaptainRags
     private const float Risen = .8f;                                        // 머리칼이 난 자리보다 솟을 수 있는 끝. 몸이 떨어지거나 젖혀져도 거꾸로 서지 않는다
     // 명부 가죽과 머리칼이 늘어날 수 있는 끝(처음 길이의 몫), 머리칼이 난 자리에서 옆으로 벌어지는 끝(뿌리와 끝, 그 점까지의 길이의 몫), 가죽 아랫단의 무게
     private const float Stretch = 1.10f, NearRoot = .85f, NearTip = .58f, Hem = 1.9f;
+    private const float Winding = .22f;                                     // 가죽이 종 속으로 말려 들어가는 시간
     private const float Left = .30f, Yanked = 30f;                          // 매단 데가 움직일 때 추에 남는 몫과 한 번에 채이는 끝
     private const float Lying = 1.3f, Gone = .25f;                          // 걷다가 떨어뜨린 턱이 바닥에 남는 시간과 사라지는 시간
     private static readonly int[] Bones = [CaptainBody.Hip, CaptainBody.Head, CaptainBody.Pole];
@@ -62,8 +63,7 @@ public sealed class CaptainRags
     private float _yaw, _turn, _time, _lift;
     private Vector3 _foot, _pace;
     private bool _dropped;
-    private float _much;                                        // 늦은 가죽이 길을 따라가는 몫
-    private float _lash = -1f;                                  // 늦은 가죽이 넘어오는 동안의 시각(장). 음수면 물리에 맡긴다
+    private float _wound, _woundWas;                            // 명부 가죽이 종 속으로 말려 들어간 만큼(0~1)
     private float _blast;                                       // 종이 내려앉은 바람이 남은 세기
 
     public CaptainRags(IsellaRig rig, int seed = 0)
@@ -150,6 +150,7 @@ public sealed class CaptainRags
     public void Step(int frame, int column, Vector2 foot, float lift, int jaws, int pulled, bool dropped)
     {
         _time += Dt;
+        _woundWas = _wound;
         bool first = _frame < 0;
         var at = new Vector3(-foot.X, foot.Y * 2f, lift);
         var pace = first ? default : at - _foot;
@@ -189,7 +190,10 @@ public sealed class CaptainRags
         Shed(jaws, pulled, dropped, first);
         if (_eased == 1 && !first) _blast = MathF.Max(_blast, CaptainBody.Blast(frame));
         Blow(jolt);
-        Unroll(first);
+        // 깃대를 뽑아 가로대의 쇠가 종으로 엉기는 동안 명부 가죽이 그 속으로 말려 들어간다. 둘째 단계에는 가죽이 없다.
+        float grown = CaptainBody.Belled(frame);
+        _wound = first ? MathF.Min(1f, grown) : grown > 0f ? MathF.Min(1f, _wound + Dt / Winding) : 0f;
+        if (first || grown <= 0f) _woundWas = _wound;
     }
 
     // 장이 바뀌면 지금 따라가던 자세에서 새 장까지 다시 네 틱을 센다.
@@ -308,7 +312,6 @@ public sealed class CaptainRags
         for (int i = 0; i < _x.Length; i++)
             if (_pinned[i] == 0) _v[i] -= jolt * Shoved[_rig.Groups[i]];
         if (_blast > .02f) Burst();
-        if (CaptainBody.Spreads(_frame)) Spread();
         Span<Vector3> ends = stackalloc Vector3[_limb.Length];
         for (int cut = 1; cut <= Cuts; cut++)
         {
@@ -354,11 +357,11 @@ public sealed class CaptainRags
         }
     }
 
-    // 가죽과 머리칼은 길이가 정해져 있다. 세게 휘둘려도 늘어나거나 막대처럼 옆으로 뻗지 않는다. 늦은 가죽은 풀려 나오는 동안만 길다.
+    // 가죽과 머리칼은 길이가 정해져 있다. 세게 휘둘려도 늘어나거나 막대처럼 옆으로 뻗지 않는다.
     private void Keep(int i, int root)
     {
         float aside = _leash[i].Aside;
-        Rein(_x, i, root >= 0);
+        Rein(_x, i);
         if (root < 0) return;
         var flat = new Vector2(_x[i].X - _x[root].X, _x[i].Y - _x[root].Y);
         if (flat.Length() is var wide && wide <= aside) return;
@@ -366,12 +369,12 @@ public sealed class CaptainRags
         (_x[i].X, _x[i].Y) = (_x[root].X + flat.X, _x[root].Y + flat.Y);
     }
 
-    private void Rein(Span<Vector3> at, int i, bool hair)
+    private void Rein(Span<Vector3> at, int i)
     {
         var (up, length, _, _) = _leash[i];
         if (up < 0) return;
         var d = at[i] - at[up];
-        float far = d.Length(), most = length * (Stretch + (hair ? 0f : 4f * _much));
+        float far = d.Length(), most = length * Stretch;
         if (far > most) at[i] = at[up] + d * (most / far);
     }
 
@@ -390,22 +393,6 @@ public sealed class CaptainRags
         _blast *= .62f;
     }
 
-    // 꼭대기에서 종이 멎은 동안 말려 있던 명부 가죽 두 장이 가로대의 양쪽으로 펼쳐진다.
-    private void Spread()
-    {
-        var side = _hold[2].X;
-        for (int sheet = 0; sheet < 2; sheet++)
-        {
-            var s = _rig.Sheets[sheet];
-            for (int r = 1; r < s.Rows; r++)
-                for (int c = 0; c < s.Columns; c++)
-                {
-                    float v = r / (s.Rows - 1f), u = c / (s.Columns - 1f) * 2f - 1f;
-                    _v[s.First + r * s.Columns + c] += (side * (u * 34f) + new Vector3(0f, 0f, 15f)) * v;
-                }
-        }
-    }
-
     // 등에 세운 깃대의 가죽은 펄럭여도 가로대 위로 넘어가지 않는다.
     private void Under(ref Vector3 p)
     {
@@ -414,61 +401,7 @@ public sealed class CaptainRags
         if (over > 0f) p -= hold.Z * over;
     }
 
-    // 끌어 쓸기의 둘째 타: 말린 가죽이 길게 풀리며 머리 위로 넘어와 앞 바닥을 친다. 길은 CaptainBody.Lash 가 정하고, 끝나면 물리가 도로 감는다.
-    private void Unroll(bool first)
-    {
-        int at = _frame - CaptainBody.Drag.Start + (int)MathF.Round(CaptainBody.Drag.From / CaptainBody.F);
-        bool sweeping = _frame >= CaptainBody.Drag.Start && _frame < CaptainBody.Drag.Start + CaptainBody.Drag.Count && at >= 0;
-        if (first || !sweeping) _lash = -1f;
-        _much = 0f;
-        if (first || !sweeping || _lash >= CaptainBody.LashTo) return;
-        // 보이는 장보다 앞서 가지 않는다. 얼거나 느려지면 가죽도 함께 기다린다. 친 뒤에는 맞힌 자세로 멎어 있어도 끝까지 쓸려 나간다.
-        _lash = MathF.Max(0f, _lash) + Dt / CaptainBody.F;
-        if (at < 6) _lash = MathF.Min(_lash, at + 1f);
-        float much = Ramp((_lash - CaptainBody.LashFrom) / 1.3f) * (1f - Ramp((_lash - 8.6f) / (CaptainBody.LashTo - 8.6f)));
-        if (much <= 0f) return;
-        _much = much;
-        var turn = KnightBone.Yaw(_yaw);
-        for (int sheet = 0; sheet < 2; sheet++)
-        {
-            var s = _rig.Sheets[sheet];
-            // 두 장이 조금 엇갈려 떨어진다.
-            var tip = CaptainBody.Lash(_lash - .3f * sheet);
-            var middle = Vector3.Zero;
-            int pins = Array.IndexOf(_pins, s.First);          // 꿰맨 줄의 점은 나란히 있다
-            for (int c = 0; c < s.Columns; c++) middle += _pin[pins + c] / s.Columns;
-            var end = turn.Turn(tip) with { Z = MathF.Max(tip.Z, 1f) };
-            // 허리가 위로 부푼 호. 끝이 떨어질수록 펴진다.
-            var bow = Vector3.Lerp(middle, end, .5f) + new Vector3(0f, 0f, 10f + .42f * MathF.Max(0f, end.Z - 4f));
-            var flat = end - middle;
-            var side = MathX.NormalizeOr(new Vector2(-flat.Y, flat.X), Vector2.UnitX);
-            for (int r = 1; r < s.Rows; r++)
-            {
-                // 둘째 단계의 가로대는 짧아져 꿰맨 너비가 좁다. 풀려 나가며 제 너비로 펴지고, 비틀리며 물결쳐 막대나 날붙이로 보이지 않는다. 찢어진 아랫단은 뭉툭하게 벌어진다.
-                float down = r / (s.Rows - 1f), torn = Ramp((down - .70f) / .30f), wide = float.Lerp(1f, 1.35f, Ramp(down * 2.2f)) * (1f + .25f * torn);
-                for (int c = 0; c < s.Columns; c++)
-                {
-                    // 뒤쪽 장은 짧고, 올마다 끝나는 데와 처지는 만큼이 다르다.
-                    float frayed = StableHash.ToUnit(StableHash.Of((uint)c, (uint)sheet, 71u)), v = down * (sheet == 0 ? 1f : .84f) - .15f * frayed * torn;
-                    var line = (1f - v) * (1f - v) * middle + 2f * v * (1f - v) * bow + v * v * end - new Vector3(0f, 0f, (9f * sheet + 7f * frayed) * torn);
-                    int i = s.First + r * s.Columns + c;
-                    var across = _pin[pins + c] - middle;
-                    float half = across.Length() * MathF.Sign(c - (s.Columns - 1) * .5f);
-                    var spread = Vector3.Lerp(across, new Vector3(side * half, .85f * half * MathF.Sin(v * 4.5f + _lash * .9f + sheet)), Ramp(v * 2f)) * wide;
-                    var to = line + spread + new Vector3(0f, 0f, 3.6f * MathF.Sin(v * 8f - _lash * 1.9f + sheet * 1.7f) * v * (1.2f - v));
-                    to.Z = MathF.Max(to.Z, .5f - _lift);
-                    var now = Vector3.Lerp(_x[i], to, much);
-                    _v[i] = Vector3.Lerp(_v[i], Vector3.Clamp((now - _was[i]) / Dt, new(-260f), new(260f)), much);
-                    _x[i] = now;
-                }
-            }
-        }
-    }
-
     private static float Ramp(float u) => Math.Clamp(u, 0f, 1f) is var t ? t * t * (3f - 2f * t) : 0f;
-
-    /// <summary>늦은 가죽이 넘어오고 있는 시각(장). 아니면 음수다.</summary>
-    public float Lashing => _lash;
 
     // ── 보이는 것 ─────────────────────────────────────────────
 
@@ -549,8 +482,24 @@ public sealed class CaptainRags
                 // 머리칼은 난 자리와 함께 옮겨지기만 한다. 고개를 따라 돌리면 한 장 만에 젖혀질 때 뿔처럼 선다.
                 to[i] = g == Hair ? p + (to[root] - Vector3.Lerp(_was[root], _x[root], mix)) * _rig.Follow[i] : Vector3.Lerp(p, moved[Math.Max(0, Array.IndexOf(Bones, bone == CaptainBody.Beam ? CaptainBody.Pole : bone))].At(p), _rig.Follow[i]);
                 IsellaRags.Clear(_rig, ref to[i], _blocks[g], ends, .22f);
-                Rein(to, i, g == Hair);          // 몸이 한 장 만에 크게 움직여도 난 자리에서 늘어나지 않는다
+                Rein(to, i);          // 몸이 한 장 만에 크게 움직여도 난 자리에서 늘어나지 않는다
                 if (g == Hair) to[i].Z = MathF.Min(to[i].Z, to[root].Z + Risen);
+            }
+        }
+        if (_wound > 0f) Wind(float.Lerp(_woundWas, _wound, mix), turn * bones[CaptainBody.Pole], turn.At(bones[CaptainBody.Gong].T), to);
+    }
+
+    // 명부 가죽을 자루에 감으며 종 속으로 끌어들인다. 꿰맨 데가 먼저 들어가고 찢어진 아랫단이 끌려 들어간다. 다 들어간 가죽은 종 안의 한 점이라 보이지 않는다.
+    private void Wind(float gone, in KnightBone pole, Vector3 into, Span<Vector3> to)
+    {
+        for (int sheet = 0; sheet < 2; sheet++)
+        {
+            var s = _rig.Sheets[sheet];
+            for (int r = 0; r < s.Rows; r++)
+            {
+                float u = Ramp(gone * 1.6f - .6f * r / (s.Rows - 1f));
+                var round = Quaternion.CreateFromAxisAngle(pole.Z, 4f * u);
+                for (int i = s.First + r * s.Columns; i < s.First + (r + 1) * s.Columns; i++) to[i] = into + Vector3.Transform(to[i] - into, round) * (1f - u);
             }
         }
     }

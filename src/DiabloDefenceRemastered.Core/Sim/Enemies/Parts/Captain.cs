@@ -15,7 +15,7 @@ public sealed record CaptainParams
     public float FlailDamage { get; init; } = 11f;
     public float BellDamage { get; init; } = 6f;
     public float SweepDamage { get; init; } = 11f;
-    public float LashDamage { get; init; } = 5f;
+    public float RubbleDamage { get; init; } = 5f;
     public float LungeDamage { get; init; } = 11f;
     public float SpringDamage { get; init; } = 15f;
     /// <summary>공격 뒤 걷기만 하는 시간과, 깃대를 뽑은 뒤의 그 시간.</summary>
@@ -125,7 +125,7 @@ public sealed partial class Captain(CaptainParams p) : IAbilityPart, IPositionin
     public const float LungeSpeed = 320f, RunOver = 90f, RunMost = 420f, RunHalf = 20f, RunTip = 30f;
     // 못박기와 튀어 찍기. 못박기는 곧게 솟아(Rise) 꼭대기에서 옮겨 가고 곧게 떨어진다(Fall).
     public const float NailLock = .70f, NailRise = .90f, NailFall = 1.25f, NailRadius = 46f;
-    public const float SpringLock = .55f, SpringRadius = 50f, LeapMost = 300f, BareLeap = 420f, LeapShort = 26f;
+    public const float SpringLock = .55f, SpringRadius = 70f, LeapMost = 300f, BareLeap = 420f, LeapShort = 26f;
     // 병사 추
     public const float SwingTime = .55f, SwingNear = 110f, SwingFar = 220f, SwingHit = 22f, SwingHalf = 100f * MathX.DegToRad, SwingDrop = .2f;
     // 점호
@@ -133,7 +133,7 @@ public sealed partial class Captain(CaptainParams p) : IAbilityPart, IPositionin
     // 대답
     public const float NailEvery = .30f, ShoutReach = 200f, ShoutPush = 80f, DrawTime = 1f;
     // 끌어 쓸기
-    public const float SweepReach = 120f, SweepStride = 40f, LashAfter = .40f, LashNear = 80f, LashFar = 150f;
+    public const float SweepReach = 140f, SweepStride = 40f, RubbleAfter = .40f, RubbleNear = 80f, RubbleFar = 150f;
     /// <summary>종 망치가 바닥이나 벽을 찧는 때. 쓸고 지나간 뒤(친 뒤 초), 깃대에 막 엉긴 종이 처음 떨어질 때(외친 뒤 초), 헛나간 내달리기에서 몸을 앞질러 처박힐 때와 벽을 칠 때(멎은 뒤 초). 화면이 흔들릴 뿐이고 판정은 없다.</summary>
     public const float SweepBite = .155f, DrawBite = .833f, TripBite = .2f, RamBite = .133f;
     // 사슬 비키기
@@ -169,8 +169,8 @@ public sealed partial class Captain(CaptainParams p) : IAbilityPart, IPositionin
     /// <summary>셈 베기는 타마다 시계를 새로 센다. 첫 타는 턱 하나마다 늦고 그다음은 <see cref="CutNext"/>마다 온다.</summary>
     public static float Windup(in ActionState a) => a.Stage != Cut ? Windup(a.Stage) : a.Count > 0 ? CutNext : CutFirst + CutPerJaw * MathF.Max(0, a.Sub - 1);
 
-    /// <summary>마지막 판정이 끝나는 때. 메치기는 마지막 부하가 떨어지는 때(셋이면 세 번째, 하나면 두 번째 박자)이고, 병사 추는 휘두르기가, 끌어 쓸기는 늦게 온 가죽이 끝나는 때다.</summary>
-    public static float Ends(in ActionState a) => Windup(a) + (a.Stage switch { Slam => a.Sub == 1 ? SlamBeat : 2f * SlamBeat, Flail => SwingTime, Sweep => LashAfter, _ => 0f });
+    /// <summary>마지막 판정이 끝나는 때. 메치기는 마지막 부하가 떨어지는 때(셋이면 세 번째, 하나면 두 번째 박자)이고, 병사 추는 휘두르기가, 끌어 쓸기는 튄 바닥돌이 떨어지는 때다.</summary>
+    public static float Ends(in ActionState a) => Windup(a) + (a.Stage switch { Slam => a.Sub == 1 ? SlamBeat : 2f * SlamBeat, Flail => SwingTime, Sweep => RubbleAfter, _ => 0f });
 
     /// <summary>마지막 판정 뒤의 빈틈. 셈 베기의 마지막 타가 아닌 타에는 없고, 메치기는 던진 부하가 적을수록 짧다.</summary>
     public static float Recovery(byte stage, int men = Chains) => stage switch
@@ -605,9 +605,9 @@ public sealed partial class Captain(CaptainParams p) : IAbilityPart, IPositionin
                 Tread(ctx, ref a, was, now, SweepStride);
                 if (strikes) s.Landed = Touches(ctx, a.Dir, 0f, SweepReach, WideHalf) && Strike(ctx, p.SweepDamage, a.Dir, 0f);
                 if (Passed(windup + SweepBite)) ctx.World.Presentation.Shake(new ShakeEvent(ctx.Tick, 3f, .2f));
-                if (!Passed(windup + LashAfter)) break;
-                s.Landed |= Touches(ctx, a.Dir, LashNear, LashFar, WideHalf) && Strike(ctx, p.LashDamage, a.Dir, 0f);
-                Cue(ctx, "lash");
+                if (!Passed(windup + RubbleAfter)) break;
+                s.Landed |= Touches(ctx, a.Dir, RubbleNear, RubbleFar, WideHalf) && Strike(ctx, p.RubbleDamage, a.Dir, 0f);
+                Cue(ctx, "rubble");
                 Close(s, ref a);
                 break;
             case Halt or Wall:
@@ -891,9 +891,9 @@ public sealed partial class Captain(CaptainParams p) : IAbilityPart, IPositionin
                 return true;
             case Sweep:
                 from = to = e.Pos + Gravedigger.OnFloor(a.Dir, a.DashLength < 0f ? Math.Clamp(floor - CutStand, 0f, SweepStride) : Strode(a, strike) - Strode(a, a.T));
-                reach = (a.T < strike ? SweepReach : LashFar) / squash + heroRadius;
-                if (a.T >= strike) time = strike + LashAfter - a.T;
-                return angle < WideHalf + .3f && (a.T < strike || floor > LashNear - heroRadius);
+                reach = (a.T < strike ? SweepReach : RubbleFar) / squash + heroRadius;
+                if (a.T >= strike) time = strike + RubbleAfter - a.T;
+                return angle < WideHalf + .3f && (a.T < strike || floor > RubbleNear - heroRadius);
             case Lunge when a.T >= Lock(a):
                 to = e.Pos + Gravedigger.OnFloor(a.Dir, a.T < strike ? MathF.Min(floor + RunOver, RunMost) : MathF.Max(0f, a.DashLength - s.Run));
                 reach = RunHalf + heroRadius;

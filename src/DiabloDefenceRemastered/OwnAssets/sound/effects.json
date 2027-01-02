@@ -740,24 +740,6 @@
       "channels": 1
     },
     {
-      "path": "own/sound/effects/captain_lash1.wav",
-      "samples": 14994,
-      "rate": 44100,
-      "channels": 1
-    },
-    {
-      "path": "own/sound/effects/captain_lash2.wav",
-      "samples": 14994,
-      "rate": 44100,
-      "channels": 1
-    },
-    {
-      "path": "own/sound/effects/captain_lash3.wav",
-      "samples": 14994,
-      "rate": 44100,
-      "channels": 1
-    },
-    {
       "path": "own/sound/effects/captain_last.wav",
       "samples": 31752,
       "rate": 44100,
@@ -832,6 +814,24 @@
     {
       "path": "own/sound/effects/captain_reap.wav",
       "samples": 24696,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/effects/captain_rubble1.wav",
+      "samples": 26460,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/effects/captain_rubble2.wav",
+      "samples": 26460,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/effects/captain_rubble3.wav",
+      "samples": 26460,
       "rate": 44100,
       "channels": 1
     },

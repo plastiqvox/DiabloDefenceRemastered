@@ -107,7 +107,7 @@ public sealed class SoundRouter(GameDefs defs)
                     "cut" => UiKeys.CaptainCut,
                     "last_cut" => UiKeys.CaptainLast,
                     "sweep" => UiKeys.CaptainSweep,
-                    "lash" => UiKeys.CaptainLash,
+                    "rubble" => UiKeys.CaptainRubble,
                     "lunge" => UiKeys.CaptainLunge,
                     "ram" => UiKeys.CaptainRam,
                     "leap" => UiKeys.CaptainLeap,
@@ -648,8 +648,8 @@ public static class UiKeys
     public const string GraveDirt = "grave_dirt", GraveDelve = "grave_delve", GraveHook = "grave_hook", GraveCatch = "grave_catch", GraveLoose = "grave_loose", GraveBand = "grave_band", GraveLamp = "grave_lamp";
     /// <summary>해골 대장: 모든 타격을 알리는 턱 소리 · 걸을 때 잘게 부딪히는 이와 틀어막은 종.</summary>
     public const string CaptainSnap = "captain_snap", CaptainChatter = "captain_chatter", CaptainClonk = "captain_clonk";
-    /// <summary>베기 · 몸이 끌려가는 마지막 베기 · 종 망치로 끌어 쓸기 · 늦게 따라온 명부 가죽 · 내달리기 · 솟구침 · 내리찍기.</summary>
-    public const string CaptainCut = "captain_cut", CaptainLast = "captain_last", CaptainSweep = "captain_sweep", CaptainLash = "captain_lash", CaptainLunge = "captain_lunge", CaptainLeap = "captain_leap", CaptainLand = "captain_land", CaptainDrop = "captain_drop";
+    /// <summary>베기 · 몸이 끌려가는 마지막 베기 · 종 망치로 끌어 쓸기 · 그때 튄 바닥돌 · 내달리기 · 솟구침 · 내리찍기.</summary>
+    public const string CaptainCut = "captain_cut", CaptainLast = "captain_last", CaptainSweep = "captain_sweep", CaptainRubble = "captain_rubble", CaptainLunge = "captain_lunge", CaptainLeap = "captain_leap", CaptainLand = "captain_land", CaptainDrop = "captain_drop";
     /// <summary>사슬 메치기: 미늘창을 꽂고 사슬을 어깨에 멤 · 메침 · 떨어지는 부하의 내려찍기 · 부하가 도끼를 듦 · 부하의 도끼질.</summary>
     public const string CaptainGather = "captain_gather", CaptainHurl = "captain_hurl", CaptainSlam = "captain_slam", CaptainAxe = "captain_axe", CaptainChop = "captain_chop";
     /// <summary>부하를 휘두름 · 그 부하가 벽에 부서짐 · 점호의 종 · 부하들의 찌르기 · 턱을 거둠 · 갈비뼈에 검 · 입의 못이 빠짐 · 대답 · 사슬에 끌려 비킴 · 비키기 전에 그 사슬이 팽팽해짐.</summary>
@@ -783,7 +783,7 @@ public static class UiKeys
         BurningStep, BurningFuse, GuardBlock, ZombieGrab, GraveFlight, LancePass, DevourHeal, DeathDefiance,
         LavaIgnition, MorgDoor, SwampRise, SwampStep,
         ArkenShift, ArkenCharge, ArkenLaunch, TendrilPulse, ArkenEye, VenomSlosh, LarvaSpawn, LarvaCrawl, EggLand, EggHatch, EggHit, EggBurst, GraveChain, GraveDirt, GraveDelve, GraveHook, GraveCatch, GraveLoose, GraveBand, GraveLamp, BrideWeep, RallyArmor,
-        CaptainSnap, CaptainCut, CaptainLast, CaptainSweep, CaptainLash, CaptainLunge, CaptainLeap, CaptainLand, CaptainDrop, CaptainGather, CaptainHurl, CaptainSlam, CaptainAxe, CaptainChop, CaptainHaul, CaptainFlail, CaptainCrush, CaptainBell, CaptainStab, CaptainReap, CaptainJaw, CaptainNail, CaptainAnswer, CaptainHop, CaptainTaut, CaptainChatter, CaptainClonk,
+        CaptainSnap, CaptainCut, CaptainLast, CaptainSweep, CaptainRubble, CaptainLunge, CaptainLeap, CaptainLand, CaptainDrop, CaptainGather, CaptainHurl, CaptainSlam, CaptainAxe, CaptainChop, CaptainHaul, CaptainFlail, CaptainCrush, CaptainBell, CaptainStab, CaptainReap, CaptainJaw, CaptainNail, CaptainAnswer, CaptainHop, CaptainTaut, CaptainChatter, CaptainClonk,
         CaptainRam, CaptainHeave, CaptainSlip, CaptainRake, CaptainStomp, CaptainGallop, CaptainTug, CaptainFree, CaptainSet, CaptainPound, CaptainSlump, CaptainForm, CaptainPluck,
         MordenSweep, MordenJump, MordenBrace, MordenRoar, MordenSpit, MordenGather, MordenCharge, MordenDive, MordenRise, MordenBreach, MordenPour,
         IsellaFan, IsellaRedraw, IsellaIncoming, IsellaVanish, IsellaFall, IsellaCut, IsellaLand, IsellaBurst, IsellaPhase,

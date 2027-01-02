@@ -14,7 +14,7 @@ namespace DiabloDefenceRemastered.Rendering;
 /// 해골 대장의 실시간 3D 몸(2027-01-01). 그리는 법은 무덤지기(<see cref="GraveFleshArt"/>)와 같다. 몸은 여덟 방향으로 끊고 <see cref="CaptainBody"/> 의 장마다 자세 하나만 보이고,
 /// 명부 가죽·외투·머리카락·사슬·종·턱·못은 <see cref="CaptainRags"/> 가 틱마다 풀어 이어서 움직인다.
 /// 입 안과 명부의 빛은 다음 타격을 알리므로 장에 묶지 않고 시뮬레이션 시계를 그대로 따른다.
-/// 깃대를 뽑으면 미늘창과 큰 사슬, 못과 턱은 그 자리의 바닥에 남는다(<see cref="Relics"/>).
+/// 깃대를 뽑으면 명부 가죽은 종 속으로 말려 들어가고, 미늘창과 큰 사슬, 못과 턱은 그 자리의 바닥에 남는다(<see cref="Relics"/>).
 /// </summary>
 internal sealed class CaptainFleshArt : IDisposable
 {
@@ -359,7 +359,6 @@ internal sealed class CaptainFleshArt : IDisposable
         _fx.Parameters["Lean"].SetValue(lean);
         _fx.Parameters["Painted"].SetValue(_paint[rags.Column]);
         _fx.Parameters["Tally"].SetValue(new XnaVector4(life.Signs.Lines, life.Signs.Line, CaptainBody.LineFirst, CaptainBody.LineStep));
-        _fx.Parameters["Since"].SetValue((float)life.Signs.From);
         for (int skin = 0; skin < IsellaRig.Skins; skin++)
         {
             _fx.CurrentTechnique = _fx.Techniques[skin == 0 ? "Roster" : "Paint"];
@@ -510,9 +509,9 @@ internal sealed class CaptainFleshArt : IDisposable
     /// <summary>지금 보이는 장. 그리지 않았으면 −1.</summary>
     public int Shown(uint key) => Find(key) is { } life ? life.Rags.Frame : -1;
 
-    /// <summary>다음 타격을 알리는 빛: 입과 명부의 자리, 그 세기(0~1).</summary>
-    public (Spot Mouth, Spot Roll, float Power)? Call(uint key, float zoom) =>
-        Find(key) is { } life && MathF.Max(life.Signs.Mouth, life.Signs.Line) is > .01f ? (life.Mouth * zoom, life.Roll * zoom, life.Signs.Mouth) : null;
+    /// <summary>다음 타격을 알리는 빛: 입과 명부의 자리(명부가 꺼져 있으면 null), 그 세기(0~1).</summary>
+    public (Spot Mouth, Spot? Roll, float Power)? Call(uint key, float zoom) =>
+        Find(key) is { } life && MathF.Max(life.Signs.Mouth, life.Signs.Line) is > .01f ? (life.Mouth * zoom, life.Signs.Lines > 0 ? life.Roll * zoom : null, life.Signs.Mouth) : null;
 
     private void Clear()
     {

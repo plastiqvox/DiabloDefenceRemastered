@@ -118,7 +118,7 @@ public sealed class ArtServices : IArtServices, IDisposable
     private static readonly string[] RendererFiles =
     [
         Rendering.InfernoArt.TextureFile,
-        Rendering.GraveArt.SkullFile, Rendering.GraveHookArt.File, Rendering.GraveDirtArt.File,
+        Rendering.GraveArt.SkullFile, Rendering.GraveHookArt.File, Rendering.GraveDirtArt.File, Rendering.GraveDirtArt.RubbleFile,
         Rendering.PoisonCloudArt.TextureFile,
         Rendering.OssuaryPose.Troops, Rendering.OssuaryPose.Wounds, Rendering.OssuaryPose.Motion,
         Rendering.OssuaryPose.Heavy, Rendering.OssuaryPose.Stride,

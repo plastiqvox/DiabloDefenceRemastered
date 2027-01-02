@@ -385,7 +385,7 @@
     { "id": "snd_captain_cut", "files": ["own/sound/effects/captain_cut1.wav", "own/sound/effects/captain_cut2.wav", "own/sound/effects/captain_cut3.wav"], "category": "monster", "volume": 1.0, "avoid_repeat": true, "pitch_jitter": 0.035, "min_interval": 0.2, "max_instances": 2 },
     { "id": "snd_captain_last", "files": ["own/sound/effects/captain_last.wav"], "category": "monster", "volume": 1.1, "min_interval": 0.3, "max_instances": 2 },
     { "id": "snd_captain_sweep", "files": ["own/sound/effects/captain_sweep.wav"], "category": "monster", "volume": 1.25, "min_interval": 0.3, "max_instances": 2 },
-    { "id": "snd_captain_lash", "files": ["own/sound/effects/captain_lash1.wav", "own/sound/effects/captain_lash2.wav", "own/sound/effects/captain_lash3.wav"], "category": "monster", "volume": 1.1, "avoid_repeat": true, "min_interval": 0.2, "max_instances": 2 },
+    { "id": "snd_captain_rubble", "files": ["own/sound/effects/captain_rubble1.wav", "own/sound/effects/captain_rubble2.wav", "own/sound/effects/captain_rubble3.wav"], "category": "monster", "volume": 1.1, "avoid_repeat": true, "min_interval": 0.2, "max_instances": 2 },
     { "id": "snd_captain_lunge", "files": ["own/sound/effects/captain_lunge.wav"], "category": "monster", "volume": 1.0, "min_interval": 0.3, "max_instances": 2 },
     { "id": "snd_captain_leap", "files": ["own/sound/effects/captain_leap.wav"], "category": "monster", "volume": 1.0, "min_interval": 0.3, "max_instances": 2 },
     { "id": "snd_captain_land", "files": ["own/sound/effects/captain_land.wav"], "category": "monster", "volume": 1.15, "min_interval": 0.3, "max_instances": 2 },

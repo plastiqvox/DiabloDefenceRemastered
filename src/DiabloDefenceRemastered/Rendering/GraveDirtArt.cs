@@ -19,6 +19,13 @@ internal sealed class GraveDirtArt
     // 포물선을 그리는 흙덩이. 바닥에 닿으면 조금 구르다 Stay 초 뒤에 사라진다.
     private readonly record struct Clod(float Born, Vector2 Foot, Vector2 Go, float Lift, float Up, float Radius, float Spin, float Stay, uint Key);
 
+    // 깨져 튀는 바닥돌. 구르며 날아가 두 번 튀고 누운 채 Stay 초 남는다. Row 는 구르는 축이 다른 그림의 줄, Halves 는 눕기까지 도는 반 바퀴 수(뒤로 구르면 음수)다.
+    private readonly record struct Rubble(float Born, Vector2 Foot, Vector2 Go, float Up, float Radius, float Stay, int Row, int Halves)
+    {
+        public float Fly => 2f * Up / Heavy;
+        public float Rest => Fly * (1f + Bounce + Bounce * Bounce);
+    }
+
     // 밀려 나가며 퍼지는 먼지. Behind 는 몸보다 뒤쪽 땅에서 인 것으로, 유닛 층에서 그려 몸이 가린다.
     private readonly record struct Puff(float Born, Vector2 Foot, Vector2 Go, float Lift, float Rise, float Size, float Grow, float Life, float Alpha, bool Behind);
 
@@ -39,8 +46,12 @@ internal sealed class GraveDirtArt
 
     /// <summary>흙덩이 다섯, 돌 둘, 뼛조각 하나(<c>art-previews/…/gravedigger-3d-1231/model/clods.py</c>). 한 칸이 32화소고 덩이의 반지름은 12화소다.</summary>
     public const string File = "own/monsters/grave_clods.png";
-    private const int Cell = 32, Haze = -1;
-    private const float CellRadius = 12f;
+    /// <summary>부서진 바닥돌 여섯 줄이 한 바퀴 구르는 열여섯 장(<c>art-previews/…/captain-3d-0101/model/rubble.py</c>). 한 칸이 64화소고 돌의 반지름은 26화소다.</summary>
+    public const string RubbleFile = "own/monsters/rubble.png";
+    private const int Cell = 32, Haze = -1, Stones = 100, StoneCell = 64, StoneRows = 6, StoneTurns = 16;          // Stones 부터는 돌이고, 나머지가 줄이다
+    /// <summary>돌이 떨어지는 빠르기(px/s²). 흙보다 빠르다.</summary>
+    public const float Heavy = 1100f;
+    private const float CellRadius = 12f, StoneRadius = 26f, Bounce = .36f, Drag = .45f;          // 튀어 오르는 빠르기와 나아가는 빠르기가 바닥에 닿을 때마다 남는 몫
 
     private const float Gravity = 620f, Fade = .22f, F = GraveBody.F;
     /// <summary>불티와 불꽃이 떨어지는 빠르기(px/s²).</summary>
@@ -53,12 +64,14 @@ internal sealed class GraveDirtArt
 
     private readonly List<Digger> _diggers = [];
     private readonly List<Clod> _clods = [];
+    private readonly List<Rubble> _rubble = [];
     private readonly List<Puff> _puffs = [];
     private readonly List<Shard> _shards = [];
     private readonly List<(Vector2 Foot, float Rise, float Clock, uint Key)> _mounds = [];
     private readonly Vector2[] _inner = new Vector2[64], _outer = new Vector2[64];
     private readonly float[] _along = new float[64], _lifts = new float[64], _powers = new float[64], _faces = new float[64];
     private World? _world;
+    private float _settled;
 
     public List<Lump> Lumps { get; } = [];
 
@@ -70,6 +83,7 @@ internal sealed class GraveDirtArt
             _world = world;
             _diggers.Clear();
             _clods.Clear();
+            _rubble.Clear();
             _puffs.Clear();
             _shards.Clear();
         }
@@ -372,6 +386,16 @@ internal sealed class GraveDirtArt
     public void Drop(float clock, Vector2 foot, Vector2 go, float lift, float up, float radius, float stay, uint key) =>
         _clods.Add(new(clock, foot, go, MathF.Max(0f, lift), up, radius, 5f + 9f * StableHash.ToUnit(key), stay, key));
 
+    /// <summary>깨진 바닥돌 하나를 <paramref name="land"/>에 떨어지게 튀긴다. 그 뒤로 조금 더 튀며 구른다.</summary>
+    public void Break(float clock, Vector2 foot, Vector2 land, float up, float radius, float stay, uint key)
+    {
+        var go = (land - foot) * (Heavy / (2f * up));
+        // 날아가는 쪽으로 앞구르기를 하는 줄을 고른다. 반 바퀴 떨어진 축은 거꾸로 돌린다.
+        float axis = MathF.Atan2(-go.Y * FacingMath.IsoYScale, go.X) / MathF.PI * StoneRows + StoneRows * .5f + (key % 3u) - 1f;
+        int row = (int)MathF.Round(axis), half = (int)MathF.Floor(row / (float)StoneRows), turns = 2 + (int)(key / 3u % 4u);
+        _rubble.Add(new(clock, foot, go, up, radius, stay, row - half * StoneRows, half % 2 == 0 ? turns : -turns));
+    }
+
     public void Dust(float clock, Vector2 foot, Vector2 go, float lift, float rise, float size, float grow, float life, float power, bool behind) =>
         _puffs.Add(new(clock, foot, go, lift, rise, size, grow, life, power, behind));
 
@@ -397,6 +421,32 @@ internal sealed class GraveDirtArt
             }
         }
         _mounds.Clear();
+        for (int i = _rubble.Count - 1; i >= 0; i--)
+        {
+            var r = _rubble[i];
+            float age = clock - r.Born, rest = age - r.Rest;
+            if (age < -.1f || rest > r.Stay + Fade)
+            {
+                _rubble.RemoveAt(i);
+                continue;
+            }
+            if (age < 0f) continue;
+            float went = 0f, left = age, up = r.Up, pace = 1f, lift = 0f;
+            for (int hop = 0; hop < 3 && left > 0f; hop++)
+            {
+                float fly = 2f * up / Heavy, t = MathF.Min(left, fly);
+                went += pace * t;
+                lift = left < fly ? (up - Heavy * .5f * t) * t : 0f;
+                (left, up, pace) = (left - fly, up * Bounce, pace * Drag);
+            }
+            var foot = r.Foot + r.Go * went;
+            // 처음 떨어진 자리에서 먼지가 낮게 인다.
+            if (_settled - r.Born < r.Fly && age >= r.Fly && r.Radius > 3.5f) _puffs.Add(new(clock, r.Foot + r.Go * r.Fly, r.Go * .12f, 1f, 5f, r.Radius * 1.5f, r.Radius * 2.6f, .3f, .3f, true));
+            // 처음에는 빠르게, 튀며 느리게 돌다 바닥에 누운 장에서 멎는다.
+            float u = Math.Clamp(age / r.Rest, 0f, 1f), turn = MathF.PI * r.Halves * (1f - MathF.Pow(1f - u, 1.6f));
+            Lumps.Add(new(foot, lift, r.Radius, turn, Math.Clamp((r.Stay + Fade - rest) / Fade, 0f, 1f), Stones + r.Row));
+        }
+        _settled = clock;
         foreach (var p in _puffs)
             if (p.Behind && Spread(p, clock) is { } haze) Lumps.Add(haze);
         for (int i = _clods.Count - 1; i >= 0; i--)
@@ -416,7 +466,7 @@ internal sealed class GraveDirtArt
     }
 
     /// <summary>덩이 하나와 그 그림자. 유닛 층에서 부르므로 방의 빛과 앞뒤 순서를 그대로 받는다.</summary>
-    public static void DrawLump(SpriteBatch batch, Primitives prim, Texture2D sheet, in Lump lump, bool room)
+    public static void DrawLump(SpriteBatch batch, Primitives prim, Texture2D sheet, Texture2D? rubble, in Lump lump, bool room)
     {
         float depth = room ? Math.Clamp((lump.Foot.Y + 1f) / 4096f, 1e-5f, 1f) : 0f;
         if (lump.Kind == Haze)
@@ -426,6 +476,14 @@ internal sealed class GraveDirtArt
         }
         float high = Math.Clamp(lump.Lift / 40f, 0f, 1f), wide = lump.Radius * (2.9f + 1.6f * high);
         batch.Draw(prim.Light, lump.Foot.ToXna(), null, Color.Black * (.62f * lump.Alpha * (1f - .7f * high)), 0f, new XnaVector2(prim.Light.Width, prim.Light.Height) * .5f, new XnaVector2(wide / prim.Light.Width, wide * .5f / prim.Light.Height), SpriteEffects.None, depth);
+        if (lump.Kind >= Stones)
+        {
+            if (rubble is null) return;
+            int turn = (int)MathF.Round(lump.Turn / MathF.Tau * StoneTurns) & (StoneTurns - 1);
+            batch.Draw(rubble, (lump.Foot - new Vector2(0f, lump.Lift + lump.Radius * .3f)).ToXna(), new Microsoft.Xna.Framework.Rectangle(turn * StoneCell, (lump.Kind - Stones) * StoneCell, StoneCell, StoneCell), Color.White * lump.Alpha, 0f,
+                new XnaVector2(StoneCell * .5f), lump.Radius / StoneRadius, SpriteEffects.None, depth);
+            return;
+        }
         batch.Draw(sheet, (lump.Foot - new Vector2(0f, lump.Lift + lump.Radius * .35f)).ToXna(), new Microsoft.Xna.Framework.Rectangle(lump.Kind * Cell, 0, Cell, Cell), Color.White * lump.Alpha, lump.Turn, new XnaVector2(Cell * .5f), lump.Radius / CellRadius, SpriteEffects.None, depth);
     }
 

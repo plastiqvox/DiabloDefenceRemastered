@@ -184,7 +184,7 @@ public static class CaptainBody
     {
         var all = new Toil[Frames];
         On(Walk2, Toil.Rake, 9, 10, 11);
-        On(Drag, Toil.Rake, -9, -8, -7, -6, 4, 5, 6);
+        On(Drag, Toil.Rake, -9, -8, -7, -6);
         On(Drag, Toil.Stomp, -2);
         On(Drag, Toil.Tug, 15);
         On(Drag, Toil.Free, 17);
@@ -236,9 +236,6 @@ public static class CaptainBody
     public static float Blast(int frame) =>
         frame == Vault.At(0f) ? 1f : frame == Drag.At(3 * F) ? .7f : frame == Trip.At(3 * F) || frame == Answer.At(26 * F) ? .6f : frame == Crash.At(2 * F) ? .5f : 0f;
 
-    /// <summary>튀어 찍기의 꼭대기에서 명부 가죽이 좌우로 펼쳐지는 장.</summary>
-    public static bool Spreads(int frame) => frame >= Vault.At(-5 * F) && frame <= Vault.At(-2 * F);
-
     private static MordenBody.Clip Yanked(CaptainState s) => s.Late ? s.HopSide < 0 ? SlipL : SlipR : s.HopSide < 0 ? YankL : YankR;
 
     /// <summary>바닥에서 뜬 높이(px). 못박기는 곧게 솟아 꼭대기에 머물렀다가 곧게 떨어지고, 튀어 찍기는 둥글게 넘어간다.</summary>
@@ -260,45 +257,15 @@ public static class CaptainBody
     /// <summary>뛰어오르는 높이와, 사슬에 들린 부하가 뜨는 높이(px).</summary>
     public const float NailHigh = 92f, SpringHigh = 62f, Carried = Captain.LiftHigh;
 
-    // ── 늦게 따라오는 가죽 ──────────────────────────────────
-
-    // 깃대가 앞을 지나 바닥에 걸린 뒤, 말려 있던 명부 가죽이 풀리며 머리 위로 넘어와 여섯 장째에 앞 바닥을 내려치고 오른쪽으로 쓸려 나간다.
-    // 장(깃대가 지나간 때가 0), 방위각(도, 0 이 앞이고 + 가 자기 오른쪽), 발에서 잰 거리, 높이
-    private static readonly (float At, float Angle, float Reach, float High)[] Lashing =
-        [(0f, -44f, 92f, 5f), (1.5f, -30f, 112f, 18f), (3f, -22f, 104f, 60f), (4.3f, -26f, 92f, 88f), (5.2f, -14f, 116f, 62f), (6f, 2f, 143f, 3f), (7f, 46f, 140f, 2f), (8.4f, 92f, 120f, 2f), (10.5f, 116f, 98f, 3f), (13f, 120f, 92f, 3f)];
-    /// <summary>가죽이 풀리기 시작해 도로 감기기까지(장).</summary>
-    public const float LashFrom = .2f, LashTo = 11.5f;
-
-    /// <summary>늦은 가죽의 끝이 있는 자리(몸 좌표의 px).</summary>
-    /// <param name="at">깃대가 지나간 뒤의 장. 사이의 값도 잇는다.</param>
-    public static Vector3 Lash(float at)
-    {
-        int k = 0;
-        while (k < Lashing.Length - 2 && at > Lashing[k + 1].At) k++;
-        float u = Math.Clamp((at - Lashing[k].At) / (Lashing[k + 1].At - Lashing[k].At), 0f, 1f);
-        var (a, b, c, d) = (Lashing[Math.Max(0, k - 1)], Lashing[k], Lashing[k + 1], Lashing[Math.Min(Lashing.Length - 1, k + 2)]);
-        // 마디마다 시간이 달라 기울기를 시간으로 나눠 맞춘다.
-        float Smooth(Func<(float At, float Angle, float Reach, float High), float> pick)
-        {
-            float span = c.At - b.At, from = b.At > a.At ? (pick(c) - pick(a)) / (c.At - a.At) * span : pick(c) - pick(b), to = d.At > c.At ? (pick(d) - pick(b)) / (d.At - b.At) * span : 0f;
-            return pick(b) + u * (from + u * (3f * (pick(c) - pick(b)) - 2f * from - to + u * (2f * (pick(b) - pick(c)) + from + to)));
-        }
-        var (sin, cos) = MathF.SinCos(Smooth(p => p.Angle) * MathF.PI / 180f);
-        float reach = Smooth(p => p.Reach);
-        return new(sin * reach, cos * reach, MathF.Max(2f, Smooth(p => p.High)));
-    }
-
     // ── 신호 ─────────────────────────────────────────────────
 
     /// <summary>다음 타격을 알리는 빛. 평소에는 모두 꺼져 입 안과 명부가 어두운 갈색이다.</summary>
     /// <param name="Mouth">이 사이의 빛(0~1).</param>
     /// <param name="Lines">켜진 명부의 줄 수. 벨 횟수만큼 켜지고 벨 때마다 하나씩 꺼진다.</param>
     /// <param name="Line">켜진 줄의 세기(0~1).</param>
-    /// <param name="From">켜지는 첫 줄. 늦은 가죽은 바닥을 칠 아랫단만 켜진다.</param>
-    public readonly record struct Signs(float Mouth, int Lines, float Line, int From = 0);
+    public readonly record struct Signs(float Mouth, int Lines, float Line);
 
     private const float Waiting = .42f, Fade = .14f, Ember = .50f;
-    private const int Roster = 5, Tail = 3;
 
     /// <param name="t">그 동작의 시각. 틱 사이까지 이어서 넣는다.</param>
     public static Signs Signal(in ActionState a, float t)
@@ -314,14 +281,15 @@ public static class CaptainBody
             return new(glow, done > 0f ? 1 : rows, glow);
         }
         float blow = Captain.Windup(a), left = blow - t;
-        if (a.Stage == Captain.Sweep && left <= 0f) left = blow + Captain.LashAfter - t;          // 깃대가 지나가면 늦게 따라오는 가죽을 다시 알린다
+        if (a.Stage == Captain.Sweep && left <= 0f) left = blow + Captain.RubbleAfter - t;          // 종이 지나가면 튄 바닥돌이 떨어질 때를 다시 알린다
         bool again = a.Stage == Captain.Cut && a.Count > 0 || a.Stage == Captain.Sweep && t >= blow;
         // 종 망치의 공격은 "딱" 하고 켜진 빛이 잠깐 가라앉았다가 치는 순간까지 다시 달아오른다. 감은 힘이 어디까지 찼는지 보인다.
         float flash = a.Stage >= Captain.Sweep && !again ? Swell(left) : Flash(left, again ? Captain.WarnNext : Captain.WarnFirst);
         // 종이 지나간 순간에는 달아오른 빛이 한 번 남았다가 꺼진다.
-        if (again && a.Stage == Captain.Sweep && flash <= 0f && t < blow + Fade) return new(1f - (t - blow) / Fade, 1, 1f - (t - blow) / Fade);
-        // 늦은 가죽이 칠 차례에는 그 아랫단의 줄이 켜진다. 통째로 켜지면 붉게 휜 날붙이로 보인다.
-        if (a.Stage != Captain.Cut) return new(flash, flash <= 0f ? 0 : again ? Roster : 1, flash, again ? Tail : 0);
+        if (again && a.Stage == Captain.Sweep && flash <= 0f && t < blow + Fade) return new(1f - (t - blow) / Fade, 0, 0f);
+        // 명부는 깃대를 뽑을 때 종 속으로 말려 들어갔다. 그 뒤로는 이 사이만 켜진다.
+        if (a.Stage >= Captain.Sweep) return new(flash, 0, 0f);
+        if (a.Stage != Captain.Cut) return new(flash, flash <= 0f ? 0 : 1, flash);
         // 이어 베는 동안에는 남은 줄이 낮게 타고 있다가 다음 타 직전에 확 켜진다.
         int rest = Math.Max(0, a.Sub - a.Count - (left <= 0f ? 1 : 0));
         bool lit = again || left <= Captain.WarnFirst;

@@ -54,7 +54,7 @@ public sealed class EnemyModule : IGameModule
             Positive(c, "flail_damage", p.FlailDamage);
             Positive(c, "bell_damage", p.BellDamage);
             Positive(c, "sweep_damage", p.SweepDamage);
-            Positive(c, "lash_damage", p.LashDamage);
+            Positive(c, "rubble_damage", p.RubbleDamage);
             Positive(c, "lunge_damage", p.LungeDamage);
             Positive(c, "spring_damage", p.SpringDamage);
             Positive(c, "rest", p.Rest);

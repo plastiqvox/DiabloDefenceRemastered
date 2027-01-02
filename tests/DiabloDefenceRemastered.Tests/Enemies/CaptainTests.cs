@@ -311,7 +311,7 @@ public sealed class CaptainTests
     [InlineData(100, 0, false, Captain.Sweep)]
     [InlineData(200, 0, false, Captain.Spring)]
     [InlineData(200, 0, true, Captain.Lunge)]
-    [InlineData(135, 0, true, null)]
+    [InlineData(145, 0, true, null)]
     [InlineData(0, -200, false, Captain.Lunge)]
     [InlineData(0, -215, false, null)]
     public void After_the_answer_three_other_attacks(int dx, int dy, bool sprung, byte? expected) =>
@@ -869,7 +869,8 @@ public sealed class CaptainTests
     [InlineData(false, 0, true)]
     [InlineData(false, 70, false)]
     [InlineData(true, 0, true)]
-    [InlineData(true, 74, false)]
+    [InlineData(true, 74, true)]
+    [InlineData(true, 90, false)]
     public void Leaps_land_where_the_hero_stood(bool late, int step, bool hit)
     {
         var (t, e, s) = Duel(250, men: late ? 0 : 3);
@@ -1019,9 +1020,10 @@ public sealed class CaptainTests
 
     [Theory]
     [InlineData(70, 22f, 10f)]
-    [InlineData(40, 22f, 0f)]       // 안쪽에서는 늦게 온 가죽이 지나간다
-    [InlineData(146, 0f, 10f)]
-    public void The_hide_follows_the_pole(int distance, float pole, float hide)
+    [InlineData(40, 22f, 0f)]       // 안쪽에는 바닥돌이 떨어지지 않는다
+    [InlineData(146, 22f, 10f)]
+    [InlineData(160, 0f, 10f)]      // 종 망치는 안 닿고 더 멀리 튄 바닥돌만 닿는다
+    public void The_torn_floor_falls_after_the_sweep(int distance, float bell, float rubble)
     {
         var (t, e, s) = Duel(100, men: 0);
         Late(e, s);
@@ -1029,12 +1031,12 @@ public sealed class CaptainTests
         e.Action.DashLength = 0f;
         t.PlaceHero(e.Pos + new Vector2(distance, 0));
         Until(t, e, Captain.Sweep, .9f);
-        Assert.Equal(pole, Life - t.Hero.Hp);
+        Assert.Equal(bell, Life - t.Hero.Hp);
         t.Hero.InvulnTime = 0f;
         t.Hero.Hp = Life;
         t.PlaceHero(e.Pos + new Vector2(distance, 0));
         StepUntil(t, () => e.Action.Hit);
-        Assert.Equal(hide, Life - t.Hero.Hp);
+        Assert.Equal(rubble, Life - t.Hero.Hp);
         Assert.False(Captain.Exposed(e));
     }
 

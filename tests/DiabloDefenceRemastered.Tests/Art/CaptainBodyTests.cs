@@ -152,8 +152,11 @@ public sealed class CaptainBodyTests
             var a = Act(stage, 0f);
             float blow = Captain.Windup(a);
             Assert.Equal(0f, CaptainBody.Signal(a, blow - Captain.WarnFirst - .02f).Mouth);
-            Assert.Equal(1, CaptainBody.Signal(a, blow - Captain.WarnFirst + .02f).Lines);
-            Assert.InRange(CaptainBody.Signal(a, blow - Captain.WarnFirst + .02f).Line, .9f, 1f);
+            // 둘째 단계에는 명부가 없어 이 사이만 켜진다.
+            int lines = stage >= Captain.Sweep ? 0 : 1;
+            Assert.Equal(lines, CaptainBody.Signal(a, blow - Captain.WarnFirst + .02f).Lines);
+            Assert.InRange(CaptainBody.Signal(a, blow - Captain.WarnFirst + .02f).Line, .9f * lines, lines);
+            Assert.InRange(CaptainBody.Signal(a, blow - Captain.WarnFirst + .02f).Mouth, .9f, 1f);
             Assert.InRange(CaptainBody.Signal(a, blow - .02f).Mouth, .7f, 1f);
         }
         for (int blows = 1; blows <= Captain.MostJaws + 1; blows++)
@@ -177,11 +180,51 @@ public sealed class CaptainBodyTests
             Assert.True(CaptainBody.Signal(a, end - .02f).Mouth > .7f);
             Assert.Equal(default, CaptainBody.Signal(a, end + .2f));
         }
-        // 늦게 따라오는 명부 가죽도 다시 알린다. 치지 않는 동작에는 빛이 없다.
-        float lash = Captain.Windup(Captain.Sweep) + Captain.LashAfter;
-        Assert.True(CaptainBody.Signal(Act(Captain.Sweep, 0f), lash - Captain.WarnNext + .02f).Line > .9f);
+        // 늦게 떨어지는 바닥돌도 이 사이의 빛으로 다시 알린다. 명부는 종 속에 있어 켜지지 않는다. 치지 않는 동작에는 빛이 없다.
+        float rubble = Captain.Windup(Captain.Sweep) + Captain.RubbleAfter;
+        Assert.True(CaptainBody.Signal(Act(Captain.Sweep, 0f), rubble - Captain.WarnNext + .02f) is { Mouth: > .9f, Lines: 0 });
         foreach (byte calm in new[] { Captain.Reap, Captain.Answer, Captain.Halt, Captain.Wall, Captain.Hop })
             for (float t = 0f; t < 1.5f; t += .05f) Assert.Equal(default, CaptainBody.Signal(Act(calm, t), t));
+    }
+
+    /// <summary>끌어 쓸기에서 박힌 종은 뽑을 때까지 꼼짝하지 않는다. 미끄러지거나 기울면 무거운 머리가 출렁여 보인다.</summary>
+    [Fact]
+    public void The_stuck_bell_stays_put_until_it_is_pulled()
+    {
+        Vector3[] Head(int beat) => [.. CaptainBody.Rim.Select(p => Rig.Frame(CaptainBody.Drag.At(beat * CaptainBody.F))[CaptainBody.Pole].At(p))];
+        var bite = Head(3);
+        for (int beat = 4; beat <= 15; beat++)
+            foreach (var (was, now) in bite.Zip(Head(beat))) Assert.True(Vector3.Distance(was, now) < 2.5f, $"{beat}장 {was} → {now}");
+        // 뽑힌 종은 반 바퀴를 고르게 돌아온다.
+        for (int beat = 17; beat <= 21; beat++)
+            foreach (var (was, now) in Head(beat - 1).Zip(Head(beat))) Assert.True(Vector3.Distance(was, now) < 62f, $"{beat}장 {was} → {now}");
+    }
+
+    /// <summary>깃대를 뽑아 종이 엉기는 동안 명부 가죽은 그 속으로 말려 들어가고, 둘째 단계 내내 밖으로 나오지 않는다.</summary>
+    [Fact]
+    public void The_hide_winds_into_the_bell()
+    {
+        var rags = Fresh();
+        var pose = new KnightBone[Rig.Bones];
+        var threads = new Vector3[Rig.Threads.Length];
+        int hide = Rig.Sheets[1].First + Rig.Sheets[1].Rows * Rig.Sheets[1].Columns;
+        for (int i = 0; i < CaptainBody.Answer.Count * 4; i++)
+        {
+            float wide = Step(CaptainBody.Answer.Start + i / 4, i >= 60);
+            if (i < 21 * 4) Assert.True(wide > 20f, $"{i / 4f}장 {wide}");
+            else if (i >= 26 * 4) Assert.Equal(0f, wide, .01f);          // 종이 바닥을 찧기 전에 다 들어간다
+        }
+        foreach (var clip in (MordenBody.Clip[])[CaptainBody.Idle2, CaptainBody.Drag, CaptainBody.Vault, CaptainBody.Die2])
+            for (int i = 0; i < clip.Count * 4; i++) Assert.Equal(0f, Step(clip.Start + i / 4, true), .01f);
+
+        // 종의 가운데에서 가장 먼 점까지의 거리
+        float Step(int frame, bool late)
+        {
+            rags.Step(frame, 0, default, 0f, late ? 0 : 3, late ? 3 : 0, late);
+            rags.Pose(1f, false, late, false, pose);
+            rags.Hang(1f, pose, threads);
+            return threads[..hide].Max(p => Vector3.Distance(p, pose[CaptainBody.Gong].T));
+        }
     }
 
     /// <summary>내리찍은 창끝은 규칙이 판정을 내는 자리에 박힌다.</summary>
@@ -427,7 +470,7 @@ public sealed class CaptainBodyTests
         });
     }
 
-    /// <summary>세게 휘둘려도 머리칼은 막대처럼 옆으로 뻗지 않고, 풀려 나오는 늦은 가죽 말고는 가죽도 늘어나지 않는다.</summary>
+    /// <summary>세게 휘둘려도 머리칼은 막대처럼 옆으로 뻗지 않고, 가죽도 늘어나지 않는다.</summary>
     [Fact]
     public void Its_hair_and_hide_never_stretch()
     {
@@ -445,7 +488,7 @@ public sealed class CaptainBodyTests
                 for (int k = 1; k < threads.Length; k++)
                     if (Rig.Groups[k] == 2 && Rig.Pinned[k] == 0)
                         Assert.True(Vector3.Distance(threads[k], threads[k - 1]) < Vector3.Distance(Rig.Threads[k], Rig.Threads[k - 1]) * 1.3f + .3f, $"머리칼 {clip.Start}+{i / 4f}장 {k} {Rig.Pinned[k - 1]} {Vector3.Distance(threads[k], threads[k - 1])}");
-                for (int sheet = 0; sheet < 2 && clip.Start != CaptainBody.Drag.Start; sheet++)
+                for (int sheet = 0; sheet < 2 && !late; sheet++)
                 {
                     var s = Rig.Sheets[sheet];
                     for (int k = s.First + s.Columns; k < s.First + s.Rows * s.Columns; k++)

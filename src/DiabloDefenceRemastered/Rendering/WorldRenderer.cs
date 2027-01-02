@@ -1406,7 +1406,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
             float depth = _room is null ? 0f : Math.Clamp((draw.Y - 1f) / 4096f, 1e-5f, 1f);
             var up = new Vector2(0f, aloft);
             Glow(draw + call.Mouth.At - up, new Vector2(44f, 38f), .6f * call.Power);
-            Glow(draw + call.Roll.At - up, new Vector2(66f, 58f), .34f * call.Power);
+            if (call.Roll is { } roll) Glow(draw + roll.At - up, new Vector2(66f, 58f), .34f * call.Power);
 
             void Glow(Vector2 at, Vector2 wide, float k) =>
                 batch.Draw(prim.Light, at.ToXna(), null, new Color(255, 40, 14, 0) * (k * alpha), 0f, new XnaVector2(prim.Light.Width, prim.Light.Height) * .5f,
@@ -2845,7 +2845,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
                 case DrawKind.Grate: DrawGrate(batch, it, _grateDraws); break;
                 case DrawKind.Resident: DrawResident(batch, f, Residents[it.Index]); break;
                 case DrawKind.Clod:
-                    if (Art.Store.Load(GraveDirtArt.File) is { } clods) GraveDirtArt.DrawLump(batch, prim, clods, _graveDirt.Lumps[it.Index], _room is not null);
+                    if (Art.Store.Load(GraveDirtArt.File) is { } clods) GraveDirtArt.DrawLump(batch, prim, clods, Art.Store.Load(GraveDirtArt.RubbleFile), _graveDirt.Lumps[it.Index], _room is not null);
                     break;
                 case DrawKind.Statue: DrawStatue(batch, f, it.Index < 0 ? _arken!.Pieces[-1 - it.Index] : _knight!.Pieces[it.Index]); break;
                 default:
