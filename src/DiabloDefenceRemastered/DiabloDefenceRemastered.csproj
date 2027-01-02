@@ -12,6 +12,7 @@
     <ServerGarbageCollection>true</ServerGarbageCollection>
     <!-- 화면 배율 인식(흐린 확대 막기) — app.manifest 주석 -->
     <ApplicationManifest>app.manifest</ApplicationManifest>
+    <ApplicationIcon>Icon\Reborn.ico</ApplicationIcon>
     <!-- 자원 폴더(원작 exe PNG + 가져오기 도구 출력 d1\). 검사·복사가 같이 읽는다.
          게임의 자원 폴더를 바꾸는 길은 이 속성 하나다: -p:DdrAssetDir=<빈 폴더> -p:SkipAssetCheck=true -o <임시 폴더> (1.4) -->
     <DdrAssetDir Condition="'$(DdrAssetDir)' == ''">$(MSBuildProjectDirectory)\Assets</DdrAssetDir>
@@ -29,6 +30,8 @@
 
   <ItemGroup>
     <ProjectReference Include="..\DiabloDefenceRemastered.Core\DiabloDefenceRemastered.Core.csproj" />
+    <!-- DesktopGL은 창 아이콘을 실행 어셈블리의 Icon.bmp에서 읽는다. -->
+    <EmbeddedResource Include="Icon\Reborn.bmp" LogicalName="Icon.bmp" />
   </ItemGroup>
 
   <!-- Core 는 System.Numerics.Vector2 를 쓴다. XNA 쪽 벡터는 늘 XnaVector2 별칭으로 쓴다 -->
