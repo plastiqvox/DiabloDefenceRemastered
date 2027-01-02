@@ -57,6 +57,7 @@ public sealed class GameApp : Game
         log.Info(string.Create(CultureInfo.InvariantCulture,
             $"GRAPHICS profile={GraphicsDevice.GraphicsProfile} backbuffer={GraphicsDevice.PresentationParameters.BackBufferWidth}x{GraphicsDevice.PresentationParameters.BackBufferHeight} vsync={(_graphics.SynchronizeWithVerticalRetrace ? 1 : 0)} gpu=\"{GraphicsDevice.Adapter.Description}\""));
         UploadWait.Skip(log);
+        CodeWarmup.Start(log);
 
         _app.Art = Try(() => RenderServices.CreateArt(GraphicsDevice, _app), "RenderServices.CreateArt");
         // 타이틀(TITLE·LOGO)은 액트 미리 읽기 전에 그린다 — 시작은 판 밖 그림만(2026-11-23, 로딩 화면), 첫 판이 시작되면 그 액트 목록으로 바꾼다
