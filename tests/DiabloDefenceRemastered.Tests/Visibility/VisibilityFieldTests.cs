@@ -483,28 +483,37 @@ public class VisibilityFieldTests
     [Fact]
     public void Update_AllocatesNothing()
     {
-        var t = Room(place: [Line("inner_wall", 6, 8, 14, 8)]);
-        var w = t.World;
-        var f = w.Visibility;
-        var a = t.CellCenter(20, 20);
-        var b = t.CellCenter(21, 19);
-        void Run(int n)
+        // 다른 시험과 한 프로세스에서 돌면 이 스레드의 집계가 드물게 한 번 튄다 — 정수만 더하는 반복에서도 잡혔다(8KB 안쪽).
+        // 그래서 0 이 아니면 방부터 새로 만들어 다시 잰다. 코드가 할당하면 새 방에서도 똑같이 나와 세 번 다 걸린다
+        var bytes = new List<long>();
+        do bytes.Add(Measure()); while (bytes[^1] != 0 && bytes.Count < 3);
+        Assert.Contains(0L, bytes);
+
+        long Measure()
         {
-            for (var i = 0; i < n; i++)
+            var t = Room(place: [Line("inner_wall", 6, 8, 14, 8)]);
+            var w = t.World;
+            var f = w.Visibility;
+            var a = t.CellCenter(20, 20);
+            var b = t.CellCenter(21, 19);
+            void Run(int n)
             {
-                w.Hero.Pos = (i & 1) == 0 ? a : b;
-                f.Update(w);
-                _ = f.ExploredHash;
-                _ = FogMath.PosAlpha(f, b, w.Tick);
-                w.Tick++;
+                for (var i = 0; i < n; i++)
+                {
+                    w.Hero.Pos = (i & 1) == 0 ? a : b;
+                    f.Update(w);
+                    _ = f.ExploredHash;
+                    _ = FogMath.PosAlpha(f, b, w.Tick);
+                    w.Tick++;
+                }
             }
+            Run(50);
+            var before = GC.GetAllocatedBytesForCurrentThread();
+            Run(1000);
+            var after = GC.GetAllocatedBytesForCurrentThread();
+            Assert.True(f.RecomputeCount >= 1000);
+            return after - before;
         }
-        Run(50);
-        var before = GC.GetAllocatedBytesForCurrentThread();
-        Run(1000);
-        var after = GC.GetAllocatedBytesForCurrentThread();
-        Assert.Equal(0, after - before);
-        Assert.True(f.RecomputeCount >= 1000);
     }
 
     [Fact, Trait("Category", TestCategories.Perf)]
