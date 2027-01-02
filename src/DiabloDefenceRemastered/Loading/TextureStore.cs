@@ -111,6 +111,15 @@ public sealed class TextureStore(GraphicsDevice device, string assetRoot, bool r
     private int Shrink(string rel) => Math.Max(1, RawFileScale(rel) / FileScale(rel));
 
     public int Count => _textures.Count;
+    private (TimeSpan Total, TimeSpan Longest, string? File) _loads;
+
+    /// <summary>지난 프레임부터 캐시에 없는 질감을 기다려 올린 시간과 가장 오래 걸린 파일.</summary>
+    internal (TimeSpan Total, TimeSpan Longest, string? File) TakeLoads()
+    {
+        var loads = _loads;
+        _loads = default;
+        return loads;
+    }
 
     public long VramBytes
     {
@@ -135,6 +144,7 @@ public sealed class TextureStore(GraphicsDevice device, string assetRoot, bool r
     {
         if (_textures.TryGetValue(rel, out var t)) return t;
         if (_missing.Contains(rel)) return null;
+        var start = System.Diagnostics.Stopwatch.GetTimestamp();
         var decoded = _pending.Remove(rel, out var task) ? task.GetAwaiter().GetResult() : Decode(Full(rel), colorKey, Shrink(rel));
         if (decoded is null) { _missing.Add(rel); return null; }
         // 일반·리마스터 모두 GPU에 올리기 전에 한 번만 변환한다.
@@ -145,6 +155,9 @@ public sealed class TextureStore(GraphicsDevice device, string assetRoot, bool r
         t.Name = rel;
         _textures[rel] = t;
         if (decoded.Opaque is { } map) _opaque[rel] = map;
+        var elapsed = System.Diagnostics.Stopwatch.GetElapsedTime(start);
+        _loads.Total += elapsed;
+        if (elapsed > _loads.Longest) (_loads.Longest, _loads.File) = (elapsed, rel);
         return t;
     }
 

@@ -77,10 +77,11 @@ public sealed class ArtServices : IArtServices, IDisposable
     /// <param name="plan">납골당 층 전환은 공통 그림을 유지하고 적과 배경을 로딩 화면에서 교체한다.</param>
     public PreloadJob? BeginPreload(StageDef? stage, HeroClassDef? hero, string? lookKey = null, MapDef? room = null, RoomPlan? plan = null)
     {
-        if (stage is null) return Begin(Mode.All, null, ActPreload.Sprites(_app.Defs, null, null), [], "all");
-        int floor = stage.Id == "stage_cathedral" && plan is { Act: 1 } ? plan.Def.Floor : 0;
-        var scope = ActPreload.ForFloor(stage, floor);
-        return Begin(Mode.Stage, stage, ActPreload.Sprites(_app.Defs, scope, hero, lookKey), ActPreload.Maps(stage), stage.Id, room, floor);
+        int floor = stage?.Id == "stage_cathedral" && plan is { Act: 1 } ? plan.Def.Floor : 0;
+        var scope = stage is null ? null : ActPreload.ForFloor(stage, floor);
+        var uses = ActPreload.Sprites(_app.Defs, scope, hero, out var needsBossBar, lookKey);
+        if (stage is null) return Begin(Mode.All, null, uses, [], "all", needsBossBar: needsBossBar);
+        return Begin(Mode.Stage, stage, uses, ActPreload.Maps(stage), stage.Id, room, floor, needsBossBar);
     }
 
     /// <summary>
@@ -133,7 +134,7 @@ public sealed class ArtServices : IArtServices, IDisposable
 
     private int _floor;
 
-    private PreloadJob? Begin(Mode mode, StageDef? stage, IReadOnlyList<SpriteUse> uses, IReadOnlyList<MapDef> maps, string logName, MapDef? room = null, int floor = 0)
+    private PreloadJob? Begin(Mode mode, StageDef? stage, IReadOnlyList<SpriteUse> uses, IReadOnlyList<MapDef> maps, string logName, MapDef? room = null, int floor = 0, bool needsBossBar = false)
     {
         var loadScale = WantedLoadScale();
         bool sameStage = _mode == mode && ReferenceEquals(_stage, stage) && loadScale == Store.LoadScale;
@@ -166,7 +167,7 @@ public sealed class ArtServices : IArtServices, IDisposable
         bool morden = false, isella = false, grave = false, ghoul = false, captain = false;
         if (mode != Mode.Menu)
         {
-            bool Has(string id) => floor == 0 || stage!.Rooms.Any(r => r.Floor == floor && (r.Boss?.Id == id || r.Miniboss?.Id == id));
+            bool king = ActPreload.HasBoss(stage, floor, "skeleton_king");
             void AddCombat(CryptSheet sheet)
             {
                 if (Store.Meta(sheet.MetaFile) is not { } meta) return;
@@ -177,20 +178,29 @@ public sealed class ArtServices : IArtServices, IDisposable
             AddCombat(CryptSheet.BoneCombo);
             AddCombat(CryptSheet.Flesh);
             AddCombat(CryptSheet.Zombie);
-            if (Has("skeleton_king"))
+            if (king)
             {
                 AddCombat(CryptSheet.King);
                 AddCombat(CryptSheet.Combo);
             }
-            morden = Has(Rendering.MordenFleshArt.Boss);
-            isella = Has(Rendering.IsellaFleshArt.Boss);
+            morden = ActPreload.HasBoss(stage, floor, Rendering.MordenFleshArt.Boss);
+            isella = ActPreload.HasBoss(stage, floor, Rendering.IsellaFleshArt.Boss);
             grave = uses.Any(u => u.Sprite.File == GraveSheet);
             ghoul = uses.Any(u => u.Sprite.File == GhoulSheet);
             captain = uses.Any(u => u.Sprite.File == CaptainSheet);
             foreach (var rel in RendererFiles)
             {
-                if (rel == Rendering.OssuaryPose.ArkenSlam && !Has("skeleton_king")) continue;
+                if (rel == Rendering.OssuaryPose.ArkenSlam && !king) continue;
                 AddFile(rel);
+            }
+            if (needsBossBar)
+            {
+                // 로딩 막대와 같은 틀이다. 이미 만든 층은 유지하고, 로딩 화면을 건너뛰어도 첫 전투 전에 준비한다.
+                AddFile(UI.BossBarArt.FrameFile);
+                steps.Add(() =>
+                {
+                    if (Store.Peek(UI.BossBarArt.FrameFile) is { } frame) UI.BossBarArt.Prepare(frame);
+                });
             }
             steps.Add(() =>
             {

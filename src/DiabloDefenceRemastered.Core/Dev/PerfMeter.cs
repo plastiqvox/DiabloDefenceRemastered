@@ -18,18 +18,22 @@ public sealed class PerfMeter(int cores)
     private const double Away = 1;
 
     private long? _last, _start;
+    private bool _counted;
     private int _frames, _gpuFrames;
     private double _gpuSum;
     private double? _cpuSeconds;
 
     public IReadOnlyList<string> Lines { get; private set; } = ["FPS --"];
     public PerfRoom Room { get; private set; } = new();
+    /// <summary>상세 기록이 필요한 이번 프레임의 길이(ms). 반 초 평균이 정상이어도 한 장이 오래 걸리면 남긴다.</summary>
+    public double? HitchToLogMs { get; private set; }
 
     /// <summary>방이 바뀌었다. 지난 방의 기록을 돌려준다.</summary>
     public PerfRoom NextRoom()
     {
         var left = Room;
         Room = new();
+        HitchToLogMs = null;
         _last = _start = null;
         return left;
     }
@@ -38,16 +42,20 @@ public sealed class PerfMeter(int cores)
     /// <returns>방 평균보다 크게 느려진 반 초였으면 참.</returns>
     public bool Frame(long now, float? gpuMs, Func<MachineLoad> read, bool counts = true)
     {
+        HitchToLogMs = null;
         var gap = _last is { } last ? Stopwatch.GetElapsedTime(last, now).TotalSeconds : 0;
         _last = now;
-        if (_start is not { } start || gap > Away)
+        // 캡처 파일 쓰기와 오버레이 그리기는 이 호출 뒤에 끝난다. 복귀 첫 간격에도 그 시간이 섞인다.
+        bool resumed = counts && !_counted;
+        _counted = counts;
+        if (_start is not { } start || gap > Away || resumed)
         {
             (_start, _frames, _gpuFrames, _gpuSum, _cpuSeconds) = (now, 0, 0, 0, read().CpuSeconds);
             return false;
         }
         _frames++;
         if (gpuMs is { } g) { _gpuFrames++; _gpuSum += g; }
-        if (counts) Room.Add(gap * 1000);
+        if (counts && Room.Add(gap * 1000)) HitchToLogMs = gap * 1000;
         var seconds = Stopwatch.GetElapsedTime(start, now).TotalSeconds;
         if (seconds < Window) return false;
 
@@ -84,6 +92,7 @@ public sealed class PerfRoom
 
     private readonly int[] _times = new int[Steps];   // 프레임 시간 분포(0.25ms 눈금, 끝 칸은 그보다 긴 것 모두)
     private double _warm, _cpuSum, _gpuSum, _cpuTime, _gpuTime, _quietUntil;
+    private double _nextHitchLog;
     private MachineLoad _load;
 
     public int Frames { get; private set; }
@@ -96,14 +105,19 @@ public sealed class PerfRoom
 
     public double Fps => Seconds > 0 ? Frames / Seconds : 0;
 
-    internal void Add(double ms)
+    /// <returns>33ms 넘은 장은 모두 센다. 낮은 프레임 제한 등으로 계속 느리면 상세 로그만 초당 한 번으로 줄인다.</returns>
+    internal bool Add(double ms)
     {
-        if (_warm < 500) { _warm += ms; return; }
+        if (_warm < 500) { _warm += ms; return false; }
         Frames++;
         Seconds += ms / 1000;
         WorstMs = Math.Max(WorstMs, ms);
-        if (ms > PerfMeter.HitchMs) Hitches++;
         _times[Math.Clamp((int)(ms * StepsPerMs), 0, Steps - 1)]++;
+        if (ms <= PerfMeter.HitchMs) return false;
+        Hitches++;
+        if (Seconds < _nextHitchLog) return false;
+        _nextHitchLog = Seconds + 1;
+        return true;
     }
 
     internal bool Window(double seconds, double fps, double? cpu, float? gpu, MachineLoad load)

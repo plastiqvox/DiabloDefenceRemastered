@@ -59,6 +59,46 @@ public class PerfMeterTests
     }
 
     [Fact]
+    public void Capture_DoesNotChargeImageEncodingToNextFrame()
+    {
+        var meter = new PerfMeter(16);
+        Draw(meter, 10, 151);
+        Draw(meter, 15, counts: false);
+        Assert.False(Draw(meter, 350));
+        Assert.Null(meter.HitchToLogMs);
+        Assert.Equal(0, meter.Room.Hitches);
+        Draw(meter, 44);
+        Assert.Equal(44, meter.HitchToLogMs!.Value, 3);
+    }
+
+    [Fact]
+    public void Hitch_ReportsOneSlowFrameWithoutDip_AndCountsAllDuringCooldown()
+    {
+        var meter = new PerfMeter(16);
+        Draw(meter, 50, 11);
+        Assert.Null(meter.HitchToLogMs);
+        Draw(meter, 10, 600);
+        Draw(meter, 33);
+        Assert.Null(meter.HitchToLogMs);
+        Assert.False(Draw(meter, 69));
+        Assert.Equal(69, meter.HitchToLogMs!.Value, 3);
+        Draw(meter, 48);
+        Assert.Null(meter.HitchToLogMs);
+        Assert.Equal(2, meter.Room.Hitches);
+        Draw(meter, 10, 100);
+        Draw(meter, 80, counts: false);
+        Assert.Null(meter.HitchToLogMs);
+        Draw(meter, 2000);
+        Assert.Null(meter.HitchToLogMs);
+        Draw(meter, 59);
+        Assert.Equal(59, meter.HitchToLogMs!.Value, 3);
+        Assert.Equal(3, meter.NextRoom().Hitches);
+        Assert.Null(meter.HitchToLogMs);
+        Draw(meter, 50, 12);
+        Assert.Equal(50, meter.HitchToLogMs!.Value, 3);
+    }
+
+    [Fact]
     public void Room_GpuTime_LeavesOutEntry()
     {
         var meter = new PerfMeter(16);

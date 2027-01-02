@@ -22,6 +22,11 @@ public abstract class RenderContext(GraphicsDevice device, SpriteBatch batch)
     /// <summary>GPU 시간과 그래픽 메모리(콘솔 <c>perf</c>·방별 성능 기록).</summary>
     public Rendering.GpuProbe? Gpu { get; set; }
 
+    // 직전 화면 표시 뒤부터 지금까지의 Update 합과 이번 Draw의 시작 시각, 직전 화면을 표시하며 기다린 시간.
+    internal double UpdateMs { get; set; }
+    internal long DrawStart { get; set; }
+    internal double PreviousPresentMs { get; set; }
+
     /// <summary>캡처 프레임(alpha = 1, 커서 그리지 않음).</summary>
     public bool Capturing { get; set; }
 

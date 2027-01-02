@@ -3585,6 +3585,8 @@ public sealed class ShopState
 
 ### 7.5 투명·그림자·변종·색조·번쩍임
 
+- 방 배경은 `RoomMesh.LoadMipmapped`가 PNG를 푼 메모리에서 밉맵을 만든다. 완전히 투명한 픽셀의 색만 지우고, 축소할 때마다 네 픽셀의 평균을 낸다. 원본과 각 단계는 GPU에 한 번씩 올린다.
+
 - **투명**: atlas(원작 디아블로 1) 시트는 PNG 알파를 그대로 쓴다(가져오기 때 RLE 투명 → 알파 0). grid(원작 exe) 시트는 v0.2 그대로 색 키(`color_key` 와 같은 픽셀 → (0,0,0,0)).
   둘 다 `Texture2D.FromStream(device, stream, colorProcessor)`(3.8.6, 확인함)의 색 처리 콜백에서 **premultiplied 로 바꾼다**(rgb × a) — 그림자가 알파 0.5 라 이제 곱해야 맞다.
   이 호출은 해독과 GPU 올리기를 같이 하므로 **주 스레드에서 차례로** 부른다(작업 스레드에서 부르면 DesktopGL 이 GL 호출을 주 스레드로 넘겨 기다려 교착될 수 있다).
@@ -3685,6 +3687,8 @@ v0.2 의 `ObstacleBaker`(맵 질감으로 장애물 몸체·옆면·그림자를
 - 왕이 불러낸 문과 유령 호위대(`ArkenCourt`)는 왕의 동작과 따로 끝까지 움직이고, 페이즈가 바뀌거나 왕이 쓰러지면 거둔다.
 - 벽 너머에는 판정이 닿지 않는다. 벽 뒤로 지나간 지팡이는 맞힌 것으로 치지 않아, 뒤이은 진동이 그대로 온다.
 - 몸은 `OwnAssets/bosses/arken`의 모형(Brotli로 줄인 `.br`)을 `ArkenRig`가 읽어 그린다. 1초를 스무 장으로 끊고, 장이 떠 있는 동안 몸이 나아간 만큼 되돌려 디딘 발이 미끄러지지 않게 한다. 동작이 바뀌면 0.2초 동안 두 자세를 섞는다. 읽지 못하면 예전 2D 시트로 그린다.
+- `ActPreload.HasBoss`는 해당 층의 방 목록에서 보스와 중간 보스를 찾는다. 층 구분이 없는 길도 그 길의 방만 살핀다. 제사장과 숲에서는 모르덴·이셀라·아르켄을 미리 읽지 않는다. 아르켄 모형은 4층에서 방을 옮겨도 유지하며 다른 층에 콘솔로 소환하면 그때 읽는다.
+- 보스 체력 막대는 `ActPreload.Sprites`가 해당 층이나 길에서 만날 수 있는 적의 `ShowBossBar`를 보고 준비한다. 숲길 문지기도 포함한다. `ArtServices`는 로딩 막대와 공유하는 틀을 유지하고 `BossBarArt.Prepare`로 체력·피격 잔량·빈 홈을 미리 만든다. 로딩 화면에서 이미 만들었다면 그대로 쓴다.
 - 젖은 정도(`.wet`)는 점마다 네 바이트다. 살은 27 이상이고, 1(뿌리)~24(끝)는 머리칼의 자리다(2027-01-01, 도구 `room/hair.py`). `ArkenBody.fx`가 관에 눌린 뿌리를 조금 어둡게 묻고 끝으로 갈수록 결을 따라 가늘게 빛나게 한다. 확정한 겉모습이라 머리칼의 모양과 색은 바꾸지 않았다.
 - 땅에서 솟는 촉수는 `ArkenSprouts`, 문과 유령은 `ArkenCourtArt`, 문빛은 `ArkenShineArt`, 촉수가 때린 자국은 `ArkenSlime`이 그린다.
 - 모형을 고칠 때는 환경 변수 `ARKEN_RIG`에 1페이즈 몸 파일을 적으면 그 폴더의 줄이지 않은 파일을 읽는다. `ARKEN_DATA`는 수치만 바꾼 `act1.json` 사본을 읽는다.
@@ -4221,6 +4225,9 @@ public interface ISaveService
 - 고정 로그 문장(판정용): 첫 줄 재현 정보(3.4 — v0.6: `hero=<직업 ID>` 포함), `ASSETS manifest=… format=… stage=… textures=… vram_mb=… bundles=… skipped=… disabled=…`(v0.6 — 만든 묶음, 건너뛴 묶음, 꺼진 스테이지·직업 ID), `SCENE <이름> app_tick=…`, `RESULT start=<시작 액트 ID> hero=… outcome=victory|defeat depth=<액트>:<순번> run_time=… level=… kills=… seed=…`(v0.7 — v0.6 의 `stage=`·`stage_time=` 대신),
   `ROOM act=<n> room=<n> map=<원판 id> mirror=<0|1> gate_in=<id> reward=<id|-> door=<id|-> clear_tick=<틱> cleanup_s=<초> collapsed=<0|1> boss_s=<초|-> picks_left=<n|-> level=<방을 나갈 때 레벨>`(v0.7 — 방이 끝날 때마다 `RunState.Rooms` 의 새 줄, 사람 판도, 기획 15절. `level=` 은 설계가 더함. v0.8: `mirror`·`boss_s`(`RoomRecord.BossClockTicks`, 일반 방 `-`)·`picks_left`(`RoomRecord.PicksLeft`, WP3 없으면 `-`) — 기획 v0.8.1 15절)·`DOOR_SKIP act=<n> room=<n> stage_tick=<틱>`(v0.7, 자동 조작)·`REWARD_STALL act=<n> room=<n> phase=<단계> stage_tick=<틱>`(v0.7.1, 자동 조작),
   `PERF_ROOM act=<n> room=<n> map=<원판 id> s=<잰 초> fps=<평균> low=<가장 느린 1%> worst_ms=<가장 긴 장> hitches=<33ms 를 넘은 장> cpu=<%> gpu_ms=<한 장의 GPU 시간> gpu=<%> vram_mb=<쓴 것>/<전체>`(2027-01-02 — 사람 판도. 방을 떠날 때마다, 길은 `stage=<id>`. 들어선 직후 반 초와 창이 떠 있는 동안은 빼고, 드라이버가 알려 주지 않는 값은 `-`. 그래픽 메모리는 다른 프로그램 몫까지)·`PERF_DIP act=<n> room=<n> map=<id> at=<초> fps=… avg=… cpu=… gpu_ms=… enemies=… shots=… lights=… draws=…`(반 초 평균이 55 아래이면서 방 평균의 80% 에 못 미칠 때, 5초에 한 번까지). 같은 값을 콘솔 `perf` 로 화면에 띄운다,
+  `PERF_HITCH`는 33ms를 넘은 프레임을 초당 한 번까지 자세히 기록한다. `PERF_ROOM`은 해당 프레임을 모두 센다. 캡처와 창을 닫은 직후 첫 간격은 뺀다.
+  `frame_ms`는 두 측정 사이의 시간이다. `update_ms`는 누적 갱신 시간, `draw_ms`는 그리기 시작부터 HUD 측정 지점까지, `prev_present_ms`는 직전 화면을 내보낸 시간이다. `gpu_ms`는 해당 프레임의 결과를 여섯 장 뒤에 읽고, 바로 읽을 수 없으면 `-`로 남긴다.
+  `alloc_b`는 주 스레드 할당량, `gc`와 `pause_ms`는 프로세스의 세대별 수집 횟수와 멈춘 시간이다. `texture_ms`는 캐시에 없던 질감을 기다려 올린 총 시간, `slowest_texture`와 `slowest_ms`는 가장 오래 걸린 파일과 시간이다. `play_save_ms`는 1분마다 플레이 시간을 저장하는 데 걸린 시간이다. 각 시간은 서로 겹칠 수 있다.
   `INNER_ROOMS act=<n> room=<n> map=<id> anchor=<기준점 ID> doors=… inside_s=… damage=… supplies=…`(v0.7 — 방마다, 안쪽 방 기준점마다 한 줄. v0.6.3 의 `room=<기준점>` 은 `anchor=` 로 옮김. v0.7.1 에 `ROOMS` 에서 이름을 바꿈. 판의 마지막 방 것은 `Conclude` 때), `VISIT room=… stage_tick=…`·`VISIT_SKIP room=… stage_tick=…`·`VISITS room=… visits=… skips=… inside_s=… damage=…`(v0.6.1, `--autoplay-visit rooms`),
   `AUDIO device="…"`, `AUDIO muted=… requested=… played=… dropped_cap=… dropped_interval=… dropped_offscreen=…`,
   `FOG stage_tick=… in_sight=… explored=… enemies_drawn=… enemies_hidden=… reveal=0|1`(v0.5.1 — 캡처마다, 그 프레임의 시야 안 칸·가 본 칸·그린 적·숨긴 적 수. `--reveal` 이면 `enemies_hidden=0`), 끝 줄 `EXIT code=…`.

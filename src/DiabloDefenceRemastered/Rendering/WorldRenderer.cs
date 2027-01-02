@@ -64,6 +64,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
     private LarvaArt? _larva;
     private GateKnightArt? _knight;
     private ArkenKingArt? _arken;
+    private bool _arkenTried;
     private MordenFleshArt? _morden;   // 주인은 ArtServices 다
     private IsellaFleshArt? _isella;
     private GraveFleshArt? _grave;
@@ -267,6 +268,14 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
 
     private ArtServices Art => _app.Art as ArtServices ?? throw new InvalidOperationException("그림 서비스(RenderServices.CreateArt)가 없다");
 
+    // 동작과 촉수 상태는 이 판에만 속한다. 읽기에 실패하면 같은 층에서 다시 시도하지 않고 기존 그림을 쓴다.
+    private void LoadArken()
+    {
+        if (_arkenTried) return;
+        _arkenTried = true;
+        _arken = ArkenKingArt.TryLoad(Art.Store.Device, Art.Store.AssetRoot, _app.Log);
+    }
+
     /// <summary>새 월드(7.11): 맵 그림·안개 텍스처를 다시 만들고, 액트가 바뀌었으면 그림을 미리 읽는다(같은 액트면 그대로).</summary>
     public void Attach(World world)
     {
@@ -290,6 +299,13 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
                     if (name.Length > 0) RoomGates.Add(new BrierGate(name, roadMap.AnchorsTile[name], roadMap.AnchorsTile[name + "_to"], 41 + RoomGates.Count));
         var art = Art;
         art.PreloadStage(world.Stage, world.HeroClass, HeroLook.Key(world.Hero.Equipment, world.Defs));
+        if (world.Stage is not null && ActPreload.HasBoss(world.Stage, art.Floor, "skeleton_king")) LoadArken();
+        else if (_arkenTried)
+        {
+            _arken?.Dispose();
+            _arken = null;
+            _arkenTried = false;
+        }
         // 3D 방 맵은 2D 바닥·기둥 그림 없이(메시가 그림). 셰이더를 못 띄운 것이 이미 드러났으면 2D 그림까지 — 첫 그리기에서 드러나면 그때 다시 읽는다(Draw)
         _torchSpots.Clear();
         _arenaFlat = world.Map is not { } fm || !art.HasRoom(fm) || (_shaderTried && !RoomDrawable);
@@ -513,6 +529,10 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         _ringTex = prim.Ring;
         _larva?.Prepare(device, batch, f, Fx, _alphaInterp, s);
         _knight?.Prepare(device, f, Fx, _alphaInterp, s);
+        // 다른 층에서 콘솔로 불렀거나 미리보기에서 처음 나타난 왕.
+        if (!_arkenTried)
+            foreach (var e in world.Enemies.Items)
+                if (!e.Removed && e.Def.Id == "skeleton_king") { LoadArken(); break; }
         _arken?.Prepare(device, world, Fx, s, _alphaInterp);
         _arken?.Rend(_bladeWaves, _meteors, world.Arena);
         _morden = Art.Morden(wake: MordenFleshArt.Present(world));
@@ -1026,7 +1046,6 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
             _rotAcid = RotAcidArt.TryLoad(device, _app.Log);
             _larva = LarvaArt.TryLoad(device, Art.Store.AssetRoot, _app.Log);
             _knight = GateKnightArt.TryLoad(device, Art.Store.AssetRoot, _app.Log);
-            _arken = ArkenKingArt.TryLoad(device, Art.Store.AssetRoot, _app.Log);
             _graveSweep.Load(device, _app.Log);
             _liveHero = LiveHero.TryLoad(device, Art.Store.AssetRoot, _app.Log);
             _volumeFire = VolumeFireArt.TryLoad(device, _app.Log);

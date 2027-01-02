@@ -8,6 +8,7 @@ using DiabloDefenceRemastered.Rendering;
 using DiabloDefenceRemastered.Scenes;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
+using Stopwatch = System.Diagnostics.Stopwatch;
 
 namespace DiabloDefenceRemastered;
 
@@ -118,6 +119,7 @@ public sealed class GameApp : Game
     protected override void Update(GameTime gameTime)
     {
         if (_loop is null) return;
+        var start = Stopwatch.GetTimestamp();
         var fullscreenHit = false;
         Action<InputFrame>? read = _app.Options.Autoplay
             ? null   // 자동 조작은 장치를 읽지 않는다(InputMap 머리말)
@@ -138,11 +140,13 @@ public sealed class GameApp : Game
         _runner?.AfterUpdate(frame);
         if (_runner?.QuitRequested is { } code) Quit(code);
         base.Update(gameTime);
+        if (_render is not null) _render.UpdateMs += Stopwatch.GetElapsedTime(start).TotalMilliseconds;
     }
 
     protected override void Draw(GameTime gameTime)
     {
         if (_loop is null || _render is null) return;
+        _render.DrawStart = Stopwatch.GetTimestamp();
         var capturing = _runner?.Capturing ?? false;
         _render.AppTick = _loop.Now;
         _render.Capturing = capturing;
@@ -156,11 +160,19 @@ public sealed class GameApp : Game
         _perf?.BeginDraw();
         _render.Gpu?.Begin();
         _stack.Draw(_render, capturing ? 1f : _loop.Accumulator.Alpha);
+        _render.UpdateMs = 0;
         _render.Gpu?.End();
         _perf?.EndDraw(_loop.Now.Value, _loop.Accumulator.DroppedTicks, (int)GraphicsDevice.Metrics.DrawCount);
         _runner?.AfterDraw(GraphicsDevice);
         base.Draw(gameTime);
         if (_runner?.QuitRequested is { } code) Quit(code);
+    }
+
+    protected override void EndDraw()
+    {
+        var start = Stopwatch.GetTimestamp();
+        base.EndDraw();
+        if (_render is not null) _render.PreviousPresentMs = Stopwatch.GetElapsedTime(start).TotalMilliseconds;
     }
 
     /// <summary>전체 화면·해상도·수직 동기화·프레임 제한 적용(설정 창·F11). 창 모드에서 크기가 바뀌면 모니터 가운데로 옮긴다.</summary>

@@ -6,6 +6,38 @@ namespace DiabloDefenceRemastered.Tests.Art;
 /// <summary>WP5 데이터(<c>sprites/objects.json</c> — 보상 물체 대체 그림)와 액트 미리 읽기 목록(7.5).</summary>
 public class ArtDataTests
 {
+    [Theory]
+    [InlineData("rotfeast", 2)]
+    [InlineData("blackash", 3)]
+    [InlineData("skeleton_king", 4)]
+    public void BossPreload_SkipsRoadsAndOtherFloors(string id, int home)
+    {
+        var stages = RealArtDefs.Defs.Stages;
+        Assert.False(ActPreload.HasBoss(stages.Get("stage_shrine"), 0, id));
+        Assert.False(ActPreload.HasBoss(stages.Get("stage_forest"), 0, id));
+        var cathedral = stages.Get("stage_cathedral");
+        for (int floor = 1; floor <= 4; floor++)
+            Assert.Equal(home == floor, ActPreload.HasBoss(cathedral, floor, id));
+        Assert.True(ActPreload.HasBoss(cathedral, 0, id));
+        Assert.True(ActPreload.HasBoss(null, 0, id));
+    }
+
+    [Theory]
+    [InlineData("stage_shrine", 0, false)]
+    [InlineData("stage_forest", 0, true)]
+    [InlineData("stage_cathedral", 1, false)]
+    [InlineData("stage_cathedral", 2, true)]
+    [InlineData("stage_cathedral", 3, true)]
+    [InlineData("stage_cathedral", 4, true)]
+    [InlineData(null, 0, true)]
+    public void BossBarPreload_FollowsEnemiesWithVisibleBars(string? stageId, int floor, bool expected)
+    {
+        var defs = RealArtDefs.Defs;
+        var scope = stageId is null ? null : ActPreload.ForFloor(defs.Stages.Get(stageId), floor);
+        ActPreload.Sprites(defs, scope, null, out var needsBossBar);
+        Assert.Equal(expected, needsBossBar);
+    }
+
     [Fact]
     public void FloorPreload_OnlyCurrentBossAndReachableEnemies()
     {

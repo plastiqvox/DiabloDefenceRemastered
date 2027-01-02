@@ -5,6 +5,7 @@ using DiabloDefenceRemastered.Input;
 using DiabloDefenceRemastered.Rendering;
 using DiabloDefenceRemastered.Scenes.Overlays;
 using DiabloDefenceRemastered.UI;
+using Stopwatch = System.Diagnostics.Stopwatch;
 
 namespace DiabloDefenceRemastered.Scenes;
 
@@ -275,7 +276,12 @@ public sealed class PlayScene : IScene
             _guide?.Tick(world);
             _movementAudio.Tick(world, _flow.App.Audio, _renderer);
             // 창을 그냥 닫아도 플레이 시간이 1분 넘게 빠지지 않게 한다
-            if (++_playTicks >= 60 * World.TicksPerSecond) _flow.App.Save.AddPlayTime(TakeSeconds());
+            if (++_playTicks >= 60 * World.TicksPerSecond)
+            {
+                var start = Stopwatch.GetTimestamp();
+                _flow.App.Save.AddPlayTime(TakeSeconds());
+                _playSaveMs += Stopwatch.GetElapsedTime(start).TotalMilliseconds;
+            }
         }
         if (world.Road is not null && _storedRoad != Marks) Store();
         else if (world is { Road: null, Outcome: RunOutcome.Defeat }) DropRun();
@@ -603,6 +609,9 @@ public sealed class PlayScene : IScene
     internal bool ShowPerf { get; set; }
     private readonly Core.Dev.PerfMeter _perf = new(Environment.ProcessorCount);
     private string? _perfRoom;
+    private double _playSaveMs;
+    private (long Bytes, int Gen0, int Gen1, int Gen2, TimeSpan Pause) _lastFrame;
+    private Func<Core.Dev.MachineLoad>? _readLoad;
 
     /// <summary>치트 방 이동(콘솔 <c>next</c>·<c>room</c>·<c>boss</c>·<c>shop</c>): <see cref="Advance"/> 와 같은 붙이기를 어두워짐 없이 바로.</summary>
     public void CheatWarp(int index, RewardDef? shopReward = null)
@@ -674,14 +683,31 @@ public sealed class PlayScene : IScene
     /// <summary>지난 방의 성능 <c>PERF_ROOM act=&lt;n&gt; room=&lt;n&gt; map=&lt;id&gt; …</c>(<see cref="Core.Dev.PerfRoom.ToString"/>). 제대로 그리지 않은 방은 건너뛴다.</summary>
     public void LogPerf()
     {
+        _flow.App.Render?.Gpu?.FlushLogs();
         if (_perfRoom is { } name && _perf.NextRoom() is { Seconds: >= 1 } room) _flow.Log.Info($"PERF_ROOM {name} {room}");
         _perfRoom = null;
     }
 
-    /// <summary>성능을 재고, 방 평균보다 크게 느려졌으면 그때 화면에 무엇이 많았는지 <c>PERF_DIP</c> 한 줄을 남긴다.</summary>
+    /// <summary>느린 한 장은 PERF_HITCH, 방 평균보다 크게 느려진 반 초는 PERF_DIP으로 따로 남긴다.</summary>
     private void MeasurePerf(RenderContext rc)
     {
-        var slow = _perf.Frame(System.Diagnostics.Stopwatch.GetTimestamp(), rc.Gpu?.FrameMs, Load, counts: _stack?.Top == this && !rc.Capturing);
+        var now = Stopwatch.GetTimestamp();
+        var prev = _lastFrame;
+        _lastFrame = (GC.GetAllocatedBytesForCurrentThread(), GC.CollectionCount(0), GC.CollectionCount(1), GC.CollectionCount(2), GC.GetTotalPauseDuration());
+        var loads = (_flow.App.Art as Loading.ArtServices)?.Store.TakeLoads() ?? default;
+        var slow = _perf.Frame(now, rc.Gpu?.FrameMs, _readLoad ??= Load, counts: _stack?.Top == this && !rc.Capturing);
+        if (_perf.HitchToLogMs is { } ms)
+        {
+            var stats = _renderer?.LastStats ?? default;
+            var line = string.Create(System.Globalization.CultureInfo.InvariantCulture,
+                $"PERF_HITCH {_perfRoom} at={_perf.Room.Seconds:0.000} frame_ms={ms:0.0} update_ms={rc.UpdateMs:0.0} draw_ms={Stopwatch.GetElapsedTime(rc.DrawStart, now).TotalMilliseconds:0.0} prev_present_ms={rc.PreviousPresentMs:0.0} " +
+                $"alloc_b={_lastFrame.Bytes - prev.Bytes} gc={_lastFrame.Gen0 - prev.Gen0}/{_lastFrame.Gen1 - prev.Gen1}/{_lastFrame.Gen2 - prev.Gen2} pause_ms={(_lastFrame.Pause - prev.Pause).TotalMilliseconds:0.0} " +
+                $"texture_ms={loads.Total.TotalMilliseconds:0.0} slowest_texture={loads.File ?? "-"} slowest_ms={loads.Longest.TotalMilliseconds:0.0} play_save_ms={_playSaveMs:0.0} " +
+                $"enemies={World.Enemies.Count} shots={World.Projectiles.Count} lights={stats.Lights} draws={stats.DrawCalls}");
+            if (rc.Gpu is { } gpu) gpu.LogWithFrameTime(line);
+            else _flow.Log.Info($"{line} gpu_ms=-");
+        }
+        _playSaveMs = 0;
         if (!slow) return;
         var (room, drawn) = (_perf.Room, _renderer?.LastStats ?? default);
         _flow.Log.Info(string.Create(System.Globalization.CultureInfo.InvariantCulture,
@@ -690,7 +716,7 @@ public sealed class PlayScene : IScene
 
         Core.Dev.MachineLoad Load()
         {
-            var memory = rc.Gpu?.Memory;
+            var memory = _flow.App.Render?.Gpu?.Memory;
             return new(Environment.CpuUsage.TotalTime.TotalSeconds, memory?.Used, memory?.Total);
         }
     }

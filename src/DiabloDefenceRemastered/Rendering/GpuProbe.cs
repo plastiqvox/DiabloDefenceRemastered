@@ -20,6 +20,8 @@ public sealed class GpuProbe
 
     private readonly uint[] _ids = new uint[Ring * 2];
     private readonly bool[] _asked = new bool[Ring];
+    private readonly string?[] _pending = new string?[Ring];
+    private readonly IAppLog _log;
     private QueryCounter? _mark;
     private GetQueryInt? _ready;
     private GetQueryLong? _read;
@@ -43,6 +45,7 @@ public sealed class GpuProbe
 
     public GpuProbe(IAppLog log)
     {
+        _log = log;
         try
         {
             if (Find<GenQueries>("glGenQueries") is { } make && Find<QueryCounter>("glQueryCounter") is { } mark &&
@@ -77,7 +80,31 @@ public sealed class GpuProbe
                 FrameMs = (to - from) / 1e6f;
             }
         }
+        if (_pending[_at] is { } line)
+        {
+            _log.Info($"{line} gpu_ms={FrameMs?.ToString("0.0", System.Globalization.CultureInfo.InvariantCulture) ?? "-"}");
+            _pending[_at] = null;
+        }
         _mark(_ids[_at * 2], Timestamp);
+    }
+
+    /// <summary>이번 장의 GPU 시간이 돌아올 때 적는다. 이미 읽힌 FrameMs는 여섯 장 전의 값이다.</summary>
+    public void LogWithFrameTime(string line)
+    {
+        if (_mark is null) _log.Info($"{line} gpu_ms=-");
+        else _pending[_at] = line;
+    }
+
+    /// <summary>방을 떠날 때는 결과를 기다리지 않는다.</summary>
+    public void FlushLogs()
+    {
+        for (var i = 1; i <= Ring; i++)
+        {
+            int slot = (_at + i) % Ring;
+            if (_pending[slot] is not { } line) continue;
+            _log.Info($"{line} gpu_ms=-");
+            _pending[slot] = null;
+        }
     }
 
     public void End()

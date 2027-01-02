@@ -641,27 +641,36 @@ public sealed class RoomMesh : IDisposable
 
     private static string Str(BinaryReader r) => Encoding.UTF8.GetString(r.ReadBytes(r.ReadInt32()));
 
-    /// <summary>이미지 + 상자 필터 밉맵. 투명 그림도 미리 곱한 알파로 평균한다.</summary>
+    /// <summary>임시 질감을 올렸다 되읽지 않고, PNG를 푼 메모리에서 바로 밉맵을 만든다.</summary>
     internal static Texture2D LoadMipmapped(GraphicsDevice device, string full)
     {
-        using var s = File.OpenRead(full);
-        using var src = Texture2D.FromStream(device, s);
-        var w = src.Width;
-        var h = src.Height;
-        var data = new Color[w * h];
-        src.GetData(data);
-        return WithMips(device, data, w, h);
+        var image = StbImageSharp.ImageResult.FromMemory(File.ReadAllBytes(full), StbImageSharp.ColorComponents.RedGreenBlueAlpha);
+        // Texture2D.FromStream 기본 처리와 똑같이 완전 투명한 점만 검게 한다. 반투명한 점의 색은 그대로 둔다.
+        DefaultColorProcessors.ZeroTransparentPixels(image.Data);
+        var tex = new Texture2D(device, image.Width, image.Height, true, SurfaceFormat.Color);
+        tex.SetData(0, null, image.Data, 0, image.Data.Length);
+        FillMips(tex, MemoryMarshal.Cast<byte, Color>(image.Data));
+        return tex;
     }
 
     internal static Texture2D WithMips(GraphicsDevice device, Color[] data, int w, int h)
     {
         var tex = new Texture2D(device, w, h, true, SurfaceFormat.Color);
         tex.SetData(0, null, data, 0, data.Length);
+        FillMips(tex, data);
+        return tex;
+    }
+
+    private static void FillMips(Texture2D tex, ReadOnlySpan<Color> data)
+    {
+        if (tex.LevelCount <= 1) return;
+        int w = tex.Width, h = tex.Height;
+        // 첫 축소 뒤에는 이미 읽은 앞쪽부터 덮어쓸 수 있다. 원본은 건드리지 않는다.
+        var next = new Color[Math.Max(1, w / 2) * Math.Max(1, h / 2)];
         for (var level = 1; level < tex.LevelCount; level++)
         {
             var nw = Math.Max(1, w / 2);
             var nh = Math.Max(1, h / 2);
-            var next = new Color[nw * nh];
             for (var y = 0; y < nh; y++)
                 for (var x = 0; x < nw; x++)
                 {
@@ -669,12 +678,11 @@ public sealed class RoomMesh : IDisposable
                     Color a = data[y0 * w + x0], b = data[y0 * w + x1], c = data[y1 * w + x0], d = data[y1 * w + x1];
                     next[y * nw + x] = new Color((a.R + b.R + c.R + d.R + 2) / 4, (a.G + b.G + c.G + d.G + 2) / 4, (a.B + b.B + c.B + d.B + 2) / 4, (a.A + b.A + c.A + d.A + 2) / 4);
                 }
-            tex.SetData(level, null, next, 0, next.Length);
-            data = next;
+            tex.SetData(level, null, next, 0, nw * nh);
+            data = next.AsSpan(0, nw * nh);
             w = nw;
             h = nh;
         }
-        return tex;
     }
 
     public void Dispose()

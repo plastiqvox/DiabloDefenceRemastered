@@ -28,6 +28,9 @@ public static class BossBarArt
 
     public static Texture2D? Frame(AppServices app) => app.Art is ArtServices art ? art.Store.Load(FrameFile) : null;
 
+    /// <summary>체력·피격 잔량·빈 홈을 로딩 중에 한 번 만들어 둔다.</summary>
+    internal static void Prepare(Texture2D frame) => Cache.GetValue(frame, Bake);
+
     /// <summary>막대 <paramref name="bar"/>(가상 좌표 — 채움이 그려진 홈 자리)에 틀을 맞춰 그린다.</summary>
     public static void Draw(UiCanvas c, Texture2D frame, RectF bar, float alpha = 1f)
     {

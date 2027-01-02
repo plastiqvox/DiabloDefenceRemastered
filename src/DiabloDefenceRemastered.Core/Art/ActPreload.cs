@@ -16,6 +16,10 @@ public readonly record struct SpriteUse(SpriteDef Sprite, string Variant);
 /// </summary>
 public static class ActPreload
 {
+    /// <summary>층을 나누지 않는 길과 액트도 자기 방에 나오는 보스만 읽는다. 스테이지 없는 전체 미리보기는 모두 읽는다.</summary>
+    public static bool HasBoss(StageDef? stage, int floor, string id) =>
+        stage is null || stage.Rooms.Any(r => (floor == 0 || r.Floor == floor) && (r.Boss?.Id == id || r.Miniboss?.Id == id));
+
     /// <summary>현재 층과 시간이 겹치는 생성 구간·이벤트만 남긴다. 소환·분열·호위는 원래대로 StageReach가 추적한다.</summary>
     public static StageDef ForFloor(StageDef stage, int floor)
     {
@@ -36,8 +40,13 @@ public static class ActPreload
     }
 
     /// <param name="lookKey">주인공 겉모습 키(2026-11-23) — 주면 그 벌과 대신 쓸 벌(<c>look</c>)만, null 이면 아홉 벌 모두. 나머지는 게임이 장비가 바뀔 때 읽는다.</param>
-    public static IReadOnlyList<SpriteUse> Sprites(GameDefs defs, StageDef? stage, HeroClassDef? hero, string? lookKey = null)
+    public static IReadOnlyList<SpriteUse> Sprites(GameDefs defs, StageDef? stage, HeroClassDef? hero, string? lookKey = null) =>
+        Sprites(defs, stage, hero, out _, lookKey);
+
+    /// <summary>숲길의 문지기처럼 방 목록에 없는 적도 포함해 이번 층에 체력 막대가 필요한지 함께 판정한다.</summary>
+    public static IReadOnlyList<SpriteUse> Sprites(GameDefs defs, StageDef? stage, HeroClassDef? hero, out bool needsBossBar, string? lookKey = null)
     {
+        needsBossBar = stage is null;
         var inSets = new HashSet<string>(StringComparer.Ordinal);
         foreach (var set in defs.SpriteSets.All)
             foreach (var clip in Clips(set)) inSets.Add(clip.Id);
@@ -68,6 +77,7 @@ public static class ActPreload
             }
             foreach (var enemy in StageReach.Enemies(stage, defs))
             {
+                needsBossBar |= enemy.ShowBossBar;
                 AddSet(enemy.Sprites.Def, enemy.Variant);
                 if (enemy.BrokenGuardSprites is { } broken) AddSet(broken.Def, enemy.Variant);
             }
