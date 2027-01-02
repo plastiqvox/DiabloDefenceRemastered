@@ -149,6 +149,7 @@ public sealed class GameApp : Game
         if (_loop is null || _render is null) return;
         _render.DrawStart = Stopwatch.GetTimestamp();
         var capturing = _runner?.Capturing ?? false;
+        if (_render.Crossing.Frame(_render.DrawStart, counts: !capturing) is { } crossed) _app.Log.Info(crossed);
         _render.AppTick = _loop.Now;
         _render.Capturing = capturing;
         // PresentRT 크기(설계서 7.1): --window 가 있으면 그 크기로 고정, 없으면 창(백버퍼) 크기 — 전체 화면·창 크기가 바뀌면 다음 프레임에 따라간다.

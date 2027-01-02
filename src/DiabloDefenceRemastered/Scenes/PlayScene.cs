@@ -437,6 +437,9 @@ public sealed class PlayScene : IScene
         _flow.App.Audio?.Attach(world);
     }
 
+    /// <summary>지금 구역(방은 원판 맵, 길은 스테이지 ID). 다음 <c>PERF_CROSS</c> 의 <c>from</c>.</summary>
+    private string _zone = "-";
+
     /// <summary>
     /// 새 월드 붙이기 + 액트 음악. 액트나 납골당 층이 바뀌면 먼저 로딩 화면(<see cref="LoadingScene.Run"/>)을 올리고 끝난 뒤 붙인다
     /// (그동안 이 씬은 멈추고 그리지 않음 — 방 이동 어두워짐은 로딩 뒤에 이어짐).
@@ -444,6 +447,7 @@ public sealed class PlayScene : IScene
     private void AttachWorld()
     {
         LogPerf();
+        _flow.App.Render?.Crossing.Start(_zone, Stopwatch.GetTimestamp());
         var look = Core.Sim.Items.HeroLook.Key(World.Hero.Equipment, World.Defs);   // 겉모습은 지금 벌만 — 바뀌면 WorldRenderer 가 그때 읽음
         var job = (_flow.App.Art as Loading.ArtServices)?.BeginPreload(World.Stage, World.HeroClass, look, World.Map, World.Room?.Plan);
         LoadingScene.Run(_flow, _stack, job, () =>
@@ -454,6 +458,8 @@ public sealed class PlayScene : IScene
             _lastPhase = World.Room?.Phase ?? RoomPhase.Enter;
             _perf.NextRoom();
             _perfRoom = World.Room?.Plan is { } plan ? $"act={plan.Act} room={plan.Number} map={plan.MapId}" : $"stage={World.Stage?.Id}";
+            _zone = World.Room?.Plan?.MapId ?? World.Stage?.Id ?? "-";
+            _flow.App.Render?.Crossing.Arrive(_zone, job is null ? "none" : LoadingScene.Instant(_flow.App) ? "instant" : "screen", Stopwatch.GetTimestamp());
         });
     }
 
@@ -683,6 +689,7 @@ public sealed class PlayScene : IScene
     /// <summary>지난 방의 성능 <c>PERF_ROOM act=&lt;n&gt; room=&lt;n&gt; map=&lt;id&gt; …</c>(<see cref="Core.Dev.PerfRoom.ToString"/>). 제대로 그리지 않은 방은 건너뛴다.</summary>
     public void LogPerf()
     {
+        if (_flow.App.Render?.Crossing.Finish() is { } crossed) _flow.Log.Info(crossed);
         _flow.App.Render?.Gpu?.FlushLogs();
         if (_perfRoom is { } name && _perf.NextRoom() is { Seconds: >= 1 } room) _flow.Log.Info($"PERF_ROOM {name} {room}");
         _perfRoom = null;

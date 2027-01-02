@@ -19,6 +19,9 @@ public abstract class RenderContext(GraphicsDevice device, SpriteBatch batch)
 
     public AppTick AppTick { get; set; }
 
+    /// <summary>구역을 넘는 동안의 장(<c>PERF_CROSS</c>). 로딩 화면도 재야 해서 씬이 아니라 여기 둔다.</summary>
+    public Core.Dev.PerfCrossing Crossing { get; } = new();
+
     /// <summary>GPU 시간과 그래픽 메모리(콘솔 <c>perf</c>·방별 성능 기록).</summary>
     public Rendering.GpuProbe? Gpu { get; set; }
 
