@@ -93,9 +93,9 @@ public class ArtAssetValidatorTests
         return dir;
     }
 
-    private static (ArtAssetValidator V, ValidationContext Ctx) Run(string root, GameDefs defs)
+    private static (ArtAssetValidator V, ValidationContext Ctx) Run(string root, GameDefs defs, string? ownRoot = null)
     {
-        var v = new ArtAssetValidator(root);
+        var v = new ArtAssetValidator(root, ownRoot);
         var ctx = new ValidationContext { Defs = defs };
         v.Validate(defs, ctx);
         return (v, ctx);
@@ -130,6 +130,25 @@ public class ArtAssetValidatorTests
         Assert.Empty(Check(packed, 128));
         Assert.Contains(Check(packed, 256), e => e.Message.Contains("그림 크기"));
         Assert.Contains(Check(packed.Replace("\"scale\": 3", "\"scale\": 1").Replace("[288, 240]", "[96, 80]").Replace("90, 150]", "0, 0]"), 128), e => e.Message.Contains("scale 1"));
+    }
+
+    /// <summary>합치기 전의 저장소: <c>own/</c> 그림만 다른 폴더에서 찾고, 거기서도 없거나 틀리면 오류다.</summary>
+    [Fact]
+    public void OwnRoot_ReplacesOnlyTheOwnFolder()
+    {
+        using var assets = Assets();
+        using var own = new TempDir();
+        var defs = Defs(AtlasSprite() with { File = "own/heroes/staff.png" }, Gold);
+        Assert.Contains(Run(assets.Path, defs, own.Path).Ctx.Errors, e => e.File == "own/heroes/staff.json" && e.Message.Contains("없다"));
+
+        own.Write("heroes/staff.json", Meta);
+        foreach (var page in new[] { "staff", "staff@bluered" }) WritePng(own, $"heroes/{page}.png", 256, 128);
+        foreach (var page in new[] { "staff_p2", "staff_p2@bluered" }) WritePng(own, $"heroes/{page}.png", 64, 64);
+        Assert.Empty(Run(assets.Path, defs, own.Path).Ctx.Errors);      // Gold.png 은 그대로 자원 뿌리에서
+        Assert.NotEmpty(Run(assets.Path, defs).Ctx.Errors);             // 따로 넘기지 않으면 자원 뿌리의 own/
+
+        WritePng(own, "heroes/staff.png", 8, 8);
+        Assert.Contains(Run(assets.Path, defs, own.Path).Ctx.Errors, e => e.File == "own/heroes/staff.png" && e.Message.Contains("그림 크기"));
     }
 
     [Fact]
@@ -204,9 +223,9 @@ public class ArtAssetValidatorTests
     [Fact]
     public void RealAssets_MatchDefinitions_WhenPresent()
     {
-        // 1.3: DDR_ASSETS 또는 저장소 Assets. manifest 가 없으면 건너뜀, 판이 다르면 "낡음" 건너뜀
-        var root = Environment.GetEnvironmentVariable("DDR_ASSETS") is { Length: > 0 } env
-            ? env : Path.Combine(RealData.RepoRoot(), "src", "DiabloDefenceRemastered", "Assets");
+        // 1.3: DDR_ASSETS 또는 저장소 Assets. manifest 가 없으면 건너뜀, 판이 다르면 "낡음" 건너뜀. own/ 은 빌드가 합치기 전이라 OwnAssets 에서 찾는다
+        var game = Path.Combine(RealData.RepoRoot(), "src", "DiabloDefenceRemastered");
+        var root = Environment.GetEnvironmentVariable("DDR_ASSETS") is { Length: > 0 } env ? env : Path.Combine(game, "Assets");
         var manifest = Path.Combine(root, AssetFormat.ManifestPath);
         if (!File.Exists(manifest)) Assert.Skip("자원이 없다(d1/manifest.json) — 13.5-7 실제 쪽 건너뜀");
         if (AssetManifest.Read(manifest).Format != AssetFormat.Version) Assert.Skip("자원이 낡았다 — 가져오기를 다시 돌린다");
@@ -227,7 +246,7 @@ public class ArtAssetValidatorTests
             SpriteSets = new DefTable<SpriteSetDef>(linked),
             Maps = new DefTable<MapDef>([RealData.Cathedral]),
         };
-        var (v, ctx) = Run(root, defs);
+        var (v, ctx) = Run(root, defs, Path.Combine(game, "OwnAssets"));
         Assert.True(v.Ran);
         Assert.Empty(ctx.Errors.Select(e => $"{e.File}: {e.Message}"));
     }

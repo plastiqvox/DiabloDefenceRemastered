@@ -13,12 +13,17 @@ namespace DiabloDefenceRemastered.Core.Art;
 /// </list>
 /// 오류의 파일 = 자원 뿌리 기준 경로, JSON 경로 = <c>$</c>(자원 파일 안 위치가 아니라 그 파일 자체).
 /// </summary>
-public sealed class ArtAssetValidator(string assetRoot) : IDataValidator
+public sealed class ArtAssetValidator(string assetRoot, string? ownRoot = null) : IDataValidator
 {
     public string Name => "art_assets";
 
     /// <summary>자원 뿌리(<c>Assets</c> — 그 아래 <c>d1/manifest.json</c>).</summary>
     public string AssetRoot { get; } = assetRoot;
+
+    /// <summary>자원의 실제 자리. 직접 만든 자원(<c>own/</c>)은 빌드가 <c>OwnAssets</c> 에서 출력 <c>Assets/own</c> 으로 합치므로 게임은 한 뿌리로 충분하다.
+    /// 합치기 전의 저장소를 그대로 볼 때(시험)만 <c>ownRoot</c> 에 <c>OwnAssets</c> 를 넘긴다.</summary>
+    private string Full(string rel) =>
+        ownRoot is not null && rel.StartsWith("own/", StringComparison.Ordinal) ? Path.Combine(ownRoot, rel["own/".Length..]) : Path.Combine(AssetRoot, rel);
 
     /// <summary>대조를 했는가(자원이 있고 판이 맞았다). 시험이 "건너뜀" 과 "통과" 를 가른다.</summary>
     public bool Ran { get; private set; }
@@ -117,7 +122,7 @@ public sealed class ArtAssetValidator(string assetRoot) : IDataValidator
 
     private SpriteMeta? ReadMeta(string metaRel, int s, ValidationContext ctx, bool block = false)
     {
-        var path = Path.Combine(AssetRoot, metaRel);
+        var path = Full(metaRel);
         if (!File.Exists(path)) { ctx.Add(metaRel, "$", "아틀라스 메타가 없다"); return null; }
         SpriteMeta meta;
         try { meta = SpriteMeta.Read(path); }
@@ -144,13 +149,13 @@ public sealed class ArtAssetValidator(string assetRoot) : IDataValidator
         if (string.IsNullOrEmpty(map.Art)) return;
         var art = map.Art.TrimEnd('/');
         // 벽 없는 바깥 방(숲·섬)은 방 메시가 모두 그린다. 2D 바닥 조각·기둥 목록이 없다
-        if (File.Exists(Path.Combine(AssetRoot, $"{art}/sky.json")))
+        if (File.Exists(Full($"{art}/sky.json")))
         {
-            if (!File.Exists(Path.Combine(AssetRoot, $"{art}/room.r3d"))) ctx.Add($"{art}/room.r3d", "$", $"맵 '{map.Id}' 의 방 메시가 없다");
+            if (!File.Exists(Full($"{art}/room.r3d"))) ctx.Add($"{art}/room.r3d", "$", $"맵 '{map.Id}' 의 방 메시가 없다");
             return;
         }
         var arenaRel = $"{art}/{ArenaArt.FileName}";
-        var path = Path.Combine(AssetRoot, arenaRel);
+        var path = Full(arenaRel);
         if (!File.Exists(path)) { ctx.Add(arenaRel, "$", $"맵 '{map.Id}' 의 그림 목록이 없다"); return; }
 
         ArenaArt arena;
@@ -187,7 +192,7 @@ public sealed class ArtAssetValidator(string assetRoot) : IDataValidator
 
     private void CheckPng(string rel, Int2 expected, ValidationContext ctx)
     {
-        var path = Path.Combine(AssetRoot, rel);
+        var path = Full(rel);
         if (!File.Exists(path)) { ctx.Add(rel, "$", "그림 파일이 없다"); return; }
         Int2 size;
         try { size = BlockImage.Matches(rel) ? BlockImage.ReadSize(path) : PngHeader.Read(path); }
