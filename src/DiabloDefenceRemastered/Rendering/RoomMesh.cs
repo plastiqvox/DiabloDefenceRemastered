@@ -77,11 +77,32 @@ public sealed class RoomMesh : IDisposable
             idx = sorted;
             return [.. chunks];
         }
+
+        /// <summary>삼각형 차례는 그대로 두고 앞에서부터 잘라 조각 목록만 만든다. 겹친 면은 나중에 그린 쪽이 보이므로 차례를 바꾸지 않으면 그림도 그대로다.
+        /// 방은 물건을 하나씩 이어 담아 가까운 삼각형끼리 모여 있다.</summary>
+        internal static Chunk[] Slice(RoomVertex[] verts, int[] idx)
+        {
+            const int size = 512 * 3;
+            var chunks = new Chunk[(idx.Length + size - 1) / size];
+            Parallel.For(0, chunks.Length, c =>
+            {
+                var (min, max) = (new Vector2(float.MaxValue), new Vector2(float.MinValue));
+                var slice = idx.AsSpan(c * size, Math.Min(size, idx.Length - c * size));
+                foreach (var v in slice)
+                {
+                    var p = verts[v].Pos;
+                    var at = new Vector2(32f * (p.X + p.Y), 16f * (p.X - p.Y) - RoomHeightMap.ZPx * p.Z);
+                    (min, max) = (Vector2.Min(min, at), Vector2.Max(max, at));
+                }
+                chunks[c] = new Chunk(new RectF(min.X, min.Y, max.X, max.Y), c * size, slice.Length / 3);
+            });
+            return chunks;
+        }
     }
 
     public sealed record Part(string Name, Texture2D? Diffuse, Texture2D? Normal, XnaVector4 Color, VertexBuffer Vertices, IndexBuffer Indices, int Triangles)
     {
-        /// <summary>바깥 방 재질의 화면 조각들. 비어 있으면 통째로 그린다.</summary>
+        /// <summary>화면 조각들. 비어 있으면 통째로 그린다.</summary>
         internal Chunk[] Chunks { get; init; } = [];
         internal bool Paved { get; init; }
         /// <summary>바깥 방의 땅은 두 질감(낙엽·흙)을 섞는다.</summary>
@@ -463,8 +484,9 @@ public sealed class RoomMesh : IDisposable
             // 바깥 방에서는 머리 위 가지와 얇은 잎, 덩굴, 사이프러스, 벽 밖으로 튀어나온 돌과 벽감의 천장(wild_vault*), 절벽, 땅 자체도 뺀다(가지 그림자는 Moonlight 가 미리 구운 그림으로 드리운다).
             if (name is not ("runner" or "pall" or "emblem" or "vault" or "wild_ground" or "wild_bough" or "wild_leaf" or "wild_fern" or "wild_stick" or "wild_cliff" or "wild_face1" or "wild_face2" or "wild_ivy" or "wild_cypress") && !name.StartsWith("wild_vault", StringComparison.Ordinal) && !name.StartsWith("glow_", StringComparison.Ordinal) && !(floor == 2 && name is ("effigy" or "ormolu" or "links")))
                 CollectRaised(verts, idx, raised);
-            // 바깥 방은 화면보다 몇 배 넓다. 화면 조각마다 모아 두고 보이는 조각만 그린다.
-            var chunks = name.StartsWith("wild_", StringComparison.Ordinal) ? Chunk.Split(verts, ref idx) : [];
+            // 방은 화면보다 몇 배 넓다. 화면 조각마다 모아 두고 보이는 조각만 그린다.
+            // 바깥 방의 땅과 숲은 넓게 이어져 있어 화면 차례로 다시 모은다.
+            var chunks = name.StartsWith("wild_", StringComparison.Ordinal) ? Chunk.Split(verts, ref idx) : Chunk.Slice(verts, idx);
             var ib = new IndexBuffer(device, IndexElementSize.ThirtyTwoBits, idx.Length, BufferUsage.WriteOnly);
             ib.SetData(idx);
             parts.Add(new Part(name, diffuse, normal, color, vb, ib, idx.Length / 3) { Rough = rough, Diffuse2 = diffuse2, Normal2 = normal2, Chunks = chunks, Paved = paved });
@@ -842,7 +864,7 @@ public sealed class RoomMeshRenderer : IDisposable
         _cutPx = new XnaVector3(camera.X, camera.Y, scale);
     }
 
-    /// <summary>화면에 보이는 월드 범위. 바깥 방은 이 안의 조각만 그린다.</summary>
+    /// <summary>화면에 보이는 월드 범위. 이 안의 조각만 그린다.</summary>
     public RectF View { get; set; }
     private float _originX, _originY;   // 칸 (0, 0) 의 중심(월드 px) — 조각 범위의 원점
     private bool _torn;                 // 왕좌에 금이 가 셰이더가 그 자리를 걷어 낸다
@@ -931,13 +953,7 @@ public sealed class RoomMeshRenderer : IDisposable
             p["HasNormal"]?.SetValue(part.Normal is null ? 0f : 1f);
             if (part.Diffuse is not null) p["DiffuseTexture"]?.SetValue(part.Diffuse);
             if (part.Normal is not null) p["NormalTexture"]?.SetValue(part.Normal);
-            device.SetVertexBuffer(part.Vertices);
-            device.Indices = part.Indices;
-            foreach (var ep in _fx.CurrentTechnique.Passes)
-            {
-                ep.Apply();
-                device.DrawIndexedPrimitives(PrimitiveType.TriangleList, 0, 0, part.Triangles);
-            }
+            Submit(device, part);
         }
         foreach (var gate in Gates)
             foreach (var part in gate.At(device, mesh, SurfaceTime))
@@ -1085,6 +1101,10 @@ public sealed class RoomMeshRenderer : IDisposable
         }
     }
 
+    /// <summary>이어서 그리며 넘어갈 안 보이는 삼각형 수. 잘게 나눌수록 그리는 횟수가 늘어 오히려 느리다.
+    /// 2027-01-02 에 0·1536·6000·20000 을 번갈아 재어 골랐다(2번 방의 한 장이 0 이면 통째로 그릴 때보다 0.7ms 느리고 6000 이면 0.5ms 빠르다).</summary>
+    private const int Gap = 6000;
+
     private void Submit(GraphicsDevice device, RoomMesh.Part part)
     {
         device.SetVertexBuffer(part.Vertices);
@@ -1097,13 +1117,14 @@ public sealed class RoomMeshRenderer : IDisposable
                 device.DrawIndexedPrimitives(PrimitiveType.TriangleList, 0, 0, part.Triangles);
                 continue;
             }
-            // 이어진 조각은 한 번에. 바람에 흔들리는 가지가 가장자리에서 끊기지 않게 조금 넓게 본다
-            var seen = View.Inflate(12f);
+            // 이어진 조각은 한 번에. 바람에 흔들리는 가지와 꿈틀거리는 뿌리(많이 움직일 때 12px 가까이)가 가장자리에서 끊기지 않게 조금 넓게 본다
+            var seen = View.Inflate(16f);
             int start = 0, triangles = 0;
             foreach (var c in part.Chunks)
             {
                 if (c.Bounds.X1 + _originX < seen.X0 || c.Bounds.X0 + _originX > seen.X1 || c.Bounds.Y1 + _originY < seen.Y0 || c.Bounds.Y0 + _originY > seen.Y1) continue;
-                if (triangles > 0 && start + triangles * 3 == c.Start) triangles += c.Triangles;
+                // 사이가 짧으면 안 보이는 것까지 함께 그리는 편이 나눠 그리기보다 싸다
+                if (triangles > 0 && c.Start - (start + triangles * 3) <= Gap * 3) triangles = (c.Start - start) / 3 + c.Triangles;
                 else
                 {
                     if (triangles > 0) device.DrawIndexedPrimitives(PrimitiveType.TriangleList, 0, start, triangles);
