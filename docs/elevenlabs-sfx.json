@@ -1708,15 +1708,6 @@
       "sha256": "e70a80f4cdc78e6eac7c1c897f709265ed48931bc319e321ce06e7ae6e5716a5"
     },
     {
-      "path": "own/sound/ossuary/cold_nova_hit.wav",
-      "generation_id": "X209qji6prG67PIOtvsv",
-      "sha256": "6dafc63bfa219de7fd7e70402b8f0993f2ebcb331fe7f73d6785d117e047e68b",
-      "additional_generation_ids": [
-        "m6FYrRBNjB8OFm6eHMY8",
-        "moIFJaKtexo0s8aA3iD2"
-      ]
-    },
-    {
       "path": "own/sound/ossuary/cold_nova_wave.wav",
       "generation_id": "9g21OWQOOfCkYibnCUqd",
       "sha256": "c0aa811630824322be9166b91ad5ed7861ee13f9ba21313e976561a4c6f3c03e",

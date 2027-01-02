@@ -165,7 +165,7 @@
     },
     {
       "path": "own/sound/ossuary/cold_nova_hit.wav",
-      "samples": 19404,
+      "samples": 22932,
       "rate": 44100,
       "channels": 1
     },
@@ -321,7 +321,7 @@
     },
     {
       "path": "own/sound/ossuary/frost_nova_ring.wav",
-      "samples": 46746,
+      "samples": 71442,
       "rate": 44100,
       "channels": 1
     },
