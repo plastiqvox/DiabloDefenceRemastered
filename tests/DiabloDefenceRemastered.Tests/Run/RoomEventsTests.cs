@@ -61,10 +61,10 @@ public class RoomEventsTests
         // 정예 방(4:00~)을 --start-at 0:30 으로: 0:03 의 miniboss 는 버리지 않고 방 시계 0:30 으로(v0.8, 기획 v0.8.1 15절), 다른 지난 이벤트는 버림
         var miniboss = RoomActs.Event("miniboss", 210f);
         var ring = RoomActs.Event("ring", 215f);                                            // 0:05 → 버림
-        var later = RoomActs.Event("elite_pack", 250f);                                     // 0:40
+        var later = RoomActs.Event("escort", 250f);                                         // 0:40
         var elite = TestDefs.Room(RoomKind.Elite, 210f, 270f, 4);
         var s = RoomEvents.Schedule(Act(ring, later, miniboss), PlanFor(elite), Rules, 30 * 60);
-        Assert.Equal([("miniboss", 30 * 60), ("elite_pack", 40 * 60)], s.Events.Select(e => (e.Event.Type, e.ClockTick)));
+        Assert.Equal([("miniboss", 30 * 60), ("escort", 40 * 60)], s.Events.Select(e => (e.Event.Type, e.ClockTick)));
 
         // 보스 방 0:03 보스 → 시작 시각 1:00 으로
         var boss = RoomEvents.Schedule(Act(RoomActs.Event("boss", 363f)), PlanFor(TestDefs.Room(RoomKind.Boss, 360f, null, 6)), Rules, 60 * 60);
@@ -85,12 +85,12 @@ public class RoomEventsTests
         Assert.DoesNotContain(errors, e => e.JsonPath == "$.rooms[0]");                                   // 1번 방은 절정 경고 대상 아님
         Assert.DoesNotContain(errors, e => e.JsonPath == "$.events[1]");                                  // miniboss 0:03 통과
 
-        // 0:20 의 강적은 통과, 각 일반 방(2·3·5) 끝 0:45 안에 절정(march·ring·elite_pack·escort)이 있으면 경고 없음
+        // 0:20 의 강적은 통과, 각 일반 방(2·3·5) 끝 0:45 안에 절정(march·ring·escort)이 있으면 경고 없음
         var ok = RoomEvents.CheckPlacement(Act(
             RoomActs.Event("escort", 80f),          // 방 2 0:20 — 경계는 통과
             RoomActs.Event("march", 100f),          // 방 2 끝 0:45 안(0:40 ≥ 1:15 − 0:45)
             RoomActs.Event("ring", 180f),           // 방 3(2:15~3:30) 0:45 — 끝 0:45 안
-            RoomActs.Event("elite_pack", 330f)), Rules);   // 방 5(4:30~6:00) 1:00 — 끝 0:45 안
+            RoomActs.Event("escort", 330f)), Rules);   // 방 5(4:30~6:00) 1:00 — 끝 0:45 안
         Assert.Empty(ok);
     }
 

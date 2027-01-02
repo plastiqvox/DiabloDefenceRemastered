@@ -25,11 +25,11 @@ public static class RoomEvents
     /// <summary>입장 이벤트 부품 이름 — <c>--start-at</c> 보다 이르면 버리지 않고 그 시각으로 옮긴다(v0.8).</summary>
     public static IReadOnlyList<string> EntranceKinds { get; } = ["miniboss", "boss"];
 
-    /// <summary>강적 이벤트(v0.8, 13.5-23 ⑥ — 기획 "강적(정예 무리·해골 대장)·포위 고리"). 방 시계 <see cref="StrongEarliest"/> 전이면 오류.</summary>
-    public static IReadOnlyList<string> StrongKinds { get; } = ["elite_pack", "escort", "ring"];
+    /// <summary>강적 이벤트(v0.8, 13.5-23 ⑥ — 문으로 들어오는 강한 적과 포위 고리). 방 시계 <see cref="StrongEarliest"/> 전이면 오류.</summary>
+    public static IReadOnlyList<string> StrongKinds { get; } = ["escort", "ring"];
 
-    /// <summary>절정 이벤트(v0.8, 13.5-23 ⑥ — 행진·포위·정예 무리·호위). 2번 방부터의 일반 방 생존 끝 <see cref="ClimaxWindow"/> 안에 하나도 없으면 경고.</summary>
-    public static IReadOnlyList<string> ClimaxKinds { get; } = ["march", "ring", "elite_pack", "escort"];
+    /// <summary>절정 이벤트(v0.8, 13.5-23 ⑥ — 행진·포위·강한 적). 2번 방부터의 일반 방 생존 끝 <see cref="ClimaxWindow"/> 안에 하나도 없으면 경고.</summary>
+    public static IReadOnlyList<string> ClimaxKinds { get; } = ["march", "ring", "escort"];
 
     /// <summary>강적이 나올 수 있는 가장 이른 방 시계(0:20 — 기획 13.5-23 의 수, 데이터 아님).</summary>
     public static readonly ClockTime StrongEarliest = new(20f);

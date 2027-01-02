@@ -89,7 +89,7 @@ public static class AudioTestDefs
             Sound("snd_t_attack", "monster"), Sound("snd_t_hit", "monster_hit"), Sound("snd_t_death", "monster"), Sound("snd_t_special", "monster"),
             Sound("snd_boss_voice", "boss_voice"), Sound("snd_boss_attack", "monster"), Sound("snd_own_hit", "monster_hit"),
             Sound("snd_chest", "pickup"), Sound("snd_flip", "pickup"), Sound("snd_hurt", "hero"), Sound("snd_death", "hero"),
-            Sound("snd_magic", "ui"), Sound("snd_magic1", "ui") with { Volume = 0.5f }, Sound("snd_door", "ui"), Sound("snd_invpot", "pickup"),
+            Sound("snd_magic", "ui"), Sound("snd_door", "ui"), Sound("snd_invpot", "pickup"),
             Sound("snd_invbook", "pickup"), Sound("snd_readbook", "ui"),
         ];
         var byId = sounds.ToDictionary(s => s.Id);
@@ -139,7 +139,7 @@ public static class AudioTestDefs
                 Hero = new Dictionary<string, HeroSoundsDef> { [TestDefs.HeroClassId] = new() { Hurt = S("snd_hurt"), Death = S("snd_death") } },
                 Ui = new Dictionary<string, DefRef<SoundDef>>
                 {
-                    ["level_up"] = S("snd_magic"), ["elite_pack"] = S("snd_magic1"), ["door_open"] = S("snd_door"), ["potion_drink"] = S("snd_invpot"),
+                    ["level_up"] = S("snd_magic"), ["door_open"] = S("snd_door"), ["potion_drink"] = S("snd_invpot"),
                 },
                 Rewards = new Dictionary<string, RewardSoundsDef> { [TestDefs.RewardTomeId] = new() { Collect = S("snd_invbook"), Open = S("snd_readbook") } },
                 Music = new Dictionary<string, DefRef<MusicDef>>

@@ -2,8 +2,8 @@ using DiabloDefenceRemastered.Core.Sim.Enemies;
 
 namespace DiabloDefenceRemastered.Core.Sim.Director;
 
-// 스테이지 이벤트 9종 (설계서 6.12, 기획 13.4 — 레지스트리 종류 StageEvent, 매개변수 이름은 WP4 가 정함, 11.3):
-// banner(흔들림 포함 — 기획 13.4 의 screen_shake 를 겸함), march, ring, elite_pack, escort, miniboss, boss, light_change(계약 LightChangeParams), room_supply.
+// 스테이지 이벤트 8종 (설계서 6.12, 기획 13.4 — 레지스트리 종류 StageEvent, 매개변수 이름은 WP4 가 정함, 11.3):
+// banner(흔들림 포함 — 기획 13.4 의 screen_shake 를 겸함), march, ring, escort, miniboss, boss, light_change(계약 LightChangeParams), room_supply.
 // 시각 at 은 로더가 PartDef.At 으로 꺼낸다(매개변수 형에는 없다 — 로더가 at·type 을 빼고 역직렬화).
 
 /// <summary>이벤트 부품 하나. 감독이 시각이 된 틱에 한 번 부른다.</summary>
@@ -100,48 +100,41 @@ public sealed class RingEvent(RingParams p) : IStageEvent
     }
 }
 
-public sealed record ElitePackParams
-{
-    /// <summary>종류(없으면 지금 구간 가중치에서 정예 대상만 뽑음).</summary>
-    public DefRef<EnemyDef>? Enemy { get; init; }
-    /// <summary>마릿수(없으면 <c>rules.ranks.pack.pack_size</c>).</summary>
-    public int? Count { get; init; }
-    public int Affixes { get; init; } = 1;
-    /// <summary>우두머리 하나가 섞일 확률(없으면 <c>rules.ranks.pack.unique_chance</c>).</summary>
-    public float? UniqueChance { get; init; }
-}
-
-public sealed class ElitePackEvent(ElitePackParams p) : IStageEvent
-{
-    public ElitePackParams Params => p;
-
-    public void Fire(World world)
-    {
-        var def = p.Enemy is { IsBound: true } r ? r.Def : DirectorSpawns.PickEliteKind(world);
-        if (def is null) return;
-        DirectorSpawns.ElitePack(world, def, p.Count, p.Affixes, p.UniqueChance);
-    }
-}
-
 public sealed record EscortEventParams : IEntryEvent
 {
     public required DefRef<EnemyDef> Enemy { get; init; }
     /// <summary>호위 수(−1 = 정의 기본값, 0 = 호위 없음).</summary>
     public int Escorts { get; init; } = -1;
+    /// <summary>방 배율을 곱한 체력에 더 곱한다.</summary>
+    public float HpScale { get; init; } = 1f;
     public required string AtEntry { get; init; }
 }
 
-/// <summary>해골 대장 + 호위: 대장이 입구로 들어온 뒤 생성 훅(<c>escort</c>)이 <c>EscortCount</c> 만큼 데려온다.</summary>
+/// <summary>
+/// 적 하나가 문으로 들어온다. 강한 적(<see cref="EnemyDef.Strong"/>)은 한 번에 하나만 싸우므로, 앞의 것이 살아 있으면 줄을 섰다가
+/// 죽고 <see cref="DirectorSystem.StrongGap"/>초 뒤에 들어온다. 호위는 생성 훅(<c>escort</c>)이 <c>EscortCount</c> 만큼 데려온다.
+/// </summary>
 public sealed class EscortEvent(EscortEventParams p) : IStageEvent
 {
     public EscortEventParams Params => p;
 
     public void Fire(World world)
     {
+        if (p.Enemy is { IsBound: true, Def.Strong: true } && !DirectorSystem.StrongFree(world)) world.DirectorState.StrongWait.Enqueue(this);
+        else Enter(world);
+    }
+
+    internal void Enter(World world)
+    {
         if (world.Resolved is not { } map || !p.Enemy.IsBound) return;
         var at = world.Room?.RemapEntry(p.AtEntry) ?? p.AtEntry;
         if (!map.TryGetEntry(at, out var entry)) return;
-        DirectorSpawns.AtEntry(world, p.Enemy.Def, EnemyRank.Normal, [], entry, 1, SpawnSource.Escort, p.Escorts);
+        foreach (var e in DirectorSpawns.AtEntry(world, p.Enemy.Def, EnemyRank.Normal, [], entry, 1, SpawnSource.Escort, p.Escorts))
+        {
+            e.Hp = e.MaxHp = MathF.Round(e.MaxHp * p.HpScale);
+            // 사슬에 건 부하는 대장과 같이 걸어 들어온다.
+            if (Enemies.Parts.Captain.Is(e)) Enemies.Parts.Captain.Call(world, e);
+        }
     }
 }
 

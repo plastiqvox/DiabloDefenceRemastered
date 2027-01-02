@@ -497,11 +497,9 @@ public sealed record LevelUpPushDef
 
 public sealed record RanksDef
 {
-    public required RankDef Elite { get; init; }
-    public required RankDef Unique { get; init; }
-    public required PackDef Pack { get; init; }
-    /// <summary>우두머리 고유 이름 낱말(2026-11-14, 기획 9.2 — <c>first</c>+<c>second</c> 붙여 쓰고 띄어 <c>title</c>). null 이면 종류 이름.</summary>
-    public UniqueNamesDef? UniqueNames { get; init; }
+    /// <summary>등급 배율. 등급을 붙여 내보내는 적은 2027-01-01 에 없앴고, 지금 자료에는 둘 다 없다.</summary>
+    public RankDef? Elite { get; init; }
+    public RankDef? Unique { get; init; }
     /// <summary>생성 때 최종 크기(정의 scale × 등급 배율)의 상한(기획 8.1). 넘으면 자르고 몸 반경도 자른 크기로 센다(6.5).</summary>
     public float MaxScale { get; init; } = 1.6f;
     /// <summary>보스·중간 보스(정의 rank boss·miniboss) 몸 빛(2026-11-15). 정의 빛·접두사 빛이 있으면 그것이 먼저.</summary>
@@ -533,30 +531,6 @@ public sealed record RankPulseDef
     public float Period { get; init; }
     /// <summary>[최소, 최대] 알파.</summary>
     public float[] Alpha { get; init; } = [];
-}
-
-public sealed record PackDef
-{
-    /// <summary>[최소, 최대]</summary>
-    public int[] PackSize { get; init; } = [3, 5];
-    /// <summary>
-    /// 정예 무리 대신 우두머리 무리가 나올 확률(2026-11-14 디아2식 — 우두머리 하나 + 졸개 <see cref="Minions"/>, 정예 대장이 섞이던 것을 갈랐다).
-    /// </summary>
-    public float UniqueChance { get; init; }
-    /// <summary>우두머리 졸개 [최소, 최대](같은 종류, 일반 등급).</summary>
-    public int[] Minions { get; init; } = [3, 5];
-    /// <summary>우두머리 무리 문구(비면 <see cref="Banner"/>).</summary>
-    public string UniqueBanner { get; init; } = "";
-    public string Banner { get; init; } = "";
-    public float BannerTime { get; init; }
-}
-
-/// <summary>우두머리 고유 이름 낱말 표(각 1024 개까지 — <c>Enemy.NameRoll</c> 10 비트씩).</summary>
-public sealed record UniqueNamesDef
-{
-    public IReadOnlyList<string> First { get; init; } = [];
-    public IReadOnlyList<string> Second { get; init; } = [];
-    public IReadOnlyList<string> Title { get; init; } = [];
 }
 
 public sealed record CapsDef

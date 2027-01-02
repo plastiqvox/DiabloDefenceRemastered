@@ -7,7 +7,7 @@ namespace DiabloDefenceRemastered.Core.Sim.Enemies;
 internal sealed class PackTactics
 {
     private int _shot, _charge, _ignite, _spit;
-    // 무덤지기의 큰 동작이 막는 때: 구울의 덮치기, 해골의 자폭, 일반 적의 새 공격. 풀린 뒤에는 한 마리씩 다시 시작한다.
+    // 무덤지기와 해골 대장의 큰 동작이 막는 때: 구울의 덮치기, 해골의 자폭, 일반 적의 새 공격. 풀린 뒤에는 한 마리씩 다시 시작한다.
     private int _noLeap, _noBlast, _quiet, _loosen, _turn;
     private int _contact = -1000;
     private EntityId _charger = EntityId.None;
@@ -22,7 +22,17 @@ internal sealed class PackTactics
         _formation.Prepare(world);
         foreach (var e in world.Enemies.Items)
         {
-            if (!e.IsAlive || !Gravedigger.Acting(e, out var stage)) continue;
+            if (!e.IsAlive) continue;
+            if (Captain.Acting(e, out var act))
+            {
+                // 대장의 공격과 빈틈에는 구울이 끼어들지 않고, 대답하는 동안에는 일반 적이 새로 치지 않는다.
+                if (act != Captain.Hop) _noLeap = world.Tick + 1;
+                if (act != Captain.Answer) continue;
+                _quiet = _turn = world.Tick + 1;
+                _loosen = world.Tick + 90;
+                continue;
+            }
+            if (!Gravedigger.Acting(e, out var stage)) continue;
             bool hauls = stage is Gravedigger.Hook or Gravedigger.Yank || stage == Gravedigger.Drop && !e.Action.Hit;
             if (hauls || stage is Gravedigger.Sweep or Gravedigger.Return or Gravedigger.Slam or Gravedigger.Dig) _noLeap = world.Tick + 1;
             if (hauls) _noBlast = world.Tick + 1;
@@ -66,7 +76,7 @@ internal sealed class PackTactics
 
     public bool Wait(in EnemyCtx ctx, IAbilityPart ability)
     {
-        if (ctx.Decoy != null || ability is Gravedigger) return false;
+        if (ctx.Decoy != null || ability is Gravedigger or Captain or CaptainThrall) return false;
         if (ctx.Self.Def.Rank == DefRank.Normal && (ctx.Tick < _quiet || (ctx.Tick < _loosen && ctx.Tick < _turn))) return true;
         if (ability is Charge && ctx.Self.Def.Id == "ghoul" && ctx.Tick < _noLeap) return true;
         if (ability is SelfDestruct && ctx.Tick < _noBlast) return true;
@@ -186,6 +196,7 @@ internal sealed class PackTactics
                 "zombie" => ally.Action.Active && !ZombieMaul.Feigning(ally),
                 "burning_dead" => ally.Igniting,
                 "ghoul" => ally.Action.Active && ally.Action.Stage < 2,
+                Captain.Id => ally.Action.Active && ally.Action.Stage is Captain.Cut or Captain.Sweep,
                 Gravedigger.Id => ally.Action.Active && (Gravedigger.Swings(ally.Action.Stage) || ally.Action.Stage == Gravedigger.Dirt),
                 _ => false,
             };

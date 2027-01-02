@@ -97,7 +97,7 @@ public sealed partial class ResultScene
         Ui.Stud(c, 480, 238, Theme.Brass);
         Pair(0, "플레이 시간", RunText.ClockSeconds(summary.Result.RunTime), "받은 피해", Number(s.DamageTaken));
         Pair(1, "처치 수", RunText.Number(summary.Result.Kills), "체력 회복량", Number(s.Healing));
-        Pair(2, "정예 처치", RunText.Number(s.EliteKills), "물약 사용", $"{s.PotionsDrunk}회");
+        Pair(2, "강한 적 처치", RunText.Number(s.EliteKills), "물약 사용", $"{s.PotionsDrunk}회");
         Pair(3, "가한 피해", Number(s.DamageDealt), "대시", $"{s.Blinks}회");
         Pair(4, "최대 단일 피해", Number(s.MaxHit), "완벽 회피", $"{s.PerfectDodges}회");
         Pair(5, "치명타 비율", Percent(s.Crits, s.Hits), "최장 무피격", RunText.Clock(s.LongestSafeTicks));

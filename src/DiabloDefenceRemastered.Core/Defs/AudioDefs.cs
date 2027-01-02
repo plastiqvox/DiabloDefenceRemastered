@@ -100,7 +100,7 @@ public sealed record SoundBindingsDef
     public IReadOnlyDictionary<string, PickupSoundsDef> Pickups { get; init; } = new Dictionary<string, PickupSoundsDef>();
     /// <summary>직업 ID → 주인공 소리(v0.6, 6.15 — v0.5 는 객체 하나). <c>AudioSystem</c> 이 <c>World.HeroClass.Id</c> 로 고른다. 직업마다 줄이 없으면 경고(13.5-21, WP8).</summary>
     public IReadOnlyDictionary<string, HeroSoundsDef> Hero { get; init; } = new Dictionary<string, HeroSoundsDef>();
-    /// <summary>UI 소리 키(<c>menu_move</c>, <c>menu_select</c>, <c>level_up</c>, <c>chest_open</c>, <c>elite_pack</c>) → 소리.</summary>
+    /// <summary>UI 소리 키(<c>menu_move</c>, <c>menu_select</c>, <c>level_up</c>, <c>chest_open</c>) → 소리.</summary>
     public IReadOnlyDictionary<string, DefRef<SoundDef>> Ui { get; init; } = new Dictionary<string, DefRef<SoundDef>>();
     /// <summary>음악 키(타이틀·스테이지·아르켄 전투) → 곡.</summary>
     public IReadOnlyDictionary<string, DefRef<MusicDef>> Music { get; init; } = new Dictionary<string, DefRef<MusicDef>>();

@@ -18,7 +18,7 @@ namespace DiabloDefenceRemastered.Core.Sim.Weapons;
 public static class Procs
 {
     public const float GuardBelow = 0.3f, ShieldDuration = 3f, GuardCooldown = 60f;
-    public const float SlowCap = 0.6f, StunImmune = 2f;
+    public const float SlowCap = 0.6f, StunImmune = 2f, CaptainStunImmune = 3f;
     /// <summary>불씨 터짐·산산조각 반경(px)·터지기까지(초 — 죽는 그림과 겹치지 않게 조금 뒤, 돌개바람도 같은 지연).</summary>
     public const float EmberRadius = 60f, ShatterRadius = 64f, BurstDelay = 0.12f;
     /// <summary>돌개바람(2026-12-04) 반경(px)·가운데로 끌어당기는 거리(px — 바람 숙련 <c>wind_pull</c> 도 더함).</summary>
@@ -120,10 +120,11 @@ public static class Procs
     public static void Stun(Enemy e, float time, bool shock = false)
     {
         if (!e.IsAlive || time <= 0f || IsBoss(e) || e.StunImmuneTime > 0f) return;
-        if (e.Rank != EnemyRank.Normal) time *= 0.5f;
+        bool captain = Enemies.Parts.Captain.Is(e);
+        if (captain || e.Rank != EnemyRank.Normal) time *= 0.5f;
         e.StunTime = MathF.Max(e.StunTime, time);
         e.StunFromShock = shock;
-        e.StunImmuneTime = e.StunTime + StunImmune;
+        e.StunImmuneTime = e.StunTime + (captain ? CaptainStunImmune : StunImmune);
     }
 
     /// <summary>

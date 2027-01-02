@@ -233,7 +233,7 @@ public sealed class LoreOverlay(GameFlow flow) : IScene
     {
         if ((_portraits?.Load(Portrait(entry, _phase)) ?? _portraits?.Load(Portrait(entry))) is not { } image) return;
         // 앞뒤 시안은 본문에서 정면만, 확대할 때는 원본 전체를 보여 준다.
-        var width = !_zoom && entry.EnemyId is ("blackash" or "zombie" or "gravedigger") ? image.Width / 2 : image.Width;
+        var width = !_zoom && (entry.EnemyId is "blackash" or "zombie" or "gravedigger" || entry.EnemyId == "skeleton_captain" && _phase == 0) ? image.Width / 2 : image.Width;
         var height = image.Height;
         var scale = MathF.Min(box.Width / width, box.Height / height);
         var size = new Vector2(width, height) * scale * .5f;

@@ -500,6 +500,432 @@
       "channels": 1
     },
     {
+      "path": "own/sound/effects/captain_answer.wav",
+      "samples": 83790,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/effects/captain_axe.wav",
+      "samples": 13230,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/effects/captain_bell.wav",
+      "samples": 92610,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/effects/captain_chatter1.wav",
+      "samples": 14994,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/effects/captain_chatter2.wav",
+      "samples": 14994,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/effects/captain_chatter3.wav",
+      "samples": 14994,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/effects/captain_chatter4.wav",
+      "samples": 14994,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/effects/captain_chatter5.wav",
+      "samples": 14994,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/effects/captain_chop1.wav",
+      "samples": 26460,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/effects/captain_chop2.wav",
+      "samples": 26460,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/effects/captain_chop3.wav",
+      "samples": 26460,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/effects/captain_clonk1.wav",
+      "samples": 8820,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/effects/captain_clonk2.wav",
+      "samples": 8820,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/effects/captain_clonk3.wav",
+      "samples": 8820,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/effects/captain_crush.wav",
+      "samples": 43218,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/effects/captain_cut1.wav",
+      "samples": 17640,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/effects/captain_cut2.wav",
+      "samples": 17640,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/effects/captain_cut3.wav",
+      "samples": 17640,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/effects/captain_death.wav",
+      "samples": 110250,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/effects/captain_drop.wav",
+      "samples": 59535,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/effects/captain_flail.wav",
+      "samples": 32634,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/effects/captain_form.wav",
+      "samples": 31752,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/effects/captain_free1.wav",
+      "samples": 30869,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/effects/captain_free2.wav",
+      "samples": 30869,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/effects/captain_gallop1.wav",
+      "samples": 14994,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/effects/captain_gallop2.wav",
+      "samples": 14994,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/effects/captain_gallop3.wav",
+      "samples": 14994,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/effects/captain_gather.wav",
+      "samples": 34398,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/effects/captain_haul.wav",
+      "samples": 44100,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/effects/captain_heave.wav",
+      "samples": 26460,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/effects/captain_hop.wav",
+      "samples": 17640,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/effects/captain_hurl1.wav",
+      "samples": 33516,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/effects/captain_hurl2.wav",
+      "samples": 33516,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/effects/captain_hurl3.wav",
+      "samples": 33516,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/effects/captain_hurt1.wav",
+      "samples": 13230,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/effects/captain_hurt2.wav",
+      "samples": 13230,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/effects/captain_hurt3.wav",
+      "samples": 13230,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/effects/captain_hurt4.wav",
+      "samples": 13230,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/effects/captain_jaw.wav",
+      "samples": 13230,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/effects/captain_land.wav",
+      "samples": 37926,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/effects/captain_lash1.wav",
+      "samples": 14994,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/effects/captain_lash2.wav",
+      "samples": 14994,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/effects/captain_lash3.wav",
+      "samples": 14994,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/effects/captain_last.wav",
+      "samples": 31752,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/effects/captain_leap.wav",
+      "samples": 20286,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/effects/captain_lunge.wav",
+      "samples": 31752,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/effects/captain_nail1.wav",
+      "samples": 13230,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/effects/captain_nail2.wav",
+      "samples": 13230,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/effects/captain_nail3.wav",
+      "samples": 13230,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/effects/captain_pluck.wav",
+      "samples": 24696,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/effects/captain_pound.wav",
+      "samples": 41895,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/effects/captain_rake1.wav",
+      "samples": 17640,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/effects/captain_rake2.wav",
+      "samples": 17640,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/effects/captain_rake3.wav",
+      "samples": 17640,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/effects/captain_ram.wav",
+      "samples": 59535,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/effects/captain_reap.wav",
+      "samples": 24696,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/effects/captain_set.wav",
+      "samples": 22050,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/effects/captain_slam1.wav",
+      "samples": 25578,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/effects/captain_slam2.wav",
+      "samples": 25578,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/effects/captain_slam3.wav",
+      "samples": 25578,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/effects/captain_slip.wav",
+      "samples": 18522,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/effects/captain_slump.wav",
+      "samples": 24255,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/effects/captain_snap.wav",
+      "samples": 10584,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/effects/captain_stab.wav",
+      "samples": 22050,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/effects/captain_stomp1.wav",
+      "samples": 18522,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/effects/captain_stomp2.wav",
+      "samples": 18522,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/effects/captain_stomp3.wav",
+      "samples": 18522,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/effects/captain_sweep.wav",
+      "samples": 44100,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/effects/captain_taut.wav",
+      "samples": 11466,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/effects/captain_tug1.wav",
+      "samples": 22932,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
+      "path": "own/sound/effects/captain_tug2.wav",
+      "samples": 22932,
+      "rate": 44100,
+      "channels": 1
+    },
+    {
       "path": "own/sound/effects/chargedbolt1.wav",
       "samples": 58432,
       "rate": 44100,

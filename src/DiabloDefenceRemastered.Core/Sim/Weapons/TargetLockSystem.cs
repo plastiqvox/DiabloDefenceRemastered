@@ -73,6 +73,7 @@ public sealed class TargetLockSystem : ISimSystem
         foreach (var e in world.Enemies.Items)
         {
             if (!e.IsTargetable || !Targetings.Visible(world, e)) continue;
+            if (e.Id != hero.TargetId && Enemies.Parts.Captain.PassedOver(world, e)) continue;
             var to = e.Pos - hero.Pos;
             var d2 = to.LengthSquared();
             if (d2 > r2) continue;

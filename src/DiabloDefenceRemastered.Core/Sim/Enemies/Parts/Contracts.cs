@@ -132,6 +132,8 @@ public struct PartSlot
     public bool Held;
     /// <summary><c>gravedigger</c>: 파내기로 해골이 올라올 자리.</summary>
     public Parts.GraveSites Sites;
+    /// <summary><c>captain</c>: 부하와 턱, 사슬의 상태. 처음 읽을 때 만든다.</summary>
+    public Parts.CaptainState? Captain;
 }
 
 /// <summary>적마다 부품 슬롯 12칸(정의 부품 + 모든 페이즈 패턴의 합집합 + 접두사 부품).</summary>

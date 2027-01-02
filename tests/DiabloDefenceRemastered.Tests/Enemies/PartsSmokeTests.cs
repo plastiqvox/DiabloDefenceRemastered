@@ -26,6 +26,8 @@ public sealed class PartsSmokeTests
         ["gravedigger"] = () => B("gravedigger", new GravediggerParams
             { Impact = new EffectRef { Effect = Tel.Effect }, ThrowImpact = new EffectRef { Effect = Tel.Effect },
               Fissure = new EffectRef { Effect = Tel.Effect }, Raises = DefRef<EnemyDef>.To(Minion) }),
+        ["captain"] = () => B("captain", new CaptainParams { Thrall = DefRef<EnemyDef>.To(Minion) }),
+        ["captain_thrall"] = () => B("captain_thrall", new CaptainThrallParams()),
         ["chase_melee"] = () => B("chase_melee", new ChaseMeleeParams { Cooldown = 0.5f }),
         ["shoot_projectile"] = () => B("shoot_projectile", new ShootProjectileParams { Projectile = DefRef<ProjectileDef>.To(Arrow), Cooldown = 1f, Range = 400f }),
         ["kite"] = () => B("kite", new KiteParams { RangeBand = [100f, 200f] }),
@@ -80,7 +82,7 @@ public sealed class PartsSmokeTests
         EnemyModule.RegisterParts(registry);
         Assert.Equal(registry.TypesOf(PartKind.EnemyBehavior).Order(), Behaviors.Keys.Order());
         Assert.Equal(registry.TypesOf(PartKind.EnemyAction).Order(), Actions.Keys.Order());
-        Assert.Equal(9, registry.TypesOf(PartKind.StageEvent).Count());
+        Assert.Equal(8, registry.TypesOf(PartKind.StageEvent).Count());
     }
 
     public static TheoryData<string> AllCases()

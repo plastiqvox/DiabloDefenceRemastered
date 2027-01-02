@@ -34,6 +34,7 @@ public sealed class ArtServices : IArtServices, IDisposable
         _morden = LazyMorden(null);
         _isella = LazyIsella(null);
         _grave = LazyGrave(null);
+        _captain = LazyCaptain(null);
         _ghoul = LazyGhoul(null);
         Cursor = CursorLoader.Load(device, Path.Combine(Store.AssetRoot, CursorLoader.FileName), app.Log);
     }
@@ -162,7 +163,7 @@ public sealed class ArtServices : IArtServices, IDisposable
             files.Add((rel, null));
             steps.Add(() => { _keep.Add(rel); Store.Load(rel); });
         }
-        bool morden = false, isella = false, grave = false, ghoul = false;
+        bool morden = false, isella = false, grave = false, ghoul = false, captain = false;
         if (mode != Mode.Menu)
         {
             bool Has(string id) => floor == 0 || stage!.Rooms.Any(r => r.Floor == floor && (r.Boss?.Id == id || r.Miniboss?.Id == id));
@@ -185,6 +186,7 @@ public sealed class ArtServices : IArtServices, IDisposable
             isella = Has(Rendering.IsellaFleshArt.Boss);
             grave = uses.Any(u => u.Sprite.File == GraveSheet);
             ghoul = uses.Any(u => u.Sprite.File == GhoulSheet);
+            captain = uses.Any(u => u.Sprite.File == CaptainSheet);
             foreach (var rel in RendererFiles)
             {
                 if (rel == Rendering.OssuaryPose.ArkenSlam && !Has("skeleton_king")) continue;
@@ -206,7 +208,7 @@ public sealed class ArtServices : IArtServices, IDisposable
                 }
             });
         }
-        // 모르덴과 이셀라, 무덤지기, 구울의 몸은 다른 그림을 푸는 동안 뒤에서 읽고 마지막에 올린다. 나오지 않는 층에서는 내린다.
+        // 모르덴과 이셀라, 무덤지기, 구울, 해골 대장의 몸은 다른 그림을 푸는 동안 뒤에서 읽고 마지막에 올린다. 나오지 않는 층에서는 내린다.
         if (morden && !_morden.IsValueCreated)
         {
             var body = _morden = LazyMorden(Task.Run(() => Rendering.MordenFleshArt.Read(Store.AssetRoot)));
@@ -231,6 +233,12 @@ public sealed class ArtServices : IArtServices, IDisposable
             steps.Add(() => _ = body.Value);
         }
         else if (!ghoul) DropGhoul();
+        if (captain && !_captain.IsValueCreated)
+        {
+            var body = _captain = LazyCaptain(Task.Run(() => Rendering.CaptainFleshArt.Read(Store.AssetRoot)));
+            steps.Add(() => _ = body.Value);
+        }
+        else if (!captain) DropCaptain();
         if (Rendering.OssuaryVista.FileFor(floor) is { } vista) AddFile(vista);
         // 층 밖의 파일은 새 층을 풀기 전에 내린다. UI가 직접 읽어 보관한 그림과 공유 아틀라스는 보존한다.
         if (previous is not null)
@@ -434,6 +442,22 @@ public sealed class ArtServices : IArtServices, IDisposable
     /// <summary>무덤지기의 3D 몸. 읽고 내리는 때는 <see cref="Morden"/> 과 같다.</summary>
     internal Rendering.GraveFleshArt? Grave(bool wake) => wake || _grave.IsValueCreated ? _grave.Value : null;
 
+    // 3D 몸을 못 읽었을 때 쓰는 그림. 이 그림을 읽는 층이면 해골 대장이 나온다.
+    private const string CaptainSheet = "own/monsters/captain.png";
+    private Lazy<Rendering.CaptainFleshArt?> _captain;
+
+    private Lazy<Rendering.CaptainFleshArt?> LazyCaptain(Task<Rendering.CaptainFleshArt.Raw>? reading) =>
+        new(() => Rendering.CaptainFleshArt.TryCreate(Store.Device, reading ?? Task.Run(() => Rendering.CaptainFleshArt.Read(Store.AssetRoot)), _app.Log));
+
+    private void DropCaptain()
+    {
+        if (_captain.IsValueCreated) _captain.Value?.Dispose();
+        _captain = LazyCaptain(null);
+    }
+
+    /// <summary>해골 대장의 3D 몸. 읽고 내리는 때는 <see cref="Morden"/> 과 같다.</summary>
+    internal Rendering.CaptainFleshArt? Captain(bool wake) => wake || _captain.IsValueCreated ? _captain.Value : null;
+
     // 3D 몸을 못 읽었을 때 쓰는 돌진 그림. 이 그림을 읽는 층이면 구울이 나온다.
     private const string GhoulSheet = "own/monsters/ghoul_charge.png";
     private Lazy<Rendering.GhoulFleshArt?> _ghoul;
@@ -527,6 +551,7 @@ public sealed class ArtServices : IArtServices, IDisposable
         DropIsella();
         DropGrave();
         DropGhoul();
+        DropCaptain();
         _room?.Dispose();
         _carvings.Clear();
         foreach (var t in _roomTextures.Values) t?.Dispose();

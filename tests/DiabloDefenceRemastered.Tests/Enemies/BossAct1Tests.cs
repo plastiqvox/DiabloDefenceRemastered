@@ -1562,23 +1562,4 @@ public sealed class BossAct1Tests
             Assert.InRange(Vector2.Distance(far.Pos, t.Hero.Pos), near, wide);
         }
     }
-
-    [Fact]
-    public void Captain_command_aura_reaches_escorts_but_not_self_or_bosses()
-    {
-        var t = World();
-        var captain = Spawn(t, "skeleton_captain", t.Hero.Pos + new Vector2(600f, 0f), SpawnSource.Escort);
-        var escorts = t.World.Enemies.Items.ToArray().Where(e => e.IsAlive && e.Leader == captain.Id).ToList();
-        Assert.Equal(8, escorts.Count);                                         // 이벤트로 나온 대장은 호위 8(기본)
-        var king = Spawn(t, "skeleton_king", captain.Pos + new Vector2(0f, 60f));
-        var outside = Spawn(t, "skeleton", captain.Pos + new Vector2(0f, -260f), SpawnSource.Interval);
-        t.Step(2);
-        var command = Defs.Buffs.IndexOf("command");
-        bool Has(Enemy e) => e.Buffs.Has(command);
-        Assert.All(escorts.Where(e => Vector2.Distance(e.Pos, captain.Pos) <= 200f), e => Assert.True(Has(e), "호위에 오라가 없다"));
-        Assert.False(Has(captain));                                             // 자신 제외
-        Assert.False(Has(king));                                                // 보스 본체 제외
-        Assert.False(Has(outside));                                             // 반경 200 밖
-        Assert.Contains(escorts, Has);
-    }
 }

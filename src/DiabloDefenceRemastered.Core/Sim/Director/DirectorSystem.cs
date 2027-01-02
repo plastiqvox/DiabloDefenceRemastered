@@ -17,7 +17,6 @@ public sealed class DirectorState
     public int NextSize;
     /// <summary>일반 생성 무리 순번(방 체류 압박의 every_nth).</summary>
     public int Groups;
-    public bool EliteChecked;
     /// <summary>최종 보스가 나왔다(<c>during: boss</c> 구간).</summary>
     public bool BossSpawned;
     /// <summary>일반 생성 자리 수·그중 입구 대체 수(R23 계측).</summary>
@@ -28,10 +27,14 @@ public sealed class DirectorState
     /// <summary>방 체류 압박으로 낸 무리 수(시험).</summary>
     public int PressureSpawns;
     public RingResult? LastRing;
+    /// <summary>앞의 강한 적이 쓰러지기를 기다리는 강한 적.</summary>
+    public readonly Queue<EscortEvent> StrongWait = new();
+    /// <summary>강한 적이 살아 있던 마지막 틱.</summary>
+    public int StrongTick = int.MinValue / 2;
 }
 
 /// <summary>
-/// 2단계 <c>Director</c> (설계서 3.5·6.12·3.6). 방 월드: 첫 틱에 방 문구 → 방 이벤트(<c>RoomEvents.Schedule</c>, 방 시계)·정예 판정(일반 방마다 방 시계 <c>elite_chance.at</c> 한 번)·일반 생성.
+/// 2단계 <c>Director</c> (설계서 3.5·6.12·3.6). 방 월드: 첫 틱에 방 문구 → 방 이벤트(<c>RoomEvents.Schedule</c>, 방 시계)·강한 적의 차례·일반 생성.
 /// <c>Room.SpawningOpen</c> 이 거짓이면(유예·정리·보상·문, 정예 방 2:30 뒤) 생성·이벤트를 하지 않고, 생존이 끝나면 남은 이벤트를 버린다.
 /// 구간·배율은 <see cref="World.DifficultyMinutes"/>, 동시 최대 × <c>Room.AreaScale</c>(반올림). 방 없는 월드는 v0.6 대로 스테이지 시각으로 이벤트를 낸다.
 /// 늘 하는 일: 안쪽 방 체류(<c>InnerRoomPresence</c>) 갱신·누적, 방 체류 압박.
@@ -43,6 +46,7 @@ public sealed class DirectorSystem : ISimSystem
         var st = world.DirectorState;
         if (!st.Started) Start(world, st);
         UpdatePresence(world);
+        if (StrongAlive(world)) st.StrongTick = world.Tick;
         if (world.Outcome != RunOutcome.Running) return;
 
         if (world.Room is { } room)
@@ -50,11 +54,25 @@ public sealed class DirectorSystem : ISimSystem
             if (room.Phase > RoomPhase.Survive || world.Events.Previous.RoomSurviveEnded.Count > 0) st.EventsClosed = true;
             if (!room.SpawningOpen) return;
             FireRoomEvents(world, st, room);
-            EliteCheck(world, st, room);
         }
         else FireStageEvents(world, st);
+        if (!st.EventsClosed && st.StrongWait.Count > 0 && StrongFree(world)) st.StrongWait.Dequeue().Enter(world);
         Intervals(world, st);
     }
+
+    /// <summary>강한 적 하나가 죽고 다음 하나가 나오기까지의 시간(초).</summary>
+    public const float StrongGap = 8f;
+
+    private static bool StrongAlive(World world)
+    {
+        foreach (var e in world.Enemies.Items)
+            if (e.IsAlive && e.Def.Strong) return true;
+        return false;
+    }
+
+    /// <summary>강한 적이 들어와도 되는가. 앞의 것이 살아 있거나 죽은 지 <see cref="StrongGap"/>초가 안 되었으면 거짓.</summary>
+    internal static bool StrongFree(World world) =>
+        !StrongAlive(world) && world.Tick - world.DirectorState.StrongTick >= MathX.SecondsToTicks(StrongGap, World.Dt);
 
     public static int GraceTicks(World world) =>
         world.Defs.Rules.Rooms is { } r ? MathX.SecondsToTicks(r.Grace, World.Dt) : 0;
@@ -107,17 +125,6 @@ public sealed class DirectorSystem : ISimSystem
         else if (e.Params is LightChangeParams change) world.Lighting.Apply(change);
     }
 
-    /// <summary>정예 판정(v0.7): t 시작 ≥ <c>elite_chance.from</c> 인 일반 방에서 방 시계 <c>at</c> 에 한 번.</summary>
-    private static void EliteCheck(World world, DirectorState st, RoomState room)
-    {
-        if (st.EliteChecked || room.Plan.Kind != RoomKind.Normal || world.Stage?.EliteChance is not { } chance) return;
-        if (room.Plan.Def.From.Seconds < chance.From.Seconds) { st.EliteChecked = true; return; }
-        if (room.ClockTicks < MathX.SecondsToTicks(chance.At.Seconds, World.Dt)) return;
-        st.EliteChecked = true;
-        if (!world.Rng.Spawn.Chance(chance.Chance)) return;
-        if (DirectorSpawns.PickEliteKind(world) is { } def) DirectorSpawns.ElitePack(world, def, null, 1, null);
-    }
-
     /// <summary>지금 t(난이도 분)의 생성 구간: [from, to) 에 드는 것, 보스가 나온 보스 방이면 <c>during: boss</c>.</summary>
     public static SpawnIntervalDef? CurrentInterval(World world)
     {
@@ -150,15 +157,10 @@ public sealed class DirectorSystem : ISimSystem
         return Math.Clamp((room.SurviveTicks - room.ClockTicks) / (float)window, 0f, 1f);
     }
 
-    /// <summary>무덤지기가 살아 있는 동안 일반 적이 나오는 몫. 까다로운 상대의 몸짓이 무리에 묻히지 않게 한다.</summary>
-    public const float GraveCrowd = .6f;
+    /// <summary>강한 적이 살아 있는 동안 일반 적이 나오는 몫. 까다로운 상대의 몸짓이 무리에 묻히지 않게 한다.</summary>
+    public const float StrongCrowd = .6f;
 
-    private static float Crowd(World world)
-    {
-        foreach (var e in world.Enemies.Items)
-            if (e.IsAlive && Enemies.Parts.Gravedigger.Is(e)) return GraveCrowd;
-        return 1f;
-    }
+    private static float Crowd(World world) => StrongAlive(world) ? StrongCrowd : 1f;
 
     private static void Intervals(World world, DirectorState st)
     {

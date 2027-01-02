@@ -22,8 +22,9 @@ public sealed class DeathHooksSystem : ISimSystem
         foreach (var boss in enemies.Items)
         {
             if (!boss.Dead || boss.Removed || boss.KillCause != KillCause.Damage ||
-                boss.Def.Rank is not (DefRank.Miniboss or DefRank.Boss)) continue;
+                !Captain.Is(boss) && boss.Def.Rank is not (DefRank.Miniboss or DefRank.Boss)) continue;
             world.CollapseEnemies(boss.Id);
+            if (boss.Def.Rank == DefRank.Normal) continue;
             if (world.SlowMoAppTicks == 0)
                 world.SlowMotion(.42f, boss.Def.Rank == DefRank.Boss ? 30 : 18);
         }

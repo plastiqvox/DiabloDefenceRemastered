@@ -44,6 +44,24 @@ public sealed class EnemyModule : IGameModule
             if (p.HookRange <= Gravedigger.HookMin) c.Error("hook_range", "갈고리를 쓰기 시작하는 거리보다 커야 한다");
             if (p.DigBreak is <= 0f or >= 1f) c.Error("dig_break", "0 초과 1 미만이어야 한다");
         });
+        parts.Register<CaptainParams>(B, "captain", p => new Captain(p), (p, c) =>
+        {
+            Positive(c, "cut_damage", p.CutDamage);
+            Positive(c, "last_cut_damage", p.LastCutDamage);
+            Positive(c, "slam_damage", p.SlamDamage);
+            Positive(c, "axe_damage", p.AxeDamage);
+            Positive(c, "nail_damage", p.NailDamage);
+            Positive(c, "flail_damage", p.FlailDamage);
+            Positive(c, "bell_damage", p.BellDamage);
+            Positive(c, "sweep_damage", p.SweepDamage);
+            Positive(c, "lash_damage", p.LashDamage);
+            Positive(c, "lunge_damage", p.LungeDamage);
+            Positive(c, "spring_damage", p.SpringDamage);
+            Positive(c, "rest", p.Rest);
+            Positive(c, "late_rest", p.LateRest);
+            Positive(c, "late_speed", p.LateSpeed);
+        });
+        parts.Register<CaptainThrallParams>(B, "captain_thrall", p => new CaptainThrall(p));
         parts.Register<PilgrimParams>(B, "pilgrim", p => new Pilgrim(p), (p, c) =>
         {
             Positive(c, "swing", p.Swing);
@@ -321,8 +339,7 @@ public sealed class EnemyModule : IGameModule
         {
             if (p.MinRadius > p.Radius) c.Error("min_radius", "radius 보다 클 수 없다");
         });
-        parts.Register<ElitePackParams>(E, "elite_pack", p => new ElitePackEvent(p));
-        parts.Register<EscortEventParams>(E, "escort", p => new EscortEvent(p));
+        parts.Register<EscortEventParams>(E, "escort", p => new EscortEvent(p), (p, c) => Positive(c, "hp_scale", p.HpScale));
         parts.Register<BossEventParams>(E, "miniboss", p => new BossEvent(p, final: false));
         parts.Register<BossEventParams>(E, "boss", p => new BossEvent(p, final: true));
         parts.Register<LightChangeParams>(E, RoomEvents.LightChange, p => new LightChangeEvent(p));
@@ -348,10 +365,6 @@ public sealed class EnemyRunSetup : IRunSetup
 {
     public void Apply(World world, RunOptions options)
     {
-        // --affix(2026-11-18): 방 시작에 우두머리 무리 하나(지금 생성 표 첫 적 — 접두사는 ElitePack 이 options 로 고정)
-        if (options.Affixes.Count > 0 && world.Stage is not null
-            && (DirectorSystem.CurrentInterval(world) ?? (world.Stage.SpawnIntervals.Count > 0 ? world.Stage.SpawnIntervals[0] : null)) is { Weights.Count: > 0 } first)
-            DirectorSpawns.ElitePack(world, first.Weights[0].Ref.Def, null, 0, 1f);
         if (options.StressEnemies is not { } n || n <= 0 || world.Stage is null) return;
         var interval = DirectorSystem.CurrentInterval(world) ?? (world.Stage.SpawnIntervals.Count > 0 ? world.Stage.SpawnIntervals[0] : null);
         if (interval is null || interval.Weights.Count == 0) return;

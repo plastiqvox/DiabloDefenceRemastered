@@ -33,6 +33,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
     private const float ProjectileFrameTime = 0.05f;
     private const float HydraBoltFrameTime = 1f / 30f;
     private static readonly Rgb EnemyRim = new(255, 60, 40);
+    private static readonly Rgb CaptainCall = new(255, 48, 20);      // 해골 대장의 입에서 새는 빛
     private static readonly Rgb GraveEmber = new(236, 108, 44);   // 무덤지기의 평소 등불. 치기 직전에만 정의의 붉은 빛이 된다
     private static readonly Rgb EnemyHalo = new(255, 150, 60);
 
@@ -46,6 +47,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
     private readonly GraveDirtArt _graveDirt = new();
     private readonly List<GraveArt.Skull> _graveSkulls = new(4);
     private readonly List<GlowDraw> _glows = new(256);
+    private readonly List<GlowDraw> _overs = [];      // 다른 몸에 가려도 보여야 하는 부분 그림. 빛을 얹기 바로 앞에 다시 그린다
     private readonly List<GlowDraw> _additive = new(256);
     private readonly List<GlowDraw> _alpha7 = new(256);
     private readonly List<WhirlwindArt.Puff> _whirl = new(64);
@@ -66,6 +68,8 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
     private IsellaFleshArt? _isella;
     private GraveFleshArt? _grave;
     private GhoulFleshArt? _ghoul;
+    private CaptainFleshArt? _captain;
+    private readonly CaptainWake _captainWake = new();
     private LiveHero? _liveHero;
     private readonly EnemyMagic _enemyMagic = new();
     private readonly LanternAura _lanternAura = new();
@@ -378,7 +382,6 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
     internal RectF? BossHandBounds { get; private set; }
     internal RectF? HeroScreenBounds { get; private set; }
     internal List<RectF> VisibleBodies { get; } = [];
-    internal List<EnemyPlate>? Nameplates { get; init; }
 
     private static RectF ScreenBounds(RectF dest, Vector2 camera) =>
         new(dest.X0 - camera.X, dest.Y0 - camera.Y, dest.X1 - camera.X, dest.Y1 - camera.Y);
@@ -390,7 +393,6 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         BossScreenBounds = BossFaceBounds = BossHandBounds = null;
         HeroScreenBounds = null;
         VisibleBodies.Clear();
-        Nameplates?.Clear();
         var g = rc as GameRenderContext ?? throw new InvalidOperationException("WorldRenderer 는 RenderServices.CreateContext 의 맥락에서만 그린다");
         if (!ReferenceEquals(world, _world)) Attach(world);
         var device = g.Device;
@@ -443,10 +445,12 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         f.GroundLights.Clear();
         f.LightStamps.Clear();
         _glows.Clear();
+        _overs.Clear();
         _additive.Clear();
         _alpha7.Clear();
         _boneShards.Clear();
         _graveDirt.Begin(world);
+        _captainWake.Begin(world);
         _graveSkulls.Clear();
         _graveSweep.Clear();
         _tendril.Clear();
@@ -519,6 +523,8 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         _grave?.Prepare(device, batch, f, Fx, _alphaInterp, s);
         _ghoul = Art.Ghoul(wake: GhoulFleshArt.Present(world));
         _ghoul?.Prepare(device, batch, f, Fx, _alphaInterp, s);
+        _captain = Art.Captain(wake: CaptainFleshArt.Present(world));
+        _captain?.Prepare(device, batch, f, Fx, _alphaInterp, s);
         if (_liveHero is { } body && HeroFrame(world) is { } posed)
             body.Prepare(device, batch, posed.Sprite.Action, posed.Dir, posed.Frame, Vector2.Lerp(world.Hero.PrevPos, world.Hero.Pos, _alphaInterp), (f.StageTick + _alphaInterp) * World.Dt, s, posed.Hit, posed.HitShare, _emerge is null ? HeroBlade.Sample(world.Hero, _alphaInterp, (f.StageTick + _alphaInterp) * World.Dt) : null,
                 _emerge is null && _room?.Sky?.Valley is not null && _arena is not null ? (_arena.Iso, f.HeroLift) : null,
@@ -1303,8 +1309,6 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
     }
 
     private const float ChillGlowAlpha = 0.45f;
-    /// <summary>우두머리 이름판 둘째 줄(종류·접두사) 색.</summary>
-    private static readonly Rgb NamePlateAffixColor = new(215, 210, 195);
 
     /// <summary>포탈 입장 연출의 푸른빛.</summary>
     private static readonly Rgb BlinkGlow = new(150, 190, 255);
@@ -1358,6 +1362,23 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
 
         void Glow(Vector2 at, Vector2 wide, float k) =>
             batch.Draw(prim.Light, at.ToXna(), null, color * (k * power), 0f, new XnaVector2(prim.Light.Width, prim.Light.Height) * .5f, new XnaVector2(wide.X / prim.Light.Width, wide.Y / prim.Light.Height), SpriteEffects.None, depth);
+    }
+
+    // 해골 대장의 몸에 딸린 것: 부하를 끄는 사슬과, 다음 타격을 알리는 붉은 빛. 빛은 몸보다 먼저 그려 어느 방향에서나 둘레로 비친다.
+    private void CaptainGear(SpriteBatch batch, Primitives prim, WorldFrame f, Enemy e, Vector2 draw, float aloft, float alpha, bool front)
+    {
+        if (!front && _captain!.Call(e.Id.Key, e.Def.Scale) is { } call)
+        {
+            float depth = _room is null ? 0f : Math.Clamp((draw.Y - 1f) / 4096f, 1e-5f, 1f);
+            var up = new Vector2(0f, aloft);
+            Glow(draw + call.Mouth.At - up, new Vector2(44f, 38f), .6f * call.Power);
+            Glow(draw + call.Roll.At - up, new Vector2(66f, 58f), .34f * call.Power);
+
+            void Glow(Vector2 at, Vector2 wide, float k) =>
+                batch.Draw(prim.Light, at.ToXna(), null, new Color(255, 40, 14, 0) * (k * alpha), 0f, new XnaVector2(prim.Light.Width, prim.Light.Height) * .5f,
+                    new XnaVector2(wide.X * e.Def.Scale / prim.Light.Width, wide.Y * e.Def.Scale / prim.Light.Height), SpriteEffects.None, depth);
+        }
+        if (Art.Store.Load(GraveHookArt.File) is { } chain) _captainWake.DrawChains(batch, chain, f, e, draw, aloft, alpha, _alphaInterp, _captain!, front, _room is not null);
     }
 
     private static Rgb MonsterTint(Enemy e)
@@ -1440,6 +1461,12 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         var eggLift = 0f;
         if ((e.InEgg || e.Crawling) && !EggAt(w, e, ref draw, ref eggLift)) return;
         var fogA = f.Fog ? FogMath.EnemyAlpha(w, e, f.StageTick, f.HeroDraw, draw) : 1f;
+        // 대장이 보이면 사슬에 묶인 부하도 보인다. 등 뒤로 모으는 부하가 어둠에 묻히면 메치기를 읽을 수 없다.
+        if (f.Fog && Captain.IsThrall(e) && Captain.Master(w, e) is { } holder) fogA = MathF.Max(fogA, FogMath.EnemyAlpha(w, holder, f.StageTick, f.HeroDraw, holder.Pos));
+        // 반대로 메쳐진 부하가 보이면 대장도 보인다. 부하의 자세와 사슬을 대장 쪽에서 셈하므로 대장이 어둠에 들면 함께 굳는다.
+        if (f.Fog && Captain.Is(e))
+            foreach (var id in Captain.Slot(e).Men)
+                if (w.Enemies.TryGet(id, out var man) && man.Aloft > 0f) fogA = MathF.Max(fogA, FogMath.EnemyAlpha(w, man, f.StageTick, f.HeroDraw, man.Pos));
         if (fogA <= 0f) { _enemiesHidden++; return; }
         var def = e.Def;
         var a = fogA * Math.Clamp(e.Visual.AlphaMul, 0f, 1f);
@@ -1458,10 +1485,16 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         else if (e.IsAlive && _grave is not null && Gravedigger.Is(e))
             _graveDirt.Follow(f, e, draw, a, _alphaInterp, _grave, _graveSweep.Slash);
         var isella = def.Id == IsellaFleshArt.Boss;
+        var captain = _captain is not null && Captain.Is(e);
         var warned = bossPattern?.Def.Telegraph?.Time ?? 0f;
-        var aloft = def.Id == "rotfeast" ? MordenBody.Height(e) : isella ? IsellaBody.Height(e, warned) : 0f;
+        var aloft = def.Id == "rotfeast" ? MordenBody.Height(e) : isella ? IsellaBody.Height(e, warned) :
+            captain && Captain.Acting(e, out _) ? CaptainBody.Aloft(e.Action, e.Action.T - (1f - _alphaInterp) * World.Dt) * def.Scale : _captainWake.Air(e) * def.Scale;
+        if (captain && e.IsAlive) _captainWake.Follow(f, e, draw, aloft, a, _alphaInterp, _captain!.Rig, _graveSweep, _graveDirt);
         if (isella) a *= IsellaBody.Solid(e, warned);
         var lifted = draw - new Vector2(0f, LiftOffset(e) + charge.Height * def.Scale + eggLift + aloft);
+        var master = _captain is not null && e.IsAlive && Captain.IsThrall(e) ? Captain.Master(w, e) : null;
+        // 사슬이 팽팽해지는 순간 턱부터 대장 쪽으로 채인다.
+        if (master is not null && aloft <= 0f) lifted += MathX.NormalizeOr(master.Pos - e.Pos, Vector2.Zero) * (5f * CaptainWake.Snap(Captain.Slot(master), (f.StageTick + _alphaInterp) * World.Dt));
         if (e.IsAlive && e.Action.Active && bossPattern is { } snipe && BossWarningArt.Drawing(new(w, e), snipe, out var pull))
             _enemyMagic.AddDrawn(e, draw, e.Action.Dir, pull, w.Tick - 1);
         if (def.Id == "skeleton_archer" && e.Action.Active && e.Kit.Part(e.PhaseIdx, e.Action.PartIndex) is Knife)
@@ -1483,6 +1516,9 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
             frame = 4;
             facing = e.Order.Dir;
         }
+        // 사슬에 끌리는 부하는 쓰러지는 그림으로 엎드리고, 메쳐진 부하는 도끼를 든 그림으로 떨어진다.
+        var slump = master is not null ? _captainWake.Fallen(e, master) : null;
+        if (slump is { } fallen) (clip, frame, facing) = (fallen.Clip, fallen.Frame, fallen.Facing);
         var pilgrim = PilgrimArt.Is(def);
         var stance = pilgrim ? PilgrimArt.Pose(e) : null;
         if (stance is { } held) frame = held.Frame;
@@ -1498,7 +1534,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         if (flinch == default && combat.Sheet == null && e.Beat.Kind is BodyCue.Stagger or BodyCue.Thaw)
             lifted += CryptCombatArt.Recoil(e, w.Tick - 1);
         // 실시간 3D 몸은 발을 두고 상체부터 밀린다. 몸을 그릴 때 이미 기울였다(CryptCombatArt.Lean, GateKnightBody.Jolt).
-        else if (combat.Sheet == CryptSheet.Morden && _morden is not null || combat.Sheet == CryptSheet.Isella && _isella is not null || combat.Sheet == CryptSheet.Grave && _grave is not null || crawls) { }
+        else if (combat.Sheet == CryptSheet.Morden && _morden is not null || combat.Sheet == CryptSheet.Isella && _isella is not null || combat.Sheet == CryptSheet.Grave && _grave is not null || captain || crawls) { }
         else if (def.Id == GateKnight.Id) lifted += flinch * .3f;
         else if (def.Rank != DefRank.Normal && flinch.Length() is > CryptCombatArt.FlatPush and var far) lifted += flinch * (CryptCombatArt.FlatPush / far);
         else lifted += flinch;
@@ -1527,6 +1563,8 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
             marks += OssuaryPose.MarkOffset(combat) * def.Scale;
         }
         else if (combat.Sheet == CryptSheet.Grave && _grave?.Apply(e.Id.Key, anchor, def.Scale, ref tex, ref src, ref dest) == true)
+            pose = -1;
+        else if (captain && _captain!.Apply(e.Id.Key, anchor, def.Scale, ref tex, ref src, ref dest))
             pose = -1;
         else if (crawls && _ghoul!.Apply(e.Id.Key, anchor, def.Scale, ref tex, ref src, ref dest))
         {
@@ -1570,7 +1608,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
             reaches = _knight?.Apply(e, anchor, ref tex, ref src, ref dest, out relief, out soles) == true;
             _knight?.AddSparks(e, _graveSweep.Slash, a, _alphaInterp);
         }
-        if (flinch != default && def.Rank == DefRank.Normal && (combat.Sheet != CryptSheet.Grave || _grave is null) && !crawls)
+        if (flinch != default && def.Rank == DefRank.Normal && (combat.Sheet != CryptSheet.Grave || _grave is null) && !crawls && !captain)
         {
             // 몸을 쓰는 모든 층이 이 자리를 함께 읽으므로 테두리 빛과 그림자도 같이 움츠러든다.
             float crouch = CryptCombatArt.Crouch(flinch), wide = 1f + .5f * crouch;
@@ -1582,6 +1620,23 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
             float x = anchor.X + IgnitionPose.Shake(e.Visual.Ignition, w.Tick);
             dest = new RectF(x + (dest.X0 - anchor.X) * wide, anchor.Y + (dest.Y0 - anchor.Y) * high, x + (dest.X1 - anchor.X) * wide, anchor.Y + (dest.Y1 - anchor.Y) * high);
         }
+        if (slump is { Glint: > 0f } axe)
+        {
+            // 곧 벨 부하는 들어 올린 도끼날만 붉게 켠다.
+            float per = dest.Width / src.Width, half = 13f * def.Scale;
+            var blade = lifted + axe.Axe - new Vector2(dest.X0, dest.Y0);
+            int x0 = Math.Clamp((int)((blade.X - half) / per), 0, src.Width), x1 = Math.Clamp((int)((blade.X + half) / per), 0, src.Width),
+                y0 = Math.Clamp((int)((blade.Y - half) / per), 0, src.Height), y1 = Math.Clamp((int)((blade.Y + half) / per), 0, src.Height);
+            if (x1 > x0 && y1 > y0)
+            {
+                var part = new GlowDraw(tex, new RectI(src.X0 + x0, src.Y0 + y0, src.X0 + x1, src.Y0 + y1), new RectF(dest.X0 + x0 * per, dest.Y0 + y0 * per, dest.X0 + x1 * per, dest.Y0 + y1 * per), new Rgb(255, 62, 34), axe.Glint * a);
+                _overs.Add(part with { Color = new Rgb(214, 96, 70) });          // 셋이 겹쳐 떨어져도 곧 벨 도끼는 다른 몸 위로 보인다
+                for (int n = 0; n < 2; n++) _glows.Add(part);
+            }
+        }
+        // 여덟 방향으로 그려진 엎드린 몸을 사슬이 당기는 쪽에 마저 맞춘다. 돌린 그림을 몸의 모든 층이 함께 쓴다.
+        if (slump is { Turn: not 0f } low) _captain!.Swing(e.Id.Key, lifted + low.Jaw, low.Turn, ref tex, ref src, ref dest);
+        if (slump is { Lit: > 0f } flying) _glows.Add(new GlowDraw(tex, src, dest, new Rgb(255, 214, 176), flying.Lit * a));      // 공중의 몸은 바닥의 그늘에 묻히지 않는다
         _enemiesDrawn++;
         // 냉기 몸 물들이기(2026-11-19 — 가산 덧칠만으로는 하얀 해골이 하얗게 날아가 얼어 보이지 않았다): 언 적은 몸 색 × 짙은 푸름, 둔화는 비율만큼 옅은 푸름
         var bodyTint = MonsterTint(e);
@@ -1629,7 +1684,18 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
             var load = e.IsAlive && _grave is not null && Gravedigger.Is(e) ? _grave.Skull(e.Id.Key, def.Scale) : null;
             if (e.IsAlive && combat.Sheet == CryptSheet.Grave) GraveHaze(batch, prim, e, draw, a);
             if (load is { } behind && behind.At.Y + behind.Lift < 0f) DrawLoad(behind);
+            if (captain && e.IsAlive) CaptainGear(batch, prim, f, e, draw, aloft, a, front: false);
+            // 대장보다 앞에 선 부하의 턱에 걸린 사슬. 등을 보이면 몸에 가린다.
+            if (master is not null && e.Facing.Y < -.3f) Held(master);
             DrawUnit(batch, tex, src, dest, bodyTint, a, draw.Y);
+            if (master is not null && e.Facing.Y >= -.3f) Held(master);
+            if (captain && e.IsAlive) CaptainGear(batch, prim, f, e, draw, aloft, a, front: true);
+
+            void Held(Enemy by)
+            {
+                float up = Captain.Acting(by, out _) ? CaptainBody.Aloft(by.Action, by.Action.T - (1f - _alphaInterp) * World.Dt) * by.Def.Scale : 0f;
+                if (Art.Store.Load(GraveHookArt.File) is { } links) _captainWake.DrawChains(batch, links, f, by, Vector2.Lerp(by.PrevPos, by.Pos, _alphaInterp), up, a, _alphaInterp, _captain!, true, _room is not null, e);
+            }
             if (load is { } before && before.At.Y + before.Lift >= 0f) DrawLoad(before);
 
             void DrawLoad(GraveFleshArt.Spot spot)
@@ -1701,9 +1767,11 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         {
             // 높이 뜰수록 넓고 옅고, 떨어질수록 몸통만 하게 짙어진다.
             var near = 1f - Math.Clamp(aloft / (52f * def.Scale), 0f, 1f);
-            var half = (38f + 10f * (1f - near)) * def.Scale;
+            // 사슬에 들린 부하는 뛰어오르는 몸보다 마르다. 보스의 그늘을 그대로 쓰면 바닥과 함께 제 몸까지 검게 잠긴다.
+            var thin = master is null ? 1f : .5f;
+            var half = (38f + 10f * (1f - near)) * thin * def.Scale;
             _shaderLight?.AddDrop(blot, draw + facing * (6f * def.Scale), new Vector2(half, half * 0.52f),
-                a * (0.76f + 0.17f * near) * Math.Clamp(aloft / (7f * def.Scale), 0f, 1f));
+                a * (0.76f + 0.17f * near) * (master is null ? 1f : .6f) * Math.Clamp(aloft / (7f * def.Scale), 0f, 1f));
         }
         var status = default(RimLight.Affliction);
         if (e.IsAlive && _rim is not null && _shaderLight?.GroundRT is not null)
@@ -1749,7 +1817,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
             }
         }
         // 맞음 번쩍임(2026-11-29 사용자 "몬스터들이 맞았을 때 이펙트가 눈이 아픔" — 0.8 흰 덧칠은 블룸까지 받아, 인페르노처럼 계속 맞히면 쉬지 않고 하얗게 번쩍였다)
-        if (e.HitFlashTime > 0f) _glows.Add(new GlowDraw(tex, src, dest, HitTint, 0.16f * HitFade(e.HitFlashTime) * fogA));
+        if (e.HitFlashTime > 0f && e.Aloft <= 0f) _glows.Add(new GlowDraw(tex, src, dest, HitTint, 0.16f * HitFade(e.HitFlashTime) * fogA));
         // CC(2026-11-15): 기절 = 노란 덧칠 깜빡임, 둔화 = 푸른 덧칠(셀수록 짙게)
         // 원소(2026-11-18): 얼음 = 짙은 하늘색(기절보다 먼저), 탐 = 주황 일렁임(둔화·기절과 겹치면 탐을 따로 한 겹)
         // 2026-11-18 사용자 "둔화 걸렸을 때 표시가 없나, 얼어 보이는 시각 효과": 맞음 번쩍임과 따로 그린다(계속 맞는 블리자드 안에서 번쩍임이 늘 덮어 안 보였다).
@@ -2064,6 +2132,12 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
             burning = active;
         }
         DrawEggHusks(batch, f);
+        // 해골 대장이 깃대를 뽑으며 버린 미늘창
+        foreach (var relic in _captain?.Relics ?? [])
+        {
+            var seen = f.Fog ? FogMath.PosAlpha(w.Visibility, relic.At, f.StageTick, f.HeroDraw) : 1f;
+            if (seen > 0f) DrawUnit(batch, relic.Plate, relic.Source, relic.Dest, Rgb.White, seen, relic.At.Y);
+        }
         for (var i = 0; i < Fx.CorpseCount; i++)
         {
             ref readonly var c = ref Fx.CorpseAt(i);
@@ -2089,7 +2163,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
             if (clip is null) continue;
             // 뒤로 무너지는 빠르기만 시체마다 조금 다르다. 큰 적은 소리와 연출이 그림의 박자에 맞춰져 있어 그대로 둔다.
             var fallTime = clip.Sprite.Def.Frames * (clip.FrameTime ?? set.FrameTime);
-            var pace = c.Enemy.Rank == DefRank.Normal && c.Enemy.Id != Gravedigger.Id ? CorpsePace.Of(c.Id.Key) : 1f;
+            var pace = c.Enemy.Rank == DefRank.Normal && c.Enemy.Id is not (Gravedigger.Id or Captain.Id) ? CorpsePace.Of(c.Id.Key) : 1f;
             var age0 = (f.StageTick - c.Tick) * World.Dt;
             var anim = new AnimClock { Clip = ClipKind.Die, Time = CorpsePace.At(age0, fallTime, pace), Rate = 1f, Loop = false };
             var foot = c.Pos;
@@ -2104,6 +2178,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
             var dug = c.Enemy.Id == Gravedigger.Id && _grave?.Apply(c.Id.Key, foot, c.Scale, ref corpseTex, ref src, ref dest) == true;
             var slumped = c.Enemy.Id == GhoulBody.Id && _ghoul?.Apply(c.Id.Key, foot, c.Scale, ref corpseTex, ref src, ref dest) == true;
             if (slumped) fallTime = GhoulFleshArt.FallTime;
+            if (c.Enemy.Id == Captain.Id && _captain?.Apply(c.Id.Key, foot, c.Scale, ref corpseTex, ref src, ref dest) == true) (dug, fallTime) = (true, CaptainBody.FallTime);
             if (c.Enemy.Id == "skeleton_king") _arken?.Apply(foot, ref corpseTex, ref src, ref dest, ref relief);
             var lie = (c.PoseTo - c.PoseFrom + 1) * ZombieBody.FrameTime;
             if (LieDown(c, CorpsePace.At(elapsed, lie, pace), ref corpseTex, ref src, ref dest)) fallTime = lie;
@@ -3594,6 +3669,15 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         // 우두머리 불꽃·냉기·번개 강화(2026-11-14)는 접두사 light — 정의 빛이 없을 때
         foreach (var e in f.World.Enemies.Items)
         {
+            // 해골 대장은 다음 타격을 알릴 때만 이 사이와 명부의 붉은 빛이 바닥에 비친다.
+            if (e.IsAlive && Captain.Is(e) && _captain?.Call(e.Id.Key, e.Def.Scale) is { } call)
+            {
+                var at = Vector2.Lerp(e.PrevPos, e.Pos, _alphaInterp) + new Vector2(call.Mouth.At.X, 0f);
+                float up = Captain.Acting(e, out _) ? CaptainBody.Aloft(e.Action, e.Action.T - (1f - _alphaInterp) * World.Dt) * e.Def.Scale : 0f;
+                f.ShortLights.Add(new PointLight(at, 84f, CaptainCall, .72f * call.Power, MathF.Max(14f, call.Mouth.Lift)));
+                // 뛰어오른 몸은 바닥의 빛에서 벗어나 어두운 곳에 있다. 떠 있는 자리에도 비춰 신호가 묻히지 않게 한다.
+                if (up > 8f) f.ShortLights.Add(new PointLight(at - new Vector2(0f, up + MathF.Max(0f, call.Mouth.Lift) * .5f), 76f, CaptainCall, 1.1f * call.Power * Math.Clamp(up / 40f, 0f, 1f), 30f));
+            }
             if (!e.IsAlive || (e.Def.Light ?? AffixLight(f.World, e) ?? RankLight(f.World, e)) is not { } el) continue;
             // 무덤지기의 빛은 등불을 따라 죽고 살아난다. 바닥에 비친 붉은 빛이 다음 타격을 알린다.
             if (Gravedigger.Is(e) && _grave?.Light(e.Id.Key, e.Def.Scale) is { } ember)
@@ -5088,6 +5172,12 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         }
         batch.End();
 
+        if (_overs.Count > 0)
+        {
+            batch.Begin(SpriteSortMode.Deferred, BlendState.AlphaBlend, SamplerState.PointClamp, null, null, null, toTarget);
+            foreach (var d in _overs) BatchX.Blit(batch, d.Texture, d.Dest, new Rectangle(d.Src.X0, d.Src.Y0, d.Src.Width, d.Src.Height), d.Color.ToXna(d.Alpha));
+            batch.End();
+        }
         batch.Begin(SpriteSortMode.Deferred, BlendState.Additive, SamplerState.PointClamp, null, null, null, toTarget);
         foreach (var d in _additive) BatchX.Blit(batch, d.Texture, d.Dest, new Rectangle(d.Src.X0, d.Src.Y0, d.Src.Width, d.Src.Height), d.Color.ToXna(d.Alpha));
         foreach (var d in _glows) BatchX.Blit(batch, d.Texture, d.Dest, new Rectangle(d.Src.X0, d.Src.Y0, d.Src.Width, d.Src.Height), d.Color.ToXna(d.Alpha));
@@ -5419,27 +5509,6 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
                 _ui.Text(text, at, size, color, a);
             }
         LampPops(w, f);
-        // 정예·우두머리 이름
-        foreach (var e in w.Enemies.Items)
-        {
-            if (e.Removed || e.Dead || e.Rank == EnemyRank.Normal) continue;
-            var draw = Vector2.Lerp(e.PrevPos, e.Pos, _alphaInterp);
-            // 정예는 맞은 뒤 3초만(기획 9.1 — 무리가 많으면 시끄러움), 우두머리는 늘
-            var a = Core.Sim.Enemies.UniqueNames.PlateAlpha(e, w.Tick);
-            if (a <= 0f) continue;
-            if (f.Fog) a *= FogMath.EnemyAlpha(w, e, f.StageTick, f.HeroDraw, draw);
-            if (a <= 0f) continue;
-            // 디아2식 이름판(2026-11-14, 기획 9.1·9.2): 정예 = 파란 "<접두사> <종류>", 우두머리 = 금색 고유 이름 + 밑에 접두사 줄
-            var (name, line2) = Core.Sim.Enemies.UniqueNames.Plate(w, e);
-            if (string.IsNullOrEmpty(name)) continue;
-            var color = e.Rank == EnemyRank.Unique ? new Rgb(230, 190, 80) : new Rgb(110, 150, 255);
-            // 전투에서는 이번 프레임의 HUD 자리가 정해진 뒤 그린다. 미리보기에는 HUD가 없다.
-            var foot = draw - f.Camera - new Vector2(0, LiftOffset(e) + GhoulChargeArt.Sample(e).Height * e.Def.Scale);
-            var height = e.CurrentSprites.BodyHeight * e.Def.Scale;
-            var plate = new EnemyPlate(e.Id, foot, height > 0 ? height : 76, name, line2, color, NamePlateAffixColor, a);
-            if (Nameplates is not null) Nameplates.Add(plate);
-            else plate.Draw(_ui, null);
-        }
         // 주인공 발밑 체력·마나 막대는 2026-11-29 뺐다(사용자 "캐릭터 하단에 체력, 마나바는 제거해도 될 듯" — 왼쪽 아래 구슬이 같은 값)
         // 골렘 발밑 체력 막대(2026-11-18 골렘 정식 아군 — 적 근접·탄이 깎는다). 32×4, 녹색
         if (w.Combat.Decoy is { Removed: false, SummonHp: > 0f, SummonHpMax: > 0f } golem)

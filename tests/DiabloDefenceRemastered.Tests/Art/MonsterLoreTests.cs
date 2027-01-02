@@ -10,7 +10,8 @@ public sealed class MonsterLoreTests
     {
         var ids = MonsterLore.Chapters.SelectMany(c => c.Entries).Select(e => e.EnemyId).ToArray();
         Assert.Equal(ids.Length, ids.Distinct().Count());
-        Assert.Equal(RealArtDefs.Defs.Enemies.All.Select(e => e.Id).Order(), ids.Order());
+        // 대장의 사슬에 묶인 셋은 대장의 쪽에서 함께 다룬다.
+        Assert.Equal(RealArtDefs.Defs.Enemies.All.Select(e => e.Id).Where(id => id != "captain_thrall").Order(), ids.Order());
     }
 
     [Fact]

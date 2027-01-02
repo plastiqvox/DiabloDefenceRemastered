@@ -409,12 +409,13 @@ public sealed class IsellaRags
     }
 
     // 점마다 무게가 같은 끈을 차례로 맞춘다(XPBD). 매단 점은 움직이지 않는다.
-    internal static void Tighten(IsellaRig rig, Vector3[] x, float h)
+    internal static void Tighten(IsellaRig rig, Vector3[] x, float h, byte[]? pinned = null)
     {
+        pinned ??= rig.Pinned;
         float per = 1f / (h * h);
         foreach (ref readonly var tie in rig.Ties.AsSpan())
         {
-            float a = rig.Pinned[tie.A] != 0 ? 0f : 1f, b = rig.Pinned[tie.B] != 0 ? 0f : 1f;
+            float a = pinned[tie.A] != 0 ? 0f : 1f, b = pinned[tie.B] != 0 ? 0f : 1f;
             if (a + b == 0f) continue;
             var d = x[tie.B] - x[tie.A];
             float length = d.Length();

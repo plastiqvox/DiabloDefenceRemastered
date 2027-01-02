@@ -52,6 +52,7 @@ public sealed class EnemyThinkSystem : ISimSystem
                     e.WakeTick++;
                 }
                 else if (e.FrozenTime > 0f && Gravedigger.Is(e)) Gravedigger.Freeze(e);
+                else if (e.FrozenTime > 0f && Captain.Is(e)) Captain.Freeze(e);
                 continue;
             }
             Think(world, e, _pack);
@@ -379,6 +380,7 @@ public sealed class EnemyThinkSystem : ISimSystem
         if (!e.Action.Active && e.Def.Id == GateKnight.Id) face = GateKnight.Watch(e, w.Hero.Pos);
         else if (!e.Action.Active && e.Def.Id == "skeleton_king" && ArkenKing.Is(e)) face = ArkenKing.Watch(e, w.Hero.Pos);
         else if (!e.Action.Active && Gravedigger.Is(e) && e.Life == LifeState.Active) face = Gravedigger.Watch(e, w.Hero.Pos);
+        else if (!e.Action.Active && Captain.Is(e) && e.Life == LifeState.Active) face = Captain.Watch(e, w.Hero.Pos);
         e.Facing = MathX.NormalizeOr(face, e.Facing);
         if (e.Def.Id == "rotfeast") e.Turn.Follow(e.Facing, snap: w.Tick <= e.WakeTick, striding: e.Action.Active ? MordenBody.Running(e) : moving);
 
@@ -446,6 +448,7 @@ public sealed class EnemyThinkSystem : ISimSystem
             v.ForceShown = true;
         }
         if (Gravedigger.Is(e)) v.Shown = Gravedigger.Shown(e, w.Tick);
+        else if (Captain.Is(e)) v.Shown = Captain.Shown(e);
         if (e.ChargeWarn)
         {
             v.FlashColor = new Rgb(255, 40, 40);

@@ -64,8 +64,8 @@ internal sealed class KnightSlash : IDisposable
         (_low, _high) = (new(float.MaxValue), new(float.MinValue));
     }
 
-    /// <summary>안쪽과 바깥쪽 선 사이를 채운다. <paramref name="along"/> 은 0 이 오래된 쪽, 1 이 지금 날이 있는 곳이고 <paramref name="powers"/> 는 자리마다의 세기, <paramref name="faces"/> 는 칼이 도는 면이 얼마나 이쪽을 보는가(0 이면 옆모습)다. 날 끝의 밝은 줄은 폭의 <paramref name="core"/> 자리에 놓인다. <paramref name="earth"/> 면 유리가 아니라 삽에 밀린 흙이다.</summary>
-    public void Band(ReadOnlySpan<Vector2> inner, ReadOnlySpan<Vector2> outer, ReadOnlySpan<float> along, ReadOnlySpan<float> lifts, ReadOnlySpan<float> powers, ReadOnlySpan<float> faces, float power, float core, float seed, bool earth = false)
+    /// <summary>안쪽과 바깥쪽 선 사이를 채운다. <paramref name="along"/> 은 0 이 오래된 쪽, 1 이 지금 날이 있는 곳이고 <paramref name="powers"/> 는 자리마다의 세기, <paramref name="faces"/> 는 칼이 도는 면이 얼마나 이쪽을 보는가(0 이면 옆모습)다. 날 끝의 밝은 줄은 폭의 <paramref name="core"/> 자리에 놓인다. <paramref name="calm"/> 만큼 뒤 풍경을 덜 꺾는다(0~1). <paramref name="earth"/> 면 유리가 아니라 삽에 밀린 흙이다.</summary>
+    public void Band(ReadOnlySpan<Vector2> inner, ReadOnlySpan<Vector2> outer, ReadOnlySpan<float> along, ReadOnlySpan<float> lifts, ReadOnlySpan<float> powers, ReadOnlySpan<float> faces, float power, float core, float seed, bool earth = false, float calm = 0f)
     {
         if (inner.Length < 2 || power <= .01f) return;
         ref var panes = ref earth ? ref _soil : ref _panes;
@@ -92,7 +92,7 @@ internal sealed class KnightSlash : IDisposable
         {
             int before = Math.Max(0, i - 1), after = Math.Min(inner.Length - 1, i + 1);
             Vector2 ray = Unit(outer[i] - inner[i]), go = Unit(Vector2.Lerp(inner[after], outer[after], core) - Vector2.Lerp(inner[before], outer[before], core));
-            var color = new Color(Math.Clamp(power * powers[i] * .5f, 0f, 1f), core, 0f, faces[i]);
+            var color = new Color(Math.Clamp(power * powers[i] * .5f, 0f, 1f), core, calm, faces[i]);
             var turn = new XnaVector4(ray.X, ray.Y, go.X, go.Y);
             _low = Vector2.Min(_low, Vector2.Min(inner[i], outer[i]));
             _high = Vector2.Max(_high, Vector2.Max(inner[i], outer[i]));

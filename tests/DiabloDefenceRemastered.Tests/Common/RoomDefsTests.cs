@@ -19,7 +19,6 @@ public class RoomDefsTests
                        "first_room": "reward_tome", "gold_scale": 1.0 },
           "lighting": { "ambient": [200, 200, 215], "darkness": 0.5, "hero_light": { "color": [255, 240, 220], "radius": 420 }, "unit_min_light": 0.6, "lights": [] },
           "scaling": { "hp": [1.0, 0.08], "damage": [1.0, 0.03] },
-          "elite_chance": { "from": "02:00", "at": "00:30", "chance": 0.25 },
           "slice": true }
         """;
 
@@ -44,15 +43,6 @@ public class RoomDefsTests
         Assert.Equal(1f, s.Rewards.GoldScale);
         Assert.Equal("stage_catacombs", s.NextAct!.Id);
         Assert.True(s.Slice);
-        Assert.Equal(30f, s.EliteChance!.At.Seconds);
-        Assert.Equal(120f, s.EliteChance.From.Seconds);
-    }
-
-    [Fact]
-    public void EliteChance_AtDefaults30s()
-    {
-        var s = TestJson.Read<StageDef>("""{ "id": "a", "elite_chance": { "from": "02:00", "chance": 0.25 } }""");
-        Assert.Equal(30f, s.EliteChance!.At.Seconds);
         Assert.False(TestJson.Read<StageDef>("""{ "id": "a" }""").Slice);
     }
 

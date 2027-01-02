@@ -38,9 +38,6 @@ public sealed record StageDef : IDef
     /// <summary>바닥 핏웅덩이(2026-11-15 — 표시 전용, <see cref="Art.BloodPools"/>). 없으면 그리지 않는다.</summary>
     public BloodPoolsDef? BloodPools { get; init; }
     public StageScaling Scaling { get; init; } = new();
-    public EliteChanceDef? EliteChance { get; init; }
-    /// <summary>이 액트 우두머리의 접두사 수(2026-11-14 — 뒤쪽 액트는 3, 1~3). 없으면 <c>rules.ranks.unique.affixes</c>.</summary>
-    public int? UniqueAffixes { get; init; }
     public IReadOnlyList<SpawnIntervalDef> SpawnIntervals { get; init; } = [];
 
     /// <summary>
@@ -238,19 +235,6 @@ public sealed record StageScaling
     /// 방 순번·시간 성장은 받지 않는다(본체는 정한 값 그대로라는 규칙은 유지 — 액트마다 한 값).
     /// </summary>
     public float BossDamage { get; init; } = 1f;
-}
-
-/// <summary>
-/// 정예 무리 판정(v0.7 — <c>every</c> 를 없애고 <see cref="At"/> 을 더함): t 시작 ≥ <see cref="From"/> 인 일반 방마다 방 시계 <see cref="At"/> 에 한 번(기획 2.3).
-/// 정예·보스 방에서는 하지 않는다.
-/// </summary>
-public sealed record EliteChanceDef
-{
-    /// <summary>판정을 하는 방의 t 시작 하한.</summary>
-    public ClockTime From { get; init; }
-    /// <summary>방 시계의 판정 시각(기본 0:30).</summary>
-    public ClockTime At { get; init; } = new(30f);
-    public float Chance { get; init; }
 }
 
 /// <summary>

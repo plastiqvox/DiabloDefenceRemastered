@@ -68,7 +68,9 @@ public sealed record EnemyDef : IDef
     /// <summary>죽을 때 드롭을 등 뒤로 이만큼(px) 비켜 놓는다. 쓰러진 몸과 유언하는 얼굴을 가리지 않아야 하는 보스가 쓴다. 0이면 그 자리.</summary>
     public float DropBehind { get; init; }
     public DefRank Rank { get; init; } = DefRank.Normal;
-    /// <summary>확률 정예 무리의 종류 뽑기에 넣을지. miniboss·boss 는 늘 빠진다.</summary>
+    /// <summary>보스는 아니지만 제 공격 규칙을 가진 강한 적. 한 번에 하나만 문으로 들어오고, 살아 있는 동안 일반 적이 덜 나오며, 상자를 떨군다.</summary>
+    public bool Strong { get; init; }
+    /// <summary>확률 정예 무리의 종류 뽑기에 쓰던 값. 정예 무리를 없애 지금은 읽는 곳이 없다.</summary>
     public bool EliteEligible { get; init; } = true;
     /// <summary>[최소, 최대] 일반 생성 무리 크기(없으면 rules.spawn.group).</summary>
     public int[]? SpawnGroup { get; init; }

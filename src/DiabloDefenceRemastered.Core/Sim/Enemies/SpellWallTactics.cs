@@ -1,4 +1,5 @@
 using DiabloDefenceRemastered.Core.Geometry;
+using DiabloDefenceRemastered.Core.Sim.Enemies.Parts;
 
 namespace DiabloDefenceRemastered.Core.Sim.Enemies;
 
@@ -6,24 +7,31 @@ namespace DiabloDefenceRemastered.Core.Sim.Enemies;
 internal sealed class SpellWallTactics
 {
     private readonly List<Hazard> _cells = [];
+    /// <summary>눈보라와 바닥에 남은 불. 해골 대장만 걸어서 벗어난다.</summary>
+    private readonly List<Hazard> _pools = [];
+
+    private static readonly List<Hazard> None = [];
 
     public void Prepare(World world)
     {
         _cells.Clear();
+        _pools.Clear();
         foreach (var h in world.Hazards.Items)
-            if (h.SpellWall && !h.Removed && h.Faction == Faction.Hero && h.TickDamage > 0f && h.TimeLeft > .12f)
-                _cells.Add(h);
+            if (!h.Removed && h.Faction == Faction.Hero && h.TickDamage > 0f && h.TimeLeft > .12f)
+                (h.SpellWall ? _cells : _pools).Add(h);
     }
 
-    private static bool Trained(Enemy e) => e.Def.Rank != DefRank.Normal || e.Rank != EnemyRank.Normal;
+    private static bool Trained(Enemy e) => e.Def.Rank != DefRank.Normal || e.Rank != EnemyRank.Normal || Captain.Is(e);
 
     private static bool Noticed(Enemy e, Hazard h) =>
         h.Age >= (Trained(e) ? .16f : .30f + e.Id.Slot % 4 * .05f);
 
     // 피해 판정과 같은 원들의 합집합을 쓴다. 인접한 두 시전 사이 빈틈도 그대로 둔다.
-    private Hazard? Blocking(Vector2 a, Vector2 b, float radius)
+    private Hazard? Blocking(Vector2 a, Vector2 b, float radius) => Blocking(_cells, a, b, radius);
+
+    private static Hazard? Blocking(List<Hazard> cells, Vector2 a, Vector2 b, float radius)
     {
-        foreach (var h in _cells)
+        foreach (var h in cells)
         {
             float r = h.Radius + radius;
             if (Vector2.DistanceSquared(h.Pos, Geo.ClosestOnSegment(h.Pos, a, b)) <= r * r) return h;
@@ -36,10 +44,12 @@ internal sealed class SpellWallTactics
         move = default;
         var e = ctx.Self;
         var seq = e.Kit.SequencerSlot;
-        if (_cells.Count == 0 || e.Order.Kind is OrderKind.Rush or OrderKind.March ||
+        var pools = Captain.Is(e) ? _pools : None;
+        if (_cells.Count + pools.Count == 0 || e.Order.Kind is OrderKind.Rush or OrderKind.March ||
             seq >= 0 && e.Parts[seq] is { Fired: true, Cooldown: > 0f }) return false;
 
-        var wall = Blocking(e.Pos, e.Pos, e.Radius);
+        Hazard? Burns(Vector2 at, float radius) => Blocking(at, at, radius) ?? Blocking(pools, at, at, radius);
+        var wall = Burns(e.Pos, e.Radius);
         if (wall == null)
         {
             e.WallExitUntil = 0;
@@ -47,7 +57,7 @@ internal sealed class SpellWallTactics
         }
         var nav = ctx.World.Nav;
         if (ctx.Tick < e.WallExitUntil && nav.HasClearLine(e.Pos, e.WallExit, e.Radius) &&
-            Blocking(e.WallExit, e.WallExit, e.Radius) == null)
+            Burns(e.WallExit, e.Radius) == null)
         {
             move = MoveIntent.SeekPoint(e.WallExit);
             return true;
@@ -66,7 +76,7 @@ internal sealed class SpellWallTactics
             var (sin, cos) = MathF.SinCos((i % 12) * (MathF.Tau / 12f));
             var at = wall.Pos + new Vector2(cos, sin) * (i < 12 ? step : step * 1.7f);
             float score = Vector2.Distance(e.Pos, at) + .65f * Vector2.Distance(at, goal);
-            if (score >= best || Blocking(at, at, e.Radius + 3f) != null || !nav.HasClearLine(e.Pos, at, e.Radius)) continue;
+            if (score >= best || Burns(at, e.Radius + 3f) != null || !nav.HasClearLine(e.Pos, at, e.Radius)) continue;
             best = score;
             e.WallExit = at;
         }

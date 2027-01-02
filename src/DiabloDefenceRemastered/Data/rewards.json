@@ -34,7 +34,7 @@
     // 2026-12-04 문구 정리: 이름 "영혼의 파편" → "어둠 파편"(rules/meta.json currency 와 같게 — 화면에서 "재화" 라는 말을 뺌)
     { "id": "reward_shards", "name": "어둠 파편", "desc": "죽어도 남는 파편", "kind": "meta_shards", "object": "obj_shards", "icon": { "sprite": "dark_shard" },
       "shards": { "base": 15, "per_room": 4.5, "elite_mul": 1.5, "boss_mul": 2 } },
-    // 강화 창(2026-11-18 육성 개편 1단계 — rules.rooms.upgrade_reward): 보물 상자 책·정예 상자·우두머리 상자의 강화 1회마다 뜨는 창. 카드 = 가진 주문·패시브 강화만(새 것 없음).
+    // 강화 창(2026-11-18 육성 개편 1단계 — rules.rooms.upgrade_reward): 보물 상자 책·정예 상자의 강화 1회마다 뜨는 창. 카드 = 가진 주문·패시브 강화만(새 것 없음).
     // 문 보상 가중표에는 없다(object 는 형식상 마법서 것). 건너뛰기 = 마법서와 같은 체력 10
     { "id": "reward_upgrade", "name": "강화", "desc": "가진 주문·패시브 하나 레벨 +1", "kind": "weapon_cards", "object": "obj_tome", "icon": { "sprite": "loot_tome_icon" },
       "cards": { "owned_weapon": 100, "owned_passive": 100 }, "skip": { "heal": 10 } },

@@ -2,7 +2,7 @@
 //  Glass: 칼이 가른 두꺼운 바람. 유리처럼 두께가 있어 뒤 풍경이 결을 따라 꺾이고 색이 갈라지며, 날 끝은 굵게 달아 있다. 미리 곱한 알파로 풍경을 바꿔 그린다.
 //  Earth: 무덤지기의 삽에 밀린 흙(GraveDirtArt.cs). 유리보다 두껍고 탁하며, 테두리가 울퉁불퉁하고 뒤쪽은 부서져 흙가루로 흩어진다.
 //  Fleck: 튀는 쇳가루와 티끌. 더하기 빛이다.
-//  꼭짓점 색: r 세기, g 폭에서 날 끝의 자리, a 칼이 도는 면이 이쪽을 보는 정도(띠만).
+//  꼭짓점 색: r 세기, g 폭에서 날 끝의 자리, b 풍경을 덜 꺾는 정도, a 칼이 도는 면이 이쪽을 보는 정도(띠만).
 //  꼭짓점 자리: x 오래된 정도(1 = 지금 날이 있는 곳), y 안쪽에서 바깥쪽, z 지나온 길이, w 씨앗. Turn = 바깥쪽 방향과 칼이 간 방향(화면).
 #if OPENGL
     #define SV_POSITION POSITION
@@ -81,11 +81,11 @@ float4 GlassPS(GlassOut i) : COLOR0
     // 두께의 기울기만큼 풍경이 꺾이고, 칼이 간 쪽으로 끌린다. 가장자리에서는 꺾임도 없어져야 이음매가 보이지 않는다.
     float2 bend = -ray * across.x * 4.6 - way * (along.x * 8 + 16 * h.x * u);
     // 옆에서 본 띠는 접혀 겹치므로 덜 꺾고 덜 밝힌다.
-    bend *= cover * (.45 + .55 * face) * min(1, 26 / max(length(bend), 1e-3));
+    bend *= cover * (.45 + .55 * face) * (1 - i.Color.b) * min(1, 26 / max(length(bend), 1e-3));
     float3 seen = 0;
     for (int k = -1; k <= 1; k++)
     {
-        float2 at = bend + way * (k * 4.0 * h.x * cover);
+        float2 at = bend + way * (k * 4.0 * h.x * cover * (1 - i.Color.b));
         seen.r += tex2D(SceneSampler, i.Uv + at * .86 * ToUv).r;
         seen.g += tex2D(SceneSampler, i.Uv + at * ToUv).g;
         seen.b += tex2D(SceneSampler, i.Uv + at * 1.14 * ToUv).b;

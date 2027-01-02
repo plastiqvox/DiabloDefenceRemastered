@@ -97,16 +97,13 @@ public sealed class BossRoomScenarioTests(ITestOutputHelper output)
     }
 
     [Fact]
-    public void AuraAffixes_AndBuffsUseSameProceduralEffect()
+    public void AuraBuffsUseTheProceduralEffect()
     {
-        foreach (var id in new[] { "aura_might", "aura_fanatic", "aura_defiance", "aura_holy_fire", "aura_holy_freeze", "aura_holy_shock", "aura_conviction" })
+        foreach (var id in new[] { "aura_might", "aura_fanatic", "aura_defiance" })
         {
-            var affix = Real.Affixes.Get(id);
-            var overlay = affix.Overlay!.Effect.Def;
+            var overlay = Real.Buffs.Get(id).Overlay!.Effect.Def;
             Assert.Null(overlay.Sprite);
             Assert.Equal("enemy_aura", overlay.Procedural);
-            Assert.Equal(affix.Glow, overlay.Tint);
-            if (Real.Buffs.TryGet(id, out var buff)) Assert.Same(overlay, buff.Overlay!.Effect.Def);
         }
     }
 

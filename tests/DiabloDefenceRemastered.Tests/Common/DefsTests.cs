@@ -136,7 +136,7 @@ public class DefJsonShapeTests
     {
         const string json = """
         {
-          "ranks": { "elite": { "hp": 3.5 }, "unique": { "hp": 8 }, "pack": { "pack_size": [3, 5] }, "max_scale": 1.6 },
+          "ranks": { "max_scale": 1.6 },
           "enemies": { "telegraph_required": { "min_damage": 10, "min_time": 0.4, "melee_reach_over_contact": 50,
                                                "heavy_melee_damage": 25, "heavy_melee_windup": 0.35 } },
           "audio": { "voices": 24, "same_sound": 3, "min_interval": 0.05, "monster_hit_interval": 0.08,
@@ -153,7 +153,7 @@ public class DefJsonShapeTests
         Assert.Equal(0.1f, rules.Audio.MonsterDeath.SameKindInterval);
         Assert.Equal(["boss_voice", "monster_hit"], rules.Audio.Categories.Select(c => c.Id));
         Assert.False(rules.Audio.Categories[1].Offscreen);
-        Assert.Equal(1.6f, new RanksDef { Elite = new(), Unique = new(), Pack = new() }.MaxScale);   // 기본 1.6(6.10)
+        Assert.Equal(1.6f, new RanksDef().MaxScale);   // 기본 1.6(6.10)
     }
 
     [Fact]

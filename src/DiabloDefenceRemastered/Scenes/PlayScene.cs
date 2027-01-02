@@ -139,7 +139,7 @@ public sealed class PlayScene : IScene
             if (_flow.Autoplay is { } bot) _policy = bot.BeginRun();
             else _keys = new KeyboardMouseSource(app) { Shop = _shop, MouseVirtual = _flow.MouseVirtual };
         }
-        if (app.Art is not null) _renderer = new WorldRenderer(app) { Nameplates = _hud.Nameplates };
+        if (app.Art is not null) _renderer = new WorldRenderer(app);
         if (!_continued && HasFilm(World)) _renderer!.Film = _film = new AwakeningFilm();
         _awake = _film is null;
         _hud.Minimap.Visible = app.Save.Settings.ShowMinimap;

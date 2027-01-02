@@ -264,7 +264,7 @@ internal sealed class GraveSweep : IDisposable
     // Haze = 굴절이 쇳빛보다 오래 남는 배율, Core = 궤적 폭에서 밝은 심의 자리(날 끝 바로 바깥).
     private const float Haze = 1.5f, Core = .72f;
     private static readonly Color Steel = new(236, 243, 255), Dust = new(196, 172, 140);
-    private static readonly Rgb SteelLight = new(208, 220, 236);
+    internal static readonly Rgb SteelLight = new(208, 220, 236);
 
     // 왜곡 지도에 넣을 띠. 꼭짓점 색이 미는 방향이고(네 채널 = +x, −x, +y, −y) 재질이 세기다. 날이 간 쪽으로 끌고, 바깥 테에서 밖으로 벌린다.
     internal void Bend(ReadOnlySpan<Vector2> inner, ReadOnlySpan<Vector2> outer, ReadOnlySpan<float> along, float power)

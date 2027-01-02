@@ -20,6 +20,7 @@ public static partial class MordenBody
     {
         public int At(float t) => Start + Math.Clamp((int)MathF.Floor((t - From) / Step + 1e-3f), 0, Count - 1);
         public int Loop(float phase) => Start + Math.Clamp((int)((phase - MathF.Floor(phase)) * Count), 0, Count - 1);
+        public bool Holds(int frame) => frame >= Start && frame < Start + Count;
     }
 
     public static readonly Clip Idle = new(0, 24, 0f), Walk = new(24, 18, 0f), Paw = new(42, 13, -13 * F), Run = new(55, 8, 0f),

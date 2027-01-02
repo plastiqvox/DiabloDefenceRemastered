@@ -18,11 +18,9 @@ public sealed class FlowRadiusValidator : IDataValidator
         {
             if (e.Movement != MovementKind.Flow) continue;
             var worst = BodyRadius(e, 1f, ranks);
-            if (e.EliteEligible && ranks is not null)
-                worst = MathF.Max(worst, MathF.Max(BodyRadius(e, ranks.Elite.Scale, ranks), BodyRadius(e, ranks.Unique.Scale, ranks)));
             if (worst > NavConst.FieldM)
                 ctx.Add("enemies", $"$.enemies[{e.Id}].radius",
-                    string.Create(CultureInfo.InvariantCulture, $"flow 적의 몸 반경 {worst:0} 이 M 필드 문턱 26 을 넘는다(등급 포함) — movement: astar 나 더 작은 몸"),
+                    string.Create(CultureInfo.InvariantCulture, $"flow 적의 몸 반경 {worst:0} 이 M 필드 문턱 26 을 넘는다 — movement: astar 나 더 작은 몸"),
                     DataSeverity.Warning);
         }
     }

@@ -69,18 +69,19 @@ public static class Targetings
 
     /// <summary>
     /// 조준할 수 있게 보이는 적인가(2026-12-07 사용자 "타게팅이 시야 안에 있는 것만"): 발 자리가 주인공 시야(<c>VisibilityField.IsVisible</c> — 시야 반경 안·벽에 가리지 않은 칸).
-    /// 시야가 꺼진 월드(맵 없는 시험)는 늘 참.
+    /// 시야가 꺼진 월드(맵 없는 시험)는 늘 참. 공격하느라 어둠 속에서도 드러난 해골 대장은 벽에 가리지 않는 한 계속 겨눈다.
     /// </summary>
-    public static bool Visible(World world, Enemy e) => world.Visibility.IsVisible(e.Pos);
+    public static bool Visible(World world, Enemy e) => world.Visibility.IsVisible(e.Pos) ||
+        Enemies.Parts.Captain.Is(e) && Enemies.Parts.Captain.Shown(e) > .5f && world.Nav.ProjectileLineClear(world.Hero.Pos, e.Pos);
 
-    /// <summary>반경 안 조준 가능하고 시야 안인 적 밀집 인덱스(결정적 순서). 버퍼보다 많으면 버퍼만큼.</summary>
+    /// <summary>반경 안 조준 가능하고 시야 안인 적 밀집 인덱스(결정적 순서). 버퍼보다 많으면 버퍼만큼. 해골 대장이 메친 부하는 직접 겨누고 있을 때만 든다.</summary>
     internal static int Candidates(World world, Vector2 origin, float radius, out int[] buffer)
     {
         buffer = world.Combat.Query;
         var n = Math.Min(world.Spatial.Query(origin, radius, buffer), buffer.Length);
         var m = 0;
         for (var i = 0; i < n; i++)
-            if (Visible(world, world.Enemies[buffer[i]])) buffer[m++] = buffer[i];
+            if (world.Enemies[buffer[i]] is var e && Visible(world, e) && (e.Id == world.Hero.TargetId || !Enemies.Parts.Captain.PassedOver(world, e))) buffer[m++] = buffer[i];
         return m;
     }
 }

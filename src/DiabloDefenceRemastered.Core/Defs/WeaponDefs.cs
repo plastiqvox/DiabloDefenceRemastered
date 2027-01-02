@@ -303,4 +303,6 @@ public sealed record DropEntryDef
     public float Chance { get; init; }
     /// <summary>[최소, 최대].</summary>
     public int[]? Value { get; init; }
+    /// <summary>강한 적의 표에만 쓴다. 잇달아 이만큼 안 나왔으면 다음에는 반드시 나온다(0 = 없음).</summary>
+    public int SureAfter { get; init; }
 }

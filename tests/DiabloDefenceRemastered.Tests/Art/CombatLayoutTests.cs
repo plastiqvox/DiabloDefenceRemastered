@@ -33,42 +33,4 @@ public class CombatLayoutTests
         Assert.InRange(fade.Room(1f, 45).Strip, .6f, .62f);
         Assert.Equal((1f, 1f), fade.Room(1f, 57));
     }
-
-    [Fact]
-    public void Plate_BriefObstructionsDoNotMoveItToADistantOpening()
-    {
-        var motion = new PlateMotion();
-        Assert.Equal(-90f, motion.Step(0, false, -90, 9));
-        for (var tick = 1; tick <= 60; tick++)
-        {
-            var blocked = tick % 6 != 0;
-            Assert.Equal(-90f, motion.Step(tick, blocked, blocked ? -200 : -90, 9));
-        }
-    }
-
-    [Fact]
-    public void Plate_CompletesTheSlideBeforeReturningEvenIfTheWayClears()
-    {
-        var motion = new PlateMotion();
-        motion.Step(0, false, -91, 9);
-        for (var tick = 1; tick <= 7; tick++)
-            Assert.Equal(-91f, motion.Step(tick, true, -180, 9));
-        Assert.Equal(-41f, motion.Step(12, false, -91, 9));
-        Assert.Equal(-41f, motion.Step(12, false, -91, 9));
-        Assert.Equal(9f, motion.Step(17, false, -91, 9));
-        Assert.Equal(9f, motion.Step(30, false, -91, 9));
-        Assert.Equal(9f, motion.Step(31, false, -91, 9));
-        Assert.Equal(-41f, motion.Step(36, false, -91, 9));
-        Assert.Equal(-91f, motion.Step(41, false, -91, 9));
-    }
-
-    [Fact]
-    public void Plate_StartsOnTheFreeSideAndLimitsSameSideDisplacement()
-    {
-        var motion = new PlateMotion();
-        Assert.Equal(9f, motion.Step(250, true, -120, 9));
-        Assert.Equal(13f, motion.Step(251, true, -120, 50));
-        Assert.Equal(13f, motion.Step(251, true, -120, 50));
-        Assert.Equal(9f, motion.Step(252, true, -120, 9));
-    }
 }

@@ -41,8 +41,6 @@
       // 2026-11-24 사용자 "적들의 데미지가 너무 약함 — 이속·텔포로 피하는 실력에 따라 클리어": 체력은 그대로, 피해만 액트 배율 1.0 → 2.0·방마다 +4% → +5%(9번 방 ×2.8),
       // 중간 보스·보스 본체 피해 ×1.6(boss_damage — 본체는 방 성장을 받지 않음). 직접 깬 판: 방에 들어갈 때 체력이 67% 아래로 내려간 적이 없고 물약 1병(Lv26·보스 56초)
       "scaling": { "hp": [1.2, 0.08], "damage": [2.0, 0.03], "room_hp": 0.08, "room_damage": 0.05, "boss_damage": 1.6 },
-      // 시작 시각이 04:00 이후인 일반 방(6·8번)에서 방 시계 30초에 한 번 판정한다.
-      "elite_chance": { "from": "04:00", "at": "00:30", "chance": 0.35 },
       // 각각 한 무리를 뽑는 가중치(합계 100). 병종별 무리 크기는 enemies/cathedral.json에 둔다.
       // 정예 방은 전투가 길어지면 마지막 구간을 유지하고 2분 30초에 생성을 멈춘다.
       "spawn_intervals": [
@@ -66,18 +64,17 @@
         { "at": "00:00", "type": "banner", "text": "납골당", "duration": 2 },
         { "at": "02:00", "type": "march", "enemy": "skeleton_archer", "count": 3, "at_entry": "gate_ne", "toward": "center", "straight": 15 },
         { "at": "03:00", "type": "ring", "enemy": "burning_dead", "count": 5, "radius": 400 },
-        { "at": "04:30", "type": "elite_pack", "enemy": "skeleton", "count": 1, "affixes": 1 },
-        { "at": "04:37", "type": "elite_pack", "enemy": "skeleton", "count": 1, "affixes": 1 },
+        // 강한 적(해골 대장, 무덤지기)은 섞여 나오지 않고 정한 때에 하나씩 문으로 들어온다. 앞의 것이 살아 있으면 죽고 8초 뒤로 밀린다.
+        { "at": "04:15", "type": "escort", "enemy": "skeleton_captain", "escorts": 0, "at_entry": "gate_nw" },
         { "at": "05:00", "type": "miniboss", "enemy": "rotfeast", "at_entry": "gate_sw" },
-        { "at": "05:20", "type": "escort", "enemy": "skeleton_captain", "escorts": 3, "at_entry": "gate_nw" },
-        { "at": "06:20", "type": "elite_pack", "enemy": "ghoul", "count": 4, "affixes": 1, "unique_chance": 1.0 },
-        // 무덤지기는 섞여 나오지 않고 6번과 8번 방에 한 마리씩 문으로 들어온다.
+        { "at": "05:20", "type": "march", "enemy": "skeleton_guard", "count": 4, "at_entry": "gate_nw", "toward": "center", "straight": 3 },
+        { "at": "06:20", "type": "march", "enemy": "ghoul", "count": 4, "at_entry": "gate_ne", "toward": "center", "straight": 3 },
         { "at": "06:35", "type": "escort", "enemy": "gravedigger", "escorts": 0, "at_entry": "gate_sw" },
         { "at": "07:00", "type": "march", "enemy": "skeleton", "count": 10, "at_entry": "gate_se", "toward_entry": "gate_nw", "straight": 15 },
         { "at": "07:30", "type": "miniboss", "enemy": "blackash", "at_entry": "gate_nw" },
-        { "at": "07:50", "type": "escort", "enemy": "skeleton_captain", "escorts": 3, "at_entry": "gate_ne" },
-        { "at": "08:50", "type": "escort", "enemy": "skeleton_captain", "escorts": 5, "at_entry": "gate_nw" },
-        { "at": "09:10", "type": "escort", "enemy": "skeleton_captain", "escorts": 5, "at_entry": "gate_ne" },
+        { "at": "07:50", "type": "march", "enemy": "skeleton_guard", "count": 4, "at_entry": "gate_ne", "toward": "center", "straight": 3 },
+        // 방 배율 1.872배에 1.282를 곱해 2.4배로 맞춘다.
+        { "at": "08:50", "type": "escort", "enemy": "skeleton_captain", "escorts": 0, "hp_scale": 1.282, "at_entry": "gate_nw" },
         { "at": "09:25", "type": "ring", "enemy": "zombie", "count": 12, "radius": 420 },
         { "at": "09:30", "type": "banner", "text": "땅이 울린다…", "duration": 3, "shake": { "px": 1, "duration": 30 } },
         { "at": "09:38", "type": "escort", "enemy": "gravedigger", "escorts": 0, "at_entry": "gate_sw" },

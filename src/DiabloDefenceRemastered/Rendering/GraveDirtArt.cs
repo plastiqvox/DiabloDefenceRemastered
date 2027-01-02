@@ -22,8 +22,8 @@ internal sealed class GraveDirtArt
     // 밀려 나가며 퍼지는 먼지. Behind 는 몸보다 뒤쪽 땅에서 인 것으로, 유닛 층에서 그려 몸이 가린다.
     private readonly record struct Puff(float Born, Vector2 Foot, Vector2 Go, float Lift, float Rise, float Size, float Grow, float Life, float Alpha, bool Behind);
 
-    // 깨진 등불에서 튀는 것. 유리 조각이거나 불티다.
-    private readonly record struct Shard(float Born, Vector2 Foot, Vector2 Go, float Lift, float Up, float Life, bool Glass, uint Key);
+    // 깨진 등불에서 튀는 유리 조각과 불티, 쇠가 돌을 긁는 불꽃. Streak 는 불꽃이 끄는 꼬리(초)이고 0 이면 등불의 불티다.
+    private readonly record struct Shard(float Born, Vector2 Foot, Vector2 Go, float Lift, float Up, float Life, bool Glass, uint Key, float Streak = 0f);
 
     private sealed class Digger
     {
@@ -43,6 +43,8 @@ internal sealed class GraveDirtArt
     private const float CellRadius = 12f;
 
     private const float Gravity = 620f, Fade = .22f, F = GraveBody.F;
+    /// <summary>불티와 불꽃이 떨어지는 빠르기(px/s²).</summary>
+    public const float SparkFall = Gravity * .5f;
     private const int Fine = 8;                                  // 한 장을 나눈 칸 수
     // 이보다 느린 날은 띠를 남기지 않고, 이보다 빠르면 다 남긴다(px/초).
     private const float Slow = 420f, Fast = 1000f;
@@ -366,6 +368,17 @@ internal sealed class GraveDirtArt
             _puffs.Add(new(clock, foot, go, lift, rise, size, grow, life, power * alpha, foot.Y < origin.Y - 2f));
     }
 
+    /// <summary>다른 적이 튀기는 돌과 일으키는 먼지.</summary>
+    public void Drop(float clock, Vector2 foot, Vector2 go, float lift, float up, float radius, float stay, uint key) =>
+        _clods.Add(new(clock, foot, go, MathF.Max(0f, lift), up, radius, 5f + 9f * StableHash.ToUnit(key), stay, key));
+
+    public void Dust(float clock, Vector2 foot, Vector2 go, float lift, float rise, float size, float grow, float life, float power, bool behind) =>
+        _puffs.Add(new(clock, foot, go, lift, rise, size, grow, life, power, behind));
+
+    /// <summary>쇠가 돌이나 벽을 긁고 칠 때의 불꽃. 몸보다 나중에 그리므로 몸 뒤에서 이는 것은 부르지 않는다.</summary>
+    public void Spark(float clock, Vector2 foot, Vector2 go, float lift, float up, float life, uint key) =>
+        _shards.Add(new(clock, foot, go, MathF.Max(0f, lift), up, life, false, key, .022f));
+
     private static float Round(float a, float b, float c, float d, float q) => b + (c - a + (2f * a - 5f * b + 4f * c - d + (3f * (b - c) + d - a) * q) * q) * (.5f * q);
 
     /// <summary>지금 보일 흙덩이를 모은다. 유닛 층을 줄 세우기 전에 부른다.</summary>
@@ -448,7 +461,7 @@ internal sealed class GraveDirtArt
                 continue;
             }
             if (age < 0f) continue;
-            float pull = s.Glass ? Gravity : Gravity * .5f, lift = MathF.Max(1f, s.Lift + (s.Up - pull * .5f * age) * age);
+            float pull = s.Glass ? Gravity : SparkFall, lift = MathF.Max(1f, s.Lift + (s.Up - pull * .5f * age) * age);
             var center = s.Foot + s.Go * (lift > 1f ? age : MathF.Min(age, .5f)) - new Vector2(0f, lift);
             float left = 1f - t * t;
             if (s.Glass)
@@ -457,6 +470,13 @@ internal sealed class GraveDirtArt
                 float gleam = MathF.Pow(MathF.Abs(MathF.Sin(age * 19f + s.Key % 7)), 3f);
                 var dir = MathX.FromAngle(age * 15f + s.Key % 11) * 2.2f;
                 BatchX.Line(batch, prim.Pixel, center - dir, center + dir, 1.3f, Color.Lerp(new Color(92, 62, 44), new Color(255, 205, 140), gleam) * left);
+                continue;
+            }
+            if (s.Streak > 0f)
+            {
+                var spark = Color.Lerp(new Color(255, 226, 170), new Color(214, 92, 30), t);
+                BatchX.Centered(batch, prim.Light, center, new Vector2(7f), spark * (.5f * left));
+                BatchX.Line(batch, prim.Pixel, center - (s.Go - new Vector2(0f, lift > 1f ? s.Up - pull * age : 0f)) * s.Streak, center, 1.1f, spark * left);
                 continue;
             }
             var ember = Color.Lerp(new Color(255, 190, 104), new Color(204, 62, 14), t);

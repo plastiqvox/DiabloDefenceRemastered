@@ -26,6 +26,9 @@ if (args is ["--weave-paint", var paintDir, var paintFile])
 if (args is ["--grave-skins", var graveSkins, var graveFile])
     return MordenSkinPack.Build(graveSkins, graveFile, "grave", [("apron", 1.1f), ("skirt", 1.1f), ("hair", 1.2f), ("metal", 1f)]);
 
+if (args is ["--captain-skins", var captainSkins, var captainFile])
+    return MordenSkinPack.Build(captainSkins, captainFile, "captain", [("hide", 1.05f), ("coat", 1.1f), ("hair", 1.2f), ("metal", 1f)]);
+
 if (args is ["--bone-combo", var boneFrames, var boneTables, var boneDir, var boneTable])
     return BoneComboPack.Build(boneFrames, boneTables, boneDir, boneTable);
 

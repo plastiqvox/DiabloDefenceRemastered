@@ -393,7 +393,7 @@ public sealed class Gravedigger(GravediggerParams p) : IAbilityPart, IPositionin
         return left > MathF.PI * .5f ? dir : RoyalCombo.Turn(dir, to, left * Follow);
     }
 
-    private static float Angle(Vector2 a, Vector2 b)
+    internal static float Angle(Vector2 a, Vector2 b)
     {
         var (x, y) = (MathX.NormalizeOr(Ground(a), Vector2.UnitX), MathX.NormalizeOr(Ground(b), Vector2.UnitX));
         return MathF.Acos(Math.Clamp(Vector2.Dot(x, y), -1f, 1f));
@@ -468,7 +468,7 @@ public sealed class Gravedigger(GravediggerParams p) : IAbilityPart, IPositionin
         else ctx.HitHero(damage, dir, push);
     }
 
-    private static float Body(in EnemyCtx ctx) => ctx.Decoy is { } decoy ? decoy.Radius * .5f : ctx.World.Hero.Radius;
+    internal static float Body(in EnemyCtx ctx) => ctx.Decoy is { } decoy ? decoy.Radius * .5f : ctx.World.Hero.Radius;
 
     // ── 해골 ───────────────────────────────────────────────
 

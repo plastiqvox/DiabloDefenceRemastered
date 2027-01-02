@@ -1,6 +1,7 @@
 using DiabloDefenceRemastered.Core.Geometry;
 using DiabloDefenceRemastered.Core.Nav;
 using DiabloDefenceRemastered.Core.Spatial;
+using DiabloDefenceRemastered.Core.Sim.Enemies.Parts;
 using DiabloDefenceRemastered.Core.Sim.Movement.Invariants;
 
 namespace DiabloDefenceRemastered.Core.Sim.Movement;
@@ -184,7 +185,7 @@ public sealed class CollisionSystem(NavWorld nav, SpatialHash hash) : ISimSystem
         for (var i = 0; i < enemies.Length; i++)
         {
             var e = enemies[i];
-            if (!e.IsAlive || e.Life == LifeState.Entering) continue;
+            if (!e.IsAlive || e.Life == LifeState.Entering || e.Aloft > 0f) continue;
             PushOut(ref e.Pos, e.Radius, e.PassThroughObstacles, e.Id);
             foreach (var barrier in world.Barriers) e.Pos = barrier.Hold(e.PrevPos, e.Pos, e.Radius);
             AroundStones(world, ref e.Pos, e.Radius);
@@ -214,7 +215,7 @@ public sealed class CollisionSystem(NavWorld nav, SpatialHash hash) : ISimSystem
         for (var i = 0; i < enemies.Length; i++)
         {
             var a = enemies[i];
-            if (!a.IsTargetable) continue;
+            if (!a.IsTargetable || a.Aloft > 0f) continue;
             var count = Math.Min(hash.Query(a.Pos, a.Radius + hash.MaxRadius, _buf), _buf.Length);
             for (var k = 0; k < count; k++)
             {
@@ -224,12 +225,15 @@ public sealed class CollisionSystem(NavWorld nav, SpatialHash hash) : ISimSystem
                 var delta = a.Pos - b.Pos;
                 var d = delta.Length();
                 var overlap = a.Radius + b.Radius - d;
-                if (overlap <= 0f) continue;
+                if (overlap <= 0f || b.Aloft > 0f || Captain.Slips(a) || Captain.Slips(b)) continue;
                 var n = d < 1e-4f ? MathX.TieDir(a.Id, b.Id) : delta / d;
                 var ma = a.Radius * a.Radius;
                 var mb = b.Radius * b.Radius;
                 var total = ma + mb;
                 var wa = total > 0f ? mb / total : 0.5f;
+                // 달리는 해골 대장은 밀리지 않고 앞의 적만 밀어낸다.
+                if (Captain.Barges(a)) wa = 0f;
+                else if (Captain.Barges(b)) wa = 1f;
                 a.Pos += n * (overlap * wa);
                 b.Pos -= n * (overlap * (1f - wa));
             }
@@ -250,9 +254,9 @@ public sealed class CollisionSystem(NavWorld nav, SpatialHash hash) : ISimSystem
         {
             var e = enemies[_buf[k]];
             // 갈고리에 끌려가는 동안과 그 직후에는 일반 적 사이를 지난다. 끌어온 무덤지기의 몸만 막는다.
-            if (hero.FreeTime > 0f && e.Def.Rank == DefRank.Normal && !Enemies.Parts.Gravedigger.Is(e)) continue;
+            if (hero.FreeTime > 0f && e.Def.Rank == DefRank.Normal && !Gravedigger.Is(e)) continue;
             // 돌진 중에는 몸으로 서로 밀지 않는다. 피해는 DashBody가 이동 선분에서 한 번만 판정한다.
-            if (e.Intent.Kind == MoveKind.Straight && e.Action.DashLength > 0f) continue;
+            if (e.Intent.Kind == MoveKind.Straight && e.Action.DashLength > 0f || e.Aloft > 0f || Captain.Slips(e)) continue;
             var delta = e.Pos - hero.Pos;
             var d = delta.Length();
             var overlap = hero.Radius + e.Radius - d;

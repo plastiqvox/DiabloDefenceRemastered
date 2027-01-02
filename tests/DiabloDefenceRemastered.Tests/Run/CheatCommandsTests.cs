@@ -297,8 +297,7 @@ public class CheatCommandsTests
         var before = Alive();
         Assert.Contains("3 마리 소환", CheatCommands.Run(s, $"spawn {TestDefs.EnemyId} 3").Message);
         Assert.Equal(before + 3, Alive());
-        Assert.Contains("정예", CheatCommands.Run(s, "spawn test_en elite").Message);   // 앞부분이 하나만 맞으면
-        Assert.Contains(w.Enemies.Items.ToArray(), e => e.IsAlive && e.Rank == EnemyRank.Elite);
+        Assert.Contains("1 마리 소환", CheatCommands.Run(s, "spawn test_en").Message);   // 앞부분이 하나만 맞으면
         Assert.StartsWith("모르는 적", CheatCommands.Run(s, "spawn zz").Message);
         Assert.Equal($"spawn {TestDefs.EnemyId}", CheatCommands.Complete("spawn test_en", out _, s));
 

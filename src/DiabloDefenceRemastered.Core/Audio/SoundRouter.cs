@@ -9,7 +9,7 @@ namespace DiabloDefenceRemastered.Core.Audio;
 /// <para>
 /// 연결 키: 무기 <c>weapons.&lt;id&gt;.fire</c>, 적 <c>enemies.&lt;id&gt;</c> → 없으면 <c>sprite_sets.&lt;그림 묶음&gt;</c>, 적 투사체 <c>projectiles.&lt;id&gt;.fire</c>,
 /// 주인공 <c>hero.&lt;World.HeroClass.Id&gt;</c>, 획득물 <c>pickups.&lt;id&gt;</c>, 문 보상 <c>rewards.&lt;id&gt;.collect</c>, 보스 대사 <c>enemies.&lt;id&gt;.voice</c>,
-/// 정예 무리 <c>ui.elite_pack</c>, 문 열림 <c>ui.door_open</c>, 방 정리 <c>ui.room_clear</c>, 물약 마심 <c>ui.potion_drink</c>(v0.9.1 <see cref="CueKind.PotionDrink"/> — v0.8 의 <c>belt_potion</c> 을 바꿈),
+/// 문 열림 <c>ui.door_open</c>, 방 정리 <c>ui.room_clear</c>, 물약 마심 <c>ui.potion_drink</c>(v0.9.1 <see cref="CueKind.PotionDrink"/> — v0.8 의 <c>belt_potion</c> 을 바꿈),
 /// v0.9 의 새 신호(wp4 — WP8 단계 2): 못 마심 <c>ui.potion_denied</c>, 회복 문 <c>ui.heal_on_enter</c>, 상인 인사 <c>rewards.&lt;그 상인 보상&gt;.open</c>, 사기 <c>ui.shop_buy</c> + 장비면 끼우기 <c>ui.equip_&lt;칸&gt;</c>,
 /// 못 삼 <c>ui.shop_denied</c>, 상자 → 책 <c>ui.chest_drop</c>(그 책의 <c>PickupDropped</c> 는 내지 않음 — 둘이 겹치지 않게),
 /// 이펙트 <c>effects.&lt;id&gt;</c>, 시체 → 그 적의 <c>death</c>. 연결이 없는 신호는 소리 없음(화살 맞음처럼 — 기획 12.7).
@@ -101,6 +101,39 @@ public sealed class SoundRouter(GameDefs defs)
             case CueKind.GraveCatch: sound = Ui(cue.Pattern switch { "shield" => UiKeys.GuardBlock, "loose" => UiKeys.GraveLoose, _ => UiKeys.GraveCatch }); break;
             case CueKind.GraveBand: sound = Ui(UiKeys.GraveBand); break;
             case CueKind.GraveLamp: sound = Ui(UiKeys.GraveLamp); break;
+            case CueKind.Captain:
+                sound = Ui(cue.Pattern switch
+                {
+                    "cut" => UiKeys.CaptainCut,
+                    "last_cut" => UiKeys.CaptainLast,
+                    "sweep" => UiKeys.CaptainSweep,
+                    "lash" => UiKeys.CaptainLash,
+                    "lunge" => UiKeys.CaptainLunge,
+                    "ram" => UiKeys.CaptainRam,
+                    "leap" => UiKeys.CaptainLeap,
+                    "heave" => UiKeys.CaptainHeave,
+                    "land" => UiKeys.CaptainLand,
+                    "drop" => UiKeys.CaptainDrop,
+                    "gather" => UiKeys.CaptainGather,
+                    "hurl" => UiKeys.CaptainHurl,
+                    "slam" => UiKeys.CaptainSlam,
+                    "axe" => UiKeys.CaptainAxe,
+                    "chop" => UiKeys.CaptainChop,
+                    "haul" => UiKeys.CaptainHaul,
+                    "flail" => UiKeys.CaptainFlail,
+                    "flail_wall" => UiKeys.CaptainCrush,
+                    "bell" => UiKeys.CaptainBell,
+                    "stab" => UiKeys.CaptainStab,
+                    "reap" => UiKeys.CaptainReap,
+                    "jaw" => UiKeys.CaptainJaw,
+                    "nail_out" => UiKeys.CaptainNail,
+                    "answer" => UiKeys.CaptainAnswer,
+                    "hop" => UiKeys.CaptainHop,
+                    "taut" => UiKeys.CaptainTaut,
+                    "slip" => UiKeys.CaptainSlip,
+                    _ => UiKeys.CaptainSnap,
+                });
+                break;
             case CueKind.LancePass: sound = Ui(UiKeys.LancePass); break;
             case CueKind.DevourHeal: sound = Ui(UiKeys.DevourHeal); break;
             case CueKind.DeathDefiance: sound = Ui(UiKeys.DeathDefiance); break;
@@ -290,10 +323,6 @@ public sealed class SoundRouter(GameDefs defs)
                 break;
             case CueKind.RewardCollected:
                 if (cue.Subject is RewardDef rw && b.Rewards.TryGetValue(rw.Id, out var rs)) sound = Resolve(rs.Collect);
-                break;
-            case CueKind.ElitePack:
-                sound = Ui(UiKeys.ElitePack);
-                pos = null;
                 break;
             case CueKind.RoomCleared:
                 sound = Ui(UiKeys.RoomClear);
@@ -555,7 +584,6 @@ public static class UiKeys
     public const string MenuSelect = "menu_select";
     public const string LevelUp = "level_up";
     public const string ChestOpen = "chest_open";
-    public const string ElitePack = "elite_pack";
     public const string DoorOpen = "door_open";
     public const string RoomClear = "room_clear";
     /// <summary>물약 하나를 마심(v0.9.1 — v0.8 의 <c>belt_potion</c>, 저절로 마심을 바꿈).</summary>
@@ -618,6 +646,16 @@ public static class UiKeys
     public const string GraveChain = "grave_chain";
     /// <summary>무덤지기: 흙을 끼얹음 · 갈고리를 던짐 · 갈고리가 박혀 사슬이 팽팽해짐 · 배의 쇠고리가 풀림 · 가슴 등불이 깨짐.</summary>
     public const string GraveDirt = "grave_dirt", GraveDelve = "grave_delve", GraveHook = "grave_hook", GraveCatch = "grave_catch", GraveLoose = "grave_loose", GraveBand = "grave_band", GraveLamp = "grave_lamp";
+    /// <summary>해골 대장: 모든 타격을 알리는 턱 소리 · 걸을 때 잘게 부딪히는 이와 틀어막은 종.</summary>
+    public const string CaptainSnap = "captain_snap", CaptainChatter = "captain_chatter", CaptainClonk = "captain_clonk";
+    /// <summary>베기 · 몸이 끌려가는 마지막 베기 · 종 망치로 끌어 쓸기 · 늦게 따라온 명부 가죽 · 내달리기 · 솟구침 · 내리찍기.</summary>
+    public const string CaptainCut = "captain_cut", CaptainLast = "captain_last", CaptainSweep = "captain_sweep", CaptainLash = "captain_lash", CaptainLunge = "captain_lunge", CaptainLeap = "captain_leap", CaptainLand = "captain_land", CaptainDrop = "captain_drop";
+    /// <summary>사슬 메치기: 미늘창을 꽂고 사슬을 어깨에 멤 · 메침 · 떨어지는 부하의 내려찍기 · 부하가 도끼를 듦 · 부하의 도끼질.</summary>
+    public const string CaptainGather = "captain_gather", CaptainHurl = "captain_hurl", CaptainSlam = "captain_slam", CaptainAxe = "captain_axe", CaptainChop = "captain_chop";
+    /// <summary>부하를 휘두름 · 그 부하가 벽에 부서짐 · 점호의 종 · 부하들의 찌르기 · 턱을 거둠 · 갈비뼈에 검 · 입의 못이 빠짐 · 대답 · 사슬에 끌려 비킴 · 비키기 전에 그 사슬이 팽팽해짐.</summary>
+    public const string CaptainHaul = "captain_haul", CaptainFlail = "captain_flail", CaptainCrush = "captain_crush", CaptainBell = "captain_bell", CaptainStab = "captain_stab", CaptainReap = "captain_reap", CaptainJaw = "captain_jaw", CaptainNail = "captain_nail", CaptainAnswer = "captain_answer", CaptainHop = "captain_hop", CaptainTaut = "captain_taut";
+    /// <summary>종 망치를 든 둘째 단계: 벽을 침 · 종에 딸려 솟음 · 종에 끌려 비킴. 이어서 공격의 신호가 아니라 보이는 장을 따라 나는 것(<see cref="Art.CaptainBody.Toil"/>): 종이 바닥을 긁음 · 발 구르기 · 종을 끌고 내달리는 걸음 · 박힌 종을 당김 · 빠짐 · 내려놓음 · 처박힘 · 몸이 무너짐 · 가로대에 쇠가 엉겨 종이 됨 · 깃대가 등뼈에서 뽑힘.</summary>
+    public const string CaptainRam = "captain_ram", CaptainHeave = "captain_heave", CaptainSlip = "captain_slip", CaptainRake = "captain_rake", CaptainStomp = "captain_stomp", CaptainGallop = "captain_gallop", CaptainTug = "captain_tug", CaptainFree = "captain_free", CaptainSet = "captain_set", CaptainPound = "captain_pound", CaptainSlump = "captain_slump", CaptainForm = "captain_form", CaptainPluck = "captain_pluck";
     public const string BrideWeep = "bride_weep";
     public const string LavaIgnition = "lava_ignition";
     public const string MorgDoor = "morg_door";
@@ -730,7 +768,7 @@ public static class UiKeys
     /// <summary>알려진 키(검사기가 모르는 키를 경고).</summary>
     public static IReadOnlyList<string> All { get; } =
     [
-        MenuMove, MenuSelect, LevelUp, ChestOpen, ElitePack, DoorOpen, RoomClear, PotionDrink,
+        MenuMove, MenuSelect, LevelUp, ChestOpen, DoorOpen, RoomClear, PotionDrink,
         ForestWaking, ForestLid, ForestGust, ForestGlove, ForestLanding,
         GateChest, GateTake, GateInsert, GateTurn, GateBolt, GatePull, GateChuckle, GatePush, GateOpen,
         ForestFeathers, ForestWings, ForestPile, PilgrimGear, ForestSlow,
@@ -745,6 +783,8 @@ public static class UiKeys
         BurningStep, BurningFuse, GuardBlock, ZombieGrab, GraveFlight, LancePass, DevourHeal, DeathDefiance,
         LavaIgnition, MorgDoor, SwampRise, SwampStep,
         ArkenShift, ArkenCharge, ArkenLaunch, TendrilPulse, ArkenEye, VenomSlosh, LarvaSpawn, LarvaCrawl, EggLand, EggHatch, EggHit, EggBurst, GraveChain, GraveDirt, GraveDelve, GraveHook, GraveCatch, GraveLoose, GraveBand, GraveLamp, BrideWeep, RallyArmor,
+        CaptainSnap, CaptainCut, CaptainLast, CaptainSweep, CaptainLash, CaptainLunge, CaptainLeap, CaptainLand, CaptainDrop, CaptainGather, CaptainHurl, CaptainSlam, CaptainAxe, CaptainChop, CaptainHaul, CaptainFlail, CaptainCrush, CaptainBell, CaptainStab, CaptainReap, CaptainJaw, CaptainNail, CaptainAnswer, CaptainHop, CaptainTaut, CaptainChatter, CaptainClonk,
+        CaptainRam, CaptainHeave, CaptainSlip, CaptainRake, CaptainStomp, CaptainGallop, CaptainTug, CaptainFree, CaptainSet, CaptainPound, CaptainSlump, CaptainForm, CaptainPluck,
         MordenSweep, MordenJump, MordenBrace, MordenRoar, MordenSpit, MordenGather, MordenCharge, MordenDive, MordenRise, MordenBreach, MordenPour,
         IsellaFan, IsellaRedraw, IsellaIncoming, IsellaVanish, IsellaFall, IsellaCut, IsellaLand, IsellaBurst, IsellaPhase,
         IsellaDraw, IsellaLock, GhoulPounce, GhoulStep, GhoulLeap, GuardBreak, TendrilSweep, TendrilSnap, ArkenStir, ArkenSprout, ArkenRend, ArkenSlap, ArkenPounce, ArkenStaff, ArkenPaw, ArkenInhale, ArkenBite, ArkenBeam, ArkenBeamBack, StaffArc, VeilVanish, VeilReturn, JudgmentDraw,

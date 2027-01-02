@@ -14,64 +14,6 @@ public readonly record struct BossBarLine(string Name, float Ratio, bool Big, bo
 /// <summary>방 줄 칸 하나(8.2): 지난 방(보상 아이콘), 지금 방(밝은 테), 앞 방(종류 표시).</summary>
 public readonly record struct RoomStripCell(int Number, RoomKind Kind, bool Past, bool Current, string? RewardId);
 
-/// <summary>머리 위에 두 줄이 안 들어가면 같은 적의 발밑에 붙인다.</summary>
-internal readonly record struct EnemyPlate(EntityId Id, Vector2 Foot, float Height, string Name, string? Affix, Rgb Ink, Rgb Detail, float Alpha)
-{
-    public void Draw(UiCanvas c, List<RectF>? occupied, Dictionary<EntityId, PlateMotion>? motions = null, int tick = 0)
-    {
-        if (Foot.X < -24 || Foot.X > Theme.Width + 24 || Foot.Y < 0 || Foot.Y - Height > Theme.Height) return;
-        var title = c.MeasureText(Name, 12f);
-        var sub = Affix is null ? Vector2.Zero : c.MeasureText(Affix, 10f);
-        var half = Math.Max(title.X, sub.X) / 2 + 4;
-        var line = Math.Max(14f, title.Y);
-        var h = (Affix is null ? title.Y : line + sub.Y) + 4;
-        var x = Math.Clamp(Foot.X, half + 4, Theme.Width - half - 4);
-        var head = Foot.Y - Height;
-        var bottom = Theme.Height - h - 4;
-        var top = FreeY(Math.Min(head - h - 3, bottom), up: true);
-        var below = FreeY(Foot.Y + 9, up: false);
-        var lower = top < 4 || (head - top - h > 24 && below <= bottom);
-        var y = lower ? below : top;
-        if (motions is not null)
-        {
-            if (!motions.TryGetValue(Id, out var motion)) motions[Id] = motion = new();
-            y = Foot.Y + motion.Step(tick, lower, top - Foot.Y, below - Foot.Y);
-        }
-        y = Math.Clamp(y, 4, bottom);
-        var plate = new RectF(x - half, y, x + half, y + h);
-        occupied?.Add(plate.Inflate(4));
-
-        // 다른 이름표를 피하다가 이미 지나온 HUD 자리에 들어가면 거기서 다시 찾는다.
-        float FreeY(float start, bool up)
-        {
-            if (occupied is null) return start;
-            for (var i = 0; i < occupied.Count; i++)
-            {
-                var box = occupied[i];
-                if (box.X1 <= x - half || box.X0 >= x + half || start >= box.Y1 || start + h <= box.Y0) continue;
-                start = up ? box.Y0 - h - 1 : box.Y1 + 1;
-                i = -1;
-            }
-            return start;
-        }
-        var pin = Math.Clamp(Foot.X, plate.X0 + 4, plate.X1 - 4);
-        var tip = plate.Center.Y > Foot.Y - Height / 2 ? plate.Y0 - 4 : plate.Y1 + 4;
-        if (tip < head - 5 || tip > Foot.Y + 5)
-        {
-            var anchor = Math.Clamp(tip, head, Foot.Y);
-            c.Fill(new RectF(pin - .5f, Math.Min(tip, anchor), pin + .5f, Math.Max(tip, anchor)), Ink, .65f * Alpha);
-        }
-        Ui.Stud(c, pin, tip, Ink, Alpha);
-        var at = new Vector2(x - title.X / 2, y + 2);
-        c.Text(Name, at + Vector2.One, 12f, Theme.Black, Alpha);
-        c.Text(Name, at, 12f, Ink, Alpha);
-        if (Affix is null) return;
-        at = new Vector2(x - sub.X / 2, y + 2 + line);
-        c.Text(Affix, at + Vector2.One, 10f, Theme.Black, Alpha);
-        c.Text(Affix, at, 10f, Detail, Alpha);
-    }
-}
-
 /// <summary>
 /// HUD 가 그리는 값 (설계서 8.2, 기획 12.1). 그림과 나눈 순수 계산이라 그래픽 없이 시험한다.
 /// 알림 문구는 <c>World.Banner</c> 가 유일한 출처다(감독 WP4 가 씀).
@@ -241,9 +183,6 @@ public sealed class Hud(AppServices app) : IWorldBound
     internal RectF? BossHandBounds { get; set; }
     internal RectF? HeroScreenBounds { get; set; }
     internal List<RectF>? VisibleBodies { get; set; }
-    internal List<EnemyPlate> Nameplates { get; } = [];
-    private readonly Dictionary<EntityId, PlateMotion> _plateMotions = [];
-    private readonly List<RectF> _occupied = [];
     internal float TopHudBottom { get; private set; }
     // 주문 칸과 패시브 칸은 한 덩어리로 옅어진다. 칸마다 따로 바뀌면 깜박이는 것처럼 보인다.
     private CombatFade _slotFade = new();
@@ -370,7 +309,6 @@ public sealed class Hud(AppServices app) : IWorldBound
         _lastGold = world.Hero.Gold;
         _slotFade = new();
         _roomFade = new();
-        _plateMotions.Clear();
         _passiveGainTick = int.MinValue / 2;
         _lastPassiveOpen = world.Hero.PassiveSlotsOpen;
         _healthSlosh.Reset();
@@ -416,7 +354,6 @@ public sealed class Hud(AppServices app) : IWorldBound
     {
         if (_world is null) return;
         var m = HudModel.From(_world, run);
-        _occupied.Clear();
         if (_world.Road?.Altar is not null)
         {
             DrawCalm(c, rc, m);
@@ -565,8 +502,7 @@ public sealed class Hud(AppServices app) : IWorldBound
         Ui.Right(c, goldText, Theme.Width - 8, 30, Theme.BodyText, GoldFlashing ? Theme.Gold : Theme.Text);
         ItemArt.Gold(c, app, new RectF(Theme.Width - 30 - goldWidth, 30, Theme.Width - 12 - goldWidth, 48));
         TopHudBottom = y;
-        if (!fightingBoss && Minimap.Draw(c, rc, new Vector2(Theme.Width - 8, 52), VisibleBodies) is { } map)
-            _occupied.Add(map.Inflate(6));
+        if (!fightingBoss) Minimap.Draw(c, rc, new Vector2(Theme.Width - 8, 52), VisibleBodies);
 
         // 왼쪽 아래 체력·마나 구슬, 그 위 경험치 막대 + Lv, 오른쪽에 물약·회피 대시 칸
         var ratio = m.MaxHp > 0 ? Math.Clamp(m.Hp / m.MaxHp, 0f, 1f) : 0f;
@@ -596,19 +532,6 @@ public sealed class Hud(AppServices app) : IWorldBound
 
         // 체력 낮음 표시는 월드 출력 셰이더의 붉은 비네트(심장 박동 — WorldRenderer.UpdateScreenEffects). 2026-11-30 사용자 "가장자리 붉은 테두리는 빼자" — UI 위 18px 붉은 띠를 뺐다
 
-        if (Nameplates.Count > 0)
-        {
-            _occupied.Add(new RectF(0, 0, 190, 46));
-            _occupied.Add(new RectF(850, 0, Theme.Width, 55));
-            if (lampBuff is not null) _occupied.Add(LampBuffBox(lampBuff).Inflate(5));
-            _occupied.Add(new RectF(Theme.Width / 2 - half, 0, Theme.Width / 2 + half, y + 6));
-            _occupied.Add(new RectF(0, TargetPromptKey.Y0 - 10, ManaOrbBox.X1 + 8, Theme.Height));
-            _occupied.Add(new RectF(ManaOrbBox.X1, StaminaBar.Y0 - 24, DashBox.X1 + 6, Theme.Height));
-            _occupied.Add(new RectF(Theme.Width / 2 - 110, ActiveTop - 6, Theme.Width / 2 + 110, Theme.Height));
-            foreach (var plate in Nameplates) plate.Draw(c, _occupied, _plateMotions, _world.Tick);
-        }
-        foreach (var (id, motion) in _plateMotions)
-            if (motion.LastTick != _world.Tick) _plateMotions.Remove(id);
         if (tip is not null)
         {
             if (roomHover < 0) Ui.Outline(c, tipAnchor.Inflate(1), Theme.Brass);

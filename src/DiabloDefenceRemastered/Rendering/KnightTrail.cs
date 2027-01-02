@@ -6,7 +6,7 @@ namespace DiabloDefenceRemastered.Rendering;
 
 /// <summary>
 /// 문지기 기사의 칼이 지나온 자리. 휘두르는 동안 칼날의 화면 자리를 적어 두고 그 자리에서 사그라들게 그린다.
-/// 기사가 돌아서거나 곧바로 다음 동작으로 넘어가도 남은 자국은 따라 돌지 않는다.
+/// 기사가 돌아서거나 곧바로 다음 동작으로 넘어가도 남은 자국은 따라 돌지 않는다. 해골 대장의 미늘창도 같은 자국을 남긴다(<see cref="Swing"/>).
 /// </summary>
 /// <remarks>
 /// 한 번 벤 자국은 세 겹이다: 날이 가른 두꺼운 바람(<see cref="KnightSlash.Band"/>, 뒤 풍경이 꺾여 비친다), 날에서 튀는 쇳가루, 바람이 부서지며 떠오르는 티끌.
@@ -23,7 +23,8 @@ internal sealed class KnightTrail(GraveSweep sweep, KnightSlash slash)
     /// <param name="Go">날 끝의 빠르기(px/초).</param>
     /// <param name="Lift">바닥에서 떠 있는 높이(px).</param>
     /// <param name="Open">벽에 막히지 않았는가.</param>
-    private readonly record struct Slice(float T, float Q, Vector2 Tip, Vector2 Fan, Vector2 Go, float Lift, bool Open);
+    /// <param name="Seen">보이는 정도(0~1). 벤 자국은 이만큼 좁아지고 찌른 자국은 이만큼 옅어진다.</param>
+    private readonly record struct Slice(float T, float Q, Vector2 Tip, Vector2 Fan, Vector2 Go, float Lift, bool Open, float Seen = 1f);
 
     private sealed class Swipe
     {
@@ -31,6 +32,8 @@ internal sealed class KnightTrail(GraveSweep sweep, KnightSlash slash)
         public Shape Shape;
         public bool Heavy, Done;
         public float Alpha;
+        /// <summary>뒤 풍경을 덜 꺾는 정도(0~1).</summary>
+        public float Calm;
         /// <summary>칼이 간 쪽의 어느 옆이 바깥인가(+1·−1).</summary>
         public float Side;
         /// <summary>처음부터 끝까지 적을 칸 수.</summary>
@@ -82,32 +85,7 @@ internal sealed class KnightTrail(GraveSweep sweep, KnightSlash slash)
 
         void Write(int n, float on, float off, Shape shape, bool heavy)
         {
-            if (time <= on || time > off + .1f) return;
-            uint id = StableHash.Of(key, (uint)n);
-            // 같은 동작을 곧바로 이으면 표시가 같다. 끝난 자국인데 아직 휘두르기 전이면 새로 벤 것이다.
-            var swipe = _swipes.FindLast(s => s.Key == id && !(s.Done && time < off));
-            if (swipe is null)
-            {
-                // 다 지나간 뒤에 처음 보면(안개 밖에서 들어온 때) 새로 만들지 않는다.
-                if (time > off) return;
-                swipe = _spare.TryPop(out var spare) ? spare : new Swipe();
-                swipe.Path.Clear();
-                (swipe.Key, swipe.Seed, swipe.Shape, swipe.Heavy, swipe.Done, swipe.Whole) = (id, StableHash.Of(id, (uint)frame.StageTick), shape, heavy, false, (int)((off - on) * Beat) + 1);
-                float side = 0f;
-                for (var i = 3; i < swipe.Whole; i += 3)
-                {
-                    var (a, _, _) = Edge(on + (i - 3) / Beat);
-                    var (b, fan, _) = Edge(on + i / Beat);
-                    side += (b.X - a.X) * fan.Y - (b.Y - a.Y) * fan.X;
-                }
-                swipe.Side = side < 0f ? -1f : 1f;
-                _swipes.Add(swipe);
-            }
-            if (swipe.Done) return;
-            swipe.Alpha = alpha;
-            for (int i; (i = swipe.Path.Count) < swipe.Whole && on + i / Beat <= time;) swipe.Path.Add(Cut(on + i / Beat));
-            swipe.Now = Cut(MathF.Min(time, off));
-            swipe.Done = time >= off;
+            this.Write(StableHash.Of(key, (uint)n), (uint)frame.StageTick, alpha, time, on, off, shape, heavy, Cut);
 
             Slice Cut(float t)
             {
@@ -152,6 +130,50 @@ internal sealed class KnightTrail(GraveSweep sweep, KnightSlash slash)
 
         // 나아가는 동안 지나온 발밑
         Vector2 Foot(float t) => origin - ahead * (went - GateKnightBody.Way(move, t, stretch)) - beside * (aside - GateKnightBody.Aside(move, t, stretch));
+    }
+
+    /// <summary>다른 적이 휘두르거나 내리꽂는 긴 날도 같은 자국을 남긴다(해골 대장의 미늘창).</summary>
+    /// <param name="id">한 번 휘두른 것의 표시.</param>
+    /// <param name="time">보이는 날의 때. 몸을 장마다 끊어 보이면 보이는 장의 때여서, 자국의 머리가 보이는 날에 붙는다.</param>
+    /// <param name="on">자국이 시작하는 때. <paramref name="off"/> 에 멎는다.</param>
+    /// <param name="edge">그때의 날: 지나간 때(스테이지 시계), 실제로 베이는 끝, 자루에서 그 끝까지, 바닥에서 떠 있는 높이, 벽에 막히지 않았는가, 보이는 정도(벤 자국은 폭, 찌른 자국은 세기).</param>
+    /// <param name="calm">뒤 풍경을 덜 꺾는 정도(0~1). 짧은 사이로 이어 치는 날은 상대의 모습이 자국 속에서 계속 읽혀야 한다.</param>
+    public void Swing(WorldFrame frame, uint id, float alpha, float time, float on, float off, bool thrust, bool heavy, float calm, Func<float, (float Clock, Vector2 Edge, Vector2 Fan, float Lift, bool Open, float Seen)> edge) =>
+        // 띠의 밝은 끝줄은 날 끝보다 바깥에 놓인다. 그 줄이 실제로 베이는 끝에 오도록 당겨 둔다.
+        Write(id, (uint)frame.StageTick, alpha, time, on, off, thrust ? Shape.Thrust : Shape.Cut, heavy, t => Cut(t, on, off, edge, thrust ? 0f : Keen), calm);
+
+    private static Slice Cut(float t, float on, float off, Func<float, (float Clock, Vector2 Edge, Vector2 Fan, float Lift, bool Open, float Seen)> edge, float back)
+    {
+        var (at, was) = (edge(t), edge(t - 1f / Beat));
+        return new(at.Clock, Math.Clamp((t - on) / (off - on), 0f, 1f), at.Edge - at.Fan * back, at.Fan, (at.Edge - was.Edge) * Beat, at.Lift, at.Open, at.Seen);
+    }
+
+    private void Write(uint id, uint tick, float alpha, float time, float on, float off, Shape shape, bool heavy, Func<float, Slice> cut, float calm = 0f)
+    {
+        if (time <= on || time > off + .1f) return;
+        // 같은 동작을 곧바로 이으면 표시가 같다. 끝난 자국인데 아직 휘두르기 전이면 새로 벤 것이다.
+        var swipe = _swipes.FindLast(s => s.Key == id && !(s.Done && time < off));
+        if (swipe is null)
+        {
+            // 다 지나간 뒤에 처음 보면(안개 밖에서 들어온 때) 새로 만들지 않는다.
+            if (time > off) return;
+            swipe = _spare.TryPop(out var spare) ? spare : new Swipe();
+            swipe.Path.Clear();
+            (swipe.Key, swipe.Seed, swipe.Shape, swipe.Heavy, swipe.Calm, swipe.Done, swipe.Whole) = (id, StableHash.Of(id, tick), shape, heavy, calm, false, (int)((off - on) * Beat) + 1);
+            float side = 0f;
+            for (var i = 3; i < swipe.Whole && shape != Shape.Thrust; i += 3)
+            {
+                Slice a = cut(on + (i - 3) / Beat), b = cut(on + i / Beat);
+                side += (b.Tip.X - a.Tip.X) * b.Fan.Y - (b.Tip.Y - a.Tip.Y) * b.Fan.X;
+            }
+            swipe.Side = side < 0f ? -1f : 1f;
+            _swipes.Add(swipe);
+        }
+        if (swipe.Done) return;
+        swipe.Alpha = alpha;
+        for (int i; (i = swipe.Path.Count) < swipe.Whole && on + i / Beat <= time;) swipe.Path.Add(cut(on + i / Beat));
+        swipe.Now = cut(MathF.Min(time, off));
+        swipe.Done = time >= off;
     }
 
     // ── 그리기 ───────────────────────────────────────────────
@@ -213,9 +235,9 @@ internal sealed class KnightTrail(GraveSweep sweep, KnightSlash slash)
                 middle[k] = rear + whole * q;
                 _inner[k] = middle[k] + side * (hand * (.6f + Lance * wide * MathF.Pow(left, .3f)));
                 _u[k] = MathF.Min(.965f, left * (.36f + .64f * q));
-                (_lifts[k], _powers[k], _faces[k]) = (float.Lerp(from.Lift, to.Lift, q), Ease(0f, .22f, q), .30f);
+                (_lifts[k], _powers[k], _faces[k]) = (float.Lerp(from.Lift, to.Lift, q), Ease(0f, .22f, q) * float.Lerp(from.Seen, to.Seen, q), .30f);
             }
-            slash.Band(_inner.AsSpan(0, parts + 1), middle, _u.AsSpan(0, parts + 1), _lifts.AsSpan(0, parts + 1), _powers.AsSpan(0, parts + 1), _faces.AsSpan(0, parts + 1), s.Alpha * (s.Heavy ? 1.2f : 1f), 1f, seed + hand);
+            slash.Band(_inner.AsSpan(0, parts + 1), middle, _u.AsSpan(0, parts + 1), _lifts.AsSpan(0, parts + 1), _powers.AsSpan(0, parts + 1), _faces.AsSpan(0, parts + 1), s.Alpha * (s.Heavy ? 1.2f : 1f), 1f, seed + hand, calm: s.Calm);
         }
     }
 
@@ -253,7 +275,7 @@ internal sealed class KnightTrail(GraveSweep sweep, KnightSlash slash)
                 {
                     float q = k / (float)parts;
                     Add(new(float.Lerp(from.T, p.T, q), float.Lerp(from.Q, p.Q, q), Round(before.Tip, from.Tip, p.Tip, after.Tip, q),
-                        Round(before.Fan, from.Fan, p.Fan, after.Fan, q), default, float.Lerp(from.Lift, p.Lift, q), true), Heading(i - 1 + q));
+                        Round(before.Fan, from.Fan, p.Fan, after.Fan, q), default, float.Lerp(from.Lift, p.Lift, q), true, float.Lerp(from.Seen, p.Seen, q)), Heading(i - 1 + q));
                 }
             }
             Add(p, Heading(i));
@@ -276,7 +298,7 @@ internal sealed class KnightTrail(GraveSweep sweep, KnightSlash slash)
         {
             float age = (clock - p.T) / life;
             // 처음은 뾰족하게 벌어지고, 오래된 자리는 안쪽부터 사그라든다. 밝은 끝줄은 그때 베인 끝에 그대로 머문다.
-            float swell = lash ? 1f : (.15f + .85f * Ease(0f, .26f, p.Q)) * (1f - .40f * Ease(.80f, 1f, p.Q)), width = MathF.Pow(1f - MathF.Max(0f, age), lash ? .55f : .26f) * swell, edge = lash ? 0f : Keen;
+            float swell = lash ? 1f : (.15f + .85f * Ease(0f, .26f, p.Q)) * (1f - .40f * Ease(.80f, 1f, p.Q)) * p.Seen, width = MathF.Pow(1f - MathF.Max(0f, age), lash ? .55f : .26f) * swell, edge = lash ? 0f : Keen;
             if (count == _inner.Length)
             {
                 int more = count * 2;
@@ -313,7 +335,7 @@ internal sealed class KnightTrail(GraveSweep sweep, KnightSlash slash)
             if (count >= 2)
             {
                 if (lash) sweep.Bend(_inner.AsSpan(0, count), _outer.AsSpan(0, count), _u.AsSpan(0, count), s.Alpha * 1.6f);
-                else slash.Band(_inner.AsSpan(0, count), _outer.AsSpan(0, count), _u.AsSpan(0, count), _lifts.AsSpan(0, count), _powers.AsSpan(0, count), _faces.AsSpan(0, count), s.Alpha * (s.Heavy ? 1.2f : 1f), Core, seed);
+                else slash.Band(_inner.AsSpan(0, count), _outer.AsSpan(0, count), _u.AsSpan(0, count), _lifts.AsSpan(0, count), _powers.AsSpan(0, count), _faces.AsSpan(0, count), s.Alpha * (s.Heavy ? 1.2f : 1f), Core, seed, calm: s.Calm);
             }
             count = 0;
         }
@@ -367,7 +389,7 @@ internal sealed class KnightTrail(GraveSweep sweep, KnightSlash slash)
             var at = p.Tip + p.Fan * (.10f - .55f * R(4) * R(5)) + speed * went + new Vector2(0f, fall * .5f * age * age);
             var now = speed * MathF.Exp(-drag * age) + new Vector2(0f, fall * age);
             float left = 1f - age / life, big = R(9);
-            slash.Fleck(at, now * .018f + Vector2.Normalize(now + new Vector2(1e-3f, 0f)) * 1.8f, .8f + 1.8f * big * big, s.Alpha * MathF.Sqrt(left) * (.7f + 1.4f * R(10)), p.Lift);
+            slash.Fleck(at, now * .018f + Vector2.Normalize(now + new Vector2(1e-3f, 0f)) * 1.8f, .8f + 1.8f * big * big, s.Alpha * p.Seen * MathF.Sqrt(left) * (.7f + 1.4f * R(10)), p.Lift);
         }
     }
 
@@ -388,7 +410,7 @@ internal sealed class KnightTrail(GraveSweep sweep, KnightSlash slash)
             var at = p.Tip + p.Fan * (Keen + .06f - .62f * R(9) * R(9)) + p.Go * (.012f + .034f * R(10)) * slow + new Vector2(MathF.Sin(phase + turn * age) - MathF.Sin(phase), 0f) * swing - new Vector2(0f, climb * age);
             var now = p.Go * (.012f + .034f * R(10)) * 5f * (1f - slow) + new Vector2(MathF.Cos(phase + turn * age) * turn * swing, -climb);
             float left = 1f - age / life, blink = .55f + .45f * MathF.Sin(phase + age * (16f + 22f * R(11))), big = R(12);
-            slash.Fleck(at, now * .012f + Vector2.Normalize(now + new Vector2(1e-3f, 0f)) * 1.3f, .7f + 1.3f * big * big * big, s.Alpha * left * blink * Math.Clamp(age * 20f, 0f, 1f) * (.5f + 1.1f * R(13)), p.Lift);
+            slash.Fleck(at, now * .012f + Vector2.Normalize(now + new Vector2(1e-3f, 0f)) * 1.3f, .7f + 1.3f * big * big * big, s.Alpha * p.Seen * left * blink * Math.Clamp(age * 20f, 0f, 1f) * (.5f + 1.1f * R(13)), p.Lift);
         }
     }
 

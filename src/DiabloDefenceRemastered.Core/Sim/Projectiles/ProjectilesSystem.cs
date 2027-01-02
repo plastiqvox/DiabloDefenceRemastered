@@ -271,6 +271,7 @@ public sealed class ProjectilesSystem : ISimSystem
         {
             var e = enemies[buf[k]];
             if (p.HasHit(e.Id)) continue;
+            if (e.Id != world.Hero.TargetId && Enemies.Parts.Captain.PassedOver(world, e)) continue;      // 해골 대장을 겨눈 탄은 메쳐진 부하를 지나간다
             if (MathX.DistanceSqToSegment(e.Pos, from, to) > Sq(p.Radius + e.Radius)) continue;
             var t = Math.Clamp(Vector2.Dot(e.Pos - from, seg) / len2, 0f, 1f);
             var j = m++;

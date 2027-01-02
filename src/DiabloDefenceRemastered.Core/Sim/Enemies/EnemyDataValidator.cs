@@ -36,40 +36,29 @@ public sealed class EnemyDataValidator : IDataValidator
             if (defs.Rules.Rooms is { } rooms)
                 foreach (var e in RoomEvents.CheckPlacement(stage, rooms)) ctx.Add(e);
             CheckRhythm(stage, ctx);
-            if (stage.UniqueAffixes is < 1 or > AffixSlots.MaxAffixes)
-                ctx.Add("", $"$.stages[{i}].unique_affixes", $"스테이지 '{stage.Id}': unique_affixes {stage.UniqueAffixes} 는 1~{AffixSlots.MaxAffixes} 이어야 한다");
         }
-        var uniqueAffixes = defs.Rules.Ranks?.Unique.Affixes ?? 0;
-        if (uniqueAffixes > AffixSlots.MaxAffixes || defs.Rules.Ranks?.Elite.Affixes > AffixSlots.MaxAffixes)
-            ctx.Add("", "$.rules.ranks", $"등급 affixes 는 {AffixSlots.MaxAffixes} 까지(Enemy.AffixIdx 칸 수)");
     }
 
     /// <summary>
     /// 접두사(2026-11-14 디아2식, 기획 9.1~9.3, 오류): <c>ranks</c> 값은 elite·unique, <c>alpha</c> 0~1, <c>extra_shots</c> ≥ 0,
-    /// <c>teleport_ability</c> 나타날 자리 예고 ≥ <c>telegraph_min</c>. 접두사가 있는데 정예가 받을 것이 없으면 경고. 우두머리 이름 낱말은 표마다 1024 개까지.
+    /// <c>teleport_ability</c> 나타날 자리 예고 ≥ <c>telegraph_min</c>.
     /// </summary>
     private static void CheckAffixes(GameDefs defs, ValidationContext ctx)
     {
         var telegraphMin = defs.Rules.Enemies?.Barrage.TelegraphMin ?? 0.4f;
-        var anyElite = false;
         for (var i = 0; i < defs.Affixes.Count; i++)
         {
             var a = defs.Affixes[i];
             var path = $"$.affixes[{i}]";
             void Err(string msg) => ctx.Add("", path, $"접두사 '{a.Id}': {msg}");
             foreach (var r in a.Ranks)
-                if (r is not (DirectorSpawns.AffixRankElite or DirectorSpawns.AffixRankUnique)) Err($"ranks 값 '{r}' 은 elite·unique 가 아니다");
+                if (r is not ("elite" or "unique")) Err($"ranks 값 '{r}' 은 elite·unique 가 아니다");
             if (a.Alpha is < 0f or > 1f) Err($"alpha {a.Alpha} 는 0~1 이어야 한다");
             if (a.ExtraShots < 0) Err($"extra_shots {a.ExtraShots} 는 0 이상이어야 한다");
             foreach (var pd in a.Behaviors)
                 if (pd.Instance is TeleportAbility ta && ta.Params.Teleport.Appear < telegraphMin)
                     Err($"teleport_ability.teleport.appear {ta.Params.Teleport.Appear}s < telegraph_min {telegraphMin}s(6.20 ⑧)");
-            anyElite |= a.AllowsRank(DirectorSpawns.AffixRankElite);
         }
-        if (defs.Affixes.Count > 0 && !anyElite)
-            ctx.Add("", "$.affixes", "정예(elite)가 받을 접두사가 없다 — 챔피언 무리가 접두사 없이 나온다", DataSeverity.Warning);
-        if (defs.Rules.Ranks?.UniqueNames is { } names && (names.First.Count > 1024 || names.Second.Count > 1024 || names.Title.Count > 1024))
-            ctx.Add("", "$.rules.ranks.unique_names", "낱말 표는 1024 개까지(Enemy.NameRoll 10 비트)");
     }
 
     private static void CheckEnemy(GameDefs defs, EnemyDef def, int index, TelegraphRequiredDef rules, float heroRadius, ValidationContext ctx)
@@ -88,8 +77,7 @@ public sealed class EnemyDataValidator : IDataValidator
         // 13.5-14 크기
         var maxScale = defs.Rules.Ranks?.MaxScale ?? 1.6f;
         if (def.Scale is < 0.65f or > 1.6f) Warn($"scale {def.Scale} 이 0.65~1.6 밖이다(13.5-14)");
-        var rankMul = def.Rank == DefRank.Normal && def.EliteEligible ? defs.Rules.Ranks?.Unique.Scale ?? 1f : 1f;
-        if (def.Scale * rankMul > maxScale + 1e-4f) Warn($"scale {def.Scale} × 등급 {rankMul} > max_scale {maxScale} — 생성 때 잘린다(13.5-14)");
+        if (def.Scale > maxScale + 1e-4f) Warn($"scale {def.Scale} > max_scale {maxScale} — 생성 때 잘린다(13.5-14)");
 
         // 정해진 순서(6.20 ③): 페이즈마다 순서 ID 는 그 페이즈 완성 목록에, 순서 패턴은 조건 없음, 조건 없는 패턴은 그 페이즈 순서에
         var sequenceOk = CheckSequences(def, Err);

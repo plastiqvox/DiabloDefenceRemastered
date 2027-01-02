@@ -228,6 +228,22 @@ Both PaintPS(PaintOut i)
     return o;
 }
 
+// 해골 대장의 명부 가죽(CaptainFleshArt.cs). 흉터로 새긴 줄이 벨 횟수만큼 위에서부터 켜진다. 그림의 알파가 흉터의 자리다(가죽 1, 흉터 .7).
+float4 Tally;     // 켜진 줄의 끝, 그 세기, 첫 줄의 자리와 줄 사이(천 길이의 몫)
+float Since;      // 켜진 첫 줄
+Both RosterPS(PaintOut i)
+{
+    Both o = PaintPS(i);
+    float scar = saturate((1 - tex2D(SkinSampler, i.UV).a) * 3.4);
+    float row = (i.UV.y - Tally.z) / Tally.w, k = floor(row + .5), near = 1 - smoothstep(.30, .50, abs(row - k));
+    float lit = k > Since - .5 && k < Tally.x - .5 ? near * Tally.y : 0;
+    // 아랫단은 들쭉날쭉 찢어져 있다. 꺼진 줄의 그늘은 옅게 눌러 널빤지의 이음새로 보이지 않게 한다.
+    clip(1.005 - .035 * (1 + sin(i.UV.x * 17 + 1.3)) - .025 * (1 + sin(i.UV.x * 41 + .4)) - .012 * (1 + sin(i.UV.x * 97)) - i.UV.y);
+    o.Color.rgb *= 1 + .45 * scar * (1 - lit);
+    o.Color.rgb = saturate(lerp(o.Color.rgb, float3(1, .15, .06) + float3(0, .22, .10) * scar * scar, lit * saturate(scar * 1.2)) + float3(.34, .030, .012) * lit);
+    return o;
+}
+
 static const float2 Ring[8] = { float2(1, 0), float2(-1, 0), float2(0, 1), float2(0, -1), float2(1, 1), float2(-1, 1), float2(1, -1), float2(-1, -1) };
 float4 Inked(float2 uv, float press)   // press: 그늘과 먹선의 세기
 {
@@ -282,6 +298,7 @@ float4 ReliefPS(float4 tint : COLOR0, float2 uv : TEXCOORD0) : COLOR0
 technique Body { pass P0 { VertexShader = compile VS_SHADERMODEL BodyVS(); PixelShader = compile PS_SHADERMODEL BodyPS(); } }
 technique Trim { pass P0 { VertexShader = compile VS_SHADERMODEL BodyVS(); PixelShader = compile PS_SHADERMODEL TrimPS(); } }
 technique Paint { pass P0 { VertexShader = compile VS_SHADERMODEL PaintVS(); PixelShader = compile PS_SHADERMODEL PaintPS(); } }
+technique Roster { pass P0 { VertexShader = compile VS_SHADERMODEL PaintVS(); PixelShader = compile PS_SHADERMODEL RosterPS(); } }
 technique PaintInk { pass P0 { PixelShader = compile PS_SHADERMODEL PaintInkPS(); } }
 technique Ink { pass P0 { PixelShader = compile PS_SHADERMODEL InkPS(); } }
 technique Down { pass P0 { PixelShader = compile PS_SHADERMODEL DownPS(); } }

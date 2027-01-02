@@ -63,6 +63,8 @@ public sealed class CryptSheet(string file, int width, int height, int ground, i
     public static readonly CryptSheet Isella = new(IsellaRig.File, 504, 480, 384, 3, IsellaBody.Frames);
     // 무덤지기의 온몸 동작. 장 번호는 GraveBody 가 정하고 그림은 3D 몸(GraveBody.File)이 그린다.
     public static readonly CryptSheet Grave = new(GraveBody.File, 720, 672, 516, 3, GraveBody.Frames);
+    // 해골 대장의 온몸 동작. 장 번호는 CaptainBody 가 정하고 그림은 3D 몸(CaptainBody.File)이 그린다.
+    public static readonly CryptSheet Captain = new(CaptainBody.File, CaptainBody.Width * 3, CaptainBody.Height * 3, CaptainBody.RootY * 3, 3, CaptainBody.Frames);
     public static readonly CryptSheet Bow = new("own/bosses/isella_bow.png", 288, 264, 232, 3, 5,
         (0, 1, 7), (1, 2, 6), (3, 1, 1), (4, 0, 4));
     public static readonly CryptSheet Guard = new("own/monsters/guard_react.png", 264, 264, 240, 3, 5,

@@ -67,7 +67,8 @@ public sealed class IsellaWeave
                     int k = at + r * w + c;
                     facets.AddRange([(ushort)k, (ushort)(k + 1), (ushort)(k + w), (ushort)(k + 1), (ushort)(k + w + 1), (ushort)(k + w)]);
                 }
-            parts[sheet.Skin] = (from, facets.Count - from);
+            // 같은 그림을 쓰는 천은 잇따라 놓여 한 번에 그린다
+            parts[sheet.Skin] = parts[sheet.Skin] is (var start, > 0 and var had) ? (start, had + facets.Count - from) : (from, facets.Count - from);
             at += w * (sheet.FineRows + 1);
         }
         int hair = facets.Count;
@@ -117,12 +118,22 @@ public sealed class IsellaWeave
         }
     }
 
+    /// <summary>사슬 하나가 쓰는 면 꼭짓점의 범위(<see cref="Facets"/>).</summary>
+    public (int From, int Count) Links(int chain)
+    {
+        ref readonly var one = ref _rig.Chains[chain];
+        int from = _charms + one.Vertex, to = from + one.Vertices, first = Array.FindIndex(Facets, f => f >= from && f < to), last = Array.FindLastIndex(Facets, f => f >= from && f < to);
+        return (first, last + 1 - first);
+    }
+
     /// <summary>변하지 않는 것(그림 자리와 부품 번호)을 적는다.</summary>
     public void Dress(Span<Corner> to)
     {
         for (int s = 0; s < _rig.Sheets.Length; s++)
         {
             var sheet = _rig.Sheets[s];
+            // 같은 그림을 쓰는 천이 여럿이면 덧칠의 자리를 가로로 나눠 갖는다
+            int mates = _rig.Sheets.Count(o => o.Skin == sheet.Skin), mate = _rig.Sheets.Take(s).Count(o => o.Skin == sheet.Skin);
             for (int r = 0; r <= sheet.FineRows; r++)
                 for (int c = 0; c <= sheet.FineColumns; c++)
                 {
@@ -132,9 +143,9 @@ public sealed class IsellaWeave
                     ref var corner = ref to[_firstOfSheet[s] + r * (sheet.FineColumns + 1) + c];
                     corner.UV = Vector2.Lerp(Vector2.Lerp(At(i, j), At(i, j + 1), x - j), Vector2.Lerp(At(i + 1, j), At(i + 1, j + 1), x - j), y - i);
                     corner.Part = 16 + sheet.Skin;
-                    // 덧칠 그림의 왼쪽 위는 망토(앞치마), 아래는 둘레를 펼친 치마, 나머지는 머리카락이다(paint-full-0101/scene.py 와 같다)
-                    float across = (float)c / sheet.FineColumns, down = (float)r / sheet.FineRows;
-                    corner.Own = sheet.Closed != 0 ? new(MathX.Lerp(.002f, .998f, across), MathX.Lerp(.632f, .996f, down)) : new(MathX.Lerp(.002f, .308f, across), MathX.Lerp(.004f, .616f, down));
+                    // 덧칠 그림의 왼쪽 위는 첫째 천(망토, 앞치마, 명부), 아래는 둘째 천(치마, 외투), 나머지는 머리카락이다(paint-full-0101/scene.py 와 같다)
+                    float across = (mate + (float)c / sheet.FineColumns * (mate < mates - 1 ? .99f : 1f)) / mates, down = (float)r / sheet.FineRows;
+                    corner.Own = sheet.Skin != 0 ? new(MathX.Lerp(.002f, .998f, across), MathX.Lerp(.632f, .996f, down)) : new(MathX.Lerp(.002f, .308f, across), MathX.Lerp(.004f, .616f, down));
                 }
         }
         for (int l = 0; l < _rig.Locks.Length; l++)

@@ -547,20 +547,21 @@
     },
     {
       "id": "set_captain_remaster",
-      "base_speed": 70,
-      "base_radius": 12,
-      "body_height": 72,
+      "base_speed": 52,
+      "base_radius": 20,
+      "body_height": 90,
       "frame_time": 0.05,
       "variants": [
         ""
       ],
       "clips": {
         "idle": {
-          "sprite": "captain_remaster_idle"
+          "sprite": "captain_remaster_idle",
+          "frame_time": 0.20513
         },
         "walk": {
           "sprite": "captain_remaster_walk",
-          "frame_time": 0.05
+          "frame_time": 0.066667
         },
         "attack": {
           "sprite": "captain_remaster_attack"

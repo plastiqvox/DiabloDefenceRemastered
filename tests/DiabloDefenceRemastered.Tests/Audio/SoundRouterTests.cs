@@ -106,12 +106,11 @@ public class SoundRouterTests
     }
 
     [Fact]
-    public void UiCues_PotionDrinkDoorsElite_NoPosition()
+    public void UiCues_PotionDrinkDoors_NoPosition()
     {
         var belt = Cue(CueKind.PotionDrink);
         Assert.Equal(("snd_invpot", (Vector2?)null), (belt.Def.Id, belt.Pos));
         Assert.Equal("snd_door", Cue(CueKind.DoorsOpened).Def.Id);
-        Assert.Equal("snd_magic1", Cue(CueKind.ElitePack).Def.Id);
         Assert.False(HasCue(CueKind.RoomCleared));   // 연결이 없으면 소리 없음(기획 12.7 v0.8 — 방 정리는 소리 없이)
     }
 

@@ -80,7 +80,6 @@ public static class Wp4Data
             foreach (var n in (JsonArray)((JsonObject)DefJson.ParseNode(File.ReadAllText(file))!)["enemies"]!)
                 enemies.Add(ReadEnemy(ResolveVariant((JsonObject)n!, raw), registry));
 
-        var affixes = ((JsonArray)RealData.Read("affixes.json")["affixes"]!).Select(n => ReadAffix((JsonObject)n!, registry)).ToList();
         var buffs = ((JsonArray)RealData.Read("buffs.json")["buffs"]!).Select(n => n!.Deserialize<BuffDef>(Options)!).ToList();
         var stages = new List<StageDef>();
         foreach (var file in Directory.GetFiles(Path.Combine(RealData.Dir, "stages"), "*.json").Order(StringComparer.Ordinal))
@@ -89,10 +88,10 @@ public static class Wp4Data
 
         var maps = RealData.Maps;
         var linker = new Linker();
-        linker.Add(sprites); linker.Add(sets); linker.Add(enemies); linker.Add(affixes); linker.Add(buffs); linker.Add(stages); linker.Add(dropTables);
+        linker.Add(sprites); linker.Add(sets); linker.Add(enemies); linker.Add(buffs); linker.Add(stages); linker.Add(dropTables);
         linker.Add(projectiles);
         linker.Add(maps.Maps); linker.Add(maps.Tilesets);
-        foreach (var root in new object[] { rules, sprites, sets, enemies, affixes, buffs, stages, dropTables, projectiles }) linker.Walk(root);
+        foreach (var root in new object[] { rules, sprites, sets, enemies, buffs, stages, dropTables, projectiles }) linker.Walk(root);
 
         var defs = new GameDefs
         {
@@ -102,7 +101,6 @@ public static class Wp4Data
             Tilesets = new DefTable<TilesetDef>(maps.Tilesets),
             Maps = new DefTable<MapDef>(maps.Maps),
             Enemies = new DefTable<EnemyDef>(enemies),
-            Affixes = new DefTable<AffixDef>(affixes),
             Buffs = new DefTable<BuffDef>(buffs),
             Stages = new DefTable<StageDef>(stages),
             Projectiles = new DefTable<ProjectileDef>([.. projectiles, .. linker.Stubs<ProjectileDef>()]),
@@ -197,16 +195,6 @@ public static class Wp4Data
         return copy.Deserialize<PatternDef>(Options)! with
         {
             Actions = actions?.Select(a => ReadPart((JsonObject)a!, PartKind.EnemyAction, registry)).ToList() ?? [],
-        };
-    }
-
-    public static AffixDef ReadAffix(JsonObject n, PartRegistry registry)
-    {
-        var copy = (JsonObject)n.DeepClone();
-        var behaviors = Take(copy, "behaviors_add");
-        return copy.Deserialize<AffixDef>(Options)! with
-        {
-            Behaviors = behaviors?.Select(b => ReadPart((JsonObject)b!, PartKind.EnemyBehavior, registry)).ToList() ?? [],
         };
     }
 

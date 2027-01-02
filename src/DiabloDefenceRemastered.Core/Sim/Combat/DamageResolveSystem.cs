@@ -49,7 +49,8 @@ public sealed class DamageResolveSystem : ISimSystem
             // 발동 패시브 배율(2026-11-15 — 마무리 일격·정복자·낙인·주문 칼날, Procs)
             // 원소(2026-11-18 — 저항·얼음 추가·번개 흔들림, Elements)
             var element = Weapons.Elements.Of(world, r);
-            var damage = r.Amount * Weapons.Procs.DamageMul(world, e, r) * Weapons.Elements.DamageMul(world, e, r, element);
+            var damage = r.Amount * Weapons.Procs.DamageMul(world, e, r) * Weapons.Elements.DamageMul(world, e, r, element)
+                * Enemies.Parts.Captain.Taken(world, e, r);
             // 투사체의 실제 입사 방향을 우선한다. 휘두르거나 기절했을 때는 방패가 열린다.
             var guardBreak = false;
             var critBonus = crit ? world.Hero.Stats[StatKey.CritDamage] : 0f;
@@ -89,6 +90,7 @@ public sealed class DamageResolveSystem : ISimSystem
             var applied = stream
                 ? DamageMath.StreamToEnemy(damage, r.DamagePct, crit, DamageMath.Round(armor), critBonus, ref e.StreamRemainder)
                 : DamageMath.HeroToEnemy(damage, r.DamagePct, crit, DamageMath.Round(armor), critBonus);
+            applied = Enemies.Parts.Captain.Hold(world, e, applied);
             e.Hp -= applied;
             bool shatters = r.From == Faction.Hero && r.WeaponSlot >= 0 && r.WeaponSlot < WeaponSlots.SlotCount
                             && world.Hero.Weapons[r.WeaponSlot].Def?.Base.GetValueOrDefault("shatter_kill", 0f) > 0f;   // 블리자드(2026-12-01)
@@ -119,7 +121,6 @@ public sealed class DamageResolveSystem : ISimSystem
             }
             if (r.From == Faction.Hero) world.RunStats.Hit(world.Hero, r.WeaponSlot, applied, crit, e.Hp <= 0f);
             e.HitFlashTime = HitFlash;
-            e.LastHurtTick = world.Tick;
             world.Events.Current.HitLanded.Add(new HitLanded(r.Attacker, e.Id, applied));
             var incoming = dir;
             if (incoming == Vector2.Zero && r.From == Faction.Hero && Vector2.DistanceSquared(e.Pos, world.Hero.Pos) > 1e-6f)

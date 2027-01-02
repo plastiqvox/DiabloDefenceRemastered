@@ -202,7 +202,7 @@ public class RealAudioDataTests
             var prefix = setId switch
             {
                 "set_bone" or "set_guard" or "set_guard_broken" or "set_axe_remaster" or "set_skelaxe"
-                    or "set_captain_remaster" or "set_skelsd" or "set_archer_remaster" or "set_skelbow"
+                    or "set_skelsd" or "set_archer_remaster" or "set_skelbow"
                     or "set_zombie" or "set_flesh" => "d2/sound/",
                 "set_mourning_bride" => "own/sound/bride_",
                 "set_pilgrim_staff" or "set_pilgrim_bearer" or "set_pilgrim_lantern" => "own/sound/",   // 촉수는 아르켄의 촉수 소리를 높여 쓴다
@@ -235,13 +235,13 @@ public class RealAudioDataTests
                 "snd_isella_burst" => .043f,
                 "snd_grave_dig" => .048f,
                 "snd_forest_wood" or "snd_forest_leaves" => .08f,
-                "snd_forest_brush" => .07f,
+                "snd_forest_brush" or "snd_captain_gallop" => .07f,
                 "snd_forest_drop" => .09f,
-                "snd_forest_crow" => .05f,
+                "snd_forest_crow" or "snd_captain_chatter" => .05f,
                 "snd_forest_step" => .045f,
                 "snd_forest_pilgrim_gear" => .05f,
                 "snd_swamp_step" or "snd_venom_spray" or "snd_sentry_bolt" or "snd_pilgrim_lash" or "snd_skelaxe_attack" => .05f,
-                "snd_grave_swing" or "snd_potion_land" or "snd_lid_knock" => .035f,
+                "snd_grave_swing" or "snd_captain_cut" or "snd_potion_land" or "snd_lid_knock" => .035f,
                 "snd_potion_fall" => .025f,
                 "snd_fbolt" => .05f,
                 "snd_d2_icebolt" => .06f,
@@ -249,7 +249,7 @@ public class RealAudioDataTests
                 "snd_egg_land" or "snd_egg_hatch" => .12f,
                 "snd_egg_burst" or "snd_larva_spit" => .1f,
                 "snd_larva_bite" or "snd_larva_rear" or "snd_larva_death" or "snd_pilgrim_wake" => .06f,
-                "snd_grave_skull" or "snd_grave_dirt" or "snd_grave_delve" or "snd_grave_band" or "snd_burning_step" or "snd_flippot" => .04f,
+                "snd_grave_skull" or "snd_grave_dirt" or "snd_grave_delve" or "snd_grave_band" or "snd_captain_clonk" or "snd_captain_rake" or "snd_captain_stomp" or "snd_captain_tug" or "snd_captain_free" or "snd_burning_step" or "snd_flippot" => .04f,
                 "snd_step_light" or "snd_step_medium" or "snd_step_heavy" => .04f,
                 "snd_cape_sweep" or "snd_cape_brush" or "snd_cape_run" or "snd_cape_walk" => .04f,
                 "snd_pilgrim_effort" or "snd_pilgrim_swing" or "snd_pilgrim_fire" or "snd_pilgrim_ice" or "snd_pilgrim_death" => .04f,
@@ -1319,7 +1319,7 @@ public class RealAudioDataTests
             .SelectMany(s => s.Files).Distinct()
             .Where(path => path.StartsWith("own/sound/", StringComparison.Ordinal)
                 && !path.StartsWith("own/sound/ossuary/", StringComparison.Ordinal));
-        Assert.Equal(405, index.Files.Count);
+        Assert.Equal(476, index.Files.Count);
         var all = SoundIndex.Merge(index, SoundIndex.Read(Path.Combine(root, "forest", "index.json")),
             SoundIndex.Read(Path.Combine(root, "shrine", "index.json")));
         Assert.All(paths, path => Assert.True(all.TryGet(path, out _), path));

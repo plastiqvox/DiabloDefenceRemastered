@@ -91,8 +91,6 @@ public enum CueKind : byte
     BossArrived,
     /// <summary>WP4 PhaseController(페이즈 voice: true). Subject = EnemyDef.</summary>
     BossPhase,
-    /// <summary>WP4 정예 무리 등장. Subject 없음.</summary>
-    ElitePack,
     /// <summary>v0.7 <c>RoomFlow</c> — 방이 정리됨(보상 단계 시작). Subject 없음, Pos = 보상 자리.</summary>
     RoomCleared,
     /// <summary>v0.7 <c>RoomFlow</c> — 출구 문이 열림. Subject 없음, Pos = 보상 자리.</summary>
@@ -169,6 +167,12 @@ public enum CueKind : byte
     StrikeReady, StrikeCarry, StrikeStep, StrikeWave, StrikeHit,
     /// <summary>무덤지기. 흙을 끼얹음 / 갈고리를 던짐 / 갈고리가 몸에 박힘(방패에 걸리면 shield) / 배의 쇠고리가 풀림(떨어지면 drop) / 가슴 등불이 깨짐.</summary>
     GraveDirt, GraveHook, GraveCatch, GraveBand, GraveLamp,
+    /// <summary>
+    /// 해골 대장의 한 동작. Pattern 이 무엇인지 말한다: snap(타격 0.45초 전의 "딱", 이어지는 타는 0.30초 전), cut·last_cut·sweep·lash(베는 소리), charge·wall(출발·벽에 박힘),
+    /// leap·land(뛰어오름·찍음), flail·flail_wall(부하를 휘두름·벽에 부딪힘), bell·stab(종·나란히 찌름), reap·jaw(사슬을 당김·턱이 갈비뼈에 걸림),
+    /// nail_out·answer(못이 빠짐·외침), hop(사슬로 비킴).
+    /// </summary>
+    Captain,
 }
 
 /// <summary>

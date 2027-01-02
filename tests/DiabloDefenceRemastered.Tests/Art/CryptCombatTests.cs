@@ -148,7 +148,6 @@ public sealed class CryptCombatTests
     [Theory]
     [InlineData("skeleton_king", 16)]
     [InlineData("skeleton_archer", 16)]
-    [InlineData("skeleton_captain", 16)]
     [InlineData("skeleton_guard", 20)]
     [InlineData("skeleton", 20)]
     public void Half_steps_keep_the_same_ground_contact_times(string id, int frames)

@@ -26,7 +26,7 @@ public readonly record struct CheatResult(string Message, int? WarpTo = null, Re
 /// <c>sight reset</c> — 정의 값으로(2026-11-28 사용자 "캐릭터 시야를 콘솔로 조절"). 조명 바꾸기 이벤트보다 우선하고 다음 방에도 이어짐</item>
 /// <item>2026-11-28 사용자 "무기 레벨 올리는 명령", "디버깅을 위한 콘솔 명령어 — 몬스터 소환 같은 것도":
 /// <c>weapon</c> — 가진 무기 목록, <c>weapon 대상 [N|+N|-N|max]</c> — 대상(<c>q</c>~<c>r</c>·<c>1</c>~<c>4</c>·무기 id·<c>all</c>)의 레벨(값이 없으면 +1, <c>weapon max</c> = 모두 만렙).
-/// <c>spawn 적id [수] [elite|unique]</c> — 주인공 둘레에 적 소환(상한 검사 없음), <c>kill</c> — 살아 있는 적 모두 무너뜨림(방 단계는 그대로),
+/// <c>spawn 적id [수]</c> — 주인공 둘레에 적 소환(상한 검사 없음), <c>kill</c> — 살아 있는 적 모두 무너뜨림(방 단계는 그대로),
 /// <c>heal</c> — 체력·마나 가득, <c>gold [N]</c> — 금화, <c>lvup [N]</c> — 레벨 N 번 오름(레벨업 창은 콘솔을 닫으면)</item>
 /// <item>2026-11-29 사용자 "소울 샤드·포션도 소환하는 콘솔 키": <c>drop 획득물id [수]</c> — 주인공 둘레 고리에 획득물을 놓는다(물약·금화·보석·보상 물체).
 /// 보상 물체(<c>obj_*</c>)는 보상 없이 놓여 보기용이다(주워도 효과 없음).</item>
@@ -55,7 +55,7 @@ public static class CheatCommands
         switch (parts[0])
         {
             case "help":
-                return new CheatResult("clear · next · room N · boss · shop · rooms · god · sight [N|+N|-N|reset] · weapon [대상 N|+N|max] · learn 주문·패시브 [레벨] [버릴 칸] · spawn 적 [수] [elite|unique] [at X Y] · drop 획득물 [수] · tp X Y|lamp [N] · kill [fire|ice|hit] [N] · burn [초] · freeze [초] · hold · mana · pause · step [N] · slow [X|off] · fog [on|off] · fps [on|off] · view [ao|light|normal|ground|height|marks|off] · reload room · heal · gold N · lvup N · shards N · portal [open|close] [red]");
+                return new CheatResult("clear · next · room N · boss · shop · rooms · god · sight [N|+N|-N|reset] · weapon [대상 N|+N|max] · learn 주문·패시브 [레벨] [버릴 칸] · spawn 적 [수] [at X Y] · drop 획득물 [수] · tp X Y|lamp [N] · kill [fire|ice|hit] [N] · burn [초] · freeze [초] · hold · mana · pause · step [N] · slow [X|off] · fog [on|off] · fps [on|off] · view [ao|light|normal|ground|height|marks|off] · reload room · heal · gold N · lvup N · shards N · portal [open|close] [red]");
             case "sight":
                 return Sight(session, parts.Length > 1 ? parts[1] : null);
             case "clear":
@@ -515,7 +515,7 @@ public static class CheatCommands
 
     private static CheatResult Spawn(World world, string[] args)
     {
-        const string usage = "spawn 적id [수] [elite|unique] [at X Y] — Tab 으로 id 완성";
+        const string usage = "spawn 적id [수] [at X Y] — Tab 으로 id 완성";
         if (args.Length == 0) return new CheatResult(usage);
         var enemies = world.Defs.Enemies;
         if (!enemies.TryGet(args[0], out var def))
@@ -526,7 +526,6 @@ public static class CheatCommands
             def = enemies.Get(match[0]);
         }
         var count = 1;
-        var rank = EnemyRank.Normal;
         var hero = world.Hero.Pos;
         var ring = SpawnRadius;
         for (var i = 1; i < args.Length; i++)
@@ -545,12 +544,10 @@ public static class CheatCommands
                 i += 2;
             }
             else if (int.TryParse(a, NumberStyles.None, CultureInfo.InvariantCulture, out var v)) count = Math.Clamp(v, 1, SpawnMax);
-            else if (a == "elite") rank = EnemyRank.Elite;
-            else if (a == "unique") rank = EnemyRank.Unique;
             else return new CheatResult(usage);
         }
         if (ring == SpawnAtRing && count == 1) ring = 0f;
-        var r = EnemyFactory.BodyRadius(world, def, rank);
+        var r = EnemyFactory.BodyRadius(world, def, EnemyRank.Normal);
         var start = world.Rng.Spawn.Angle();
         var placed = 0;
         for (var k = 0; k < count; k++)
@@ -560,13 +557,12 @@ public static class CheatCommands
             {
                 var p = hero + dir * rr;
                 if (!world.Nav.IsInsideMap(p) || world.Nav.Clearance(p) < r + 4f) continue;
-                EnemyFactory.Create(world, def, rank, [], p, new SpawnContext(SpawnSource.Stress, EntityId.None));
+                EnemyFactory.Create(world, def, EnemyRank.Normal, [], p, new SpawnContext(SpawnSource.Stress, EntityId.None));
                 placed++;
                 break;
             }
         }
-        var rankName = rank switch { EnemyRank.Elite => " 정예", EnemyRank.Unique => " 우두머리", _ => "" };
-        return new CheatResult(placed == 0 ? $"'{def.Id}' 놓을 자리가 없다" : $"{def.Id}{rankName} {placed} 마리 소환");
+        return new CheatResult(placed == 0 ? $"'{def.Id}' 놓을 자리가 없다" : $"{def.Id} {placed} 마리 소환");
     }
 
     private static CheatResult Warp(int index, int count) =>

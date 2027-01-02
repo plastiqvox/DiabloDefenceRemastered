@@ -24,7 +24,8 @@ public sealed class DeathRewardsSystem : ISimSystem
             if (k.Cause != KillCause.Damage || (uint)k.DefIndex >= (uint)world.Defs.Enemies.Count) continue;
             var def = world.Defs.Enemies[k.DefIndex];
             world.RunStats.Kills++;
-            if (k.Rank != EnemyRank.Normal) world.RunStats.EliteKills++;
+            int nth = world.RunStats.EliteKills;
+            if (def.Strong || k.Rank != EnemyRank.Normal) world.RunStats.EliteKills++;
             var rank = k.Rank switch
             {
                 EnemyRank.Elite => world.Defs.Rules.Ranks?.Elite,
@@ -40,7 +41,7 @@ public sealed class DeathRewardsSystem : ISimSystem
                 else DropGem(world, k.Pos, xp);
             }
             var table = rank?.DropTable?.Def ?? def.DropTable?.Def;
-            if (table is not null) Roll(world, table, Beside(world, k, def));
+            if (table is not null) Roll(world, table, Beside(world, k, def), nth);
         }
     }
 
@@ -100,13 +101,29 @@ public sealed class DeathRewardsSystem : ISimSystem
         return best ?? first;
     }
 
-    private static void Roll(World world, DropTableDef table, Vector2 pos)
+    /// <summary>
+    /// 이 판에서 <paramref name="nth"/>번째(0부터)로 잡은 강한 적이 주는가. 판 씨앗과 차례만으로 정해서, 저장에 적지 않아도
+    /// <paramref name="sure"/>번 잇달아 안 나온 뒤에는 반드시 나온다.
+    /// </summary>
+    public static bool Promised(ulong seed, int nth, float chance, int sure)
+    {
+        int dry = 0;
+        for (int i = 0; ; i++)
+        {
+            uint h = StableHash.Of(StableHash.Of((uint)seed, (uint)(seed >> 32)), (uint)i);
+            bool drops = dry >= sure || h / 4294967296.0 < chance;
+            if (i == nth) return drops;
+            dry = drops ? 0 : dry + 1;
+        }
+    }
+
+    private static void Roll(World world, DropTableDef table, Vector2 pos, int nth)
     {
         var rng = world.Rng.Drop;
         var n = 0;
         foreach (var entry in table.Entries)
         {
-            if (!rng.Chance(entry.Chance)) continue;
+            if (!(entry.SureAfter > 0 ? Promised(world.Run?.Seed ?? world.Seed, nth, entry.Chance, entry.SureAfter) : rng.Chance(entry.Chance))) continue;
             var value = entry.Value is [var lo, var hi] ? rng.RangeInclusive(lo, hi) : 0;
             var a = MathF.Tau * (n++ % 8) / 8f;
             world.Spawner.SpawnPickup(new PickupSpawn(entry.Pickup.Def, pos + new Vector2(MathF.Cos(a), MathF.Sin(a)) * DropScatter, value));

@@ -47,7 +47,6 @@ public sealed class PackTacticsTests
     }
 
     [Theory]
-    [InlineData("skeleton_captain")]
     [InlineData("zombie")]
     [InlineData("burning_dead")]
     public void Thin_wall_blocks_windup_without_reserving_the_pack(string id)
@@ -60,19 +59,6 @@ public sealed class PackTacticsTests
         Assert.False(e.Action.Active);
         Assert.False(e.Igniting);
         Assert.True(ghoul.ChargeWarn);
-    }
-
-    [Fact]
-    public void Captain_cannot_hit_across_a_wall_during_his_swing()
-    {
-        var t = Wp4Defs.World(Wp4Data.Defs);
-        var e = Spawn(t, "skeleton_captain", 32);
-        t.Step(2);
-        Assert.True(e.Action.Active);
-        t.World.Nav = new ThinWallNav(t.World.Nav, t.Hero.Pos.X + 14, 2, true);
-        var hp = t.Hero.Hp;
-        Assert.True(BossKit.StepUntil(t, () => !e.Action.Active, 90));
-        Assert.Equal(hp, t.Hero.Hp);
     }
 
     [Fact]
@@ -237,24 +223,6 @@ public sealed class PackTacticsTests
         Assert.False(ghoul.ChargeWarn);
         t.Step(28);
         Assert.True(ghoul.ChargeWarn);
-    }
-
-    [Fact]
-    public void Captain_calls_the_intact_shield_even_if_it_arrived_last()
-    {
-        var t = Wp4Defs.World(Wp4Data.Defs);
-        var captain = Spawn(t, "skeleton_captain", -205);
-        var group = Enumerable.Range(0, 4).Select(i => Spawn(t, "skeleton", -186, 30 * i - 42)).ToArray();
-        var shield = Spawn(t, "skeleton_guard", -192, -76);
-        t.Step(50);
-        Assert.Equal(OrderKind.Rush, shield.Order.Kind);
-        Assert.Equal(captain.Id, shield.Order.Leader);
-        Assert.Equal(3, group.Count(e => e.Order.Kind == OrderKind.Rush));
-        captain.Dead = true;
-        captain.KillCause = KillCause.Damage;
-        t.Step();
-        Assert.Equal(OrderKind.Flee, shield.Order.Kind);
-        Assert.Equal(3, group.Count(e => e.Order.Kind == OrderKind.Flee));
     }
 
     [Fact]

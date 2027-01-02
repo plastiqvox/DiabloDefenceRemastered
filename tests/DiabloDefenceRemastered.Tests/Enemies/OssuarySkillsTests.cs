@@ -52,28 +52,6 @@ public sealed class OssuarySkillsTests
     }
 
     [Fact]
-    public void Captain_signals_a_limited_rush_to_the_original_target_and_releases_it()
-    {
-        var t = Wp4Defs.World(Wp4Data.Defs);
-        var p = t.Hero.Pos;
-        t.World.Presentation.Enabled = true;
-        var captain = Wp4Defs.Spawn(t, "skeleton_captain", p - Vector2.UnitX * 200);
-        var pack = Enumerable.Range(0, 5).Select(i =>
-            Wp4Defs.Spawn(t, i == 0 ? "skeleton_guard" : "skeleton", p + new Vector2(-160, 32 * (i - 2)))).ToArray();
-        t.Step(20);
-        Assert.IsType<Rally>(captain.Kit.Part(captain.PhaseIdx, captain.Action.PartIndex));
-        Assert.DoesNotContain(pack, e => e.Order.Kind == OrderKind.Rush);
-        t.PlaceHero(p + Vector2.UnitY * 100);
-        t.Step(30);
-        Assert.Single(t.World.Presentation.Cues.AsSpan().ToArray(), x => x.Kind == CueKind.RallyArmor);
-        var charging = pack.Where(e => e.Order.Kind == OrderKind.Rush).ToArray();
-        Assert.Equal(4, charging.Length);
-        Assert.All(charging, e => Assert.Equal(p, e.Order.Target));
-        t.Step(50);
-        Assert.DoesNotContain(pack, e => e.Order.Kind == OrderKind.Rush);
-    }
-
-    [Fact]
     public void Ghoul_wall_impact_replaces_the_normal_standup_with_a_longer_fall()
     {
         var t = Wp4Defs.World(RealArtDefs.Defs);

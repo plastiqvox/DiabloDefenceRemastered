@@ -147,9 +147,6 @@ internal static class DataRules
 
             if (e.Scale < MinScale || e.Scale > MaxScale)
                 Warn("enemies", e.Id, ".scale", $"크기 {e.Scale} 가 {MinScale}~{MaxScale} 밖이다(13.5-14)");
-            else if (defs.Rules.Ranks is { } ranks && e.Rank == DefRank.Normal && e.EliteEligible
-                     && e.Scale * Math.Max(ranks.Elite.Scale, ranks.Unique.Scale) > ranks.MaxScale + 1e-4f)
-                Warn("enemies", e.Id, ".scale", $"크기 {e.Scale} × 등급 배율 {Math.Max(ranks.Elite.Scale, ranks.Unique.Scale)} > max_scale {ranks.MaxScale} — 생성 때 잘린다(13.5-14)");
 
             var computed = MathF.Round(set.BaseRadius * e.Scale, MidpointRounding.AwayFromZero);
             var radius = e.Radius ?? computed;

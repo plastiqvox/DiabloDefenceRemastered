@@ -49,11 +49,12 @@ public sealed class RimLight : IDisposable
     /// <summary>바탕이 어두운 적에게 더하는 은은한 면빛. <c>High</c> = 발에서 어깨까지(월드 px), 0 이면 없음.</summary>
     public readonly record struct Fold(Vector3 Color, float High)
     {
-        /// <summary>비탄의 신부는 바랜 면사포 빛, 구울은 마른 가죽 빛이다. 둘레가 어두워도 이만큼은 보이고, 불빛 아래에서는 조금 더 뜬다.</summary>
+        /// <summary>비탄의 신부는 바랜 면사포 빛, 구울은 마른 가죽 빛, 해골 대장은 묵은 뼈와 무명의 빛이다. 둘레가 어두워도 이만큼은 보이고, 불빛 아래에서는 조금 더 뜬다.</summary>
         public static Fold Of(string enemy, float scale) => enemy switch
         {
             "mourning_bride" => new(new(.30f, .27f, .28f), 66f * scale),
             "ghoul" => new(new(.31f, .27f, .19f), 52f * scale),
+            "skeleton_captain" => new(new(.27f, .25f, .22f), 78f * scale),
             _ => default
         };
     }
