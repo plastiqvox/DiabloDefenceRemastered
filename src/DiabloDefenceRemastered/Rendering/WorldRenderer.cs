@@ -904,12 +904,22 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
                            (f.StageTick + _alphaInterp) * World.Dt, prim.Pixel, toMap => _bladeWaves?.DrawBend(batch.GraphicsDevice, toMap, _shaderLight?.GroundRT, f.Camera, world.ViewSize, (f.StageTick + _alphaInterp) * World.Dt) == true | _graveSweep.DrawBend(batch.GraphicsDevice, toMap)
                                | _cinders?.DrawBend(batch.GraphicsDevice, toMap, _shaderLight?.GroundRT, f.Camera, world.ViewSize) == true);
 
-        _hdr?.ToneMap(batch, _worldRT!, _fireball is { HasVisibleCore: true });
+        // 톤매핑부터 계단 줄이기까지는 앞 단계의 그림을 바로 읽고, 켜져 있는 마지막 단계가 월드에 쓴다.
+        var smooth = gfx.Fxaa ? _fxaa : null;
+        var shown = _hdr?.ToneMap(batch, _worldRT!, _fireball is { HasVisibleCore: true }) ?? _worldRT!;
 
         // 블룸 뒤, HUD 앞에 배경만 흐린다. 현재 프레임의 유닛과 투사체는 초점에 남긴다.
-        if (gfx.TiltShift) _tilt?.Apply(batch, _worldRT!, f, _alphaInterp, s, prim.Light);
+        if (gfx.TiltShift && _tilt is not null)
+            shown = _tilt.Apply(batch, shown, smooth is null && shown != _worldRT ? _worldRT : null, f, _alphaInterp, s, prim.Light);
         // 계단 줄이기(FXAA, 2026-11-29 — 월드 그림 마지막, UI 앞): 3D 방 테두리·패럴랙스 틈 가장자리의 계단
-        if (gfx.Fxaa) _fxaa?.Apply(batch, _worldRT!);
+        if (smooth is not null) smooth.Apply(batch, shown, _worldRT!);
+        else if (shown != _worldRT)
+        {
+            device.SetRenderTarget(_worldRT);
+            batch.Begin(SpriteSortMode.Deferred, BlendState.Opaque, SamplerState.PointClamp);
+            batch.Draw(shown, new Rectangle(0, 0, _worldRT!.Width, _worldRT.Height), Color.White);
+            batch.End();
+        }
 
         if (Film is not null && gameLight < 1f)
         {
@@ -2343,39 +2353,12 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
     private const float AshHold = 0.35f, AshCrumble = 1.3f, AshLife = 1.6f;
     private const float LastWords = 8.4f;   // 이셀라의 유언(7.4초)이 끝나고 1초에 걸쳐 시야 규칙으로 돌아간다
 
-    /// <summary>그림 한 칸의 불투명(알파 ≥ 0.3) 상자 — 칸 안 비율(0..1). 처음 한 번만 질감에서 읽는다(시체 마지막 프레임 정도라 몇 개뿐).</summary>
-    private readonly Dictionary<(Texture2D, RectI), (float L, float T, float R, float B)> _opaque = [];
-
-    /// <summary><paramref name="src"/> 칸의 불투명한 부분이 <paramref name="dest"/> 에서 차지하는 월드 사각형. 읽지 못하면 <paramref name="dest"/> 그대로.</summary>
+    /// <summary><paramref name="src"/> 칸의 불투명한(알파 ≥ 0.3) 부분이 <paramref name="dest"/> 에서 차지하는 월드 사각형. 모르면 <paramref name="dest"/> 그대로.</summary>
     private RectF OpaqueBox(Texture2D tex, RectI src, RectF dest)
     {
-        if (!_opaque.TryGetValue((tex, src), out var box))
-        {
-            box = (0f, 0f, 1f, 1f);
-            try
-            {
-                var px = new Color[src.Width * src.Height];
-                tex.GetData(0, new Rectangle(src.X0, src.Y0, src.Width, src.Height), px, 0, px.Length);
-                // 읽는 동안 GL 의 텍스처 연결이 바뀌지만 MonoGame 은 모른다. 비워서 다시 걸게 하지 않으면 그 프레임에 시체가 검은 네모로 나온다.
-                for (var i = 0; i < 4; i++) tex.GraphicsDevice.Textures[i] = null;
-                int l = src.Width, tp = src.Height, r = -1, b = -1;
-                for (var y = 0; y < src.Height; y++)
-                    for (var x = 0; x < src.Width; x++)
-                        if (px[y * src.Width + x].A >= 77)
-                        {
-                            if (x < l) l = x;
-                            if (x > r) r = x;
-                            if (y < tp) tp = y;
-                            if (y > b) b = y;
-                        }
-                if (r >= l && b >= tp) box = (l / (float)src.Width, tp / (float)src.Height, (r + 1) / (float)src.Width, (b + 1) / (float)src.Height);
-            }
-            catch (Exception ex) when (ex is InvalidOperationException or ArgumentException or NotSupportedException) { }
-            _opaque[(tex, src)] = box;
-        }
-        var w = dest.X1 - dest.X0;
-        var hgt = dest.Y1 - dest.Y0;
-        return new RectF(dest.X0 + w * box.L, dest.Y0 + hgt * box.T, dest.X0 + w * box.R, dest.Y0 + hgt * box.B);
+        if (Art.Store.Opaque(tex)?.Find(src) is not { } box) return dest;
+        var (kx, ky) = ((dest.X1 - dest.X0) / src.Width, (dest.Y1 - dest.Y0) / src.Height);
+        return new RectF(dest.X0 + (box.X0 - src.X0) * kx, dest.Y0 + (box.Y0 - src.Y0) * ky, dest.X0 + (box.X1 - src.X0) * kx, dest.Y0 + (box.Y1 - src.Y0) * ky);
     }
     private const int AshFlakes = 30;
     private static readonly Rgb AshDark = new(58, 54, 50), AshPale = new(128, 120, 112), AshEmber = new(255, 140, 50);
@@ -5646,6 +5629,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         _puddles?.Dispose();
         _inferno?.Dispose();
         _shaderLight?.Dispose();
+        _roomRenderer?.Dispose();
         _hdr?.Dispose();
         _blood?.Dispose();
         _tilt?.Dispose();

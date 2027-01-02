@@ -156,7 +156,8 @@ public sealed class HdrScene : IDisposable
         Pass(batch, _copy!, world, null);
     }
 
-    public void ToneMap(SpriteBatch batch, RenderTarget2D world, bool probe = false)
+    /// <summary>표시 색으로 바꾼 그림을 돌려준다. <paramref name="world"/> 에는 되쓰지 않으므로 다음 단계가 바로 읽는다.</summary>
+    public RenderTarget2D ToneMap(SpriteBatch batch, RenderTarget2D world, bool probe = false)
     {
         Ensure(batch.GraphicsDevice, world.Width, world.Height);
         _scene.CurrentTechnique = _scene.Techniques["Tone"];
@@ -178,7 +179,7 @@ public sealed class HdrScene : IDisposable
             }
             _log.Info(FormattableString.Invariant($"HDR_PROBE format={world.Format} max_rgb={peak} above_one={hot} invalid={invalid}"));
         }
-        Pass(batch, _copy!, world, null);
+        return _copy!;
     }
 
     private void Kawase(SpriteBatch batch, Texture2D source, RenderTarget2D target, bool up)

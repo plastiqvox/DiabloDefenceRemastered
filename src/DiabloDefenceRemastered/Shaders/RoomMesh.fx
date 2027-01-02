@@ -5,7 +5,7 @@
 //  Ground: 벽 픽셀(Z > 0.03)에 "서 있는 바닥 y"(ShaderLight 바닥 y 버퍼 부호화), 바닥 픽셀은 0(빛이 픽셀 자리를 바닥으로 씀)
 //  Normal: 법선(질감 법선 포함)을 빛 틀(화면 오른쪽·화면 아래 바닥·위)로 RGB = n × 0.5 + 0.5, A = 1
 // 가림 걷기(2026-11-24 "주인공을 가리는 벽 반투명"): 주인공보다 앞(Tx + Ty 가 큼)에 선 벽·기둥 픽셀 중 주인공 몸 둘레 타원 안을 4×4 격자 무늬로 걸러 낸다.
-//  세 패스가 같은 대상 픽셀 무늬로 걸러 빛 버퍼(바닥 y·법선)도 뒤의 바닥·주인공 것이 된다. 걸러 낸 자리는 깊이도 안 써서 유닛이 비친다.
+//  모든 패스가 같은 대상 픽셀 무늬로 걸러 빛 버퍼(바닥 y·법선)도 뒤의 바닥·주인공 것이 된다. 걸러 낸 자리는 깊이도 안 써서 유닛이 비친다.
 #if OPENGL
     #define SV_POSITION POSITION
     #define VS_SHADERMODEL vs_3_0
@@ -1034,6 +1034,23 @@ float4 WildGroundNormalPS(VSOut i) : COLOR0
     return WildNormal(n, lerp(Roughness.x, 0.80, s.Mix) + 0.05*s.dry - 0.16 * wet);
 }
 
+// 깊이만 채운다(색은 쓰지 않는다). 걷어 내는 것이 없으면 픽셀을 버릴 일이 없는 Solid 로 그려 더 빠르다.
+struct BareOut { float4 Position : SV_POSITION; float3 Iso : TEXCOORD3; };
+BareOut BareVS(VSIn i)
+{
+    VSOut o = MainVS(i);
+    BareOut b;
+    b.Position = o.Position;
+    b.Iso = o.Iso;
+    return b;
+}
+float4 DepthPS(BareOut i) : COLOR0
+{
+    Cutaway(i.Iso);
+    return 0;
+}
+float4 SolidPS(BareOut i) : COLOR0 { return 0; }
+
 // 스스로 빛나는 면(비석 틈, 켜진 글자). 빛을 곱한 뒤 더해 그린다.
 float GlowPower;
 float4 GlowPS(VSOut i) : COLOR0
@@ -1048,6 +1065,8 @@ technique WildGround { pass P0 { VertexShader = compile VS_SHADERMODEL MainVS();
 technique WildDepth { pass P0 { VertexShader = compile VS_SHADERMODEL MainVS(); PixelShader = compile PS_SHADERMODEL WildDepthPS(); } };
 technique WildNormals { pass P0 { VertexShader = compile VS_SHADERMODEL MainVS(); PixelShader = compile PS_SHADERMODEL WildNormalPS(); } };
 technique WildGroundNormals { pass P0 { VertexShader = compile VS_SHADERMODEL MainVS(); PixelShader = compile PS_SHADERMODEL WildGroundNormalPS(); } };
+technique Depth { pass P0 { VertexShader = compile VS_SHADERMODEL BareVS(); PixelShader = compile PS_SHADERMODEL DepthPS(); } };
+technique Solid { pass P0 { VertexShader = compile VS_SHADERMODEL BareVS(); PixelShader = compile PS_SHADERMODEL SolidPS(); } };
 technique Glow { pass P0 { VertexShader = compile VS_SHADERMODEL MainVS(); PixelShader = compile PS_SHADERMODEL GlowPS(); } };
 
 technique Color

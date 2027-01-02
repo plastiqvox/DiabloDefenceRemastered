@@ -102,6 +102,7 @@ public sealed class TextureStore(GraphicsDevice device, string assetRoot, bool r
         LoadScale = scale;
         foreach (var t in _textures.Values) t.Dispose();
         _textures.Clear();
+        _opaque.Clear();
         _metas.Clear();
         _pending.Clear();
     }
@@ -143,10 +144,16 @@ public sealed class TextureStore(GraphicsDevice device, string assetRoot, bool r
         t.SetData(decoded.Data);
         t.Name = rel;
         _textures[rel] = t;
+        if (decoded.Opaque is { } map) _opaque[rel] = map;
         return t;
     }
 
-    private sealed record Decoded(byte[] Data, int Width, int Height, SurfaceFormat Format = SurfaceFormat.Color);
+    private readonly Dictionary<string, OpaqueMap> _opaque = new(StringComparer.Ordinal);
+
+    /// <summary>읽어 둔 그림의 불투명한 자리 표. 압축 그림과 다른 곳에서 만든 그림은 null.</summary>
+    public OpaqueMap? Opaque(Texture2D texture) => texture.Name is { } rel && _textures.GetValueOrDefault(rel) == texture ? _opaque.GetValueOrDefault(rel) : null;
+
+    private sealed record Decoded(byte[] Data, int Width, int Height, SurfaceFormat Format = SurfaceFormat.Color, OpaqueMap? Opaque = null);
     private readonly Dictionary<string, Task<Decoded?>> _pending = new(StringComparer.Ordinal);
 
     /// <summary>풀고 있는(아직 <see cref="Load"/> 하지 않은) 파일 수 — 로딩이 앞서 푸는 양을 이것으로 묶는다(메모리).</summary>
@@ -171,14 +178,15 @@ public sealed class TextureStore(GraphicsDevice device, string assetRoot, bool r
         // 압축 그림은 색 처리까지 끝나 있어 그대로 올린다(줄이지 않는다).
         if (BlockImage.Matches(full))
         {
-            var (blocks, width, height) = BlockImage.Unpack(File.ReadAllBytes(full));
-            return new Decoded(blocks, width, height, SurfaceFormat.Dxt5);
+            var (blocks, w, h) = BlockImage.Unpack(File.ReadAllBytes(full));
+            return new Decoded(blocks, w, h, SurfaceFormat.Dxt5);
         }
         var image = StbImageSharp.ImageResult.FromMemory(File.ReadAllBytes(full), StbImageSharp.ColorComponents.RedGreenBlueAlpha);
         Premultiply(image.Data, colorKey);
-        return shrink > 1 && image.Width % shrink == 0 && image.Height % shrink == 0
-            ? new Decoded(BoxDown(image.Data, image.Width, image.Height, shrink), image.Width / shrink, image.Height / shrink)
-            : new Decoded(image.Data, image.Width, image.Height);
+        var (data, width, height) = shrink > 1 && image.Width % shrink == 0 && image.Height % shrink == 0
+            ? (BoxDown(image.Data, image.Width, image.Height, shrink), image.Width / shrink, image.Height / shrink)
+            : (image.Data, image.Width, image.Height);
+        return new Decoded(data, width, height, Opaque: new OpaqueMap(data, width, height));
     }
 
     /// <summary>상자 평균으로 n 배 줄이기(premultiplied 라 그대로 평균해도 테두리가 검게 번지지 않는다).</summary>
@@ -232,6 +240,7 @@ public sealed class TextureStore(GraphicsDevice device, string assetRoot, bool r
     internal void Release(string rel)
     {
         _pending.Remove(rel);
+        _opaque.Remove(rel);
         if (_textures.Remove(rel, out var texture)) texture.Dispose();
     }
 

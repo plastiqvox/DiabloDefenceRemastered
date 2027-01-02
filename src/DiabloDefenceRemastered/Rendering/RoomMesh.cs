@@ -752,7 +752,8 @@ public sealed class RoomMeshRenderer : IDisposable
         return (min, 1f / (max - min));
     }
 
-    public enum Pass { Color, Ground, Normal }
+    /// <summary>Depth = 색을 쓰지 않고 깊이만.</summary>
+    public enum Pass { Color, Ground, Normal, Depth }
 
     /// <summary>
     /// 앞 두 변 허리 높이 벽 재질(<c>tools/Room3D</c> 의 <c>front</c>): 보이는 면(카메라 쪽 바깥 면)이 방 안 빛을 등져 보통 법선 빛으로는 새까만 덩어리였다.
@@ -783,6 +784,7 @@ public sealed class RoomMeshRenderer : IDisposable
             }
         }
         _fx.Parameters["Rupture"].SetValue(new XnaVector3(hall?.Time ?? -1f, hall?.Growth ?? 0f, hall?.Depth ?? 0f));
+        _torn = hall is { Growth: > 0f };
         _fx.Parameters["Veins"].SetValue(_royalVeins ?? mesh.FlakedStone);
         // 뿌리는 평소 느리게 뒤척이다가 왕의 촉수가 돋으면 함께 날뛰고, 왕이 죽으면 멎는다.
         _writhe = .029f * MathF.Exp(-MathF.Max(0f, hall?.Time ?? 0f)) + .066f * (hall?.Growth ?? 0f);
@@ -835,6 +837,15 @@ public sealed class RoomMeshRenderer : IDisposable
     /// <summary>화면에 보이는 월드 범위. 바깥 방은 이 안의 조각만 그린다.</summary>
     public RectF View { get; set; }
     private float _originX, _originY;   // 칸 (0, 0) 의 중심(월드 px) — 조각 범위의 원점
+    private bool _torn;                 // 왕좌에 금이 가 셰이더가 그 자리를 걷어 낸다
+
+    private static readonly BlendState NoColor = new() { Name = "RoomNoColor", ColorWriteChannels = ColorWriteChannels.None };
+    /// <summary>먼저 채운 깊이와 견줄 때의 아주 작은 여유(깊이 눈금 넷). 셰이더가 달라 계산 끝자리가 어긋나는 그래픽카드에서도 보이는 면에 구멍이 나지 않게 한다.
+    /// 이때는 깊이를 다시 적어, 문짝과 문틀처럼 거의 겹친 면에서 나중에 그린 쪽이 아니라 가까운 쪽이 보이게 한다.</summary>
+    private static readonly RasterizerState Nudged = new() { Name = "RoomNudged", CullMode = CullMode.None, DepthBias = -4f / (1 << 24) };
+
+    /// <summary>깊이만 그릴 때와 색을 그릴 때의 깊이가 끝자리까지 같은 그래픽카드인가. NVIDIA 에서 점 하나까지 같음을 확인했고(2027-01-02), 여유도 다시 적기도 없이 3번 방에서 한 장에 1.3ms 를 더 아낀다.</summary>
+    private bool? _exact;
 
     public void Draw(GraphicsDevice device, RoomMesh mesh, Pass pass, Matrix toClip, IsoMath iso, float cameraY, float sealRed = 0f)
     {
@@ -859,10 +870,15 @@ public sealed class RoomMeshRenderer : IDisposable
         p["CutPos"]?.SetValue(_cutFoot is { } cf ? new XnaVector3(cf.X, cf.Y, 1f) : XnaVector3.Zero);
         p["CutLift"]?.SetValue(_cutLift);
         p["CutPx"]?.SetValue(_cutPx);
+        // 색과 법선은 픽셀마다 비싸다. 깊이를 먼저 채워 두면 뒤에 가려질 면은 계산하지 않는다.
+        var ahead = pass is Pass.Color or Pass.Normal;
+        if (ahead || pass == Pass.Depth) DrawDepth(device, mesh);
+        if (pass == Pass.Depth) return;
         var technique = _fx.Techniques[pass.ToString()];
         device.BlendState = BlendState.Opaque;
-        device.DepthStencilState = DepthStencilState.Default;
-        device.RasterizerState = RasterizerState.CullNone;
+        var exact = _exact ??= device.Adapter.Description.StartsWith("NVIDIA", StringComparison.OrdinalIgnoreCase);
+        device.DepthStencilState = ahead && exact ? DepthStencilState.DepthRead : DepthStencilState.Default;
+        device.RasterizerState = ahead && !exact ? Nudged : RasterizerState.CullNone;
         device.SamplerStates[0] = SamplerState.AnisotropicWrap;
         device.SamplerStates[1] = SamplerState.AnisotropicWrap;
         foreach (var part in mesh.Parts)
@@ -875,8 +891,7 @@ public sealed class RoomMeshRenderer : IDisposable
             }
             // 융단과 상감의 무늬는 평평하고 바닥 두개골의 눈은 이미 파여 있다. 색으로 높이를 다시 추정하지 않는다.
             p["ParallaxScale"]?.SetValue(part.Name is "royal_velvet" or "royal_seal" or "front_velvet" or "front_seal" or "loose_bones" or "pall" or "emblem" or "runner" or "mourner" ? 0f : ParallaxScale);
-            p["Swing"]?.SetValue(mesh.Floor == 2 && part.Name is ("effigy" or "ormolu" or "links") ? 1f : 0f);
-            p["Writhe"]?.SetValue(part.Name == "briar" ? _writhe : 0f);
+            Move(part, mesh.Floor);
             // 앞벽 선반과 왕실 깃발도 방 안 횃불을 등진다.
             p["NormalLength"]?.SetValue(part.Name is FrontPart or "front_bones" or "front_velvet" or "front_seal" ? FrontNormalLength : 1f);
             p["Roughness"]?.SetValue(Roughness(part.Name));
@@ -922,6 +937,59 @@ public sealed class RoomMeshRenderer : IDisposable
         if (mesh.Sky is not null)
             foreach (var part in Life?.Parts ?? [])
                 DrawWild(device, part, pass);
+        device.DepthStencilState = DepthStencilState.Default;
+        device.RasterizerState = RasterizerState.CullNone;
+    }
+
+    /// <summary>색을 쓰는 패스와 같은 것을 같은 자리에 깊이로만 그린다. 질감을 읽지 않아 훨씬 싸다.</summary>
+    private void DrawDepth(GraphicsDevice device, RoomMesh mesh)
+    {
+        device.BlendState = NoColor;
+        device.DepthStencilState = DepthStencilState.Default;
+        device.RasterizerState = RasterizerState.CullNone;
+        var (cut, solid) = (_fx.Techniques[nameof(Pass.Depth)], _fx.Techniques["Solid"]);
+        void Fill(RoomMesh.Part part, bool rooted = true)
+        {
+            // 땅은 색 패스에서도 걷어 내지 않는다
+            _fx.CurrentTechnique = part.Name == "wild_ground" || !_torn && _cutFoot is null ? solid : cut;
+            if (part.Wild) MoveWild(part, rooted); else Move(part, mesh.Floor);
+            Submit(device, part);
+            if (part.Wild) Rest();
+        }
+        foreach (var part in mesh.Parts)
+            if (!part.Glow) Fill(part);
+        foreach (var gate in Gates)
+            foreach (var part in gate.At(device, mesh, SurfaceTime)) Fill(part, rooted: false);
+        if (mesh.Sky is not null)
+            foreach (var part in Life?.Parts ?? []) Fill(part);
+    }
+
+    /// <summary>정점을 움직이는 매개변수. 패스마다 다르면 깊이가 어긋난다.</summary>
+    private void Move(RoomMesh.Part part, int floor)
+    {
+        _fx.Parameters["Swing"]?.SetValue(floor == 2 && part.Name is ("effigy" or "ormolu" or "links") ? 1f : 0f);
+        _fx.Parameters["Writhe"]?.SetValue(part.Name == "briar" ? _writhe : 0f);
+    }
+
+    /// <summary>바깥 방 재질의 <see cref="Move"/>. 그린 뒤에는 <see cref="Rest"/> 로 되돌린다.</summary>
+    private void MoveWild(RoomMesh.Part part, bool rooted)
+    {
+        var p = _fx.Parameters;
+        p["Swing"]?.SetValue(0f);
+        p["Writhe"]?.SetValue(0f);
+        p["Sway"]?.SetValue(part.Name is "wild_bough" or "wild_trunk" or "wild_cypress" ? _sway : 0f);
+        p["Flutter"]?.SetValue(part.Name switch { "wild_ivy" => 0.030f, "wild_cypress" => 0.022f, _ => 0f });
+        // 고사리와 풀은 크게 눕고, 덤불과 가지는 끝만 조금 휜다
+        p["Bend"]?.SetValue(part.Name switch { "wild_fern" => new XnaVector2(1f, rooted ? 1f : 0f), "wild_bough" => new XnaVector2(0.10f, 0f), _ => XnaVector2.Zero });
+        p["Walkers"]?.SetValue(Walkers);
+    }
+
+    private void Rest()
+    {
+        var p = _fx.Parameters;
+        p["Sway"]?.SetValue(0f);
+        p["Flutter"]?.SetValue(0f);
+        p["Bend"]?.SetValue(XnaVector2.Zero);
     }
 
     /// <summary>바깥 방에서 함께 그릴 낙엽·까마귀·하루살이.</summary>
@@ -929,7 +997,7 @@ public sealed class RoomMeshRenderer : IDisposable
     /// <summary>풀을 헤치고 지나가는 이들(Tx, Ty, 세기).</summary>
     internal XnaVector4[] Walkers { get; } = new XnaVector4[6];
 
-    /// <summary>방과 함께 세 패스에 그리는 가시 울타리들.</summary>
+    /// <summary>방과 함께 모든 패스에 그리는 가시 울타리들.</summary>
     public IReadOnlyList<BrierGate> Gates { get; set; } = [];
 
     /// <summary>바깥 방 재질 하나. 매개변수와 상태는 <see cref="Draw"/> 가 이미 넣었다.</summary>
@@ -945,13 +1013,7 @@ public sealed class RoomMeshRenderer : IDisposable
             _ => ground ? "WildGroundNormals" : paved ? "WildPavedNormals" : "WildNormals",
         }];
         p["ParallaxScale"]?.SetValue(paved ? PavedDepth : 0f);
-        p["Swing"]?.SetValue(0f);
-        p["Writhe"]?.SetValue(0f);
-        p["Sway"]?.SetValue(part.Name is "wild_bough" or "wild_trunk" or "wild_cypress" ? _sway : 0f);
-        p["Flutter"]?.SetValue(part.Name switch { "wild_ivy" => 0.030f, "wild_cypress" => 0.022f, _ => 0f });
-        // 고사리와 풀은 크게 눕고, 덤불과 가지는 끝만 조금 휜다
-        p["Bend"]?.SetValue(part.Name switch { "wild_fern" => new XnaVector2(1f, rooted ? 1f : 0f), "wild_bough" => new XnaVector2(0.10f, 0f), _ => XnaVector2.Zero });
-        p["Walkers"]?.SetValue(Walkers);
+        MoveWild(part, rooted);
         p["NormalLength"]?.SetValue(1f);
         p["Roughness"]?.SetValue(new XnaVector4(part.Rough, part.Rough, 0f, 1f));
         if (pass == Pass.Ground)
@@ -975,9 +1037,7 @@ public sealed class RoomMeshRenderer : IDisposable
         if (part.Diffuse2 is not null) p["Diffuse2"]?.SetValue(part.Diffuse2);
         if (part.Normal2 is not null) p["Normal2"]?.SetValue(part.Normal2);
         Submit(device, part);
-        p["Sway"]?.SetValue(0f);
-        p["Flutter"]?.SetValue(0f);
-        p["Bend"]?.SetValue(XnaVector2.Zero);
+        Rest();
     }
 
     /// <summary>나무가 밤바람에 흔들리는 폭(높이 한 칸마다).</summary>

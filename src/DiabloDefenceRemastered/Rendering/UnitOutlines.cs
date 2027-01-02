@@ -132,9 +132,8 @@ public sealed class UnitOutlines : IDisposable
         // 1. 벽 깊이(효과 값은 End 에서 적용되므로 패스마다 Begin 앞에 정한다)
         if (room is { } r)
         {
-            // 3D 방: 본 그리기와 같은 메시·같은 가림 걷기 무늬로 깊이를 채우고 색만 지운다
-            r.Renderer.Draw(device, r.Mesh, RoomMeshRenderer.Pass.Color, r.ToClip, r.Iso, r.CameraY);
-            device.Clear(ClearOptions.Target, Color.Transparent, 1f, 0);
+            // 3D 방: 본 그리기와 같은 메시·같은 가림 걷기 무늬로 깊이만 채운다
+            r.Renderer.Draw(device, r.Mesh, RoomMeshRenderer.Pass.Depth, r.ToClip, r.Iso, r.CameraY);
         }
         else
         {

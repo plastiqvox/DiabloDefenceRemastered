@@ -87,17 +87,22 @@ public sealed class TiltShiftRenderer : IDisposable
         batch.End();
     }
 
-    public void Apply(SpriteBatch batch, RenderTarget2D world, WorldFrame frame, float alpha, int artScale, Texture2D spot)
+    /// <summary><paramref name="world"/> 를 흐린 그림을 돌려준다. <paramref name="into"/> 가 있으면 거기에, 없으면 제 타깃에 그린다.</summary>
+    public RenderTarget2D Apply(SpriteBatch batch, RenderTarget2D world, RenderTarget2D? into, WorldFrame frame, float alpha, int artScale, Texture2D spot)
     {
         // 카메라와 같은 높이에서 초점을 잡는다. HeroDraw는 계단 높이가 반영되지 않은 평면 좌표다.
         var focus = Math.Clamp((frame.HeroDraw.Y - frame.HeroLift - 30f - frame.Camera.Y) / frame.World.ViewSize.Y, 0f, 1f);
-        if (_tmp is null || _tmp.Width != world.Width || _tmp.Height != world.Height)
+        if (_mask is null || _mask.Width != world.Width / (4 * artScale) || _mask.Height != world.Height / (4 * artScale))
         {
-            _tmp?.Dispose();
             _mask?.Dispose();
             _mask = new RenderTarget2D(_device, world.Width / (4 * artScale), world.Height / (4 * artScale));
+        }
+        if (into is null && (_tmp is null || _tmp.Width != world.Width || _tmp.Height != world.Height))
+        {
+            _tmp?.Dispose();
             _tmp = new RenderTarget2D(_device, world.Width, world.Height, false, SurfaceFormat.HalfVector4, DepthFormat.None, 0, RenderTargetUsage.DiscardContents);
         }
+        var target = into ?? _tmp!;
         DrawMask(batch, spot, frame, alpha, focus);
         var p = _effect.Parameters;
         p["FocusMask"]?.SetValue(_mask);
@@ -110,15 +115,11 @@ public sealed class TiltShiftRenderer : IDisposable
         p["Vignette"]?.SetValue(Vignette);
         p["Aspect"]?.SetValue(world.Width / (float)world.Height);
 
-        _device.SetRenderTarget(_tmp);
+        _device.SetRenderTarget(target);
         batch.Begin(SpriteSortMode.Immediate, BlendState.Opaque, SamplerState.LinearClamp, null, null, _effect);
-        batch.Draw(world, new Rectangle(0, 0, _tmp.Width, _tmp.Height), Color.White);
+        batch.Draw(world, new Rectangle(0, 0, target.Width, target.Height), Color.White);
         batch.End();
-
-        _device.SetRenderTarget(world);
-        batch.Begin(SpriteSortMode.Deferred, BlendState.Opaque, SamplerState.PointClamp);
-        batch.Draw(_tmp, new Rectangle(0, 0, world.Width, world.Height), Color.White);
-        batch.End();
+        return target;
     }
 
     public void Dispose()

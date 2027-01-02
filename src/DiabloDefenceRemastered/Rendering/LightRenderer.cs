@@ -400,6 +400,7 @@ public sealed class LightRenderer : IDisposable
         AoDebug?.Dispose();
         _minRT.Dispose();
         _stampRT.Dispose();
+        _specRT?.Dispose();
         MemRT.Dispose();
         Fog.Dispose();
     }
