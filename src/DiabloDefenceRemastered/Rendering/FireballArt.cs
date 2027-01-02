@@ -22,7 +22,8 @@ public sealed class FireballArt : IDisposable
     private readonly int _triangles;
     private readonly Settings _settings;
     private readonly List<Flame> _flames = new(96);
-    private RenderTarget2D? _accum, _reveal, _scene;
+    private readonly SceneCopy _copy;
+    private RenderTarget2D? _accum, _reveal;
     private bool _hdrUnavailable, _hdrLogged;
     private sealed record Settings(float Radius, float TrailLife, float TrailStep, float ImpactLife, int ImpactCount, int Capacity);
     // Physical = (바닥 X, 바닥 Y × 2, 높이 / cos30). 방 법선·광원과 같은 등각 물리 좌표다.
@@ -43,8 +44,9 @@ public sealed class FireballArt : IDisposable
         AlphaSourceBlend = Blend.Zero, AlphaDestinationBlend = Blend.One,
     };
 
-    private FireballArt(GraphicsDevice device, Effect effect, Effect composite, Settings settings, IAppLog log)
+    private FireballArt(GraphicsDevice device, Effect effect, Effect composite, Settings settings, IAppLog log, SceneCopy copy)
     {
+        _copy = copy;
         (_effect, _composite, _settings, _log) = (effect, composite, settings, log);
         _blackbody = BlackbodyLut.Create(device);
         // 선형 FP16의 절차적 3D 노이즈장. 픽셀 셰이더가 다층 주파수로 조회한다.
@@ -96,7 +98,7 @@ public sealed class FireballArt : IDisposable
     internal static float FlightAge(Projectile p, float interpolation) =>
         Math.Max(0f, p.Age - (1f - interpolation) * World.Dt);
 
-    public static FireballArt? TryLoad(GraphicsDevice device, IAppLog log)
+    public static FireballArt? TryLoad(GraphicsDevice device, IAppLog log, SceneCopy copy)
     {
         try
         {
@@ -112,7 +114,7 @@ public sealed class FireballArt : IDisposable
             var effect = new Effect(device, File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, "Shaders", "Fireball.mgfxo")));
             var composite = new Effect(device, File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, "Shaders", "FireballComposite.mgfxo")));
             log.Info($"FIREBALL shader=on geometry=layered_mesh sprites=0 noise=procedural_64x64x64 height=projectile_light capacity={settings.Capacity}");
-            return new FireballArt(device, effect, composite, settings, log);
+            return new FireballArt(device, effect, composite, settings, log, copy);
         }
         catch (Exception e) { log.Info($"FIREBALL shader=off reason=\"{e.Message}\""); return null; }
     }
@@ -304,17 +306,9 @@ public sealed class FireballArt : IDisposable
         if (!EnsureTargets(device, size)) throw new InvalidOperationException("파이어볼 FP16 합성 버퍼를 만들지 못했습니다. 로그를 확인하세요.");
         var accum = _accum!; var reveal = _reveal!;
         // 먼저 배경 사본을 읽는 열기 메시를 그리고, 그 위에 불핵·불길을 합성한다.
-        var full = new Microsoft.Xna.Framework.Rectangle(0, 0, size.X, size.Y);
-        device.SetRenderTarget(_scene);
-        batch.Begin(SpriteSortMode.Deferred, BlendState.Opaque, SamplerState.PointClamp);
-        batch.Draw(target, full, Color.White); batch.End();
-        device.SetRenderTarget(target);
-        _effect.Parameters["SceneTexture"]?.SetValue(_scene);
+        _effect.Parameters["SceneTexture"]?.SetValue(_copy.Take(batch, target));
         DrawMeshes(device, world, size, iso, DepthStencilState.None, 4f, ground, camera, viewSize);
-        device.SetRenderTarget(_scene);
-        batch.Begin(SpriteSortMode.Deferred, BlendState.Opaque, SamplerState.PointClamp);
-        batch.Draw(target, full, Color.White); batch.End();
-        _composite.Parameters["SceneTexture"]?.SetValue(_scene);
+        _composite.Parameters["SceneTexture"]?.SetValue(_copy.Take(batch, target));
         var renderSize = new Int2(accum.Width, accum.Height);
         device.SetRenderTarget(accum); device.Clear(Color.Transparent);
         DrawMeshes(device, world, renderSize, iso, DepthStencilState.None, 2f, ground, camera, viewSize);
@@ -371,7 +365,6 @@ public sealed class FireballArt : IDisposable
         {
             _accum = new RenderTarget2D(device, w, h, false, SurfaceFormat.HalfVector4, DepthFormat.None);
             _reveal = new RenderTarget2D(device, w, h, false, SurfaceFormat.HalfVector4, DepthFormat.None);
-            _scene = new RenderTarget2D(device, w, h, false, SurfaceFormat.HalfVector4, DepthFormat.None);
             if (!_hdrLogged) { _log.Info("FIREBALL hdr=HalfVector4 oit=weighted_blended pixel_raymarch=off layers=core+flame+heat blackbody=planck fresnel=schlick resolution=full sprites=0"); _hdrLogged = true; }
             return true;
         }
@@ -383,7 +376,7 @@ public sealed class FireballArt : IDisposable
 
     private void DisposeTargets()
     {
-        _accum?.Dispose(); _reveal?.Dispose(); _scene?.Dispose(); _accum = _reveal = _scene = null;
+        _accum?.Dispose(); _reveal?.Dispose(); _accum = _reveal = null;
     }
     public void Dispose()
     {

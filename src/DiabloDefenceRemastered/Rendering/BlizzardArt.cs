@@ -91,7 +91,7 @@ public sealed class BlizzardArt : IDisposable
     public bool Ready => _shardTex is not null && _groundTex is not null;
     public bool HasStorms => _storms.Count > 0;
 
-    public static BlizzardArt? TryLoad(GraphicsDevice device, IAppLog log)
+    public static BlizzardArt? TryLoad(GraphicsDevice device, IAppLog log, SceneCopy copy)
     {
         try
         {
@@ -99,7 +99,7 @@ public sealed class BlizzardArt : IDisposable
             var ground = Read(GroundAnimation);
             var effect = new Effect(device, File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, "Shaders", "FireWall.mgfxo")));
             log.Info($"BLIZZARD shader=on shard_frames={shard.Frames} ground_frames={ground.Frames}");
-            return new BlizzardArt(effect, IceShardMesh.TryLoad(device, log), shard, ground);
+            return new BlizzardArt(effect, IceShardMesh.TryLoad(device, log, copy), shard, ground);
         }
         catch (Exception e)
         {

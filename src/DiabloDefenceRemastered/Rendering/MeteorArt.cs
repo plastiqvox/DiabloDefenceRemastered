@@ -20,7 +20,7 @@ public sealed class MeteorArt : IDisposable
     private readonly Texture3D? _ownedNoise;
     private Texture2D _pixel = null!;
     private readonly List<Layer> _ground = new(4), _floor = new(6), _air = new(8), _scatter = new(32), _sheath = new(4);
-    private RenderTarget2D? _scene;
+    private readonly SceneCopy _copy;
     private readonly List<Rock> _rocks = new(16);
     private const float SmokeLife = 1.85f, DustLife = 0.62f;
     private readonly record struct Impact(Vector2 Foot, float Radius, int Tick, uint Seed);
@@ -51,10 +51,11 @@ public sealed class MeteorArt : IDisposable
 
     private readonly Action<MeteorDebris.Pose, float, uint> _mark;
 
-    private MeteorArt(GraphicsDevice device, Effect effect, Texture3D? noise, IAppLog log)
+    private MeteorArt(GraphicsDevice device, Effect effect, Texture3D? noise, IAppLog log, SceneCopy copy)
     {
         _mark = MarkDebris;
         _effect = effect;
+        _copy = copy;
         if (noise is null) _ownedNoise = VolumeFireArt.NoiseTexture(device);
         _effect.Parameters["NoiseVolume"].SetValue(noise ?? _ownedNoise!);
         _mesh = MeteorRockMesh.TryLoad(device, log);
@@ -76,12 +77,12 @@ public sealed class MeteorArt : IDisposable
         }
     }
 
-    public static MeteorArt? TryLoad(GraphicsDevice device, Texture3D? noise, IAppLog log)
+    public static MeteorArt? TryLoad(GraphicsDevice device, Texture3D? noise, IAppLog log, SceneCopy copy)
     {
         try
         {
             var effect = new Effect(device, File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, "Shaders", "Meteor.mgfxo")));
-            var art = new MeteorArt(device, effect, noise, log);
+            var art = new MeteorArt(device, effect, noise, log, copy);
             log.Info("METEOR shader=on procedural");
             return art;
         }
@@ -352,8 +353,7 @@ public sealed class MeteorArt : IDisposable
         var p = _effect.Parameters;
         if (_floor.Exists(static layer => layer.Breaks))
         {
-            CopyFloor(batch, world, scene);
-            p["SceneTexture"].SetValue(_scene);
+            p["SceneTexture"].SetValue(CopyFloor(batch, world, scene));
             p["HasScene"].SetValue(1f);
         }
         p["Occlude"].SetValue(1f);
@@ -364,15 +364,11 @@ public sealed class MeteorArt : IDisposable
     }
 
     // 깨진 석판에 원래 바닥 그림을 싣기 위해 균열 둘레의 화면만 복사한다.
-    private void CopyFloor(SpriteBatch batch, Matrix world, RenderTarget2D scene)
+    private RenderTarget2D CopyFloor(SpriteBatch batch, Matrix world, RenderTarget2D scene)
     {
         var device = batch.GraphicsDevice;
-        if (_scene is null || _scene.Width != scene.Width || _scene.Height != scene.Height || _scene.Format != scene.Format)
-        {
-            _scene?.Dispose();
-            _scene = new RenderTarget2D(device, scene.Width, scene.Height, false, scene.Format, DepthFormat.None, 0, RenderTargetUsage.DiscardContents);
-        }
-        device.SetRenderTarget(_scene);
+        var copy = _copy.Target(scene.Width, scene.Height);
+        device.SetRenderTarget(copy);
         batch.Begin(SpriteSortMode.Deferred, BlendState.Opaque, SamplerState.PointClamp);
         foreach (var layer in _floor)
         {
@@ -385,6 +381,7 @@ public sealed class MeteorArt : IDisposable
         }
         batch.End();
         device.SetRenderTarget(scene);
+        return copy;
     }
 
     public void DrawAir(SpriteBatch batch, Matrix world, Int2 size, IsoMath? iso, DepthStencilState? depth, float time,
@@ -458,7 +455,6 @@ public sealed class MeteorArt : IDisposable
         _mesh?.Dispose();
         _debris?.Dispose();
         _effect.Dispose();
-        _scene?.Dispose();
         _ownedNoise?.Dispose();
     }
 }

@@ -19,10 +19,13 @@ public sealed class HdrScene : IDisposable
         AlphaSourceBlend = Blend.Zero, AlphaDestinationBlend = Blend.One,
     };
     private RenderTarget2D? _copy;
+    /// <summary>화면 사본. 표시 색 변환도 여기에 쓴다.</summary>
+    public SceneCopy Copy { get; }
     /// <summary>톤매핑 노출(ACES 앞 배율) — <see cref="ToneMap"/>·<see cref="ToDisplay"/>·<see cref="FromDisplay"/> 가 같은 값을 써야 왕복이 맞는다.</summary>
     public const float Exposure = 0.65f;
     private readonly RenderTarget2D?[] _down = new RenderTarget2D?[4], _up = new RenderTarget2D?[4];
-    private HdrScene(Effect scene, Effect kawase, IAppLog log, bool inspect) => (_scene, _kawase, _log, _inspect) = (scene, kawase, log, inspect);
+    private HdrScene(GraphicsDevice device, Effect scene, Effect kawase, IAppLog log, bool inspect) =>
+        (Copy, _scene, _kawase, _log, _inspect) = (new SceneCopy(device), scene, kawase, log, inspect);
 
     public static HdrScene? TryLoad(GraphicsDevice device, IAppLog log, bool inspect = false)
     {
@@ -33,7 +36,7 @@ public sealed class HdrScene : IDisposable
             scene = new Effect(device, File.ReadAllBytes(Path.Combine(shaders, "HdrScene.mgfxo")));
             var kawase = new Effect(device, File.ReadAllBytes(Path.Combine(shaders, "DualKawase.mgfxo")));
             log.Info("HDR scene=HalfVector4 lighting=linear bloom=dual_kawase tone=aces");
-            return new HdrScene(scene, kawase, log, inspect);
+            return new HdrScene(device, scene, kawase, log, inspect);
         }
         catch (Exception e) { scene?.Dispose(); log.Info($"HDR scene=off reason=\"{e.Message}\""); return null; }
     }
@@ -45,18 +48,6 @@ public sealed class HdrScene : IDisposable
         _scene.CurrentTechnique = _scene.Techniques["Decode"];
         Pass(batch, world, _copy!, _scene);
         Pass(batch, _copy!, world, null);
-    }
-
-    /// <summary>선형 월드 한 조각의 사본. 표시 색 변환과 같은 대상을 쓰므로 바로 다음 그리기에서만 읽는다. 끝나면 <paramref name="world"/> 가 걸려 있다.</summary>
-    public Texture2D Snapshot(SpriteBatch batch, RenderTarget2D world, Rectangle area)
-    {
-        Ensure(batch.GraphicsDevice, world.Width, world.Height);
-        batch.GraphicsDevice.SetRenderTarget(_copy);
-        batch.Begin(SpriteSortMode.Deferred, BlendState.Opaque, SamplerState.PointClamp, DepthStencilState.None, RasterizerState.CullNone);
-        batch.Draw(world, area, area, Color.White);
-        batch.End();
-        batch.GraphicsDevice.SetRenderTarget(world);
-        return _copy!;
     }
 
     public Effect LightEffect(RenderTarget2D world)
@@ -200,9 +191,10 @@ public sealed class HdrScene : IDisposable
 
     private void Ensure(GraphicsDevice device, int w, int h)
     {
-        if (_copy?.Width == w && _copy.Height == h) return;
+        var copy = Copy.Target(w, h);
+        if (copy == _copy) return;
         DisposeTargets();
-        _copy = Target(device, w, h);
+        _copy = copy;
         for (var i = 0; i < _down.Length; i++)
         {
             _down[i] = Target(device, w >> (i + 1), h >> (i + 1));
@@ -214,8 +206,8 @@ public sealed class HdrScene : IDisposable
         new(device, Math.Max(1, w), Math.Max(1, h), false, SurfaceFormat.HalfVector4, DepthFormat.None);
     private void DisposeTargets()
     {
-        _copy?.Dispose(); _copy = null;
+        _copy = null;
         for (var i = 0; i < _down.Length; i++) { _down[i]?.Dispose(); _up[i]?.Dispose(); _down[i] = _up[i] = null; }
     }
-    public void Dispose() { DisposeTargets(); _scene.Dispose(); _kawase.Dispose(); }
+    public void Dispose() { DisposeTargets(); Copy.Dispose(); _scene.Dispose(); _kawase.Dispose(); }
 }

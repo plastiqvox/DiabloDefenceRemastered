@@ -184,6 +184,13 @@ public sealed class TextureStore(GraphicsDevice device, string assetRoot, bool r
         _pending[rel] = Task.Run(() => Decode(full, colorKey, shrink));
     }
 
+    /// <summary>뒤에서 푸는 일이 끝나 <see cref="Load"/> 가 기다리지 않아도 되는가. 아직 시작하지 않았으면 시작한다.</summary>
+    internal bool IsDecoded(string rel)
+    {
+        Prefetch(rel);
+        return !_pending.TryGetValue(rel, out var task) || task.IsCompleted;
+    }
+
     /// <summary>PNG → RGBA(<c>Texture2D.FromStream</c> 과 같은 StbImageSharp) → <see cref="Premultiply"/> → <paramref name="shrink"/> 배 줄이기. 파일이 없으면 null.</summary>
     private static Decoded? Decode(string full, Rgb? colorKey, int shrink)
     {

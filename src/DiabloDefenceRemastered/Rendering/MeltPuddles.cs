@@ -29,7 +29,8 @@ public sealed class MeltPuddles : IDisposable
     private readonly GraphicsDevice _device;
     private readonly List<Puddle> _items = new(Capacity);
     private readonly XnaVector4[] _ripples = new XnaVector4[BloodRipples.PerPool];
-    private RenderTarget2D? _copy, _field;
+    private readonly SceneCopy _copy;
+    private RenderTarget2D? _field;
     private float _lastNow = -1f;
 
     private sealed class Puddle(ulong key, Vector2 pos, float born, float radius, byte seed)
@@ -43,18 +44,18 @@ public sealed class MeltPuddles : IDisposable
         public float LastRipple = -1e4f;
     }
 
-    private MeltPuddles(GraphicsDevice device, Effect fx) => (_device, _fx) = (device, fx);
+    private MeltPuddles(GraphicsDevice device, Effect fx, SceneCopy copy) => (_device, _fx, _copy) = (device, fx, copy);
 
     public bool HasAny => _items.Count > 0;
     public Texture2D? WaterField { get; private set; }
 
-    public static MeltPuddles? TryLoad(GraphicsDevice device, IAppLog log)
+    public static MeltPuddles? TryLoad(GraphicsDevice device, IAppLog log, SceneCopy copy)
     {
         try
         {
             var fx = new Effect(device, File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, "Shaders", "Puddle.mgfxo")));
             log.Info("PUDDLE shader=on");
-            return new MeltPuddles(device, fx);
+            return new MeltPuddles(device, fx, copy);
         }
         catch (Exception e)
         {
@@ -138,17 +139,7 @@ public sealed class MeltPuddles : IDisposable
         if (!any) return;
 
         // 화면 사본(빛 곱한 바닥·유닛·벽 — 굴절해 비칠 것)
-        if (_copy is null || _copy.Width != world.Width || _copy.Height != world.Height)
-        {
-            _copy?.Dispose();
-            _copy = new RenderTarget2D(_device, world.Width, world.Height, false, world.Format, DepthFormat.None, 0, RenderTargetUsage.DiscardContents);
-        }
-        var full = new Microsoft.Xna.Framework.Rectangle(0, 0, world.Width, world.Height);
-        _device.SetRenderTarget(_copy);
-        batch.Begin(SpriteSortMode.Deferred, BlendState.Opaque, SamplerState.PointClamp);
-        batch.Draw(world, full, Color.White);
-        batch.End();
-        _device.SetRenderTarget(world);
+        var copy = _copy.Take(batch, world);
 
         // ① 물 양(반정밀, 더하기): 웅덩이마다 물 양·밟기 물결 — 겹친 웅덩이는 합쳐져 한 덩이
         int fw = Math.Max(1, world.Width / 2), fh = Math.Max(1, world.Height / 2);
@@ -188,7 +179,7 @@ public sealed class MeltPuddles : IDisposable
         prm["ViewSize"]?.SetValue(viewSize.ToXna());
         prm["Occlude"]?.SetValue(ground is null ? 0f : 1f);
         if (ground is not null) prm["GroundTexture"]?.SetValue(ground);
-        prm["SceneTexture"]?.SetValue(_copy);
+        prm["SceneTexture"]?.SetValue(copy);
         prm["FieldTexture"]?.SetValue(_field);
         prm["FieldTexel"]?.SetValue(new XnaVector2(1f / fw, 1f / fh));
         prm["RefractUv"]?.SetValue(new XnaVector2(RefractPx / viewSize.X, RefractPx / viewSize.Y));
@@ -208,7 +199,6 @@ public sealed class MeltPuddles : IDisposable
     public void Dispose()
     {
         _fx.Dispose();
-        _copy?.Dispose();
         _field?.Dispose();
     }
 }

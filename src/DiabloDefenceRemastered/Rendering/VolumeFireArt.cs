@@ -21,7 +21,7 @@ public sealed class VolumeFireArt : IDisposable
     private readonly Texture3D _noise;
     private readonly Texture2D _molten, _lash;
     internal Texture3D NoiseVolume => _noise;
-    private RenderTarget2D? _hazeCopy;
+    private readonly SceneCopy _copy;
     private readonly List<Flame> _flames = new(32);
     private enum FlameKind { Torch, Candle, Brazier, Cast }
     /// <summary>불길 하나. <paramref name="GroundY"/> = 가림 견주기의 바닥 y(바닥 y 버퍼), <paramref name="DepthY"/> = 방 깊이 견주기 y — 바닥 불은 둘 다 발 y, 벽 횃불은 벽 밑동.</summary>
@@ -58,16 +58,17 @@ public sealed class VolumeFireArt : IDisposable
     /// <summary>파이어볼 그림(스킬 아이콘 원화의 용암 구체 · 가로로 이어지는 불길 자락 — <c>OwnAssets/effects/fireball</c>).</summary>
     public const string MoltenFile = "own/effects/fireball/molten.png", LashFile = "own/effects/fireball/lash.png";
 
-    private VolumeFireArt(Effect effect, Texture3D noise, Texture2D molten, Texture2D lash) => (_effect, _noise, _molten, _lash) = (effect, noise, molten, lash);
+    private VolumeFireArt(Effect effect, Texture3D noise, Texture2D molten, Texture2D lash, SceneCopy copy) =>
+        (_effect, _noise, _molten, _lash, _copy) = (effect, noise, molten, lash, copy);
 
     public bool HasFlames => _flames.Count > 0 || _balls.Count > 0 || _active.Count > 0;   // _active 는 연기·바닥 용암이 끝날 때까지
 
-    public static VolumeFireArt? TryLoad(GraphicsDevice device, IAppLog log)
+    public static VolumeFireArt? TryLoad(GraphicsDevice device, IAppLog log, SceneCopy copy)
     {
         try
         {
             var effect = new Effect(device, File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, "Shaders", "VolumeFire.mgfxo")));
-            var art = new VolumeFireArt(effect, NoiseTexture(device), Load(MoltenFile), Load(LashFile));
+            var art = new VolumeFireArt(effect, NoiseTexture(device), Load(MoltenFile), Load(LashFile), copy);
             log.Info("VOLUMEFIRE shader=on");
             return art;
         }
@@ -307,18 +308,7 @@ public sealed class VolumeFireArt : IDisposable
 
     private void DrawHaze(SpriteBatch batch, Texture2D pixel, RenderTarget2D scene, EffectParameterCollection p)
     {
-        var device = batch.GraphicsDevice;
-        if (_hazeCopy is null || _hazeCopy.Width != scene.Width || _hazeCopy.Height != scene.Height || _hazeCopy.Format != scene.Format)
-        {
-            _hazeCopy?.Dispose();
-            _hazeCopy = new RenderTarget2D(device, scene.Width, scene.Height, false, scene.Format, DepthFormat.None, 0, RenderTargetUsage.DiscardContents);
-        }
-        device.SetRenderTarget(_hazeCopy);
-        batch.Begin(SpriteSortMode.Deferred, BlendState.Opaque, SamplerState.PointClamp);
-        batch.Draw(scene, new Microsoft.Xna.Framework.Rectangle(0, 0, scene.Width, scene.Height), Color.White);
-        batch.End();
-        device.SetRenderTarget(scene);
-        p["SceneTexture"]?.SetValue(_hazeCopy);
+        p["SceneTexture"]?.SetValue(_copy.Take(batch, scene));
         _effect.CurrentTechnique = _effect.Techniques["Haze"];
         batch.Begin(SpriteSortMode.Immediate, BlendState.AlphaBlend, SamplerState.LinearClamp, DepthStencilState.None, RasterizerState.CullNone, _effect);
         foreach (var it in _haze)
@@ -692,6 +682,5 @@ public sealed class VolumeFireArt : IDisposable
         _noise.Dispose();
         _molten.Dispose();
         _lash.Dispose();
-        _hazeCopy?.Dispose();
     }
 }

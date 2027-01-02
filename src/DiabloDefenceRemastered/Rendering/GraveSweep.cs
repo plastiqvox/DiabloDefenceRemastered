@@ -22,7 +22,7 @@ internal sealed class GraveSweep : IDisposable
 
     public GraveSweep() => Knight = new(this, _slash);
 
-    public void Load(GraphicsDevice device, IAppLog log) => _slash.Load(device, log);
+    public void Load(GraphicsDevice device, IAppLog log, SceneCopy copy) => _slash.Load(device, log, copy);
 
     public void Clear()
     {

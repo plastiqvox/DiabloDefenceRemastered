@@ -154,7 +154,17 @@ internal sealed class GhoulFleshArt : IDisposable
         for (var i = 0; i < fx.CorpseCount; i++)
         {
             ref readonly var c = ref fx.CorpseAt(i);
-            if (c.Enemy.Id != GhoulBody.Id || c.Vanish || c.Mark == DeathMark.Shatter) continue;
+            if (c.Enemy.Id != GhoulBody.Id) continue;
+            if (c.Vanish || c.Mark == DeathMark.Shatter)
+            {
+                // 사라지는 동안 마지막 모습을 그대로 쓴다(WorldRenderer.LastLook).
+                if (WorldRenderer.Fading(c, f.StageTick) && _lives.TryGetValue(c.Id.Key, out var last) && last.Rags.Frame >= 0)
+                {
+                    last.Seen = true;
+                    Show(last, last.Rags.Frame, c.Facing, c.Pos, c.Pos, c.Scale, 0f, still: true);
+                }
+                continue;
+            }
             var life = Of(c.Id.Key);
             if (life.Still is not null && life.StillPer == c.Scale * GhoulBody.Size * scale) continue;
             float age = (f.StageTick - c.Tick + alpha) * World.Dt, pace = CorpsePace.Of(c.Id.Key);

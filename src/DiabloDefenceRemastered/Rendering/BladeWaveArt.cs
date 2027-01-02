@@ -68,10 +68,11 @@ internal sealed class BladeWaveArt : IDisposable
     private readonly XnaVector2[] _holes = new XnaVector2[Holes];
     private readonly ShockRingArt _ring;
     private readonly RoyalArcArt _arc;
-    private RenderTarget2D? _scene;
+    private readonly SceneCopy _copy;
 
-    private BladeWaveArt(GraphicsDevice device, Texture3D? noise)
+    private BladeWaveArt(GraphicsDevice device, Texture3D? noise, SceneCopy copy)
     {
+        _copy = copy;
         _fx = new Effect(device, File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, "Shaders", "BladeWave.mgfxo")));
         noise ??= _ownedNoise = VolumeFireArt.NoiseTexture(device);
         _fx.Parameters["NoiseVolume"].SetValue(noise);
@@ -88,11 +89,11 @@ internal sealed class BladeWaveArt : IDisposable
         _arc = new RoyalArcArt(device, noise);
     }
 
-    public static BladeWaveArt? TryLoad(GraphicsDevice device, Texture3D? noise, IAppLog log)
+    public static BladeWaveArt? TryLoad(GraphicsDevice device, Texture3D? noise, IAppLog log, SceneCopy copy)
     {
         try
         {
-            var art = new BladeWaveArt(device, noise);
+            var art = new BladeWaveArt(device, noise, copy);
             log.Info("BLADEWAVE shader=on");
             return art;
         }
@@ -323,11 +324,7 @@ internal sealed class BladeWaveArt : IDisposable
     {
         var device = batch.GraphicsDevice;
         if (_ring.Busy)
-            _ring.DrawFloor(device, world, size, ground, camera, viewSize, time, area =>
-            {
-                CopyScene(batch, world, scene, area);
-                return _scene!;
-            });
+            _ring.DrawFloor(device, world, size, ground, camera, viewSize, time, area => CopyScene(batch, world, scene, area));
         _arc.Draw(device, world * Matrix.CreateOrthographicOffCenter(0, size.X, size.Y, 0, 0, -1), "Cast", ground, camera, viewSize);
         if (_waves.Count == 0 && _breaks.Count == 0) return;
         Setup(world, size, ground, camera, viewSize, time);
@@ -507,23 +504,14 @@ internal sealed class BladeWaveArt : IDisposable
     }
 
     // 밀려난 석판에 원래 바닥 그림을 싣기 위해 깨진 자리 둘레의 화면만 복사한다.
-    private void CopyScene(SpriteBatch batch, Matrix world, RenderTarget2D scene, RectF bounds)
+    private RenderTarget2D CopyScene(SpriteBatch batch, Matrix world, RenderTarget2D scene, RectF bounds)
     {
-        var device = batch.GraphicsDevice;
-        if (_scene is null || _scene.Width != scene.Width || _scene.Height != scene.Height || _scene.Format != scene.Format)
-        {
-            _scene?.Dispose();
-            _scene = new RenderTarget2D(device, scene.Width, scene.Height, false, scene.Format, DepthFormat.None, 0, RenderTargetUsage.DiscardContents);
-        }
         XnaVector2 low = XnaVector2.Transform(bounds.Min.ToXna(), world), high = XnaVector2.Transform(bounds.Max.ToXna(), world);
         var area = Microsoft.Xna.Framework.Rectangle.Intersect(scene.Bounds,
             new((int)low.X - 6, (int)low.Y - 6, (int)(high.X - low.X) + 13, (int)(high.Y - low.Y) + 13));
-        device.SetRenderTarget(_scene);
-        batch.Begin(SpriteSortMode.Deferred, BlendState.Opaque, SamplerState.PointClamp);
-        if (!area.IsEmpty) batch.Draw(scene, area, area, Microsoft.Xna.Framework.Color.White);
-        batch.End();
-        device.SetRenderTarget(scene);
-        _fx.Parameters["SceneTexture"].SetValue(_scene);
+        var copy = _copy.Take(batch, scene, area);
+        _fx.Parameters["SceneTexture"].SetValue(copy);
+        return copy;
     }
 
     public void Dispose()
@@ -531,7 +519,6 @@ internal sealed class BladeWaveArt : IDisposable
         _ring.Dispose();
         _arc.Dispose();
         _fx.Dispose();
-        _scene?.Dispose();
         _ownedNoise?.Dispose();
     }
 }

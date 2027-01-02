@@ -120,7 +120,6 @@ public sealed class ArtServices : IArtServices, IDisposable
         Rendering.InfernoArt.TextureFile,
         Rendering.GraveArt.SkullFile, Rendering.GraveHookArt.File, Rendering.GraveDirtArt.File,
         Rendering.PoisonCloudArt.TextureFile,
-        Rendering.OssuaryPose.ArkenSlam,
         Rendering.OssuaryPose.Troops, Rendering.OssuaryPose.Wounds, Rendering.OssuaryPose.Motion,
         Rendering.OssuaryPose.Heavy, Rendering.OssuaryPose.Stride,
         Rendering.BlizzardArt.ShardFile, Rendering.BlizzardArt.GroundFile,
@@ -178,11 +177,7 @@ public sealed class ArtServices : IArtServices, IDisposable
             AddCombat(CryptSheet.BoneCombo);
             AddCombat(CryptSheet.Flesh);
             AddCombat(CryptSheet.Zombie);
-            if (king)
-            {
-                AddCombat(CryptSheet.King);
-                AddCombat(CryptSheet.Combo);
-            }
+            if (king && (mode == Mode.All || _bare.Contains(KingBody))) foreach (var rel in KingFiles()) AddFile(rel);
             morden = ActPreload.HasBoss(stage, floor, Rendering.MordenFleshArt.Boss);
             isella = ActPreload.HasBoss(stage, floor, Rendering.IsellaFleshArt.Boss);
             grave = uses.Any(u => u.Sprite.File == GraveSheet);
@@ -190,7 +185,6 @@ public sealed class ArtServices : IArtServices, IDisposable
             captain = uses.Any(u => u.Sprite.File == CaptainSheet);
             foreach (var rel in RendererFiles)
             {
-                if (rel == Rendering.OssuaryPose.ArkenSlam && !king) continue;
                 AddFile(rel);
             }
             if (needsBossBar)
@@ -270,11 +264,94 @@ public sealed class ArtServices : IArtServices, IDisposable
         return _job = new PreloadJob(Store, files, steps);
     }
 
+    // ── 그릴 때 정하는 그림 ─────────────────────────────────────
+
+    /// <summary>3D 몸의 이름. 적은 정의 ID, 주인공은 이것.</summary>
+    internal const string HeroBody = "hero";
+    private const string KingBody = "skeleton_king";
+
+    /// <summary>
+    /// 그 시트를 대신하는 3D 몸. 층마다 0.7~1.2GB 라 자리만 읽고 그림은 올리지 않는다. 몸을 못 읽었을 때(<see cref="Bare"/>)만 이 그림으로 그린다.
+    /// </summary>
+    private static string? BodyOf(string file) => file switch
+    {
+        "own/heroes/staff_unified.png" or "own/heroes/staff_mobility.png" or "own/heroes/staff_response.png" or "own/heroes/staff_action.png" => HeroBody,
+        "own/bosses/rotfeast.png" => Rendering.MordenFleshArt.Boss,
+        "own/bosses/blackash.png" => Rendering.IsellaFleshArt.Boss,
+        "own/bosses/skeleton_king.png" => KingBody,
+        GraveSheet => Core.Sim.Enemies.Parts.Gravedigger.Id,
+        CaptainSheet => Core.Sim.Enemies.Parts.Captain.Id,
+        GhoulSheet => GhoulBody.Id,
+        _ => null
+    };
+
+    private readonly HashSet<string> _bare = new(StringComparer.Ordinal);
+    private Texture2D? _empty;
+
+    /// <summary>3D 몸이 대신 보이는 시트의 자리에 주는 투명한 그림.</summary>
+    private Texture2D Empty
+    {
+        get
+        {
+            if (_empty is not null) return _empty;
+            _empty = new Texture2D(Store.Device, 1, 1);
+            _empty.SetData([Color.Transparent]);
+            return _empty;
+        }
+    }
+
+    /// <summary>
+    /// 3D 이펙트가 대신 그리는 주문·저주·포탈의 옛 평면 그림이 든 곳(모두 약 1.1GB). 올려 두지 않고, 3D 셰이더를 못 쓰거나 치트로 배운 주문처럼
+    /// 정말 그리게 되면 그때 뒤에서 풀어 몇 장 뒤부터 보인다.
+    /// </summary>
+    private static readonly string[] FlatMagic = ["d1/missiles/", "d2/missiles/", "d2/overlays/", "d1/monsters/golem.png", "own/effects/", "own/objects/portal_"];
+    /// <summary>그 안에서 아직 그대로 그리는 작은 것(불똥, 보호막과 타 죽은 적의 폭발, 어는 순간, 모르덴의 독 튐). 미리 올린다.</summary>
+    private static readonly HashSet<string> FlatSparks =
+        ["d1/missiles/firarwex.png", "d1/missiles/miniltng.png", "d1/missiles/bigexp.png", "d2/missiles/icestormimpact.png", "d2/missiles/poisonsparks.png"];
+
+    private bool IsLate(SpriteDef sprite) => _mode == Mode.Stage && sprite.Source != SpriteSource.Grid &&
+        (BodyOf(sprite.File) is { } body ? !_bare.Contains(body) : !FlatSparks.Contains(sprite.File) && FlatMagic.Any(f => sprite.File.StartsWith(f, StringComparison.Ordinal)));
+
+    private Texture2D LatePage(string? body, string rel)
+    {
+        if (body is not null && !_bare.Contains(body)) return Empty;
+        if (Store.Peek(rel) is { } ready) return ready;
+        if (_keep.Add(rel)) _app.Log.Info($"LATE_SPRITE file={rel}");
+        if (body is null && !Store.IsDecoded(rel)) return Empty;
+        return Store.Load(rel) ?? Empty;
+    }
+
+    /// <summary>3D 몸을 못 읽었다. 대신 쓸 시트를 지금 올린다.</summary>
+    internal void Bare(string body)
+    {
+        if (!_bare.Add(body)) return;
+        foreach (var handle in _handles.Values)
+            if (handle?.Pages is LatePages late && late.Body == body)
+                foreach (var _ in late) { }
+        if (body == KingBody) foreach (var rel in KingFiles()) { _keep.Add(rel); Store.Load(rel); }
+    }
+
+    /// <summary>몸을 못 읽었으면 <see cref="Bare"/> 로 알린다.</summary>
+    private T? OrBare<T>(string body, T? art) where T : class
+    {
+        if (art is null) Bare(body);
+        return art;
+    }
+
+    /// <summary>3D 아르켄이 대신하는 전투 자세 시트.</summary>
+    private IEnumerable<string> KingFiles()
+    {
+        foreach (var sheet in new[] { CryptSheet.King, CryptSheet.Combo })
+            for (var i = 0; i < (Store.Meta(sheet.MetaFile)?.Pages.Count ?? 0); i++) yield return sheet.Page(i);
+        yield return Rendering.OssuaryPose.ArkenSlam;
+    }
+
     /// <summary>그림 하나가 읽을 파일(작업 스레드에서 미리 풀 것). 아틀라스 메타는 작아서 여기서 읽는다.</summary>
     private IEnumerable<(string, Rgb?)> FilesOf(SpriteUse use)
     {
         var sprite = use.Sprite;
         if (sprite.Source == SpriteSource.Grid) return [(sprite.File, sprite.ColorKey)];
+        if (IsLate(sprite)) return [];
         var meta = Store.Meta(SpriteMeta.MetaFile(sprite.File));
         if (meta is null) return [];
         return Enumerable.Range(0, meta.Pages.Count).Select(p => (SpriteMeta.PageFile(sprite.File, p, use.Variant), (Rgb?)null));
@@ -291,6 +368,11 @@ public sealed class ArtServices : IArtServices, IDisposable
         }
         var meta = Store.Meta(SpriteMeta.MetaFile(sprite.File));
         if (meta is null || !meta.TryGetAction(sprite.Action, out var action)) return null;
+        if (IsLate(sprite))
+        {
+            var files = Enumerable.Range(0, meta.Pages.Count).Select(p => SpriteMeta.PageFile(sprite.File, p, use.Variant)).ToArray();
+            return files.All(Store.Exists) ? new SpriteHandle(new LatePages(BodyOf(sprite.File), files, LatePage), meta, action) : null;
+        }
         var pages = new Texture2D[meta.Pages.Count];
         for (var p = 0; p < pages.Length; p++)
         {
@@ -411,7 +493,7 @@ public sealed class ArtServices : IArtServices, IDisposable
     private Lazy<Rendering.MordenFleshArt?> _morden;
 
     private Lazy<Rendering.MordenFleshArt?> LazyMorden(Task<Rendering.MordenFleshArt.Raw>? reading) =>
-        new(() => Rendering.MordenFleshArt.TryCreate(Store.Device, reading ?? Task.Run(() => Rendering.MordenFleshArt.Read(Store.AssetRoot)), _app.Log));
+        new(() => OrBare(Rendering.MordenFleshArt.Boss, Rendering.MordenFleshArt.TryCreate(Store.Device, reading ?? Task.Run(() => Rendering.MordenFleshArt.Read(Store.AssetRoot)), _app.Log)));
 
     private void DropMorden()
     {
@@ -425,7 +507,7 @@ public sealed class ArtServices : IArtServices, IDisposable
     private Lazy<Rendering.IsellaFleshArt?> _isella;
 
     private Lazy<Rendering.IsellaFleshArt?> LazyIsella(Task<Rendering.IsellaFleshArt.Raw>? reading) =>
-        new(() => Rendering.IsellaFleshArt.TryCreate(Store.Device, reading ?? Task.Run(() => Rendering.IsellaFleshArt.Read(Store.AssetRoot)), _app.Log));
+        new(() => OrBare(Rendering.IsellaFleshArt.Boss, Rendering.IsellaFleshArt.TryCreate(Store.Device, reading ?? Task.Run(() => Rendering.IsellaFleshArt.Read(Store.AssetRoot)), _app.Log)));
 
     private void DropIsella()
     {
@@ -441,7 +523,7 @@ public sealed class ArtServices : IArtServices, IDisposable
     private Lazy<Rendering.GraveFleshArt?> _grave;
 
     private Lazy<Rendering.GraveFleshArt?> LazyGrave(Task<Rendering.GraveFleshArt.Raw>? reading) =>
-        new(() => Rendering.GraveFleshArt.TryCreate(Store.Device, reading ?? Task.Run(() => Rendering.GraveFleshArt.Read(Store.AssetRoot)), _app.Log));
+        new(() => OrBare(Core.Sim.Enemies.Parts.Gravedigger.Id, Rendering.GraveFleshArt.TryCreate(Store.Device, reading ?? Task.Run(() => Rendering.GraveFleshArt.Read(Store.AssetRoot)), _app.Log)));
 
     private void DropGrave()
     {
@@ -457,7 +539,7 @@ public sealed class ArtServices : IArtServices, IDisposable
     private Lazy<Rendering.CaptainFleshArt?> _captain;
 
     private Lazy<Rendering.CaptainFleshArt?> LazyCaptain(Task<Rendering.CaptainFleshArt.Raw>? reading) =>
-        new(() => Rendering.CaptainFleshArt.TryCreate(Store.Device, reading ?? Task.Run(() => Rendering.CaptainFleshArt.Read(Store.AssetRoot)), _app.Log));
+        new(() => OrBare(Core.Sim.Enemies.Parts.Captain.Id, Rendering.CaptainFleshArt.TryCreate(Store.Device, reading ?? Task.Run(() => Rendering.CaptainFleshArt.Read(Store.AssetRoot)), _app.Log)));
 
     private void DropCaptain()
     {
@@ -473,7 +555,7 @@ public sealed class ArtServices : IArtServices, IDisposable
     private Lazy<Rendering.GhoulFleshArt?> _ghoul;
 
     private Lazy<Rendering.GhoulFleshArt?> LazyGhoul(Task<Rendering.GhoulFleshArt.Raw>? reading) =>
-        new(() => Rendering.GhoulFleshArt.TryCreate(Store.Device, reading ?? Task.Run(() => Rendering.GhoulFleshArt.Read(Store.AssetRoot)), _app.Log));
+        new(() => OrBare(GhoulBody.Id, Rendering.GhoulFleshArt.TryCreate(Store.Device, reading ?? Task.Run(() => Rendering.GhoulFleshArt.Read(Store.AssetRoot)), _app.Log)));
 
     private void DropGhoul()
     {
@@ -487,8 +569,9 @@ public sealed class ArtServices : IArtServices, IDisposable
     // 다른 층의 보스를 콘솔에서 소환한 경우에도 전용 동작을 읽고 다음 층에서 함께 내린다.
     internal Texture2D? FloorSheet(string rel)
     {
-        if (_floor > 0 && _keep.Add(rel)) return Store.Load(rel);
-        return Store.Peek(rel);
+        if (Store.Peek(rel) is { } ready) return ready;
+        if (_mode == Mode.Stage && !_bare.Contains(KingBody) && rel.StartsWith("own/bosses/arken_", StringComparison.Ordinal)) return Empty;
+        return _floor > 0 && _keep.Add(rel) ? Store.Load(rel) : null;
     }
 
     public SpriteHandle Sprite(SpriteDef sprite, string variant)
@@ -565,6 +648,7 @@ public sealed class ArtServices : IArtServices, IDisposable
         _room?.Dispose();
         _carvings.Clear();
         foreach (var t in _roomTextures.Values) t?.Dispose();
+        _empty?.Dispose();
         Store.Dispose();
     }
 }

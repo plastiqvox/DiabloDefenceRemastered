@@ -73,7 +73,7 @@ internal sealed partial class FrostBlade : IDisposable
 
     private FrostBlade(IceShardMesh ice) => _ice = ice;
 
-    public static FrostBlade? TryLoad(GraphicsDevice device, IAppLog log) => IceShardMesh.TryLoad(device, log, 24000) is { } ice ? new FrostBlade(ice.WithPowder(device)) : null;
+    public static FrostBlade? TryLoad(GraphicsDevice device, IAppLog log, SceneCopy copy) => IceShardMesh.TryLoad(device, log, copy, 24000) is { } ice ? new FrostBlade(ice.WithPowder(device)) : null;
 
     private static float Smooth(float from, float to, float x)
     {

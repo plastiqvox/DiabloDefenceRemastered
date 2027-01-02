@@ -40,14 +40,15 @@ internal sealed class KnightSlash : IDisposable
     }
 
     private Effect? _fx;
-    private RenderTarget2D? _scene;
+    private SceneCopy? _copy;
     private Pane[] _panes = new Pane[2048], _soil = new Pane[512];
     private Point[] _points = new Point[2048];
     private int _paned, _soiled, _count;
     private Vector2 _low, _high;
 
-    public void Load(GraphicsDevice device, IAppLog log)
+    public void Load(GraphicsDevice device, IAppLog log, SceneCopy copy)
     {
+        _copy = copy;
         try
         {
             _fx = new Effect(device, File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, "Shaders", "KnightSlash.mgfxo")));
@@ -129,7 +130,7 @@ internal sealed class KnightSlash : IDisposable
     {
         if (_fx is null || _paned + _soiled + _count == 0) return;
         var device = batch.GraphicsDevice;
-        if (_paned + _soiled > 0) Copy(batch, world, scene);
+        if (_paned + _soiled > 0) _fx.Parameters["SceneTexture"].SetValue(Copy(batch, world, scene));
         _fx.Parameters["ToClip"].SetValue(world * Matrix.CreateOrthographicOffCenter(0, scene.Width, scene.Height, 0, 0, -1));
         device.DepthStencilState = iso is not null ? DepthStencilState.DepthRead : DepthStencilState.None;
         device.RasterizerState = RasterizerState.CullNone;
@@ -146,7 +147,6 @@ internal sealed class KnightSlash : IDisposable
         {
             if (count == 0) return;
             _fx.Parameters["ToUv"].SetValue(new XnaVector2(world.M11 / scene.Width, world.M22 / scene.Height));
-            _fx.Parameters["SceneTexture"].SetValue(_scene);
             device.BlendState = BlendState.AlphaBlend;
             _fx.CurrentTechnique = _fx.Techniques[technique];
             _fx.CurrentTechnique.Passes[0].Apply();
@@ -154,28 +154,14 @@ internal sealed class KnightSlash : IDisposable
         }
     }
 
-    private void Copy(SpriteBatch batch, Matrix world, RenderTarget2D scene)
+    private RenderTarget2D Copy(SpriteBatch batch, Matrix world, RenderTarget2D scene)
     {
-        var device = batch.GraphicsDevice;
-        if (_scene is null || _scene.Width != scene.Width || _scene.Height != scene.Height || _scene.Format != scene.Format)
-        {
-            _scene?.Dispose();
-            _scene = new RenderTarget2D(device, scene.Width, scene.Height, false, scene.Format, DepthFormat.None, 0, RenderTargetUsage.DiscardContents);
-        }
         // 가장 많이 꺾이는 만큼 둘레를 넉넉히 베낀다.
         const float around = 44f;
         XnaVector2 low = XnaVector2.Transform((_low - new Vector2(around)).ToXna(), world), high = XnaVector2.Transform((_high + new Vector2(around)).ToXna(), world);
         var area = Rectangle.Intersect(scene.Bounds, new((int)low.X, (int)low.Y, (int)(high.X - low.X) + 2, (int)(high.Y - low.Y) + 2));
-        device.SetRenderTarget(_scene);
-        batch.Begin(SpriteSortMode.Deferred, BlendState.Opaque, SamplerState.PointClamp);
-        if (!area.IsEmpty) batch.Draw(scene, area, area, Color.White);
-        batch.End();
-        device.SetRenderTarget(scene);
+        return _copy!.Take(batch, scene, area);
     }
 
-    public void Dispose()
-    {
-        _fx?.Dispose();
-        _scene?.Dispose();
-    }
+    public void Dispose() => _fx?.Dispose();
 }

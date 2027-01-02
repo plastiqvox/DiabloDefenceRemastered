@@ -22,6 +22,7 @@ public sealed partial class IceShardMesh : IDisposable
 
     private readonly Effect _fx;
     private readonly IceVertex[] _verts;
+    private readonly SceneCopy _copy;
     private RenderTarget2D? _scene;
     // 지금 짓는 결정의 자체 좌표 틀(꼬리·축 틀·씨앗 어긋남)과 길이의 역수·날 굵기 배율
     private Vector3 _tail, _u, _w, _axis, _offset;
@@ -54,15 +55,15 @@ public sealed partial class IceShardMesh : IDisposable
     private readonly Vector3[] _ringA = new Vector3[8], _ringB = new Vector3[8];
     private int _count;
 
-    private IceShardMesh(Effect fx, int capacity) => (_fx, _verts) = (fx, new IceVertex[capacity]);
+    private IceShardMesh(Effect fx, int capacity, SceneCopy copy) => (_fx, _verts, _copy) = (fx, new IceVertex[capacity], copy);
 
-    public static IceShardMesh? TryLoad(GraphicsDevice device, IAppLog log, int capacity = MaxVertices)
+    public static IceShardMesh? TryLoad(GraphicsDevice device, IAppLog log, SceneCopy copy, int capacity = MaxVertices)
     {
         try
         {
             var fx = new Effect(device, File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, "Shaders", "IceShard.mgfxo")));
             log.Info("ICESHARD shader=on");
-            return new IceShardMesh(fx, capacity);
+            return new IceShardMesh(fx, capacity, copy);
         }
         catch (Exception e)
         {
@@ -460,20 +461,7 @@ public sealed partial class IceShardMesh : IDisposable
     /// <summary>
     /// 화면 사본(<paramref name="world"/> = 지금 그리는 대상 — 결정 굴절·서리 밝기에 씀). 그린 뒤 대상을 <paramref name="world"/> 로 되돌린다.
     /// </summary>
-    public void CopyScene(SpriteBatch batch, RenderTarget2D world)
-    {
-        var device = batch.GraphicsDevice;
-        if (_scene is null || _scene.Width != world.Width || _scene.Height != world.Height || _scene.Format != world.Format)
-        {
-            _scene?.Dispose();
-            _scene = new RenderTarget2D(device, world.Width, world.Height, false, world.Format, DepthFormat.None, 0, RenderTargetUsage.DiscardContents);
-        }
-        device.SetRenderTarget(_scene);
-        batch.Begin(SpriteSortMode.Deferred, BlendState.Opaque, SamplerState.PointClamp);
-        batch.Draw(world, new Microsoft.Xna.Framework.Rectangle(0, 0, world.Width, world.Height), Color.White);
-        batch.End();
-        device.SetRenderTarget(world);
-    }
+    public void CopyScene(SpriteBatch batch, RenderTarget2D world) => _scene = _copy.Take(batch, world);
 
     /// <summary>
     /// 바닥 서리 하나(<paramref name="pos"/> = 바닥 자리, <paramref name="radius"/> = 월드 px, <paramref name="age01"/> = 나이 0..1). <see cref="BeginFrost"/>·<see cref="EndFrost"/> 사이에서.

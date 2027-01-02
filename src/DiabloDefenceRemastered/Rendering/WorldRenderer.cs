@@ -274,6 +274,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         if (_arkenTried) return;
         _arkenTried = true;
         _arken = ArkenKingArt.TryLoad(Art.Store.Device, Art.Store.AssetRoot, _app.Log);
+        if (_arken is null) Art.Bare("skeleton_king");
     }
 
     /// <summary>새 월드(7.11): 맵 그림·안개 텍스처를 다시 만들고, 액트가 바뀌었으면 그림을 미리 읽는다(같은 액트면 그대로).</summary>
@@ -1035,25 +1036,26 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
             _moonlight = Moonlight.TryLoad(device, _app.Log);
             _stillWater = StillWater.TryLoad(device, _app.Log);
             _groundFog = GroundFog.TryLoad(device, _app.Log);
-            _distortion = Distortion.TryLoad(device, _app.Log);
+            _distortion = Distortion.TryLoad(device, _app.Log, _hdr.Copy);
             _mist = new FrostMist(device);
             _ambient = new AmbientLife(device);
             _torchFx = new TorchFx(device, TorchFx.Torch);
             _burnFx = new TorchFx(device, TorchFx.Burning);
-            _fireball = FireballArt.TryLoad(device, _app.Log) ?? throw new InvalidOperationException("파이어볼 필수 3D 셰이더를 읽지 못했습니다. 로그를 확인하세요.");
+            _fireball = FireballArt.TryLoad(device, _app.Log, _hdr.Copy) ?? throw new InvalidOperationException("파이어볼 필수 3D 셰이더를 읽지 못했습니다. 로그를 확인하세요.");
             Fx.Particles.FireballMeshes = _fireball is { Ready: true };
             _poisonCloud = PoisonCloudArt.TryLoad(device, _app.Log);
             _rotAcid = RotAcidArt.TryLoad(device, _app.Log);
             _larva = LarvaArt.TryLoad(device, Art.Store.AssetRoot, _app.Log);
             _knight = GateKnightArt.TryLoad(device, Art.Store.AssetRoot, _app.Log);
-            _graveSweep.Load(device, _app.Log);
+            _graveSweep.Load(device, _app.Log, _hdr.Copy);
             _liveHero = LiveHero.TryLoad(device, Art.Store.AssetRoot, _app.Log);
-            _volumeFire = VolumeFireArt.TryLoad(device, _app.Log);
+            if (_liveHero is null) Art.Bare(ArtServices.HeroBody);
+            _volumeFire = VolumeFireArt.TryLoad(device, _app.Log, _hdr.Copy);
             _rim = RimLight.TryLoad(device, _app.Log, _volumeFire?.NoiseVolume);
             _tendril.Kindle(_volumeFire?.NoiseVolume);
             _groundGlow = GroundGlowRenderer.TryLoad(device, _app.Log, _volumeFire?.NoiseVolume);
-            _meteors = MeteorArt.TryLoad(device, _volumeFire?.NoiseVolume, _app.Log);
-            _bladeWaves = BladeWaveArt.TryLoad(device, _volumeFire?.NoiseVolume, _app.Log);
+            _meteors = MeteorArt.TryLoad(device, _volumeFire?.NoiseVolume, _app.Log, _hdr.Copy);
+            _bladeWaves = BladeWaveArt.TryLoad(device, _volumeFire?.NoiseVolume, _app.Log, _hdr.Copy);
             _cinders = CinderArt.TryLoad(device, _volumeFire?.NoiseVolume, _app.Log);
             Fx.Particles.CinderMeshes = _cinders is not null;
             Fx.Bones.Load(device, Art.Store.AssetRoot, _app.Log);
@@ -1061,18 +1063,18 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
             _enemyMagic.Load(device, _app.Log, _volumeFire?.NoiseVolume);
             _lanternAura.Load(device, _app.Log, _volumeFire?.NoiseVolume);
             _lootLights.Load(device, _app.Log, _volumeFire?.NoiseVolume);
-            _windVolume = WindVolumeArt.TryLoad(device, _app.Log);
+            _windVolume = WindVolumeArt.TryLoad(device, _app.Log, _hdr.Copy);
             _arcsMesh = LightningArcs.TryLoad(device, _app.Log);
             _storm = StormArt.TryLoad(device, _volumeFire?.NoiseVolume, _app.Log);
             _stormOrbs = StormOrbs.TryLoad(device, _volumeFire?.NoiseVolume, _app.Log);
             _portal = PortalArt.TryLoad(device, _app.Log);
             Fx.LavaImpactId = _volumeFire is not null ? FireballArt.ImpactId : null;
-            _blizzard = BlizzardArt.TryLoad(device, _app.Log);
-            _iceCrystals = IceCrystalArt.TryLoad(device, _app.Log);   // 얼음 투사체 3D 결정(2026-12-03)
-            if (_liveHero is not null) _frostBlade = FrostBlade.TryLoad(device, _app.Log);
+            _blizzard = BlizzardArt.TryLoad(device, _app.Log, _hdr.Copy);
+            _iceCrystals = IceCrystalArt.TryLoad(device, _app.Log, _hdr.Copy);   // 얼음 투사체 3D 결정(2026-12-03)
+            if (_liveHero is not null) _frostBlade = FrostBlade.TryLoad(device, _app.Log, _hdr.Copy);
             _frostNova = FrostNovaArt.TryLoad(device, _app.Log);
             _coldFog = ColdFog.TryLoad(device, _volumeFire?.NoiseVolume, _app.Log);
-            _puddles = MeltPuddles.TryLoad(device, _app.Log);
+            _puddles = MeltPuddles.TryLoad(device, _app.Log, _hdr.Copy);
             if (_blizzard is not null) _blizzard.Puddles = _puddles;
             _inferno = InfernoArt.TryLoad(device, _app.Log);
             try { _brightness = new Effect(device, File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, "Shaders", "Brightness.mgfxo"))); }
@@ -2447,6 +2449,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
                 var k = 1f - age / ShatterFlash;
                 var body = h.Pages[page];
                 if (c.Enemy.Id == LarvaArt.EnemyId) _larva?.Apply(c, ref body, ref src, ref dest, out _);
+                LastLook(c, ref body, ref src, ref dest);
                 LieDown(c, 0f, ref body, ref src, ref dest);
                 DrawUnit(batch, body, src, dest, Mul(c.Tint == default ? Rgb.White : c.Tint, FrozenBody), fogA * k);
                 _glows.Add(new GlowDraw(body, src, dest, FrozenTint, 0.95f * fogA * k));
@@ -2511,6 +2514,24 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         }
     }
 
+    /// <summary>얼어 깨지거나 무너진 적의 몸이 아직 보이는 동안인가.</summary>
+    internal static bool Fading(in CorpseSpawned c, int tick) => (tick - c.Tick) * World.Dt < (c.Vanish ? VanishTime : ShatterFlash);
+
+    /// <summary>얼어 깨지거나 무너져 사라지는 3D 몸은 마지막 모습으로 그린다.</summary>
+    private void LastLook(in CorpseSpawned c, ref Texture2D tex, ref RectI src, ref RectF dest)
+    {
+        Texture2D? relief = null;
+        switch (c.Enemy.Id)
+        {
+            case MordenFleshArt.Boss: _morden?.Apply(c.Id.Key, c.Pos, c.Scale, ref tex, ref src, ref dest, ref relief); break;
+            case IsellaFleshArt.Boss: _isella?.Apply(c.Id.Key, c.Pos, c.Scale, ref tex, ref src, ref dest); break;
+            case Gravedigger.Id: _grave?.Apply(c.Id.Key, c.Pos, c.Scale, ref tex, ref src, ref dest); break;
+            case Captain.Id: _captain?.Apply(c.Id.Key, c.Pos, c.Scale, ref tex, ref src, ref dest); break;
+            case GhoulBody.Id: _ghoul?.Apply(c.Id.Key, c.Pos, c.Scale, ref tex, ref src, ref dest); break;
+            case "skeleton_king": _arken?.Apply(c.Pos, ref tex, ref src, ref dest, ref relief); break;
+        }
+    }
+
     /// <summary>무너진 적이 사라지는 시간(초) — 2026-11-15 사용자 결정 "연기처럼 사라지는건?".</summary>
     public const float VanishTime = 0.7f;
     private static readonly Rgb VanishGrey = new(150, 145, 140);
@@ -2538,6 +2559,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
                 larva.Apply(c, ref body, ref src, ref dest, out var shown);
                 if (shown <= 0f) return;   // 보스가 먼저 무너져 몸 밖으로 나오지 못한 알
             }
+            LastLook(c, ref body, ref src, ref dest);
             LieDown(c, 0f, ref body, ref src, ref dest);
             DrawUnit(batch, body, src, dest, tint, a);
         }

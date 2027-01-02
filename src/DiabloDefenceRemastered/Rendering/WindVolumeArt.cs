@@ -43,21 +43,22 @@ public sealed class WindVolumeArt : IDisposable
     /// <summary>이번 프레임에 새로 친 먹구름 벼락(토네이도)의 바닥 자리 — 천둥 소리(<see cref="BuildStorm"/> 가 채우고 <see cref="Begin"/> 이 비움).</summary>
     public IReadOnlyList<Vector2> NewStrikes => _strikes;
     private readonly List<Floor> _floors = new(8);
-    private RenderTarget2D? _sceneCopy;   // 볼텍스 장판의 빈 공간 판정용 화면 사본
+    private readonly SceneCopy _copy;   // 볼텍스 장판의 빈 공간 판정용 화면 사본
 
-    private WindVolumeArt(Effect effect, Texture3D noise)
+    private WindVolumeArt(Effect effect, Texture3D noise, SceneCopy copy)
     {
         _effect = effect;
+        _copy = copy;
         _noise = noise;
     }
 
-    public static WindVolumeArt? TryLoad(GraphicsDevice device, IAppLog log)
+    public static WindVolumeArt? TryLoad(GraphicsDevice device, IAppLog log, SceneCopy copy)
     {
         try
         {
             var effect = new Effect(device, File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, "Shaders", "Whirlwind.mgfxo")));
             log.Info("WINDVOLUME shader=on");
-            return new WindVolumeArt(effect, VolumeFireArt.NoiseTexture(device));
+            return new WindVolumeArt(effect, VolumeFireArt.NoiseTexture(device), copy);
         }
         catch (Exception e)
         {
@@ -107,7 +108,7 @@ public sealed class WindVolumeArt : IDisposable
         p["NoiseVolume"]?.SetValue(_noise);
 
         p["HasScene"]?.SetValue(0f);
-        if (_floors.Count > 0 && scene is not null) CopyScene(batch.GraphicsDevice, batch, scene, p);
+        if (_floors.Count > 0 && scene is not null) CopyScene(batch, scene, p);
         if (_floors.Count > 0)
         {
             _effect.CurrentTechnique = _effect.Techniques["Vortex"];
@@ -434,19 +435,9 @@ public sealed class WindVolumeArt : IDisposable
 
 
     /// <summary>그리기 직전 화면을 사본으로 떠 셰이더에 넘긴다(볼텍스 장판의 방 밖 빈 공간 판정 — 입체 불 아지랑이와 같은 방식). 대상은 다시 <paramref name="scene"/>.</summary>
-    private void CopyScene(GraphicsDevice device, SpriteBatch batch, RenderTarget2D scene, EffectParameterCollection p)
+    private void CopyScene(SpriteBatch batch, RenderTarget2D scene, EffectParameterCollection p)
     {
-        if (_sceneCopy is null || _sceneCopy.Width != scene.Width || _sceneCopy.Height != scene.Height || _sceneCopy.Format != scene.Format)
-        {
-            _sceneCopy?.Dispose();
-            _sceneCopy = new RenderTarget2D(device, scene.Width, scene.Height, false, scene.Format, DepthFormat.None, 0, RenderTargetUsage.DiscardContents);
-        }
-        device.SetRenderTarget(_sceneCopy);
-        batch.Begin(SpriteSortMode.Deferred, BlendState.Opaque, SamplerState.PointClamp);
-        batch.Draw(scene, new Microsoft.Xna.Framework.Rectangle(0, 0, scene.Width, scene.Height), Color.White);
-        batch.End();
-        device.SetRenderTarget(scene);
-        p["SceneTexture"]?.SetValue(_sceneCopy);
+        p["SceneTexture"]?.SetValue(_copy.Take(batch, scene));
         p["HasScene"]?.SetValue(1f);
     }
     private static Color Tint(float seed, float alpha) => new((byte)(Math.Clamp(seed, 0f, 1f) * 255f), (byte)0, (byte)0, (byte)(Math.Clamp(alpha, 0f, 1f) * 255f));
@@ -456,7 +447,6 @@ public sealed class WindVolumeArt : IDisposable
     public void Dispose()
     {
         _effect.Dispose();
-        _sceneCopy?.Dispose();
         _noise.Dispose();
     }
 }

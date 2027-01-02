@@ -159,7 +159,7 @@ public sealed class StillWater : IDisposable
         var area = Rectangle.Intersect(new Rectangle(0, 0, world.Width, world.Height),
             new Rectangle((int)((x0 - camera.X - 16f) * scale), (int)((y0 - camera.Y - ReflectReach) * scale), (int)((x1 - x0 + 32f) * scale), (int)((y1 - y0 + ReflectReach + 16f) * scale)));
         if (area.Width <= 0 || area.Height <= 0) return;
-        var copy = hdr.Snapshot(batch, world, area);
+        var copy = hdr.Copy.Take(batch, world, area);
 
         var fx = _fx.Parameters;
         fx["MatrixTransform"]?.SetValue(toTarget * Matrix.CreateOrthographicOffCenter(0, world.Width, world.Height, 0, 0, -1));

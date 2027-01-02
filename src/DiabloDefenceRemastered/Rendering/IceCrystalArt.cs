@@ -65,7 +65,7 @@ public sealed class IceCrystalArt : IDisposable
 
     private IceCrystalArt(IceShardMesh mesh) => _mesh = mesh;
 
-    public static IceCrystalArt? TryLoad(GraphicsDevice device, IAppLog log) => IceShardMesh.TryLoad(device, log) is { } mesh ? new IceCrystalArt(mesh) : null;
+    public static IceCrystalArt? TryLoad(GraphicsDevice device, IAppLog log, SceneCopy copy) => IceShardMesh.TryLoad(device, log, copy) is { } mesh ? new IceCrystalArt(mesh) : null;
 
     private static bool IsBolt(Projectile p) => p.Def.Id is "pj_ice_bolt" or "pj_pilgrim_ice";
     public static bool IsTarget(Projectile p) => IsBolt(p) || p.Def.Id is "pj_ice_blast" or "pj_glacial_spike" or "pj_frozen_bolt" or "pj_frozen_orb";

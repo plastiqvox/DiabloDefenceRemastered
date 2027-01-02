@@ -195,7 +195,14 @@ internal sealed class GraveFleshArt : IDisposable
         for (var i = 0; i < fx.CorpseCount; i++)
         {
             ref readonly var c = ref fx.CorpseAt(i);
-            if (c.Enemy.Id != Gravedigger.Id || c.Vanish || c.Mark == DeathMark.Shatter) continue;
+            if (c.Enemy.Id != Gravedigger.Id) continue;
+            if (c.Vanish || c.Mark == DeathMark.Shatter)
+            {
+                // 사라지는 동안 마지막 모습을 그대로 쓴다(WorldRenderer.LastLook).
+                uint gone = c.Id.Key;
+                if (WorldRenderer.Fading(c, f.StageTick) && _lives.Find(l => l.Key == gone) is { Plate: not null } last) last.Seen = last.Drawn = true;
+                continue;
+            }
             float age = (f.StageTick - c.Tick + alpha) * World.Dt;
             int frame = GraveBody.Die.At(age);
             var life = Of(c.Id.Key, c.Facing);

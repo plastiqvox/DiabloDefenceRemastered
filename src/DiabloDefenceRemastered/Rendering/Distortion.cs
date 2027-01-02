@@ -32,7 +32,8 @@ public sealed class Distortion : IDisposable
 
     private readonly GraphicsDevice _device;
     private readonly Effect _effect;
-    private RenderTarget2D? _map, _copy;
+    private readonly SceneCopy _copy;
+    private RenderTarget2D? _map;
 
     internal static readonly BlendState Add = new()
     {
@@ -41,19 +42,20 @@ public sealed class Distortion : IDisposable
         AlphaBlendFunction = BlendFunction.Add, AlphaSourceBlend = Blend.One, AlphaDestinationBlend = Blend.One,
     };
 
-    private Distortion(GraphicsDevice device, Effect effect)
+    private Distortion(GraphicsDevice device, Effect effect, SceneCopy copy)
     {
         _device = device;
         _effect = effect;
+        _copy = copy;
     }
 
-    public static Distortion? TryLoad(GraphicsDevice device, IAppLog log)
+    public static Distortion? TryLoad(GraphicsDevice device, IAppLog log, SceneCopy copy)
     {
         try
         {
             var effect = new Effect(device, File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, "Shaders", "Distortion.mgfxo")));
             log.Info("DISTORTION shader=on");
-            return new Distortion(device, effect);
+            return new Distortion(device, effect, copy);
         }
         catch (Exception e)
         {
@@ -139,30 +141,19 @@ public sealed class Distortion : IDisposable
         if (!any) return;
 
         // 3. 사본을 비틀어 다시 그림
-        if (_copy is null || _copy.Width != world.Width || _copy.Height != world.Height)
-        {
-            _copy?.Dispose();
-            _copy = new RenderTarget2D(_device, world.Width, world.Height, false, world.Format, DepthFormat.None, 0, RenderTargetUsage.DiscardContents);
-        }
-        var full = new Rectangle(0, 0, world.Width, world.Height);
-        _device.SetRenderTarget(_copy);
-        batch.Begin(SpriteSortMode.Deferred, BlendState.Opaque, SamplerState.PointClamp);
-        batch.Draw(world, full, Color.White);
-        batch.End();
-        _device.SetRenderTarget(world);
+        var still = _copy.Take(batch, world);
         p["MatrixTransform"]?.SetValue(Matrix.CreateOrthographicOffCenter(0, world.Width, world.Height, 0, 0, -1));
         p["MaxUv"]?.SetValue(new XnaVector2(MaxPx / viewSize.X, MaxPx / viewSize.Y));
         p["DistortTexture"]?.SetValue(_map);
         _effect.CurrentTechnique = _effect.Techniques["Apply"];
         batch.Begin(SpriteSortMode.Immediate, BlendState.Opaque, SamplerState.LinearClamp, DepthStencilState.None, RasterizerState.CullNone, _effect);
-        batch.Draw(_copy, full, Color.White);
+        batch.Draw(still, still.Bounds, Color.White);
         batch.End();
     }
 
     public void Dispose()
     {
         _map?.Dispose();
-        _copy?.Dispose();
         _effect.Dispose();
     }
 }

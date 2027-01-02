@@ -208,7 +208,14 @@ internal sealed class MordenFleshArt : IDisposable
         {
             ref readonly var c = ref fx.CorpseAt(i);
             float age = (f.StageTick - c.Tick + alpha) * World.Dt;
-            if (c.Enemy.Id != Boss || c.Vanish || c.Mark == DeathMark.Shatter) continue;
+            if (c.Enemy.Id != Boss) continue;
+            if (c.Vanish || c.Mark == DeathMark.Shatter)
+            {
+                // 사라지는 동안 마지막 모습을 그대로 쓴다(WorldRenderer.LastLook).
+                uint gone = c.Id.Key;
+                if (WorldRenderer.Fading(c, f.StageTick) && _lives.Find(l => l.Key == gone) is { Plate: not null } last) last.Seen = last.Drawn = true;
+                continue;
+            }
             bool done = age > MordenBody.Die.Count * MordenBody.Die.Step + Rest;
             Show(c.Id.Key, MordenBody.Die.At(age), new(FacingMath.ToColumn(c.Facing, FleshMesh.Directions)), c.Pos, c.Scale, 0f, still: done, done);
         }
