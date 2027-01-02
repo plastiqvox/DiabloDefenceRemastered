@@ -95,6 +95,8 @@ public sealed class HeroSteps
         float linger = _linger;
         bool known = _last is not null;
         int rested = _rests;
+        // 채널은 멈춘 뒤에도 다음 주문을 쏠 때까지 거두는 중으로 온다. 다 거두고 걷는 몸에는 얹을 것이 없다
+        if (motion.Name is "walk" or "run" && cast?.Motion == HeroCast.Closing && !_closing && _last != "channel") cast = null;
         var shot = Choose(mesh, motion, frame, at, dir, cast, pos, dt, _extra, speed, left);
         bool turned = shot.Face != _faced;
         _rests = 0;
@@ -298,6 +300,8 @@ public sealed class HeroSteps
         {
             // 판의 시전 클립이 더 길게 남아 있으면 짚은 장에 머문다
             int step = (int)(_channel / off.Step);
+            // 지팡이를 세우는 장부터 상체도 다리를 따라 돈다. 내내 불 쏘던 쪽에 남기면 그 방향에서 안 보이는 얼굴과 어깨가 빠져 보인다
+            _linger = step switch { 0 => Behind, 1 => .3f, _ => .12f };
             if (step < off.Frames || casts) return off.First + Math.Min(step, off.Frames - 1);
         }
         _closing = false;

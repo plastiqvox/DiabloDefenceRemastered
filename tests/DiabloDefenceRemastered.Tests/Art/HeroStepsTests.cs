@@ -860,6 +860,52 @@ public class HeroStepsTests
         else Assert.Equal([idle.First], seen.Skip(off.Frames));
     }
 
+    /// <summary>인페르노를 멈추고 다른 쪽으로 걸으면 상체도 곧 걷는 쪽을 본다. 판에는 다음 주문을 쏠 때까지 인페르노가 남아 있는데,
+    /// 그동안 내내 불 쏘던 쪽으로 틀어 두면 걷는 쪽에서는 그리지 않는 얼굴과 어깨가 빠져 보인다.</summary>
+    /// <param name="stands">멈추고 나서 서 있다 걷는 틱.</param>
+    [Theory]
+    [InlineData(0)]
+    [InlineData(30)]
+    public void Channel_LetsTheShouldersFollowTheWalk(int stands)
+    {
+        var mesh = Mesh();
+        static Vector2 Way(int d) => new(MathF.Cos(d * MathF.PI / 4f), MathF.Sin(d * MathF.PI / 4f));
+        for (int from = 0; from < 8; from++)
+        {
+            var t = CombatKit.World(RealArtDefs.Defs);
+            CombatKit.ClearWeapons(t.World);
+            CombatKit.SetWeapon(t.World, 0, "inferno", 1);
+            t.Hero.Facing = Way(from);
+            t.Step();
+            var steps = new HeroSteps();
+            steps.Reset(FacingMath.ToColumn(t.Hero.Facing, 8));
+            float Play(Vector2 move, bool fires)
+            {
+                t.World.Command = new PlayerCommand(move, fires ? CommandButtons.Spell1 : CommandButtons.None);
+                t.Step();
+                var (name, facing) = Shown(t.Hero);
+                var motion = mesh.Find(name)!;
+                var pick = HeroBlend.Choose(t.Hero, t.Hero.Anim.Clip, facing, t.World.Tick, facing);
+                return steps.Show(mesh, motion, 1, name == "walk" ? t.Hero.Anim.Time / motion.Step : 0f, FacingMath.ToColumn(facing, 8), pick.Cast, t.Hero.Pos, World.Dt).Aim;
+            }
+            for (int to = 0; to < 8; to++)
+            {
+                t.Hero.Mana = t.Hero.Stats[StatKey.MaxMana];
+                for (int i = 0; i < 20; i++) Play(default, true);
+                Assert.True(t.Hero.ChannelSlot >= 0);
+                for (int i = 0; i < stands; i++) Play(default, false);
+                // 처음 나설 때와, 걷다가 다시 틀 때
+                foreach (int way in new[] { to, to + 2 })
+                    for (int i = 0; i < 40; i++)
+                    {
+                        float aim = Play(Way(way), false);
+                        if (i >= 20) Assert.True(aim == 0f, $"{from * 45}도로 쏘고 {way * 45}도로 걸은 지 {i}틱: 상체가 {aim * 180f / MathF.PI:F0}도 틀어져 있다");
+                    }
+                for (int i = 0; i < 20; i++) Play(default, false);
+            }
+        }
+    }
+
     /// <summary>채널을 멈추자마자 다른 주문을 쏘면 그 주문의 장으로 넘어간다.</summary>
     [Fact]
     public void Channel_GivesWayToTheNextSpell()
