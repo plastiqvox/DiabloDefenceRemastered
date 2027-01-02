@@ -1,4 +1,5 @@
 using DiabloDefenceRemastered.Core.Sim.Enemies;
+using DiabloDefenceRemastered.Core.Sim.Enemies.Parts;
 
 namespace DiabloDefenceRemastered.Core.Sim.Director;
 
@@ -13,6 +14,8 @@ public sealed class DirectorState
     public bool EventsClosed;
     /// <summary>일반 생성 누적기(마리).</summary>
     public float Accumulator;
+    /// <summary>생성 수를 모으는 동안 다음 무리를 뽑아 둔 구간.</summary>
+    internal SpawnIntervalDef? GroupInterval;
     public EnemyDef? NextDef;
     public int NextSize;
     /// <summary>일반 생성 무리 순번(방 체류 압박의 every_nth).</summary>
@@ -31,6 +34,8 @@ public sealed class DirectorState
     public readonly Queue<EscortEvent> StrongWait = new();
     /// <summary>강한 적이 살아 있던 마지막 틱.</summary>
     public int StrongTick = int.MinValue / 2;
+    /// <summary>이 방에서 일반 무리에 섞여 나온 강한 적의 종류. 처치해도 같은 종을 다시 뽑지 않는다.</summary>
+    internal readonly HashSet<string> StrongSpawned = new(StringComparer.Ordinal);
 }
 
 /// <summary>
@@ -61,7 +66,7 @@ public sealed class DirectorSystem : ISimSystem
     }
 
     /// <summary>강한 적 하나가 죽고 다음 하나가 나오기까지의 시간(초).</summary>
-    public const float StrongGap = 8f;
+    public const float StrongGap = 15f;
 
     private static bool StrongAlive(World world)
     {
@@ -72,7 +77,7 @@ public sealed class DirectorSystem : ISimSystem
 
     /// <summary>강한 적이 들어와도 되는가. 앞의 것이 살아 있거나 죽은 지 <see cref="StrongGap"/>초가 안 되었으면 거짓.</summary>
     internal static bool StrongFree(World world) =>
-        !StrongAlive(world) && world.Tick - world.DirectorState.StrongTick >= MathX.SecondsToTicks(StrongGap, World.Dt);
+        world.Tick - world.DirectorState.StrongTick >= MathX.SecondsToTicks(StrongGap, World.Dt) && !StrongAlive(world);
 
     public static int GraceTicks(World world) =>
         world.Defs.Rules.Rooms is { } r ? MathX.SecondsToTicks(r.Grace, World.Dt) : 0;
@@ -157,20 +162,19 @@ public sealed class DirectorSystem : ISimSystem
         return Math.Clamp((room.SurviveTicks - room.ClockTicks) / (float)window, 0f, 1f);
     }
 
-    /// <summary>강한 적이 살아 있는 동안 일반 적이 나오는 몫. 까다로운 상대의 몸짓이 무리에 묻히지 않게 한다.</summary>
-    public const float StrongCrowd = .6f;
-
-    private static float Crowd(World world) => StrongAlive(world) ? StrongCrowd : 1f;
-
     private static void Intervals(World world, DirectorState st)
     {
         if (CurrentInterval(world) is not { } interval || interval.Weights.Count == 0) return;
+        // 구간이 바뀌면 새 병종표로 뽑는다. 아직 쓰지 않은 생성 수는 이월한다.
+        if (st.GroupInterval is { } previous && !ReferenceEquals(previous, interval)) st.NextDef = null;
+        st.GroupInterval = interval;
         var rules = world.Defs.Rules.Spawn ?? new SpawnRulesDef();
         var taper = Taper(world);
         if (taper <= 0f) return;
         var maxAlive = world.Room is { } room ? (int)MathF.Round(interval.MaxAlive * room.AreaScale * taper) : interval.MaxAlive;
+        if (world.Defs.Rules.Caps is { } caps) maxAlive = Math.Min(maxAlive, caps.Enemies);
         var alive = SpawnGate.Alive(world);
-        st.Accumulator += interval.PerSecond * taper * Crowd(world) * World.Dt;
+        st.Accumulator += interval.PerSecond * taper * World.Dt;
         var hold = rules.AccumulatorHold > 0f ? rules.AccumulatorHold : 3f;
         if (alive >= maxAlive)
         {
@@ -181,12 +185,12 @@ public sealed class DirectorSystem : ISimSystem
         // (첫 플레이 관찰 "방 2 의 1:12 에 적이 없음" — RealSpawnGapTests 가 그 틈이 유예 뒤 첫머리뿐임을 보였다). 그 뒤는 누적기대로.
         if (world.Room is not null && st.Groups == 0)
         {
-            if (st.NextDef is null) PickGroup(world, st, interval);
+            if (st.NextDef is null) PickGroup(world, st, interval, maxAlive - alive);
             if (st.NextDef is not null) st.Accumulator = MathF.Max(st.Accumulator, st.NextSize);
         }
         for (var guard = 0; guard < 64; guard++)
         {
-            if (st.NextDef is null) PickGroup(world, st, interval);
+            if (st.NextDef is null) PickGroup(world, st, interval, maxAlive - alive);
             if (st.NextDef is not { } def)
             {
                 // 모든 후보가 상한에 닿아도 다음 구간에 한꺼번에 쏟아지지 않도록 한다.
@@ -195,17 +199,32 @@ public sealed class DirectorSystem : ISimSystem
             }
             if (st.Accumulator < st.NextSize || alive >= maxAlive) break;
             // 무리를 뽑은 뒤 실제 생성 전까지 이벤트나 소환으로 같은 종이 늘 수 있다.
-            var size = Math.Min(st.NextSize, Remaining(world, def));
+            var size = Math.Min(st.NextSize, Remaining(world, def, maxAlive - alive));
             st.NextDef = null;
             if (size == 0) continue;
             var made = SpawnGroup(world, st, def, Math.Min(size, maxAlive - alive));
             st.Accumulator -= size;
-            alive += made;
+            if (made > 0 && def.Strong)
+            {
+                st.StrongSpawned.Add(def.Id);
+                st.StrongTick = world.Tick;
+                alive = SpawnGate.Alive(world);   // 대장이 데려온 부하 셋도 동시 상한에 포함한다.
+            }
+            else alive += made;
         }
     }
 
-    private static int Remaining(World world, EnemyDef def)
+    private static int Remaining(World world, EnemyDef def, int slots)
     {
+        if (def.Strong)
+        {
+            // 방 입장 직후와 끝의 정리 구간은 피한다. 뽑은 뒤 자리가 막히면 다른 무리를 뽑는다.
+            if (world.Room is not { Plan.Kind: RoomKind.Normal } room ||
+                room.ClockTicks < MathX.SecondsToTicks(RoomEvents.StrongEarliest.Seconds, World.Dt) || Taper(world) < 1f ||
+                world.DirectorState.StrongSpawned.Contains(def.Id) || !StrongFree(world)) return 0;
+            if (def.Id == Captain.Id && slots < 1 + Captain.Chains) return 0;
+            return 1;
+        }
         if (def.IntervalLimit is not { } limit) return int.MaxValue;
         int alive = 0;
         foreach (var enemy in world.Enemies.Items)
@@ -213,18 +232,18 @@ public sealed class DirectorSystem : ISimSystem
         return Math.Max(0, limit - alive);
     }
 
-    private static void PickGroup(World world, DirectorState st, SpawnIntervalDef interval)
+    private static void PickGroup(World world, DirectorState st, SpawnIntervalDef interval, int slots)
     {
         var rng = world.Rng.Spawn;
         var sum = 0f;
         foreach (var w in interval.Weights)
-            if (w.Ref.IsBound && Remaining(world, w.Ref.Def) > 0) sum += w.Weight;
+            if (w.Ref.IsBound && Remaining(world, w.Ref.Def, slots) > 0) sum += w.Weight;
         if (sum <= 0f) return;
         var x = rng.NextFloat() * sum;
         EnemyDef? pick = null;
         foreach (var w in interval.Weights)
         {
-            if (!w.Ref.IsBound || w.Weight <= 0f || Remaining(world, w.Ref.Def) == 0) continue;
+            if (!w.Ref.IsBound || w.Weight <= 0f || Remaining(world, w.Ref.Def, slots) == 0) continue;
             pick = w.Ref.Def;
             x -= w.Weight;
             if (x < 0f) break;
@@ -241,7 +260,8 @@ public sealed class DirectorSystem : ISimSystem
         if (size <= 0) return 0;
         st.Groups++;
         var r = EnemyFactory.BodyRadius(world, def, EnemyRank.Normal);
-        if (TryPressure(world, st, def, size, r, out var pressured)) return pressured;
+        // 갈고리와 사슬을 피할 거리가 필요하다. 막다른 방 안에 바로 놓지 않는다.
+        if (!def.Strong && TryPressure(world, st, def, size, r, out var pressured)) return pressured;
 
         st.BandSpawns++;
         if (DirectorSpawns.TryBandPoint(world, r, out var center))
@@ -261,6 +281,7 @@ public sealed class DirectorSystem : ISimSystem
         st.EntryFallbacks++;
         if (DirectorSpawns.FarEntry(world) is not { } entry) return 0;
         var list = DirectorSpawns.AtEntry(world, def, EnemyRank.Normal, [], entry, size, SpawnSource.Interval);
+        if (def.Id == Captain.Id && list.Count > 0) Captain.Call(world, list[0]);
         st.IntervalSpawned += list.Count;
         return list.Count;
     }

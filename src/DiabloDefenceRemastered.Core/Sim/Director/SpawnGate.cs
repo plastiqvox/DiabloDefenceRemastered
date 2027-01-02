@@ -55,7 +55,7 @@ public static class SpawnGate
             var best = -1f;
             foreach (var e in world.Enemies.Items)
             {
-                if (!e.IsAlive || e.Source != SpawnSource.Interval || e.Def.Rank != DefRank.Normal || view.Contains(e.Pos)) continue;
+                if (!e.IsAlive || e.Source != SpawnSource.Interval || e.Def.Rank != DefRank.Normal || e.Def.Strong || view.Contains(e.Pos)) continue;
                 var d = Vector2.DistanceSquared(e.Pos, hero);
                 if (d > best) { best = d; far = e; }
             }

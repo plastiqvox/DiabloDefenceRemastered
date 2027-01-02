@@ -10,7 +10,7 @@
         { "pickup": "healing_potion", "chance": 0.003 },
         { "pickup": "mana_potion", "chance": 0.003 },
         { "pickup": "magnet_rune", "chance": 0.001 } ] },
-    // 강한 적(해골 대장, 무덤지기). 상자는 절반이 주고, 바로 앞의 강한 적이 안 줬으면 반드시 준다. 이셀라의 방에 가기 전에 적어도 하나는 받는다.
+    // 강한 적(해골 대장, 무덤지기). 상자는 절반이 주고, 바로 앞의 강한 적이 안 줬으면 반드시 준다. 만나는 횟수는 판마다 다르다.
     { "id": "dt_strong", "entries": [
         { "pickup": "elite_chest", "chance": 0.50, "value": [1, 1], "sure_after": 1 },
         { "pickup": "gold", "chance": 1.0, "value": [10, 30] },

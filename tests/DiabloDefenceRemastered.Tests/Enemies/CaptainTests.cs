@@ -184,7 +184,7 @@ public sealed class CaptainTests
         s.Born = t.World.Tick + 600;
         Assert.Equal(3, s.Count);
         Assert.Equal(1, s.Jaws);
-        Assert.All(Men(t), m => Assert.Equal((e.Id, 45f), (m.Summoner, MathF.Round(m.MaxHp * 720f / e.MaxHp))));
+        Assert.All(Men(t), m => Assert.Equal((e.Id, MathF.Round(e.MaxHp * 18f / 100f)), (m.Summoner, m.MaxHp)));
         e.Pos += new Vector2(0, 300);
         t.Step(2);
         Assert.All(Men(t), m => Assert.InRange(Gravedigger.Ground(m.Pos - e.Pos).Length(), 0f, Captain.ChainLength + 1f));
@@ -377,10 +377,11 @@ public sealed class CaptainTests
         StepUntil(t, () => e.Action.Hit);
         Assert.Equal(Life, t.Hero.Hp);
         Assert.True(Captain.Exposed(e));
-        float open = Hurt(t, e, 100f);
+        // 두 번 맞아도 절반에서 피해가 잘리지 않도록 작은 타격으로 배율을 잰다.
+        float open = Hurt(t, e, 10f);
         StepUntil(t, () => !e.Action.Active);
         Assert.False(Captain.Exposed(e));
-        float closed = Hurt(t, e, 100f);
+        float closed = Hurt(t, e, 10f);
         Assert.InRange((open + e.Armor) / (closed + e.Armor), 2.45f, 2.55f);
     }
 
@@ -564,7 +565,7 @@ public sealed class CaptainTests
         t.PlaceHero(s.Throws[2].Land);
         To(t, e, 2.3f);
         Assert.Equal(Life - 12f, t.Hero.Hp);
-        Assert.InRange(Hurt(t, e, 100f), 200f, 260f);
+        Assert.InRange(Hurt(t, e, 10f), 23f, 25f);
     }
 
     [Theory]
@@ -995,8 +996,8 @@ public sealed class CaptainTests
         Assert.Equal(Life, t.Hero.Hp);
         t.Step(30);
         Assert.InRange(t.Hero.Pos.X - e.Pos.X, 175f, 190f);
-        float drawn = Hurt(t, e, 100f);
-        Assert.InRange(drawn, 95f, 100f);       // 뽑는 동안은 1배
+        float drawn = Hurt(t, e, 20f);
+        Assert.InRange(drawn, 19f, 20f);       // 뽑는 동안은 1배
         t.PlaceHero(e.Pos + new Vector2(90, 0));
         StepUntil(t, () => s.Late);
         t.Step(2);
@@ -1299,7 +1300,7 @@ public sealed class CaptainTests
     // ── 나오는 때와 떨구는 것 ───────────────────────────────
 
     [Fact]
-    public void Strong_enemies_come_one_at_a_time_eight_seconds_apart()
+    public void Scripted_escorts_also_observe_the_shared_strong_enemy_gap()
     {
         var t = new TestWorldBuilder().WithDefs(RealArtDefs.Defs).WithModules(FakeArena.Modules(weapons: false)).Build();
         var w = t.World;
@@ -1320,7 +1321,7 @@ public sealed class CaptainTests
         t.Step(200);
         Assert.Same(captain, Strong());
         (captain.Hp, captain.Dead, captain.KillCause) = (0f, true, KillCause.Damage);
-        t.Step(470);
+        t.Step(MathX.SecondsToTicks(DirectorSystem.StrongGap, World.Dt) - 10);
         Assert.Null(Strong());
         t.Step(20);
         Assert.True(Gravedigger.Is(Strong()!));
@@ -1346,17 +1347,17 @@ public sealed class CaptainTests
     }
 
     [Fact]
-    public void Rooms_four_six_and_eight_hold_the_strong_ones()
+    public void Captain_joins_normal_groups_in_four_six_and_eight_without_an_escort_event()
     {
         var stage = RealArtDefs.Defs.Stages.Get("stage_cathedral");
-        var strong = stage.Events.Where(e => e.Params is EscortEventParams { Enemy.Def.Strong: true })
-            .Select(e => (((EscortEventParams)e.Params!).Enemy.Id, e.At!.Value.Seconds)).ToArray();
-        Assert.Equal([(Captain.Id, 255f), (Gravedigger.Id, 395f), (Captain.Id, 530f), (Gravedigger.Id, 578f)], strong);
-        string[] held = [Captain.Id, Captain.ThrallId, Gravedigger.Id];
-        Assert.DoesNotContain(stage.SpawnIntervals, i => i.Weights.Any(w => held.Contains(w.Ref.Id)));
-        // 4번 방 1.49배, 8번 방 2.4배.
-        float Mul(int room) => DamageMath.RoomMul(stage.Scaling!.Hp, stage.Scaling.RoomHp, room);
-        var last = (EscortEventParams)stage.Events.Last(e => e.Params is EscortEventParams { Enemy.Id: Captain.Id }).Params!;
-        Assert.Equal((1.49f, 2.40f), (MathF.Round(Mul(3), 2), MathF.Round(Mul(7) * last.HpScale, 2)));
+        Assert.DoesNotContain(stage.Events, e => e.Params is EscortEventParams { Enemy.Def.Strong: true });
+        Assert.DoesNotContain(stage.SpawnIntervals, i => i.Weights.Any(w => w.Ref.Id == Captain.ThrallId));
+        foreach (var iv in stage.SpawnIntervals)
+        {
+            var room = stage.Rooms.Last(r => r.From.Seconds <= iv.From!.Value.Seconds);
+            Assert.Equal(room.Number is 4 or 6 or 8, iv.Weights.Any(w => w.Ref.Id == Captain.Id && w.Weight > 0));
+            float strong = iv.Weights.Where(w => w.Ref.Def.Strong).Sum(w => w.Weight);
+            Assert.Equal(room.Number switch { 4 => 8f, 6 or 8 => 10f, _ => 0f }, strong);
+        }
     }
 }

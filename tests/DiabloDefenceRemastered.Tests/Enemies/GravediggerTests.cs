@@ -839,15 +839,16 @@ public sealed class GravediggerTests
     }
 
     [Fact]
-    public void Enters_rooms_six_and_eight_once_each_and_never_from_the_crowd()
+    public void Joins_normal_groups_only_in_rooms_six_and_eight()
     {
         var stage = RealArtDefs.Defs.Stages.Get("stage_cathedral");
-        Assert.DoesNotContain(stage.SpawnIntervals, i => i.Weights.Any(w => w.Ref.Id == Gravedigger.Id));
-        Assert.All(stage.SpawnIntervals, i => Assert.Equal(100f, i.Weights.Sum(w => w.Weight)));
-        var at = stage.Events.Where(e => e.Params is EscortEventParams v && v.Enemy.Id == Gravedigger.Id).Select(e => e.At!.Value.Seconds).ToArray();
-        Assert.Equal(2, at.Length);
-        Assert.InRange(at[0], stage.Rooms[5].From.Seconds, stage.Rooms[6].From.Seconds);
-        Assert.InRange(at[1], stage.Rooms[7].From.Seconds, stage.Rooms[8].From.Seconds);
+        Assert.DoesNotContain(stage.Events, e => e.Params is EscortEventParams { Enemy.Id: Gravedigger.Id });
+        foreach (var iv in stage.SpawnIntervals)
+        {
+            Assert.Equal(100f, iv.Weights.Sum(w => w.Weight));
+            var room = stage.Rooms.Last(r => r.From.Seconds <= iv.From!.Value.Seconds);
+            Assert.Equal(room.Number is 6 or 8, iv.Weights.Any(w => w.Ref.Id == Gravedigger.Id && w.Weight > 0));
+        }
     }
 
     [Theory]

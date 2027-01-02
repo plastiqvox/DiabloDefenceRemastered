@@ -1,5 +1,7 @@
 using DiabloDefenceRemastered.Core.Sim.Director;
 using DiabloDefenceRemastered.Core.Sim.Enemies;
+using DiabloDefenceRemastered.Core.Sim.Enemies.Parts;
+using DiabloDefenceRemastered.Tests.Art;
 using DiabloDefenceRemastered.Tests.Sim;
 using SimWorld = DiabloDefenceRemastered.Core.Sim.World;
 using static DiabloDefenceRemastered.Tests.Enemies.Wp4Defs;
@@ -38,6 +40,127 @@ public sealed class DirectorTests(ITestOutputHelper output)
         output.WriteLine($"0:00–1:00 {first} (기대 120), 1:00–2:00 {second} (기대 210), 입구 대체 {t.World.DirectorState.EntryFallbacks}/{t.World.DirectorState.BandSpawns}");
         Assert.InRange(first, 117, 123);
         Assert.InRange(second, 207, 213);
+    }
+
+    [Fact]
+    public void Interval_change_redraws_the_pending_group_but_keeps_accumulated_spawns()
+    {
+        var old = Enemy("first_wave") with { SpawnGroup = [3, 3] };
+        var next = Enemy("second_wave") with { SpawnGroup = [1, 1] };
+        var first = Interval(0f, 2f, 1f, 10) with { Weights = [new(DefRef<EnemyDef>.To(old), 1f)] };
+        var second = Interval(2f, 6f, 1f, 10) with { Weights = [new(DefRef<EnemyDef>.To(next), 1f)] };
+        var defs = Defs([old, next], map => TestDefs.Stage(map) with { SpawnIntervals = [first, second] });
+        var w = new TestWorldBuilder().WithDefs(defs).Build().World;
+        var director = new DirectorSystem();
+        w.DirectorState.Accumulator = 1.25f;
+        director.Tick(w);
+        Assert.Equal(old.Id, w.DirectorState.NextDef?.Id);
+        w.Tick = 2 * SimWorld.TicksPerSecond;
+        director.Tick(w);
+        Assert.Equal(next.Id, Assert.Single(w.Enemies.Items.ToArray()).Def.Id);
+        Assert.Equal(.25f + 2 * SimWorld.Dt, w.DirectorState.Accumulator, .001f);
+    }
+
+    [Fact]
+    public void Cathedral_separates_charge_and_explosion_waves_and_keeps_rings_clear()
+    {
+        var defs = RealArtDefs.Defs;
+        var stage = defs.Stages.Get("stage_cathedral");
+        Assert.Equal(4, defs.Enemies.Get("ghoul").IntervalLimit);
+        Assert.Equal(5, defs.Enemies.Get("burning_dead").IntervalLimit);
+        foreach (var iv in stage.SpawnIntervals)
+        {
+            var room = stage.Rooms.Last(r => r.From.Seconds <= iv.From!.Value.Seconds);
+            var ranged = iv.Weights.Count(w => w.Weight > 0 && w.Ref.Id is "skeleton_archer" or "mourning_bride");
+            var rushing = iv.Weights.Count(w => w.Weight > 0 && w.Ref.Id is "ghoul" or "burning_dead");
+            Assert.InRange(ranged, 0, 1);
+            Assert.InRange(rushing, 0, 1);
+            if (room.Number != 8) Assert.InRange(ranged + rushing, 0, 1);
+        }
+        foreach (var room in stage.Rooms.Where(r => r.Kind == RoomKind.Elite))
+        {
+            var last = stage.SpawnIntervals.Single(iv => iv.To == room.To);
+            Assert.All(last.Weights, w => Assert.True(w.Ref.Id is "skeleton" or "skeleton_guard" or "zombie"));
+        }
+        foreach (var ring in stage.Events.Where(e => e.Params is RingParams))
+        {
+            var at = ring.At!.Value.Seconds;
+            var iv = stage.SpawnIntervals.Single(x => x.From!.Value.Seconds <= at && at < x.To!.Value.Seconds);
+            Assert.All(iv.Weights, w => Assert.True(w.Ref.Def.Strong || w.Ref.Id is "skeleton" or "skeleton_guard" or "zombie"));
+        }
+    }
+
+    [Fact]
+    public void Strong_groups_share_a_gap_and_each_kind_can_appear_only_once_per_room()
+    {
+        var a = Enemy("rare_a") with { Strong = true, SpawnGroup = [1, 1] };
+        var b = Enemy("rare_b") with { Strong = true, SpawnGroup = [1, 1] };
+        var iv = Interval(0f, 60f, 1f, 10) with
+        {
+            Weights = [new(DefRef<EnemyDef>.To(a), 1f), new(DefRef<EnemyDef>.To(b), 1f)]
+        };
+        var defs = Defs([a, b], map => TestDefs.Stage(map) with { SpawnIntervals = [iv] });
+        var w = new TestWorldBuilder().WithDefs(defs).WithRoom(RoomPhase.Survive, 19 * 60).Build().World;
+        var director = new DirectorSystem();
+        director.Tick(w);
+        Assert.Empty(w.Enemies.Items.ToArray());
+
+        w.Room!.ClockTicks = 20 * 60;
+        w.DirectorState.Accumulator = 3;
+        director.Tick(w);
+        var first = Assert.Single(w.Enemies.Items.ToArray());
+        Assert.Equal(SpawnSource.Interval, first.Source);
+        Assert.Equal(0, SpawnGate.Cull(w, 1));
+        w.Tick += 10 * 60;
+        director.Tick(w);
+        Assert.Equal(1, SpawnGate.Alive(w));
+        first.Removed = true;
+        w.Tick += 15 * 60 - 1;
+        director.Tick(w);
+        Assert.Equal(0, SpawnGate.Alive(w));
+        w.Tick++;
+        director.Tick(w);
+        var second = Assert.Single(w.Enemies.Items.ToArray(), e => e.IsAlive);
+        Assert.NotEqual(first.Def.Id, second.Def.Id);
+        second.Removed = true;
+        w.Tick += 16 * 60;
+        director.Tick(w);
+        Assert.Equal(0, SpawnGate.Alive(w));
+    }
+
+    [Theory]
+    [InlineData(6, 35, true)]
+    [InlineData(6, 35, false, 3)]   // 부하까지 네 자리가 필요하다.
+    [InlineData(6, 19, false)]
+    [InlineData(6, 71, false)]
+    [InlineData(7, 35, false)]
+    public void Pending_captain_rechecks_the_room_and_brings_three_thralls(int number, int seconds, bool allowed, int? slots = null)
+    {
+        var defs = RealArtDefs.Defs;
+        var room = defs.Stages.Get("stage_cathedral").Rooms[number - 1];
+        var t = new TestWorldBuilder().WithDefs(defs).WithRoom(RoomPhase.Survive, seconds * 60, room).Build();
+        var w = t.World;
+        if (slots is { } free)
+        {
+            int fill = DirectorSystem.CurrentInterval(w)!.MaxAlive - free;
+            for (int i = 0; i < fill; i++) Spawn(t, "skeleton", w.Hero.Pos + new Vector2(100, 0));
+        }
+        w.DirectorState.NextDef = defs.Enemies.Get(Captain.Id);
+        w.DirectorState.NextSize = 1;
+        w.DirectorState.Accumulator = 3;
+        new DirectorSystem().Tick(w);
+        var enemies = w.Enemies.Items.ToArray();
+        Assert.True(w.DirectorState.IntervalSpawned > 0);
+        Assert.True(enemies.Length <= DirectorSystem.CurrentInterval(w)!.MaxAlive);
+        if (!allowed)
+        {
+            Assert.DoesNotContain(enemies, e => e.Def.Strong || Captain.IsThrall(e));
+            return;
+        }
+        var captain = Assert.Single(enemies, Captain.Is);
+        Assert.Equal(SpawnSource.Interval, captain.Source);
+        Assert.Equal(Captain.Chains, enemies.Count(e => Captain.IsThrall(e) && e.Summoner == captain.Id));
+        Assert.Empty(w.BossBars);
     }
 
     [Fact]
