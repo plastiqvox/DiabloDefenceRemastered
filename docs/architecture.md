@@ -156,6 +156,8 @@ DiabloDefenceRemastered/
 
 - **Assets**: 게임 csproj 가 `$(DdrAssetDir)\**\*`(README.md·`d1\.cache\**`·`d1\import.log` 제외)를 출력 폴더 `Assets\` 로 폴더 그대로 복사한다(`PreserveNewest`).
   `DdrAssetDir` 기본 = 프로젝트의 `Assets`(WP1 이 둔 속성), `SkipAssetCheck` 기본 `false`.
+  - 아무 적·주인공도 안 쓰는 옛 리마스터 그림(주인공 아홉 벌과 `zombie`·`skelaxe`·`skelbow`·`skelsd`·`sking`, 765MB)은 csproj 의 `UnusedArt` 로 뺀다. 원본은 자원 폴더에 그대로 있다.
+    리마스터 그림이 없으면 오류 없이 `d1\` 의 원작 1배 그림으로 읽히므로, 적이나 주인공이 이 그림을 다시 쓰면 `UnusedArtTests` 가 실패한다.
   - 빌드 전 대상 `CheckAssets` 가 `$(DdrAssetDir)\d1\manifest.json` 또는 `$(DdrAssetDir)\TITLE.png` 가 없으면
     `error DDR0001: 자원이 없다. tools\import-all.ps1 -Diabdat <diabdat.mpq> -Exe <DiabloDefence.exe> 로 채운다 (README 참고)` 로 멈춘다.
     v0.2 의 확인 파일 `Dungeon1.png` 는 더 쓰지 않는다(계약 변경, WP1b). `-p:SkipAssetCheck=true` 로 건너뛸 수 있다(CI).

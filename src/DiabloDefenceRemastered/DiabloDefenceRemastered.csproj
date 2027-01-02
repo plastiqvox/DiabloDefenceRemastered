@@ -19,6 +19,9 @@
     <SkipAssetCheck Condition="'$(SkipAssetCheck)' == ''">false</SkipAssetCheck>
     <!-- 가져오기 표(WP0 소유). 시작 검사가 출력 ImportTable\ 의 해시를 manifest 의 표 해시와 비교한다 -->
     <DdrImportTableDir>$(MSBuildProjectDirectory)\..\..\tools\DiabloAssetImporter\Table</DdrImportTableDir>
+    <!-- 아무 적·주인공도 안 쓰는 옛 리마스터 그림(765MB). 원본은 자원 폴더에 두고 출력에서만 뺀다.
+         빠진 그림은 오류 없이 d1\ 의 원작 1배 그림으로 읽히므로, 다시 쓰게 되면 여기서 먼저 지운다(UnusedArtTests 가 잡는다) -->
+    <UnusedArt>$(DdrAssetDir)\remaster\d1\hero\**;$(DdrAssetDir)\remaster\d1\monsters\zombie*;$(DdrAssetDir)\remaster\d1\monsters\skelaxe*;$(DdrAssetDir)\remaster\d1\monsters\skelbow*;$(DdrAssetDir)\remaster\d1\monsters\skelsd*;$(DdrAssetDir)\remaster\d1\monsters\sking*</UnusedArt>
   </PropertyGroup>
 
   <ItemGroup>
@@ -63,7 +66,7 @@
   <ItemGroup>
     <None Remove="Assets\**" />
     <None Include="$(DdrAssetDir)\**\*"
-          Exclude="$(DdrAssetDir)\README.md;$(DdrAssetDir)\d1\.cache\**;$(DdrAssetDir)\d1\import.log;$(DdrAssetDir)\d1\sound\music\dintro.wav;$(DdrAssetDir)\d1\sound\music\dlvla.wav"
+          Exclude="$(DdrAssetDir)\README.md;$(DdrAssetDir)\d1\.cache\**;$(DdrAssetDir)\d1\import.log;$(DdrAssetDir)\d1\sound\music\dintro.wav;$(DdrAssetDir)\d1\sound\music\dlvla.wav;$(UnusedArt)"
           Link="Assets\%(RecursiveDir)%(Filename)%(Extension)"
           CopyToOutputDirectory="PreserveNewest" />
     <!-- 직접 만든 자원(원작 아님 — 저장소에 올림, 2026-11-19): OwnAssets\ → 출력 Assets\own\. -->
