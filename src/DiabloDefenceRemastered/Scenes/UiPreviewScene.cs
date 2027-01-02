@@ -125,6 +125,8 @@ public sealed class UiPreviewScene(AppServices app) : IScene
         hero.PotionSlotsLevel = 0;
         hero.PotionSpeedLevel = 0;
         hero.Gold = 0;
+        w.RunStats.Kills = 0;
+        w.RunStats.Shards = 0;
         Array.Clear(hero.Equipment);
         // 스태미나: 기본 가득, 쪽마다 아래에서 바꿈
         hero.Stats.Clear();
@@ -148,6 +150,8 @@ public sealed class UiPreviewScene(AppServices app) : IScene
                 hero.Hp = 48f;
                 hero.Potions = 2;
                 hero.Gold = 1240;
+                w.RunStats.Kills = 1354;
+                w.RunStats.Shards = 35;
                 FullEquipment(hero);
                 hero.Stamina *= 0.5f;
                 break;

@@ -128,21 +128,12 @@ public sealed class MenuList
             var item = _items[i];
             var r = ItemRect(i);
             var font = item.TextSize ?? TextSize;
-            var size = c.MeasureText(item.Label, font);
-            var pos = r.Center - size / 2f;
             var color = !item.Enabled ? Theme.Grey : i == Focus ? Theme.Focus : Theme.Text;
+            var y = r.Center.Y - Ui.TextCenter(c, font);
+            var width = Ui.Hint(c, item.Label, 0, y, font, color, draw: false);
             if (i == Focus && item.Enabled)
-            {
-                c.Fill(r, Theme.DarkRed, 0.32f * alpha);
-                Ui.Rule(c, r.X0, r.X1, r.Y0, Theme.Brass, alpha);
-                Ui.Rule(c, r.X0, r.X1, r.Y1, Theme.Brass, alpha);
-                if (size.X < r.Width - 32f)
-                {
-                    Ui.Stud(c, r.X0 + 9, r.Center.Y, Theme.Focus, alpha);
-                    Ui.Stud(c, r.X1 - 9, r.Center.Y, Theme.Focus, alpha);
-                }
-            }
-            c.Text(item.Label, pos, font, color, alpha);
+                Ui.MenuFocus(c, r, width, alpha);
+            Ui.Hint(c, item.Label, r.Center.X - width / 2, y, font, color, alpha);
         }
     }
 }
@@ -191,6 +182,41 @@ public static class Ui
         }
     }
 
+    internal static void MenuFocus(UiCanvas c, RectF row, float textWidth, float alpha = 1f)
+    {
+        if (c.Primitives is not { } prim) return;
+        float x = row.Center.X, y = row.Center.Y;
+        var offset = textWidth * .5f + 15;
+        var radius = MathF.Min(offset + 43, row.Width * .5f);
+        var light = prim.Light;
+        c.Texture(light, new RectI(0, 0, light.Width, light.Height), new RectF(x - radius, row.Y0, x + radius, row.Y1),
+            new Rgb(146, 42, 18), .53f * alpha);
+        if (offset + 6 > radius) return;
+        FadingLines(c, x, y, offset, radius, alpha);
+        Jewel(c, x - offset, y, alpha);
+        Jewel(c, x + offset, y, alpha);
+    }
+
+    internal static void Jewel(UiCanvas c, float x, float y, float alpha = 1f)
+    {
+        if (c.Primitives?.Diamond is not { } diamond) return;
+        var source = new RectI(0, 0, diamond.Width, diamond.Height);
+        c.Texture(diamond, source, new RectF(x - 5, y - 3, x + 5, y + 3), Theme.PaleGold, alpha);
+        c.Texture(diamond, source, new RectF(x - 3.5f, y - 2, x + 3.5f, y + 2), new Rgb(59, 27, 15), alpha);
+        c.Texture(diamond, source, new RectF(x - 1.5f, y - 1, x + 1.5f, y + 1), Theme.Focus, alpha);
+    }
+
+    // 빛의 가운데 한 줄을 반씩 써서 바깥으로 갈수록 옅어지는 황동 선을 만든다.
+    internal static void FadingLines(UiCanvas c, float x, float y, float inner, float outer, float alpha = 1f)
+    {
+        if (c.Primitives?.Light is not { } light) return;
+        const int mid = Primitives.LightSize / 2;
+        y = MathF.Round(y * c.Scale) / c.Scale;
+        var bottom = y + 1f / c.Scale;
+        c.Texture(light, new RectI(0, mid, mid, mid + 1), new RectF(x - outer, y, x - inner, bottom), Theme.Brass, .84f * alpha);
+        c.Texture(light, new RectI(mid, mid, 2 * mid, mid + 1), new RectF(x + inner, y, x + outer, bottom), Theme.Brass, .84f * alpha);
+    }
+
     public static void CardFrame(UiCanvas c, RectF r, Rgb band, bool focused, float alpha = 1f)
     {
         Panel(c, r, .92f * alpha);
@@ -221,27 +247,28 @@ public static class Ui
         c.Text(text, new Vector2(centerX - s.X / 2, y), size, color, alpha);
     }
 
-    /// <summary>
-    /// 키 모양 버튼 안내(2026-11-15 사용자 결정 "콘솔 게임들처럼 화면에 표시"): 그림자 → 어두운 키 바탕 → 위 밝은 줄 → 금빛 테 → 가운데 글자.
-    /// </summary>
-    public static void Keycap(UiCanvas c, RectF r, string key, float alpha = 1f)
+    // 함렛 글꼴의 위쪽 여백까지 포함해 글자의 시각적 중심을 맞춘다.
+    internal static float TextCenter(UiCanvas c, float size) => c.MeasureText("가", size).Y * .5f + size * .125f;
+
+    internal static void KeyLabel(UiCanvas c, string key, Vector2 center, float size, float alpha = 1f, Rgb? tint = null)
     {
-        c.Fill(new RectF(r.X0, r.Y0 + 2, r.X1, r.Y1 + 2), Theme.Black, 0.55f * alpha);
-        c.Fill(r, new Rgb(36, 30, 24), 0.95f * alpha);
-        c.Fill(new RectF(r.X0 + 1, r.Y0 + 1, r.X1 - 1, r.Y0 + 2), new Rgb(130, 108, 72), alpha);
-        Outline(c, r, Theme.Brass, alpha);
-        var size = r.Height * 0.7f;
-        var s = c.MeasureText(key, size);
-        c.Text(key, new Vector2(r.Center.X - s.X / 2, r.Center.Y - s.Y / 2), size, Theme.Text, alpha);
+        var pos = center - c.MeasureText(key, size) * .5f - Vector2.UnitY * (size * .125f);
+        c.Text(key, pos + Vector2.UnitY, size, Theme.Black, .95f * alpha);
+        c.Text(key, pos, size, tint ?? Theme.PaleGold, alpha);
     }
 
     /// <summary>
-    /// 키 안내 글(2026-11-28 UI 리뷰 "키 표시가 대괄호·키캡·화살표 셋으로 갈림"): 글 안의 <c>[키]</c> 를 키캡(<see cref="Keycap"/>)으로 그리고 나머지는 글자로 —
-    /// 문구는 그대로 <c>"[R] 다시 뽑기 (3)"</c> 꼴로 쓰면 된다. <paramref name="x"/> = 왼쪽 끝, <paramref name="y"/> = 글자 위. 그린 너비를 돌려준다.
+    /// <c>[키]</c>는 금색으로, 동작 뒤 공백 세 칸 이상은 가는 구분선으로 그린다.
+    /// <paramref name="x"/> = 왼쪽 끝, <paramref name="y"/> = 글자 위. 그린 너비를 돌려준다.
     /// </summary>
     public static float Hint(UiCanvas c, string text, float x, float y, float size, Rgb color, float alpha = 1f, bool draw = true)
     {
-        var cap = size + 4f;
+        if (!text.Contains('['))
+        {
+            if (draw) c.Text(text, new Vector2(x, y), size, color, alpha);
+            return c.MeasureText(text, size).X;
+        }
+        var centerY = y + TextCenter(c, size);
         var start = x;
         var i = 0;
         while (i < text.Length)
@@ -251,15 +278,37 @@ public static class Ui
             var plainEnd = close > open + 1 ? open : text.Length;
             if (plainEnd > i)
             {
-                var plain = text[i..plainEnd];
-                if (draw) c.Text(plain, new Vector2(x, y), size, color, alpha);
-                x += c.MeasureText(plain, size).X;
+                var raw = text.AsSpan(i, plainEnd - i);
+                var plain = raw.Trim();
+                if (plain.IsEmpty) x += size * .24f; // [↑] [↓]
+                else
+                {
+                    if (i > 0) x += size * .46f;
+                    var label = plain.ToString();
+                    if (draw)
+                    {
+                        c.Text(label, new Vector2(x, y + 1), size, Theme.Black, .8f * alpha);
+                        c.Text(label, new Vector2(x, y), size, color, alpha);
+                    }
+                    x += c.MeasureText(label, size).X;
+                    if (plainEnd < text.Length && raw.EndsWith("   ", StringComparison.Ordinal))
+                    {
+                        x += size;
+                        if (draw)
+                        {
+                            var left = MathF.Round(x * c.Scale) / c.Scale;
+                            c.Fill(new RectF(left, centerY - size * .38f, left + 1f / c.Scale, centerY + size * .38f), Theme.Brass, .55f * alpha);
+                        }
+                        x += size;
+                    }
+                    else if (plainEnd < text.Length) x += size * .46f;
+                }
             }
             if (plainEnd == text.Length) break;
             var key = text[(open + 1)..close];
-            var w = MathF.Max(cap, c.MeasureText(key, cap * 0.7f).X + 8f);
-            var top = y + (c.MeasureText("가", size).Y - cap) * 0.5f;
-            if (draw) Keycap(c, new RectF(x, top, x + w, top + cap), key, alpha);
+            var font = key[0] is '↑' or '↓' or '←' or '→' ? size * 1.23f : size;
+            var w = c.MeasureText(key, font).X;
+            if (draw) KeyLabel(c, key, new Vector2(x + w * .5f, centerY), font, alpha, color == Theme.Grey ? color : Theme.PaleGold);
             x += w;
             i = close + 1;
         }

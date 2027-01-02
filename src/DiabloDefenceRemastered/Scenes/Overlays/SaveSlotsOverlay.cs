@@ -109,12 +109,13 @@ public sealed class SaveSlotsOverlay(GameFlow flow, bool newGame, Action<IReadOn
         c.Begin(rc);
         OssuaryBackdrop.Draw(c, flow.App, (float)flow.Now.Seconds);
         Ui.Backdrop(c, new RectF(76, 40, 884, 500), .38f);
-        c.Fill(new RectF(84, 48, 876, 99), new Rgb(36, 28, 21), .85f);
-        c.Text(newGame ? "새 게임" : "불러오기", new Vector2(109, 55), 26, Theme.Focus);
-        c.Text(newGame ? "새로 시작할 슬롯을 선택하세요." : "이어 할 슬롯을 선택하세요.", new Vector2(256, 64), 14, Theme.TextDim);
-        Ui.Outline(c, Back, Hover(Back) ? Theme.Brass : Theme.PanelEdge);
-        Ui.HintCentered(c, "[Esc] 뒤로", Back.Center.X, 64, 14, Theme.Text);
-        Ui.Rule(c, 84, 876, 99, Theme.Brass);
+        var title = newGame ? "새 게임" : "불러오기";
+        Ui.FadingLines(c, 480, 69, c.MeasureText(title, 26).X / 2 + 17, 182);
+        Ui.Centered(c, title, 480, 69 - Ui.TextCenter(c, 26), 26, Theme.Focus);
+        Ui.Centered(c, newGame ? "새로 시작할 슬롯을 선택하세요." : "이어 할 슬롯을 선택하세요.", 480, 86, 14, Theme.TextDim);
+        var back = _confirm is null && Hover(Back);
+        if (back) Ui.MenuFocus(c, Back, c.MeasureText("돌아가기", 14).X);
+        Ui.Centered(c, "돌아가기", Back.Center.X, Back.Center.Y - Ui.TextCenter(c, 14), 14, back ? Theme.Focus : Theme.TextDim);
         for (var i = 0; i < _slots.Count; i++) DrawSlot(c, _slots[i], _menu.ItemRect(i));
         DrawHints(c);
         _confirm?.Draw(c);
@@ -124,21 +125,29 @@ public sealed class SaveSlotsOverlay(GameFlow flow, bool newGame, Action<IReadOn
     private void DrawSlot(UiCanvas c, SlotInfo slot, RectF row)
     {
         var focus = Selection == slot;
-        var tint = focus ? Theme.Focus : CanFocus(slot) ? Theme.Text : Theme.TextDim;
+        var tint = focus ? Theme.Focus : slot.State == SlotState.Empty ? Theme.TextDim : Theme.Text;
+        var y = row.Center.Y;
+        // 구분선은 고정하고 선택한 줄의 번호와 장소만 밝힌다.
+        if (slot.Slot > 1) c.Fill(new RectF(row.X0 + 8, row.Y0 - 2, row.X1 - 8, row.Y0 - 2 + 1f / c.Scale), Theme.PanelEdge, .55f);
         if (focus)
         {
-            c.Fill(row, Theme.Brass, .11f);
-            Ui.Rule(c, row.X0, row.X1, row.Y0, Theme.Gold);
-            Ui.Stud(c, row.X0 + 4, row.Center.Y, Theme.Focus);
+            if (c.Primitives?.Light is { } light)
+            {
+                // 왼쪽에 빛의 중심을 두고 오른쪽 기록까지 서서히 흐려진다.
+                var mid = light.Width / 2;
+                var glow = new Rgb(112, 39, 24);
+                c.Texture(light, new RectI(0, 0, mid, light.Height), new RectF(row.X0, row.Y0, 196, row.Y1), glow, .54f);
+                c.Texture(light, new RectI(mid, 0, light.Width, light.Height), new RectF(196, row.Y0, row.X1, row.Y1), glow, .54f);
+            }
+            Ui.Jewel(c, row.X0 + 11, y);
         }
-        Ui.Rule(c, row.X0, row.X1, row.Y1, focus ? Theme.Gold : Theme.PanelEdge);
-        Ui.Centered(c, $"{slot.Slot:00}", 137, row.Y0 + 30, 27, focus ? Theme.Gold : Theme.Brass);
-        c.Fill(new RectF(175, row.Y0 + 18, 176, row.Y1 - 18), Theme.PanelEdge);
+        Ui.Centered(c, $"{slot.Slot:00}", 139, y - Ui.TextCenter(c, 26), 26, focus ? Theme.PaleGold : Theme.Brass, focus ? 1 : .7f);
+        c.Fill(new RectF(175, y - 19, 175 + 1f / c.Scale, y + 19), Theme.Brass, focus ? .65f : .28f);
 
         switch (slot.State)
         {
             case SlotState.Empty:
-                Line("빈 슬롯", 35, 20, tint);
+                c.Text("빈 슬롯", new Vector2(196, y - Ui.TextCenter(c, 18)), 18, tint, CanFocus(slot) ? 1 : .65f);
                 return;
             case SlotState.Newer:
                 Line("새 버전에서 저장됨", 18, 19, Theme.TextDim);
@@ -149,25 +158,25 @@ public sealed class SaveSlotsOverlay(GameFlow flow, bool newGame, Action<IReadOn
                 Line(newGame ? "기존 기록을 덮어쓰고 새로 시작할 수 있습니다." : "이어 할 수 없습니다. 삭제만 가능합니다.", 55, 14, Theme.TextDim);
                 break;
             case SlotState.Ready:
-                Line(RunText.SlotPlace(flow.Defs, slot), 15, 22, tint);
+                Line(RunText.SlotPlace(flow.Defs, slot), 18, 22, tint);
                 var seconds = Math.Max(0, slot.PlaySeconds);
                 var time = $"{seconds / 3600}:{seconds / 60 % 60:00}:{seconds % 60:00}";
                 var last = slot.LastPlayed?.ToLocalTime().ToString("yyyy.MM.dd  HH:mm", CultureInfo.InvariantCulture) ?? "—";
-                var times = $"플레이 시간  {time}      마지막 플레이  {last}";
-                if (c.MeasureText(times, Theme.SmallText).X > 313) times = $"플레이  {time}     ·     {last}";
-                Line(times, 55, 14, Theme.TextDim);
+                Line($"플레이  {time}    ·    {last}", 55, 14, Theme.TextDim);
                 Stat("사망", slot.Deaths, 554, Theme.Text);
                 Stat("승리", slot.Clears, 634, Theme.Text);
-                Stat("어둠 파편", slot.Shards, 719, Theme.Gold);
+                Stat("어둠 파편", slot.Shards, 719, Theme.Shards, Insignia.Shards);
                 break;
         }
         if (!newGame)
         {
             var box = DeleteBox(row);
-            var over = Hover(box);
+            var over = _confirm is null && Hover(box);
+            // 행 중심이 반 픽셀에 걸려도 960×540에서 위아래 테가 사라지지 않게 한다.
+            box = box with { Y0 = MathF.Floor(box.Y0), Y1 = MathF.Ceiling(box.Y1) };
             if (over) c.Fill(box, Theme.DarkRed, .48f);
-            Ui.Outline(c, box, over ? Warning : Theme.PanelEdge);
-            Ui.Centered(c, "삭제", box.Center.X, box.Y0 + 6, 15, over ? Theme.Focus : Theme.TextDim);
+            Ui.Outline(c, box, over ? Warning : Theme.PanelEdge, over ? 1 : .56f);
+            Ui.Centered(c, "삭제", box.Center.X, y - Ui.TextCenter(c, 15), 15, over ? Theme.Focus : Theme.TextDim);
         }
 
         void Line(string text, float y, float size, Rgb color)
@@ -176,9 +185,16 @@ public sealed class SaveSlotsOverlay(GameFlow flow, bool newGame, Action<IReadOn
             c.Text(line.Text, new Vector2(196, row.Y0 + y), line.Size, color);
         }
 
-        void Stat(string label, int value, float center, Rgb color)
+        void Stat(string label, int value, float center, Rgb color, Insignia? icon = null)
         {
-            Ui.Centered(c, label, center, row.Y0 + 21, 14, Theme.TextDim);
+            var labelX = center;
+            if (icon is { } mark && HudInsignia.Sheet(flow.App) is { } sheet)
+            {
+                var x = center - c.MeasureText(label, 14).X * .5f - 2;
+                HudInsignia.Draw(c, sheet, mark, new Vector2(x, row.Y0 + 21 + Ui.TextCenter(c, 14)), 16, Rgb.White);
+                labelX += 9;
+            }
+            Ui.Centered(c, label, labelX, row.Y0 + 21, 14, Theme.TextDim);
             var line = Ui.FitLine(c, RunText.Number(value), 76, 18);
             Ui.Centered(c, line.Text, center, row.Y0 + 51, line.Size, color);
         }
@@ -196,8 +212,9 @@ public sealed class SaveSlotsOverlay(GameFlow flow, bool newGame, Action<IReadOn
             { Room: > 0 } => "이 방의 처음부터 이어 합니다.",
             _ => "마지막으로 저장된 곳에서 이어 합니다.",
         };
-        Ui.Centered(c, note, 480, 420, 14, _notice is null ? Theme.TextDim : Warning);
-        Ui.Rule(c, 84, 876, 449, Theme.Brass);
+        var warn = _notice is not null || slot?.State == SlotState.Damaged || newGame && slot?.State == SlotState.Ready;
+        Ui.Centered(c, note, 480, 420, 14, warn ? Warning : Theme.TextDim);
+        Ui.FadingLines(c, 480, 451, 0, 324, .72f);
         var hints = slot is null ? "" : "[↑] [↓] 슬롯 선택      ";
         if (slot is not null && newGame) hints += slot.State == SlotState.Empty ? "[Enter] 시작      " : "[Enter] 덮어쓰기      ";
         if (!newGame && slot?.State == SlotState.Ready) hints += "[Enter] 이어하기      ";

@@ -4,7 +4,7 @@ using DiabloDefenceRemastered.Rendering;
 namespace DiabloDefenceRemastered.UI;
 
 /// <summary>
-/// 길 스테이지의 조작 안내. 키 그림과 짧은 한 줄을 한 번에 하나만 띄우고, 그 동작을 하면 사라져 다시 나오지 않는다.
+/// 길 스테이지의 조작 안내. 키 이름과 짧은 한 줄을 한 번에 하나만 띄우고, 그 동작을 하면 사라져 다시 나오지 않는다.
 /// 길에서 대시를 연습할 시간을 주고, 아직 해 보지 않았다면 첫 근접 공격 때 다시 알려 준다.
 /// </summary>
 public sealed class RoadGuide
@@ -96,7 +96,7 @@ public sealed class RoadGuide
 
     private static void DrawHint(UiCanvas c, AppServices app, Hint hint, float shown, Step step, int age)
     {
-        const float KeyHeight = 31, Gap = 11, HoldSize = 13;
+        const float KeySize = 18, Gap = 9, HoldSize = 13;
         const string Hold = "길게 누르기";
         var t = shown / FadeTicks;
         var alpha = t * t * (3f - 2f * t);
@@ -128,7 +128,7 @@ public sealed class RoadGuide
                 c.Texture(light, src, new RectF(x - 28, y - 35, x + keyWidth + 28, y + 35), Theme.WeaponBand, glow * alpha);
             }
         }
-        Hud.DrawWings(c, app, x - 5, center + half + 5, y, alpha);
+        Hud.DrawWings(c, app, x - 5, center + half + 5, y, .65f * alpha);
         if (direction > 0)
         {
             Key("방향키", direction - 22);
@@ -140,13 +140,11 @@ public sealed class RoadGuide
         if (hint.Hold) Ink(Hold, x + (hold - Gap) / 2, HoldSize, Theme.Brass);
         Ink(hint.Action, x + hold + actionWidth / 2, 18, urgent ? Theme.Focus : Theme.Text);
 
-        float Width(string key) => MathF.Max(KeyHeight, c.MeasureText(key, 15).X + 19);
+        float Width(string key) => c.MeasureText(key, KeySize).X;
 
         void Key(string key, float width)
         {
-            var box = new RectF(x, y - KeyHeight / 2, x + width, y + KeyHeight / 2);
-            UiRelief.Panel(c, box, alpha);
-            Ink(key, box.Center.X, 15, Theme.Focus);
+            Ui.KeyLabel(c, key, new Vector2(x + width / 2, y), KeySize, alpha, urgent ? Theme.Focus : Theme.PaleGold);
         }
 
         void Ink(string label, float cx, float size, Rgb color)

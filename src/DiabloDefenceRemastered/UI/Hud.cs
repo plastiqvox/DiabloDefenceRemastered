@@ -28,6 +28,8 @@ public sealed record HudModel
     public float Mana { get; init; }
     public float MaxMana { get; init; }
     public int Kills { get; init; }
+    /// <summary>이번 판에서 모은 어둠 파편. 제사장에서는 저장된 잔액을 따로 표시한다.</summary>
+    public int Shards { get; init; }
     /// <summary>지갑(v0.9 — <c>Hero.Gold</c>, 상인에게 쓰는 금화. 얻은 금화 누적 <c>RunStats.Gold</c> 가 아니다 — 기획 12.1).</summary>
     public int Gold { get; init; }
     /// <summary>물약 칸의 물약 수(v0.9.1 — v0.8 의 허리띠 수. 물약 칸 그리기·<c>2/3</c> 는 WP6).</summary>
@@ -95,6 +97,7 @@ public sealed record HudModel
             Mana = hero.Mana,
             MaxMana = MathF.Max(0f, hero.Stats[StatKey.MaxMana]),
             Kills = world.RunStats.Kills,
+            Shards = world.RunStats.Shards,
             Gold = hero.Gold,
             Potions = hero.Potions,
             PotionSlots = world.Defs.Rules.Hero?.Potions?.Capacity(hero.PotionSlotsLevel) ?? 0,
@@ -169,7 +172,7 @@ public sealed record HudModel
 /// HUD (설계서 8.2, 기획 12.1). <see cref="IWorldBound"/> — 방마다 그 월드에 다시 붙는다(7.11, <c>PlayScene</c> 이 <c>WorldRenderer → FxSystem → Hud → 미니맵 → 소리</c> 순서로).
 /// 그리기 값은 <see cref="HudModel"/>, 그리기는 <c>UiCanvas</c>(WP5).
 /// 단계 2 wp6(기획 12.1 V9·V12): 왼쪽 아래 원작 체력 구슬(<c>ui_panel8</c> 의 구슬을 둥글게 오려 청동 테 — 잃은 비율만큼 위에서 어둡게)·물약 칸 하나(<c>2/3</c>·키 <c>Q</c>),
-/// 왼쪽 위 장비 줄 여섯 칸, 오른쪽 위 지갑 금화(늘면 0.3s 금색). 그림이 없으면 코드 그림. 물약 칸 오른쪽 <see cref="DashBox"/> 에 회피 대시와 스태미나.
+/// 왼쪽 위 장비 줄 여섯 칸, 오른쪽 위 처치·지갑 금화·어둠 파편. 그림이 없으면 코드 그림. 물약 칸 오른쪽 <see cref="DashBox"/> 에 회피 대시와 스태미나.
 /// </summary>
 public sealed class Hud(AppServices app) : IWorldBound
 {
@@ -494,13 +497,7 @@ public sealed class Hud(AppServices app) : IWorldBound
             y += 26;
         }
 
-        // 오른쪽 위 처치·지갑 금화(GoldIcon + 숫자, 늘면 0.3s 금색 — 기획 12.1), 그 아래 미니맵
-        // (2026-11-15) Lv 는 경험치 막대와 함께 왼쪽 아래로 옮겨 한 줄씩 올림
-        Ui.Right(c, $"처치 {RunText.Number(m.Kills)}", Theme.Width - 8, 10, Theme.BodyText, Theme.Text);
-        var goldText = RunText.Number(m.Gold);
-        var goldWidth = c.MeasureText(goldText, Theme.BodyText).X;
-        Ui.Right(c, goldText, Theme.Width - 8, 30, Theme.BodyText, GoldFlashing ? Theme.Gold : Theme.Text);
-        ItemArt.Gold(c, app, new RectF(Theme.Width - 30 - goldWidth, 30, Theme.Width - 12 - goldWidth, 48));
+        DrawCounters(c, m);
         TopHudBottom = y;
         if (!fightingBoss) Minimap.Draw(c, rc, new Vector2(Theme.Width - 8, 52), VisibleBodies);
 
@@ -683,7 +680,34 @@ public sealed class Hud(AppServices app) : IWorldBound
         Ui.Centered(c, text, r.Center.X, r.Y1 + 2, Theme.SmallText, count >= capacity ? Theme.Gold : count > 0 ? Theme.Text : Theme.TextDim);
     }
 
-    /// <summary>싸움이 없는 제사장. 장소 이름과 지도만 두고, 기력은 달리거나 굴러서 줄어든 동안에만 보인다.</summary>
+    // 지도 위 한 줄에 놓는다. 수가 길어질 때 왼쪽으로 늘려 아이콘끼리 겹치지 않게 한다.
+    private void DrawCounters(UiCanvas c, HudModel m, bool shrine = false)
+    {
+        const float y = 24, size = Theme.BodyText;
+        var right = Theme.Width - 10;
+        var sheet = HudInsignia.Sheet(app);
+        var top = y - Ui.TextCenter(c, size);
+        Count(shrine ? app.Save.MetaShards : m.Shards, Insignia.Shards, Theme.Shards);
+        if (shrine) return;
+        Count(m.Gold, null, GoldFlashing ? Theme.Gold : Theme.PaleGold);
+        Count(m.Kills, Insignia.Skull, Theme.Text);
+
+        void Count(int value, Insignia? icon, Rgb color)
+        {
+            var text = RunText.Number(value);
+            if (sheet is null && icon is not null)
+                text = (icon == Insignia.Skull ? "처치 " : "어둠 파편 ") + text;
+            var width = c.MeasureText(text, size).X;
+            var x = right - width;
+            c.Text(text, new Vector2(x, top + 1), size, Theme.Black, .9f);
+            c.Text(text, new Vector2(x, top), size, color);
+            if (icon is null) ItemArt.Gold(c, app, new RectF(x - 22, y - 9, x - 4, y + 9));
+            else if (sheet is not null) HudInsignia.Draw(c, sheet, icon.Value, new Vector2(x - 13, y), 18, Rgb.White);
+            right -= MathF.Max(width, 18) + 34;
+        }
+    }
+
+    /// <summary>제사장에는 장소 이름과 보유 파편·지도를 두고, 기력은 달리거나 굴러서 줄어든 동안에만 보인다.</summary>
     private void DrawCalm(UiCanvas c, RenderContext rc, HudModel m)
     {
         if ((m.Banner ?? m.RoomLine) is { } line)
@@ -693,7 +717,8 @@ public sealed class Hud(AppServices app) : IWorldBound
             Ui.Centered(c, line, Theme.Width / 2, y, size, ink);
         }
         TopHudBottom = 32f;
-        Minimap.Draw(c, rc, new Vector2(Theme.Width - 8, 12), VisibleBodies);
+        DrawCounters(c, m, shrine: true);
+        Minimap.Draw(c, rc, new Vector2(Theme.Width - 8, 52), VisibleBodies);
 
         var elapsed = Math.Clamp(_world!.Tick - _calmTick, 0, 30);
         _calmTick = _world.Tick;
@@ -1080,8 +1105,11 @@ public sealed class Hud(AppServices app) : IWorldBound
         }
         if (key is not null)
         {
-            c.Fill(new RectF(box.X0 + 2, box.Y0 + 2, box.X0 + 15, box.Y0 + 15), Theme.Black, 0.76f);
-            Ui.Centered(c, key, box.X0 + 8.5f, box.Y0 + 1, Theme.SmallText, Theme.Focus);
+            var center = new Vector2(box.X0 + 9, box.Y0 + 9);
+            if (c.Primitives?.Light is { } light)
+                c.Texture(light, new RectI(0, 0, light.Width, light.Height),
+                    new RectF(center.X - 14, center.Y - 14, center.X + 14, center.Y + 14), Theme.Black, .93f);
+            Ui.KeyLabel(c, key, center, Theme.SmallText, tint: Theme.Focus);
         }
     }
 
@@ -1171,11 +1199,8 @@ public sealed class Hud(AppServices app) : IWorldBound
         var sheet = (app.Art as ArtServices)?.Store.Load("own/ui/hud-focus.png");
         var key = TargetPromptKey;
         if (sheet is not null) c.Texture(sheet, FocusSource(c, 0, 0, 168, 60), new RectF(0, 368, 168, 428), Rgb.White);
-        if (HudInsignia.Sheet(app) is { } insignia)
-            HudInsignia.Draw(c, insignia, locked ? Insignia.Normal : Insignia.Empty,
-                key.Center, key.Width, canTap || locked ? Rgb.White : Theme.TextDim);
-        else UiRelief.Slot(c, key, false, 1f);
-        Ui.Centered(c, TargetKey, key.Center.X, key.Center.Y - 9.5f, Theme.BodyText, locked ? Theme.Focus : Theme.Text);
+        Ui.KeyLabel(c, TargetKey, key.Center + Vector2.UnitX * 3, 19,
+            tint: locked ? Theme.Focus : canTap ? Theme.PaleGold : Theme.TextDim);
         HintRow("짧게", locked ? "다음 대상" : "대상 고정", key.Center.Y - 9, canTap);
         HintRow("길게", "고정 해제", key.Center.Y + 9, locked);
         var label = string.Create(Inv, $"Lv {level}");

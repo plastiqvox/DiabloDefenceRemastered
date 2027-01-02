@@ -4084,10 +4084,10 @@ public interface IAutoplayDriver { AppTick Now { get; } bool Ready(IScene scene)
 ### 8.2 HUD (기획 12.1)
 
 - 보스 체력 막대를 그리는 동안에는 방 표시와 미니맵을 접고 맨 위에 보스 이름과 체력 막대를 배치한다. 이때 Tab으로 미니맵 설정이 바뀌지 않는다. 보스가 막대와 겹칠 때는 화면에 그린 몸의 경계와 막대 사이의 거리에 따라 금속 테와 채움을 옅게 한다. 미니맵·주문 칸·자막 바탕도 싸우는 몸과 겹치면 옅어진다. 자막의 자리(아래, 가려지면 위)는 문장이 뜰 때 한 번 고르고 사라질 때까지 지킨다. 방 이름과 메달 줄도 버티기·정리 단계에서 같은 규칙을 쓰되 글자는 덜 옅어진다(`CombatFade.Room`). 모두 `CombatFade`로 빨리 옅어졌다 늦게 돌아와 깜박이지 않는다. 정예 이름표의 높이는 `PlateMotion`이 적마다 이어 가고, 숲길 안내의 자리는 `RoadHintLayout`이 정한다. 셋은 그리는 것과 떼어 `UI/CombatLayout.cs`에 두어 화면 없이 시험한다.
-- 제단이 있는 맵(`World.Road.Altar`, 제사장)에서는 `Hud.DrawCalm`이 장소 이름·미니맵·줄어든 기력만 그린다. 기력 막대는 `UiCanvas.Opacity`(그 뒤 그리는 모든 것에 곱하는 투명도, `Begin`마다 1)로 나타나고 사라진다.
+- 제단이 있는 맵(`World.Road.Altar`, 제사장)에서는 `Hud.DrawCalm`이 장소 이름과 보유 파편(`Save.MetaShards`), 미니맵, 줄어든 기력을 그린다. 기력 막대는 `UiCanvas.Opacity`(그 뒤 그리는 모든 것에 곱하는 투명도, `Begin`마다 1)로 나타나고 사라진다.
 - 레벨업·상자 창이 맨 위에 있으면 `PlayScene`은 자막을 그리지 않고, 창이 배경을 어둡게 한 뒤 `PlayScene.DrawSubtitle`로 직접 그린다.
 
-- `Hud` 하나가 `World` 를 읽어 그린다: 경험치 막대, 시간, 보스 막대(최종 위·중간 아래), 무기·패시브 칸(v0.8: 열린 칸 수 `Hero.WeaponSlotsOpen`·`PassiveSlotsOpen` 만큼 — 계단 뒤 5), 처치·금화, 미니맵, 체력 구슬과 허리띠 칸 둘(v0.8 `Hero.Belt`, `CueKind.BeltPotion` 에 깜빡임), 지속 효과, 알림 문구.
+- `Hud`는 `World`에서 경험치, 시간, 보스 체력(최종 위·중간 아래), 무기·패시브 칸(`Hero.WeaponSlotsOpen`·`PassiveSlotsOpen`), 미니맵, 체력 구슬, 허리띠, 지속 효과, 알림 문구를 읽어 그린다. 전투 중 오른쪽 위에는 처치 수(`RunStats.Kills`), 현재 금화(`Hero.Gold`), 이번 판에서 모은 파편(`RunStats.Shards`)을 표시한다.
 - **방 줄·방 상태**(v0.7, 기획 12.1 — v0.6 의 판 시간 `07:42` 대신): `Hud` 는 `World` 와 함께 `RunState` 를 받는다. 위 가운데 `대성당 4 / 9`(액트 이름·`RoomPlan.Number` / 그 액트 마지막 방 번호 — v0.7.1, `slice` 판은 `6 / 8`) + `rooms` 원소마다 작은 칸 —
   `RoomPathArt`는 지난 방에 `RunState.Rooms[i].RewardId`의 보상과 체크를, 현재 방에 붉은 바탕과 황동 테를, 앞 방에 `RunState.Act.Rooms[i].Kind`에 따른 검·해골·왕관 해골을 표시한다. 그 아래 방 상태: `Survive` = 남은 시간(`SurviveTicks − ClockTicks`, 정예·보스 방은 없음),
   `Cleanup` = `남은 적 n`(살아 있는 적 수), `Doors` = `문을 고르라`. 방 문구 `대성당 — 3`(1.5s)은 `World.Banner` 에 감독이 방 시작 때 쓴다(WP4).

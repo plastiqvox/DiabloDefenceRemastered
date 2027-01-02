@@ -13,7 +13,8 @@ public sealed class TitleArt : IDisposable
     public const string CapeFile = "own/ui/title/cape-layer.png";
     public const string CapePlateFile = "own/ui/title/cathedral-cape-cleanplate.png";
     private static readonly Rgb Ivory = new(230, 220, 201);
-    private static readonly Rgb Brass = new(182, 154, 99);
+    private static readonly Rgb Parchment = new(199, 189, 170);
+    private static readonly RectI LightSource = new(0, 0, Primitives.LightSize, Primitives.LightSize);
     private static readonly Rgb Ember = new(166, 65, 37);
     // 원화 픽셀 좌표. 배경을 채우는 배율·여백을 함께 적용해 해상도별로 불빛 위치를 맞춘다.
     private static readonly Vector2[] Candles =
@@ -78,15 +79,36 @@ public sealed class TitleArt : IDisposable
 
         EnsureFont();
         DrawTitle(c, menu.CenterX);
-        menu.Draw(c);
+        DrawMenu(c, menu);
+        DrawControls(c);
+    }
 
-        // 오른쪽 바닥의 달빛 위에 놓이는 조작 안내는 짙은 바탕과 함께 그린다.
+    private static void DrawMenu(UiCanvas c, MenuList menu)
+    {
+        for (int i = 0; i < menu.Items.Count; i++)
+        {
+            var item = menu.Items[i];
+            var row = menu.ItemRect(i);
+            var selected = item.Enabled && i == menu.Focus;
+            var size = (item.TextSize ?? menu.TextSize) + (selected ? 2f : 0f);
+            var extent = c.MeasureText(item.Label, size);
+            // 함렛 글꼴의 위쪽 여백을 빼서 한글의 중심을 장식과 맞춘다.
+            var pos = row.Center - extent / 2f - Vector2.UnitY * (size * 0.125f);
+            if (selected) Ui.MenuFocus(c, row, extent.X);
+            var tint = !item.Enabled ? Theme.Grey : selected ? Theme.Focus : Parchment;
+            c.Text(item.Label, pos + Vector2.UnitY, size, Rgb.Black, 0.8f);
+            c.Text(item.Label, pos, size, tint);
+        }
+    }
+
+    private static void DrawControls(UiCanvas c)
+    {
         const string hint = "[↑] [↓] 이동     [Enter] 선택";
-        var widthHint = Ui.Hint(c, hint, 0, 0, 13, Ivory, draw: false);
-        var left = Theme.Width - 34 - widthHint;
-        c.Fill(new RectF(left - 12, 493, Theme.Width - 22, 526), new Rgb(10, 9, 10), 0.86f);
-        Ui.Rule(c, left - 12, Theme.Width - 22, 493, Brass, 0.65f);
-        Ui.Hint(c, hint, left, 501, 13, Ivory);
+        const float size = 13;
+        if (c.Primitives is { } prim)
+            c.Texture(prim.Light, LightSource, new RectF(694, 449, 1088, 587), Rgb.Black, .94f);
+        var width = Ui.Hint(c, hint, 0, 0, size, Ivory, draw: false);
+        Ui.Hint(c, hint, Theme.Width - 30 - width, 510 - Ui.TextCenter(c, size), size, Ivory);
     }
 
     private void DrawTitle(UiCanvas c, float center)
@@ -103,16 +125,12 @@ public sealed class TitleArt : IDisposable
         Word("DEFENCE", bottom, 53, 1.4f);
         if (_metal is not null) c.TextEffect(null);
 
-        // 부제 양옆은 선택지와 같은 황동 장식으로 잇는다.
-        Word("REBORN", 204, 19, 8, small: true);
-        Ui.Rule(c, center - 125, center - 75, 214, Brass);
-        Ui.Rule(c, center + 75, center + 125, 214, Brass);
-        Ui.Stud(c, center - 75, 214, Brass);
-        Ui.Stud(c, center + 75, 214, Brass);
+        Word("REBORN", 196, 17, 8, small: true);
+        Ui.FadingLines(c, center, 205, 69, 127);
 
         void Word(string text, float y, float size, float spacing, bool small = false)
         {
-            var color = small ? new Rgb(222, 176, 103) : _metal is null ? Ivory : Rgb.White;
+            var color = small ? Theme.PaleGold : _metal is null ? Ivory : Rgb.White;
             if (_font is not { } font)
             {
                 Ui.Centered(c, text, center, y, size * 0.9f, color);
@@ -121,8 +139,11 @@ public sealed class TitleArt : IDisposable
             var width = font.GetFont(size * c.Scale).MeasureString(text, characterSpacing: spacing * c.Scale).X / c.Scale;
             var pos = new Vector2(center - width / 2f, y);
             c.Text(font, text, pos + new Vector2(0, small ? 1 : 3), size, Rgb.Black, 0.9f, spacing);
-            c.Text(font, text, pos + new Vector2(0, small ? 0.6f : 1.5f), size, Theme.Bronze, spacing: spacing);
-            c.Text(font, text, pos - new Vector2(0, 0.6f), size, Theme.Focus, spacing: spacing);
+            if (!small)
+            {
+                c.Text(font, text, pos + new Vector2(0, 1.5f), size, Theme.Bronze, spacing: spacing);
+                c.Text(font, text, pos - new Vector2(0, 0.6f), size, Theme.Focus, spacing: spacing);
+            }
             c.Text(font, text, pos, size, color, spacing: spacing);
         }
     }

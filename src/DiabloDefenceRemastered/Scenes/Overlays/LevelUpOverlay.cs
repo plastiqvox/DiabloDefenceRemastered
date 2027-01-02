@@ -278,9 +278,9 @@ public sealed class LevelUpOverlay(GameFlow flow, World world, bool reward) : IS
     /// <summary>카드 효과 글자 크기(2026-11-28 UI 리뷰 — 고를 때 보는 효과 수치가 카드에서 가장 작은 글자였다).</summary>
     private const float EffectText = 17f;
 
-    /// <summary>카드 번호 키캡(오른쪽 위 — 상인 카드와 같은 자리).</summary>
+    /// <summary>카드 오른쪽 위에 상인 카드와 같은 모양으로 단축키를 표시한다.</summary>
     private static void CardKey(Rendering.UiCanvas c, RectF r, int i, float alpha) =>
-        Ui.Keycap(c, new RectF(r.X1 - 26, r.Y0 + 14, r.X1 - 10, r.Y0 + 30), (i + 1).ToString(System.Globalization.CultureInfo.InvariantCulture), alpha);
+        Ui.KeyLabel(c, (i + 1).ToString(System.Globalization.CultureInfo.InvariantCulture), new Vector2(r.X1 - 18, r.Y0 + 22), 14, alpha);
 
     /// <summary>
     /// 카드 아래 글: 새 주문 카드의 첫 줄(서클·원소·마나)은 작은 흐린 글, 짧은 효과 줄("쿨 감소 +4%")은 <see cref="EffectText"/> 로 크게,

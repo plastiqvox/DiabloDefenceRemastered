@@ -201,7 +201,7 @@ public sealed class SettingsOverlay(GameFlow flow, SettingsOverlay.Page page = S
         Ui.Backdrop(c, new RectF(Theme.Width / 2 - 240, 52, Theme.Width / 2 + 240, hintY + 28), 0.75f);
         Ui.Centered(c, page == Page.Graphics ? "그래픽" : "설정", Theme.Width / 2, 64, Theme.TitleText, Theme.Gold);
         _menu.Draw(c);
-        Ui.HintCentered(c, "[←/→] 바꾸기   [Esc] 돌아가기", Theme.Width / 2, hintY, Theme.SmallText, Theme.TextDim);
+        Ui.HintCentered(c, "[←] [→] 바꾸기   [Esc] 돌아가기", Theme.Width / 2, hintY, Theme.SmallText, Theme.TextDim);
         c.End();
     }
 }

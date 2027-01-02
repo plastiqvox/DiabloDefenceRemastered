@@ -16,7 +16,8 @@ public sealed class UiCanvas(AppServices app)
     private RenderContext? _rc;
     private Texture2D? _pixel;
     private Texture2D? _circle;
-    internal Texture2D? Relief => (_rc as GameRenderContext)?.Primitives.Relief;
+    internal Primitives? Primitives => (_rc as GameRenderContext)?.Primitives;
+    internal Texture2D? Relief => Primitives?.Relief;
 
     /// <summary>가상 좌표 1 = 창 픽셀 몇 개.</summary>
     public float Scale => PresentMath.UiScale(Present);

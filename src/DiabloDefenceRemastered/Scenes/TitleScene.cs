@@ -137,8 +137,8 @@ public sealed class TitleScene(GameFlow flow) : IScene
         {
             var label = _resumeFailed ? "저장을 읽을 수 없습니다. 불러오기에서 확인하세요."
                                       : $"슬롯 {slot.Slot}   ·   {RunText.SlotPlace(flow.Defs, slot)}";
-            var line = Ui.FitLine(c, label, 320, 15);
-            Ui.Centered(c, line.Text, _menu.CenterX, _menu.Top - 25, line.Size, _menu.Focus == 0 ? Theme.Gold : Theme.TextDim);
+            var line = Ui.FitLine(c, label, 320, _resumeFailed ? 15 : 13.5f);
+            Ui.Centered(c, line.Text, _menu.CenterX, _menu.Top - 23, line.Size, _resumeFailed ? Theme.Focus : Theme.TextDim);
         }
         if (DisabledLine(flow.Content, flow.Defs) is { } off)
         {

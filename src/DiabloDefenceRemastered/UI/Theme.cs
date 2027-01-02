@@ -13,6 +13,8 @@ public static class Theme
     public static readonly Rgb Text = new(230, 220, 200);
     public static readonly Rgb TextDim = new(179, 165, 143);
     public static readonly Rgb Brass = new(186, 149, 91);
+    public static readonly Rgb PaleGold = new(230, 193, 131);
+    public static readonly Rgb Shards = new(209, 177, 249);
     public static readonly Rgb Bronze = new(99, 72, 42);
     public static readonly Rgb Gold = new(232, 190, 80);
     public static readonly Rgb Red = new(200, 40, 30);

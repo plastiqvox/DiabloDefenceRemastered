@@ -372,7 +372,7 @@ internal sealed class SpellTreeView
         c.Text(Description(spell.Id), new Vector2(670, 143), 13, Theme.Text);
         var state = data.Learned ? $"습득   Lv {data.Level}" : data.Available ? "보상 후보" : "잠김";
         if (data.KeyIndex is >= 0 and < 4) state += $"   [{"QWER"[data.KeyIndex]}]";
-        c.Text(state, new Vector2(670, 166), 14, data.Learned ? Theme.Gold : Muted);
+        Ui.Hint(c, state, 670, 166, 14, data.Learned ? Theme.Gold : Muted);
         Ui.Right(c, spell.Guard ? "마나 없음" : $"마나  {Core.Sim.Weapons.WeaponStats.ManaCost(spell, _world.Hero.Stats):0.#}", 914, 166, 14, new Rgb(135, 192, 255));
         for (var level = 1; level <= spell.MaxLevel; level++)
         {

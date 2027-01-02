@@ -257,8 +257,8 @@ public sealed class TownOverlay(GameFlow flow) : IScene
         Ui.Backdrop(c, new RectF(TabLeft - 16f, Top - 30f, Right + 16f, Theme.Height - 8f));
         c.Text("절벽 위 제단", new Vector2(TabLeft, Top - 26f), Theme.TitleText, Theme.Gold);   // 왼쪽 맞춤(2026-11-28 UI 리뷰 — 제목만 가운데라 정렬이 섞였다)
         var currency = meta?.Currency;
-        var amount = $"{currency?.Name ?? "어둠 파편"} {shards.ToString(CultureInfo.InvariantCulture)}";
-        Ui.Right(c, amount, Right, Top + 16f, Theme.MenuText, new Rgb(200, 160, 255));
+        var amount = $"{currency?.Name ?? "어둠 파편"} {RunText.Number(shards)}";
+        Ui.Right(c, amount, Right, Top + 16f, Theme.MenuText, Theme.Shards);
         // 재화 그림(2026-11-29 — 영혼의 파편 그림 rules.meta.currency.icon): 글자 왼쪽, 글자 높이보다 조금 크게
         var amountSize = c.MeasureText(amount, Theme.MenuText);
         var iconSide = amountSize.Y + 8f;
@@ -316,9 +316,9 @@ public sealed class TownOverlay(GameFlow flow) : IScene
             if (open && !MetaProgress.RequiresMet(u, ranks)) right = $"{RequiredName(u)} 필요";
             Ui.Right(c, right, Right - 8f, y + 6f, Theme.BodyText, can ? new Rgb(200, 160, 255) : Theme.TextDim, dim);
         }
-        var bottom = Theme.Height - 46f;
-        if (_notice is { } note) Ui.HintCentered(c, note, (Left + Right) / 2f, bottom, Theme.BodyText, Theme.Gold);   // "[R] 한 번 더" 의 [R] 도 키캡(2026-12-04 문구 정리)
-        Ui.HintCentered(c, "[←/→] 사람 바꾸기   [↑/↓] 고르기   [Enter] 사기   [X] 되돌리기   [R] 모두 되돌리기   [Esc] 닫기", (TabLeft + Right) / 2f, bottom + 22f, Theme.SmallText, Theme.TextDim);   // 키캡(2026-11-28 UI 리뷰)
+        var bottom = Theme.Height - 51f;
+        if (_notice is { } note) Ui.HintCentered(c, note, (Left + Right) / 2f, bottom, Theme.BodyText, Theme.Gold);
+        Ui.HintCentered(c, "[←] [→] 사람 바꾸기   [↑] [↓] 고르기   [Enter] 사기   [X] 되돌리기   [R] 모두 되돌리기   [Esc] 닫기", (TabLeft + Right) / 2f, bottom + 22f, Theme.SmallText, Theme.TextDim);
         if (_confirmReset) DrawReset(c);
         else _choice.Draw(c);
         c.End();

@@ -202,16 +202,14 @@ public sealed class ShopWindow(AppServices app)
     private static void DrawButton(UiCanvas c, RectF r, string text, Rgb color)
     {
         Ui.Panel(c, r);
-        var h = c.MeasureText("가", Theme.BodyText).Y;
-        Ui.HintCentered(c, text, r.Center.X, r.Y0 + (r.Height - h) / 2, Theme.BodyText, color);   // [R]·[X] 는 키캡(2026-11-28 UI 리뷰)
+        Ui.HintCentered(c, text, r.Center.X, r.Center.Y - Ui.TextCenter(c, Theme.BodyText), Theme.BodyText, color);
     }
 
     /// <summary>카드 바탕(판 + 위 띠 + 고른 카드 테 + 번호).</summary>
     private void CardFrame(UiCanvas c, RectF r, int i, Rgb band)
     {
         Ui.CardFrame(c, r, band, i == Focus);
-        // 번호 = 키캡(2026-11-28 UI 리뷰 — 레벨업 카드와 같은 자리·같은 모양)
-        Ui.Keycap(c, new RectF(r.X1 - 24, r.Y0 + 10, r.X1 - 8, r.Y0 + 26), string.Create(Inv, $"{i + 1}"));
+        Ui.KeyLabel(c, string.Create(Inv, $"{i + 1}"), new Vector2(r.X1 - 16, r.Y0 + 18), 14);
     }
 
     /// <summary>빈 칸에 끼는 장비의 차이 줄 색(순수 이득 — 2026-11-28 UI 리뷰 "비교 문구가 약하다").</summary>
