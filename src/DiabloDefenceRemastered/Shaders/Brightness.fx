@@ -26,6 +26,8 @@ float Contrast;
 float2 PixelSize;
 float Seed;
 float Grain;
+// 또렷하게 줄일 때의 월드 그림 크기(px). 0 이면 선형으로 읽는다
+float2 Source;
 // 색수차(uv — 화면 모서리에서 어긋남 폭)·붉은 비네트 세기(0 = 없음)
 float Aberration;
 float Vignette;
@@ -76,9 +78,31 @@ float3 Sharpen(float2 uv, float3 center)
     return center * (1.0 + clamp(detail, -0.035, 0.035) / max(y, 0.08));
 }
 
+// Catmull-Rom 을 선형 표본 다섯 번으로 읽는다(네 모서리는 무게가 작아 뺀다).
+// 3배 화면(2880×1620)을 2560×1440 으로 줄이면 선형은 8px 마다 한 번씩 결이 무뎌진다.
+float3 Cubic(float2 uv)
+{
+    float2 at = uv * Source;
+    float2 mid = floor(at - 0.5) + 0.5;
+    float2 f = at - mid;
+    float2 w0 = f * (-0.5 + f * (1.0 - 0.5 * f));
+    float2 w1 = 1.0 + f * f * (-2.5 + 1.5 * f);
+    float2 w2 = f * (0.5 + f * (2.0 - 1.5 * f));
+    float2 w3 = f * f * (-0.5 + 0.5 * f);
+    float2 w12 = w1 + w2;
+    float2 a = (mid - 1.0) / Source, b = (mid + w2 / w12) / Source, c = (mid + 2.0) / Source;
+    float4 sum = float4(tex2D(SpriteSampler, b).rgb, 1.0) * (w12.x * w12.y);
+    sum += float4(tex2D(SpriteSampler, float2(b.x, a.y)).rgb, 1.0) * (w12.x * w0.y);
+    sum += float4(tex2D(SpriteSampler, float2(a.x, b.y)).rgb, 1.0) * (w0.x * w12.y);
+    sum += float4(tex2D(SpriteSampler, float2(c.x, b.y)).rgb, 1.0) * (w3.x * w12.y);
+    sum += float4(tex2D(SpriteSampler, float2(b.x, c.y)).rgb, 1.0) * (w12.x * w3.y);
+    return max(sum.rgb / sum.a, 0.0);
+}
+
 float4 MainPS(VSOut input) : COLOR0
 {
     float4 c = tex2D(SpriteSampler, input.Tex) * input.Color;
+    if (Source.x > 0.0) c.rgb = Cubic(input.Tex) * input.Color.rgb;
     c.rgb = Sharpen(input.Tex, c.rgb);
     float2 radial = input.Tex - 0.5;
     if (Aberration > 0.0)

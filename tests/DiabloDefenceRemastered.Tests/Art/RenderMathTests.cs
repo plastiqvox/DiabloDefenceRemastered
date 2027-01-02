@@ -32,12 +32,14 @@ public class RenderMathTests
 
     [Theory]
     [InlineData(1920, 1080, 4, 2)]
-    [InlineData(2560, 1440, 4, 4)]
+    [InlineData(2560, 1440, 4, 3)]
+    [InlineData(2880, 1620, 4, 3)]
+    [InlineData(2560, 1440, 2, 2)]
     [InlineData(3840, 2160, 4, 4)]
     [InlineData(3840, 2160, 2, 2)]
     [InlineData(3840, 2160, 1, 1)]
     [InlineData(960, 540, 4, 1)]
-    [InlineData(3440, 1440, 4, 4)]
+    [InlineData(3440, 1440, 4, 3)]
     [InlineData(3840, 1080, 4, 2)]
     public void DisplayScale_PreservesWorldViewAndScreenMapping(int width, int height, int assetScale, int expected)
     {

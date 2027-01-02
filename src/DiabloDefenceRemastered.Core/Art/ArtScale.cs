@@ -10,13 +10,20 @@ public static class ArtScale
     /// <summary>가상(월드) 화면 크기 960×540.</summary>
     public static readonly Int2 Virtual = new(960, 540);
 
-    /// <summary>창의 레터박스를 덮는 1·2·4배 중 가장 작은 렌더 배율. 에셋 최대 배율을 넘겨 메모리를 쓰지 않는다.</summary>
+    /// <summary>창의 레터박스를 덮는 1·2·3·4배 중 가장 작은 렌더 배율. 에셋 최대 배율을 넘겨 메모리를 쓰지 않는다.</summary>
     public static int ForDisplay(Int2 present, int assetScale)
     {
         if (!Assets.AssetScale.IsSupported(assetScale)) throw new ArgumentOutOfRangeException(nameof(assetScale));
         var fit = MathF.Min(present.X / (float)Virtual.X, present.Y / (float)Virtual.Y);
-        var requested = fit <= 1f ? 1 : fit <= 2f ? 2 : 4;
+        var requested = fit <= 1f ? 1 : fit <= 2f ? 2 : fit <= 3f ? 3 : 4;
         return Math.Min(requested, assetScale);
+    }
+
+    /// <summary>그림을 읽을 배율. 그림 칸은 2의 배수로만 줄일 수 있어 3배 화면은 4배 그림을 그대로 읽고 그릴 때 줄인다.</summary>
+    public static int ForLoad(Int2 present, int assetScale)
+    {
+        var s = ForDisplay(present, assetScale);
+        return s == 3 ? assetScale : s;
     }
 
     /// <summary><c>WorldRT</c> 크기 = (960·s)×(540·s).</summary>

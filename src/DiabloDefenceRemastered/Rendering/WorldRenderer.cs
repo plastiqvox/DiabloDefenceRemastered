@@ -596,7 +596,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         {
             if (_room?.Sky is { } sky ? _ambient.SetupOutdoors(map, grid, sky.Webs) : _ambient.Setup(map, grid, _room?.Torches)) _app.Log.Info($"AMBIENT {_ambient.Summary} torches={_room?.Torches.Count ?? 0}");
         }
-        batch.Begin(SpriteSortMode.Deferred, BlendState.AlphaBlend, SamplerState.PointClamp, _room is not null ? DepthRead : null, null, noShadow, toTarget);
+        batch.Begin(SpriteSortMode.Deferred, BlendState.AlphaBlend, ArtSampler, _room is not null ? DepthRead : null, null, noShadow, toTarget);
         if (_room is null)
         {
             _arena?.DrawFloor(batch, f.View, prim);
@@ -626,7 +626,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
                               new Int2(_worldRT.Width, _worldRT.Height), _room is not null ? _arena?.Iso : null);
             _blood.Draw(batch, prim.Pixel, _bloodPools, _bloodRipples, bloodTime, f.View, toTarget, new Int2(_worldRT!.Width, _worldRT.Height), _room is not null ? _arena?.Iso : null);
             _blood.DrawFootprints(batch, prim.Pixel, _footprints.Prints, bloodTime, f.View, toTarget, new Int2(_worldRT.Width, _worldRT.Height), _room is not null ? _arena?.Iso : null);
-            batch.Begin(SpriteSortMode.Deferred, BlendState.AlphaBlend, SamplerState.PointClamp, _room is not null ? DepthRead : null, null, noShadow, toTarget);
+            batch.Begin(SpriteSortMode.Deferred, BlendState.AlphaBlend, ArtSampler, _room is not null ? DepthRead : null, null, noShadow, toTarget);
         }
         DrawOutsideEnemies(batch, f, prim, back: true);
         if (_room is null) _arena?.DrawGroup(batch, WallGroup.Back, prim, _shaderLight);
@@ -636,7 +636,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
             batch.End();
             _meteors?.DrawGround(batch, toTarget, new Int2(_worldRT!.Width, _worldRT.Height));
             _blizzard?.DrawGround(batch, toTarget, new Int2(_worldRT!.Width, _worldRT.Height), _room is not null ? DepthRead : null, _room is not null ? _arena?.Iso : null);
-            batch.Begin(SpriteSortMode.Deferred, BlendState.AlphaBlend, SamplerState.PointClamp, _room is not null ? DepthRead : null, null, noShadow, toTarget);
+            batch.Begin(SpriteSortMode.Deferred, BlendState.AlphaBlend, ArtSampler, _room is not null ? DepthRead : null, null, noShadow, toTarget);
         }
         DrawCorpses(batch, f, prim, noShadow, toTarget);
         _arken?.Shade(batch, prim, f.World, _alphaInterp);
@@ -1004,6 +1004,9 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         Present(g, scale, GradeDef.Default);   // 컷신은 원화 색 그대로라 장소의 색감을 입히지 않는다
         return true;
     }
+
+    /// <summary>그림을 월드에 놓을 때의 표본 방식. 3배 화면은 4배 그림을 줄여 그리므로 점으로 고르면 네 줄에 한 줄이 빠진다.</summary>
+    private SamplerState ArtSampler => _scale == 3 ? SamplerState.LinearClamp : SamplerState.PointClamp;
 
     private void EnsureTargets(GraphicsDevice device, Primitives prim, int s, World world)
     {
@@ -2159,7 +2162,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
             batch.End();
             noShadow.CurrentTechnique = noShadow.Techniques[active ? "Ash" : "Sprite"];
             batch.Begin(active ? SpriteSortMode.Immediate : SpriteSortMode.Deferred, BlendState.AlphaBlend,
-                        SamplerState.PointClamp, _room is not null ? DepthRead : null, null, noShadow, toTarget);
+                        ArtSampler, _room is not null ? DepthRead : null, null, noShadow, toTarget);
             burning = active;
         }
         DrawEggHusks(batch, f);
@@ -5160,7 +5163,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
         if (_iceCrystals is not null && _light?.LightRT is { } fogLight)
             _coldFog?.Draw(_iceCrystals.Fog, _worldRT!, toTarget, _shaderLight?.GroundRT, fogLight, f.Camera, w.ViewSize, (f.StageTick + _alphaInterp) * World.Dt);
 
-        batch.Begin(SpriteSortMode.Deferred, BlendState.AlphaBlend, SamplerState.PointClamp, null, null, null, toTarget);
+        batch.Begin(SpriteSortMode.Deferred, BlendState.AlphaBlend, ArtSampler, null, null, null, toTarget);
         foreach (var d in _alpha7) BatchX.Blit(batch, d.Texture, d.Dest, new Rectangle(d.Src.X0, d.Src.Y0, d.Src.Width, d.Src.Height), d.Color.ToXna(d.Alpha));
         foreach (var l in _boneShards) BatchX.Line(batch, prim.Pixel, l.A, l.B, l.Width, l.Color.ToXna(l.Alpha));
         _tendril.DrawVenom(batch, prim);
@@ -5198,11 +5201,11 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
 
         if (_overs.Count > 0)
         {
-            batch.Begin(SpriteSortMode.Deferred, BlendState.AlphaBlend, SamplerState.PointClamp, null, null, null, toTarget);
+            batch.Begin(SpriteSortMode.Deferred, BlendState.AlphaBlend, ArtSampler, null, null, null, toTarget);
             foreach (var d in _overs) BatchX.Blit(batch, d.Texture, d.Dest, new Rectangle(d.Src.X0, d.Src.Y0, d.Src.Width, d.Src.Height), d.Color.ToXna(d.Alpha));
             batch.End();
         }
-        batch.Begin(SpriteSortMode.Deferred, BlendState.Additive, SamplerState.PointClamp, null, null, null, toTarget);
+        batch.Begin(SpriteSortMode.Deferred, BlendState.Additive, ArtSampler, null, null, null, toTarget);
         foreach (var d in _additive) BatchX.Blit(batch, d.Texture, d.Dest, new Rectangle(d.Src.X0, d.Src.Y0, d.Src.Width, d.Src.Height), d.Color.ToXna(d.Alpha));
         foreach (var d in _glows) BatchX.Blit(batch, d.Texture, d.Dest, new Rectangle(d.Src.X0, d.Src.Y0, d.Src.Width, d.Src.Height), d.Color.ToXna(d.Alpha));
         foreach (var l in _arcs) BatchX.Line(batch, prim.Pixel, l.A, l.B, l.Width, l.Color.ToXna(l.Alpha));
@@ -5377,6 +5380,7 @@ public sealed class WorldRenderer : IWorldBound, IDisposable
             p["Saturation"]?.SetValue(tone.Saturation);
             p["Contrast"]?.SetValue(tone.Contrast);
             p["PixelSize"]?.SetValue(new XnaVector2(box.Width, box.Height));
+            p["Source"]?.SetValue(s == 3 ? new XnaVector2(src.Width, src.Height) : XnaVector2.Zero);
             p["Seed"]?.SetValue((float)(_gradeFrame = (_gradeFrame + 1) % 997));
             p["Grain"]?.SetValue(_app.Save.Settings.FilmGrain ? FilmGrainStrength : 0f);
             p["Aberration"]?.SetValue(_aberration);

@@ -99,14 +99,14 @@ public sealed class ArtServices : IArtServices, IDisposable
     }
 
     /// <summary>
-    /// 읽을 배율(2026-11-23): 지금 창의 렌더 배율(<see cref="Core.Art.ArtScale.ForDisplay"/>) — FHD 면 2 라 4배 리마스터 그림을 2배로 줄여 읽는다(그래픽 메모리 1/4).
+    /// 읽을 배율(2026-11-23): 지금 창의 렌더 배율에 맞는 것(<see cref="Core.Art.ArtScale.ForLoad"/>) — FHD 면 2 라 4배 리마스터 그림을 2배로 줄여 읽는다(그래픽 메모리 1/4).
     /// 판 도중 해상도를 바꾸면 다음 방 이동 때 로딩 화면과 함께 다시 읽는다(그때까지는 읽은 배율 그대로 늘리거나 줄여 그림).
     /// </summary>
     private int WantedLoadScale()
     {
         var pp = Store.Device.PresentationParameters;
         var present = _app.Options.Window is { } w ? new Int2(w.X, w.Y) : new Int2(pp.BackBufferWidth, pp.BackBufferHeight);
-        return present.X > 0 && present.Y > 0 ? Core.Art.ArtScale.ForDisplay(present, Store.ArtScale) : Store.ArtScale;
+        return present.X > 0 && present.Y > 0 ? Core.Art.ArtScale.ForLoad(present, Store.ArtScale) : Store.ArtScale;
     }
 
     private readonly HashSet<string> _ensured = new(StringComparer.Ordinal);
